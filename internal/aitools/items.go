@@ -602,7 +602,10 @@ func init() {
 			}
 			workflowSvc := services.NewWorkflowService(env.DB)
 			conditionSvc := services.NewConditionService(env.DB, env.PermService, services.NewScriptEngine())
-			approvalSvc := services.NewApprovalService(env.DB, repository.NewLeaveRepository(env.DB), workflowSvc)
+			approvalSvc := env.ApprovalService
+			if approvalSvc == nil {
+				approvalSvc = services.NewApprovalService(env.DB, repository.NewLeaveRepository(env.DB), workflowSvc)
+			}
 			result, err := workflowSvc.PerformTransition(ctx, services.PerformTransitionRequest{
 				ItemID:        itemID,
 				ToStatusID:    toStatusID,

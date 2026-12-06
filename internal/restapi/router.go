@@ -55,6 +55,7 @@ type Deps struct {
 	// It owns the exact item.delete permission, cascade result, cache
 	// invalidation, and committed delete event shared by REST v1 and MCP.
 	ItemDeletionApplicationService *services.ItemDeletionApplicationService
+	ApprovalService                *services.ApprovalService
 	// PageApplicationService is the permission-aware mutation/audit pipeline
 	// shared by cookie, REST v1, and MCP page operations.
 	PageApplicationService *services.PageApplicationService

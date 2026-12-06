@@ -26,6 +26,7 @@ type Deps struct {
 	CommentService         *services.CommentService
 	ItemDeletionService    *services.ItemDeletionApplicationService
 	ItemApplicationService *services.ItemApplicationService
+	ApprovalService        *services.ApprovalService
 	TimeWorklogService     *services.TimeWorklogService
 	ReadServices           *aitools.ReadServices
 	PageApplicationService *services.PageApplicationService

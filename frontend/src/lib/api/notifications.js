@@ -27,9 +27,10 @@ export const notifications = {
     fetchAPI('/notifications/read-all', {
       method: 'PATCH',
     }),
-  markAllAsSeen: () =>
+  markAsSeen: (notificationIds) =>
     fetchAPI('/notifications/seen-all', {
       method: 'PATCH',
+      body: JSON.stringify({ notification_ids: notificationIds }),
     }),
 
   markItemAsRead: (itemId) =>

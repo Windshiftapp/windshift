@@ -129,6 +129,7 @@ func (ms *MCPServer) buildEnv(user *models.User) (*aitools.Env, error) {
 		CommentService:         ms.deps.CommentService,
 		ItemDeletionService:    ms.deps.ItemDeletionService,
 		ItemApplication:        ms.deps.ItemApplicationService,
+		ApprovalService:        ms.deps.ApprovalService,
 		TimeWorklogService:     ms.deps.TimeWorklogService,
 		ReadServices:           ms.deps.ReadServices,
 		PageApplicationService: ms.deps.PageApplicationService,

@@ -358,6 +358,25 @@ func (r *ApprovalRepository) UserCanReceiveApprovalStep(ctx context.Context, use
 	return eligible, err
 }
 
+// PortalApprovalStepRecipient loads the address only for the active customer on
+// this pending step, attached to the same item and currently scoped to the portal.
+func (r *ApprovalRepository) PortalApprovalStepRecipient(ctx context.Context, requestID, stepID, itemID, workspaceID, customerID, channelID int) (email, name string, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT customer.email, COALESCE(customer.name, '')
+		FROM approval_step_instances step
+		JOIN approval_requests request ON request.id = step.approval_request_id
+		JOIN items item ON item.id = request.item_id
+		JOIN approval_step_approvers approver ON approver.approval_step_instance_id = step.id
+		JOIN portal_customers customer ON customer.id = approver.portal_customer_id
+		WHERE request.id = ? AND step.id = ? AND step.status = 'pending' AND request.status = 'pending'
+		  AND item.id = ? AND item.workspace_id = ? AND customer.id = ? AND approver.is_active = true
+		  AND `+PortalItemScopeSQL("item")+`
+		LIMIT 1`, requestID, stepID, itemID, workspaceID, customerID, channelID, channelID).Scan(&email, &name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return email, name, err
+}
+
 // FindGatedRequestForTransition returns the pending approval request id when
 // (itemID, fromStatusID, toStatusID) names a transition the request engine
 // owns (its approve_transition_id or deny_transition_id), or (nil, nil) when

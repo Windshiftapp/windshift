@@ -199,7 +199,6 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 		decision                   *models.ApprovalDecision
 		priorRequestStatus         string
 		newlyStartedStepInstanceID *int
-		effectiveActorUserID       int
 	}
 
 	out, err := database.WithTxResult(s.db, func(tx database.Tx) (decideOutcome, error) {
@@ -239,11 +238,11 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 
 		priorRequestStatus := req.Status
 
-		var effectiveActorUserID int
+		var historyActorUserID int
 		if actor.UserID != nil {
-			effectiveActorUserID = *actor.UserID
+			historyActorUserID = *actor.UserID
 		} else {
-			effectiveActorUserID = req.TriggeredByUserID
+			historyActorUserID = req.TriggeredByUserID
 		}
 
 		if decision == models.ApprovalDecisionComment {
@@ -252,9 +251,8 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 				return zero, err
 			}
 			return decideOutcome{
-				decision:             commentDecision,
-				priorRequestStatus:   priorRequestStatus,
-				effectiveActorUserID: effectiveActorUserID,
+				decision:           commentDecision,
+				priorRequestStatus: priorRequestStatus,
 			}, nil
 		}
 
@@ -275,7 +273,7 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 
 		var newlyStartedStepInstanceID *int
 		if stepNewStatus == models.ApprovalStepStatusApproved || stepNewStatus == models.ApprovalStepStatusRejected {
-			nextID, err := s.advanceRequestAfterStep(ctx, tx, req, stepInstance, stepNewStatus, effectiveActorUserID, itemRepo)
+			nextID, err := s.advanceRequestAfterStep(ctx, tx, req, stepInstance, stepNewStatus, historyActorUserID, itemRepo)
 			if err != nil {
 				return zero, err
 			}
@@ -286,7 +284,6 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 			decision:                   decisionRow,
 			priorRequestStatus:         priorRequestStatus,
 			newlyStartedStepInstanceID: newlyStartedStepInstanceID,
-			effectiveActorUserID:       effectiveActorUserID,
 		}, nil
 	})
 	if err != nil {
@@ -304,7 +301,7 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 		(full.Status == models.ApprovalRequestStatusApproved || full.Status == models.ApprovalRequestStatusRejected) {
 		PublishItemChange(full.ItemID)
 	}
-	s.emitDecisionEvents(out.decision, full, out.priorRequestStatus, out.newlyStartedStepInstanceID, out.effectiveActorUserID)
+	s.emitDecisionEvents(out.decision, full, out.priorRequestStatus, out.newlyStartedStepInstanceID)
 	return out.decision, full, nil
 }
 
@@ -313,7 +310,7 @@ func (s *ApprovalService) decideAs(ctx context.Context, requestID int, actor app
 // advance only — parallel mode opens all steps at request time), emit
 // EmitApprovalStepStarted for that step; if the request finalized, emit
 // EmitApprovalCompleted.
-func (s *ApprovalService) emitDecisionEvents(decision *models.ApprovalDecision, req *models.ApprovalRequest, priorRequestStatus string, newlyStartedStepInstanceID *int, actorUserID int) {
+func (s *ApprovalService) emitDecisionEvents(decision *models.ApprovalDecision, req *models.ApprovalRequest, priorRequestStatus string, newlyStartedStepInstanceID *int) {
 	if s.eventCoordinator == nil || req == nil {
 		return
 	}
@@ -322,6 +319,10 @@ func (s *ApprovalService) emitDecisionEvents(decision *models.ApprovalDecision, 
 		return
 	}
 	s.eventCoordinator.EmitApprovalDecided(req, decision, item)
+	actorUserID := 0
+	if decision != nil && decision.ActorUserID != nil {
+		actorUserID = *decision.ActorUserID
+	}
 
 	if newlyStartedStepInstanceID != nil {
 		for i := range req.StepInstances {

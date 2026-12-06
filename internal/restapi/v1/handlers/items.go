@@ -40,6 +40,12 @@ type ItemHandler struct {
 	hierarchy *services.HierarchyService
 }
 
+func (h *ItemHandler) SetApprovalService(service *services.ApprovalService) {
+	if service != nil {
+		h.approvalSvc = service
+	}
+}
+
 // NewItemHandler creates a new item handler. commentService is shared with the
 // cookie-auth handler so item comments created through the bearer-token surface
 // fire the same notifications/mentions/webhooks (WI-434); when nil a bare

@@ -56,6 +56,7 @@ func RegisterRoutes(deps restapi.Deps) {
 	itemHandler := handlers.NewItemHandler(db, permissionService, deps.CommentService, deps.ItemCreationService)
 	itemHandler.SetItemUpdateApplicationService(deps.ItemUpdateApplicationService)
 	itemHandler.SetItemDeletionApplicationService(deps.ItemDeletionApplicationService)
+	itemHandler.SetApprovalService(deps.ApprovalService)
 	workspaceHandler := handlers.NewWorkspaceHandler(db, permissionService, deps.AuthorizationCacheInvalidator)
 	workspaceHandler.SetPackProvisioner(deps.PackProvisioner)
 	statusHandler := handlers.NewStatusHandler(db, permissionService, objectTranslationService)

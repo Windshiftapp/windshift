@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -449,13 +450,13 @@ func (ec *EventCoordinator) notifyApprovalApprovers(req *models.ApprovalRequest,
 			delivered = append(delivered, row.UserID)
 		}
 	}
-	ec.notifyPortalCustomersOfApprovalStep(req, customerIDs, item, itemKey)
+	ec.notifyPortalCustomersOfApprovalStep(req, step.ID, customerIDs, item, itemKey)
 	return delivered
 }
 
 // notifyPortalCustomersOfApprovalStep emails active portal approvers; missing portal slugs are logged and skipped.
-func (ec *EventCoordinator) notifyPortalCustomersOfApprovalStep(req *models.ApprovalRequest, customerIDs []int, item *models.Item, itemKey string) {
-	if ec.magicLinkService == nil || len(customerIDs) == 0 {
+func (ec *EventCoordinator) notifyPortalCustomersOfApprovalStep(req *models.ApprovalRequest, stepID int, customerIDs []int, item *models.Item, itemKey string) {
+	if ec.magicLinkService == nil || len(customerIDs) == 0 || item.ChannelID == nil {
 		return
 	}
 	portalSlug := ec.lookupPortalSlugForItem(item)
@@ -466,14 +467,23 @@ func (ec *EventCoordinator) notifyPortalCustomersOfApprovalStep(req *models.Appr
 			slog.Int("approval_request_id", req.ID))
 		return
 	}
+	ctx := context.Background()
+	channelID := *item.ChannelID
+	served, err := NewPortalService(ec.db).PortalServesWorkspace(ctx, channelID, item.WorkspaceID)
+	if err != nil || !served {
+		return
+	}
+	approvals := repository.NewApprovalRepository(ec.db)
 	for _, cid := range customerIDs {
-		var email, name string
-		err := ec.db.QueryRow(`SELECT email, COALESCE(name, '') FROM portal_customers WHERE id = ?`, cid).Scan(&email, &name)
-		if err != nil || email == "" {
+		email, name, err := approvals.PortalApprovalStepRecipient(ctx, req.ID, stepID, item.ID, item.WorkspaceID, cid, channelID)
+		if err != nil {
 			slog.Warn("could not load portal customer for approval email",
 				slog.String("component", "event_coordinator"),
 				slog.Int("portal_customer_id", cid),
 				slog.Any("error", err))
+			continue
+		}
+		if email == "" {
 			continue
 		}
 		token, err := ec.magicLinkService.GenerateApprovalMagicLink(cid, item.ChannelID)
@@ -502,7 +512,7 @@ func (ec *EventCoordinator) lookupPortalSlugForItem(item *models.Item) string {
 		return ""
 	}
 	var rawConfig sql.NullString
-	if err := ec.db.QueryRow(`SELECT COALESCE(config, '{}') FROM channels WHERE id = ?`, *item.ChannelID).Scan(&rawConfig); err != nil {
+	if err := ec.db.QueryRow(`SELECT COALESCE(config, '{}') FROM channels WHERE id = ? AND type = 'portal' AND status = 'enabled'`, *item.ChannelID).Scan(&rawConfig); err != nil {
 		return ""
 	}
 	if !rawConfig.Valid || rawConfig.String == "" {

@@ -152,18 +152,25 @@ export const notificationActions = {
   // email batch (the scheduler keys off read = false). Used by the tray's
   // auto-timer so passive viewing doesn't silently snooze the email digest.
   markAllAsSeen: async () => {
-    const seenIDs = new Set(get(notifications).map((item) => item.id));
+    const ids = get(notifications)
+      .filter((item) => !item.read && !item.seen_at)
+      .map((item) => item.id);
     const generation = pollerGeneration;
     try {
-      await notificationsApi.markAllAsSeen();
-      if (loadPromise) await loadPromise;
-      if (generation !== pollerGeneration) return;
-      const now = new Date().toISOString();
-      notifications.update((items) =>
-        items.map((item) =>
-          item.seen_at || !seenIDs.has(item.id) ? item : { ...item, seen_at: now }
-        )
-      );
+      for (let offset = 0; offset < ids.length; offset += NOTIFICATION_PAGE_SIZE) {
+        if (generation !== pollerGeneration) return;
+        const batch = ids.slice(offset, offset + NOTIFICATION_PAGE_SIZE);
+        await notificationsApi.markAsSeen(batch);
+        if (loadPromise) await loadPromise;
+        if (generation !== pollerGeneration) return;
+        const seenIDs = new Set(batch);
+        const now = new Date().toISOString();
+        notifications.update((items) =>
+          items.map((item) =>
+            item.seen_at || !seenIDs.has(item.id) ? item : { ...item, seen_at: now }
+          )
+        );
+      }
     } catch (error) {
       console.error('Failed to mark all notifications as seen:', error);
     }

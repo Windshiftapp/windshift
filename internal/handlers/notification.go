@@ -631,21 +631,28 @@ func actionURLPointsToItem(actionURL string, itemID int) bool {
 	return id == itemID
 }
 
-// MarkAllAsSeen stamps seen_at on every unseen notification for the user.
-// Distinct from MarkAllAsRead: "seen" reflects passive tray viewing and is
-// safe to fire on an auto-timer, because the email batch scheduler keys off
-// `read = false` and not seen_at. The DB write is one synchronous UPDATE.
-func (nm *NotificationManager) MarkAllAsSeen(userID int) error {
+// MarkAsSeen acknowledges the displayed snapshot without changing read or email state.
+func (nm *NotificationManager) MarkAsSeen(userID int, ids []int) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	lock := nm.userLock(userID)
 	lock.Lock()
 	defer lock.Unlock()
 
 	now := time.Now()
+	args := make([]any, 0, 3+len(ids))
+	args = append(args, now, now, userID)
+	displayed := make(map[int]struct{}, len(ids))
+	for _, id := range ids {
+		displayed[id] = struct{}{}
+		args = append(args, id)
+	}
+	placeholders := strings.Repeat("?,", len(ids)-1) + "?"
 	if _, err := nm.db.ExecWrite(`
 		UPDATE notifications
 		SET seen_at = ?, updated_at = ?
-		WHERE user_id = ? AND seen_at IS NULL
-	`, now, now, userID); err != nil {
+		WHERE user_id = ? AND seen_at IS NULL AND id IN (`+placeholders+`)`, args...); err != nil {
 		return fmt.Errorf("mark notifications seen: %w", err)
 	}
 	services.PublishUserChange(userID)
@@ -653,7 +660,7 @@ func (nm *NotificationManager) MarkAllAsSeen(userID int) error {
 	if cache, ok := nm.cacheSnapshot(userID); ok {
 		seenAt := now
 		for i := range cache.Notifications {
-			if cache.Notifications[i].SeenAt == nil {
+			if _, seen := displayed[cache.Notifications[i].ID]; seen && cache.Notifications[i].SeenAt == nil {
 				cache.Notifications[i].SeenAt = &seenAt
 				cache.Notifications[i].UpdatedAt = now
 			}
@@ -1120,10 +1127,8 @@ func (nh *NotificationHandler) MarkAllNotificationsAsRead(w http.ResponseWriter,
 	w.WriteHeader(http.StatusOK)
 }
 
-// MarkAllNotificationsAsSeen handles PATCH /api/notifications/seen-all.
-// Bughunt #11: separate the tray's "I looked at it" signal from "I
-// acknowledge this", so an auto-timer firing 5 s after the tray opens no
-// longer suppresses email batches (the scheduler keys off read = false).
+// MarkAllNotificationsAsSeen handles PATCH /api/notifications/seen-all for a
+// displayed batch. Passive viewing leaves unread and email state unchanged.
 func (nh *NotificationHandler) MarkAllNotificationsAsSeen(w http.ResponseWriter, r *http.Request) {
 	user := utils.GetCurrentUser(r)
 	if user == nil {
@@ -1131,8 +1136,24 @@ func (nh *NotificationHandler) MarkAllNotificationsAsSeen(w http.ResponseWriter,
 		return
 	}
 
-	if err := nh.manager.MarkAllAsSeen(user.ID); err != nil {
-		slog.Error("failed to mark all notifications as seen", slog.String("component", "notifications"), slog.Int("user_id", user.ID), slog.Any("error", err))
+	input, ok := decodeJSON[struct {
+		IDs []int `json:"notification_ids"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if len(input.IDs) == 0 || len(input.IDs) > 100 {
+		respondValidationError(w, r, "notification_ids must contain between 1 and 100 displayed notification IDs")
+		return
+	}
+	for _, id := range input.IDs {
+		if id <= 0 {
+			respondValidationError(w, r, "notification_ids must contain positive IDs")
+			return
+		}
+	}
+	if err := nh.manager.MarkAsSeen(user.ID, input.IDs); err != nil {
+		slog.Error("failed to mark notifications as seen", slog.String("component", "notifications"), slog.Int("user_id", user.ID), slog.Any("error", err))
 		respondInternalError(w, r, err)
 		return
 	}
