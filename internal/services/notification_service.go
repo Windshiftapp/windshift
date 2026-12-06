@@ -41,7 +41,7 @@ type NotificationEvent struct {
 	AssigneeID                    *int           // Current assignee (if applicable)
 	CreatorID                     *int           // Item creator (if applicable)
 	DeletedItemWatcherIDs         []int          // Active watchers at the time of deletion
-	DirectRecipientIDs            []int          // Recipients already notified directly for this occurrence
+	DirectRecipientIDs            []int          // Recipients covered by a direct notice for this occurrence
 	Title                         string         // Event title
 	TemplateData                  map[string]any // Data for template substitution
 	ReferencedWorkspaceID         int            // Optional secondary workspace whose content appears in TemplateData
@@ -944,30 +944,16 @@ func (ns *NotificationService) notifyUsersAtURL(
 	if ns.notificationManager == nil {
 		return nil, 0, fmt.Errorf("notification manager not configured")
 	}
-	skipAsAgent := map[int]bool{}
-	if ns.db != nil {
-		skipAsAgent = ns.agentOrUnknownUsers(userIDs)
+	recipients, err := ns.directNotificationRecipients(userIDs, actorUserID, authorize)
+	if err != nil {
+		return nil, 0, err
 	}
 	now := spec.Timestamp
 	if now.IsZero() {
 		now = time.Now()
 	}
-	seen := make(map[int]bool, len(userIDs))
-	notifications := make([]models.Notification, 0, len(userIDs))
-	for _, uid := range userIDs {
-		if uid <= 0 || uid == actorUserID || seen[uid] || skipAsAgent[uid] {
-			continue
-		}
-		seen[uid] = true
-		if authorize != nil {
-			allowed, err := authorize(uid)
-			if err != nil {
-				return nil, 0, fmt.Errorf("authorize notification recipient %d: %w", uid, err)
-			}
-			if !allowed {
-				continue
-			}
-		}
+	notifications := make([]models.Notification, 0, len(recipients))
+	for _, uid := range recipients {
 		notifications = append(notifications, models.Notification{
 			UserID:             uid,
 			Title:              spec.Title,
@@ -993,6 +979,32 @@ func (ns *NotificationService) notifyUsersAtURL(
 		return nil, 0, fmt.Errorf("add notifications for %d users: %w", len(notifications), err)
 	}
 	return stored, len(notifications), nil
+}
+
+func (ns *NotificationService) directNotificationRecipients(userIDs []int, actorUserID int, authorize func(int) (bool, error)) ([]int, error) {
+	var skip map[int]bool
+	if ns.db != nil {
+		skip = ns.agentOrUnknownUsers(userIDs)
+	}
+	seen := make(map[int]bool, len(userIDs))
+	var recipients []int
+	for _, uid := range userIDs {
+		if uid <= 0 || uid == actorUserID || seen[uid] || skip[uid] {
+			continue
+		}
+		seen[uid] = true
+		if authorize != nil {
+			allowed, err := authorize(uid)
+			if err != nil {
+				return nil, fmt.Errorf("authorize notification recipient %d: %w", uid, err)
+			}
+			if !allowed {
+				continue
+			}
+		}
+		recipients = append(recipients, uid)
+	}
+	return recipients, nil
 }
 
 // CreateNotification stores a single notification through the notification

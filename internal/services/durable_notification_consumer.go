@@ -209,6 +209,7 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		}
 		base := notificationEventFromItem(item, actorID, actorName)
 		base.EventType, base.Title = models.EventCommentCreated, "New Comment Added"
+		base.DirectRecipientIDs = payload.MentionRecipientIDs
 		return []*NotificationEvent{base}, nil
 	case itemevents.Linked, itemevents.Unlinked:
 		var payload itemevents.LinkChangedV1

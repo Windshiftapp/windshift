@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -279,16 +281,26 @@ func (s *MentionService) findUniqueActiveUser(query, identifier string) (userID 
 
 // ProcessMentions handles mention diff and creates/removes mention records
 func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
-	slog.Debug("Processing mentions", slog.String("component", "mentions"), slog.String("source_type", params.SourceType), slog.Int("source_id", params.SourceID), slog.Int("item_id", params.ItemID))
+	_, err := s.processMentions(params)
+	return err
+}
 
-	// Resolve active, actionable recipients, then diff them against stored mentions.
+func (s *MentionService) processMentions(params ProcessMentionsParams) ([]int, error) {
+	current, err := s.resolveMentions(params)
+	if err != nil {
+		return nil, err
+	}
+	return s.processResolvedMentions(params, current)
+}
+
+func (s *MentionService) resolveMentions(params ProcessMentionsParams) (map[int]string, error) {
 	refs := s.ExtractMentionRefs(params.Content)
 	var actionable map[int]struct{}
 	if s.workspaceUsers != nil && len(refs) > 0 {
 		var err error
 		actionable, err = s.actionableUserIDs(context.Background(), params.WorkspaceID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -302,9 +314,6 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 		if userID == 0 {
 			continue // Unknown user, skip
 		}
-		if userID == params.ActorUserID {
-			continue
-		}
 		_, isActionable := actionable[userID]
 		if (actionable != nil && !isActionable) || (actionable == nil && !s.canUserReceiveMention(userID, params.WorkspaceID)) {
 			slog.Debug("skipping mention: user cannot act in workspace",
@@ -316,10 +325,22 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 		}
 		currentMentions[userID] = displayName
 	}
+	return currentMentions, nil
+}
 
+func (s *MentionService) notificationAudience(params ProcessMentionsParams, mentions map[int]string) ([]int, error) {
+	ns := s.notificationService
+	if len(mentions) == 0 || ns == nil || ns.notificationManager == nil {
+		return nil, nil
+	}
+	ids := slices.Sorted(maps.Keys(mentions))
+	return ns.directNotificationRecipients(ids, params.ActorUserID, ns.workspaceViewAuthorizer(params.WorkspaceID))
+}
+
+func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, currentMentions map[int]string) ([]int, error) {
 	existingMentions, err := s.getExistingMentions(params.SourceType, params.SourceID)
 	if err != nil {
-		return fmt.Errorf("failed to get existing mentions: %w", err)
+		return nil, fmt.Errorf("failed to get existing mentions: %w", err)
 	}
 
 	existingIDs := make(map[int]bool)
@@ -328,13 +349,12 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 	}
 
 	newMentions := make([]struct {
-		mentionID   int
-		userID      int
-		displayName string
+		mentionID int
+		userID    int
 	}, 0)
 
 	for userID, displayName := range currentMentions {
-		if !existingIDs[userID] {
+		if userID != params.ActorUserID && !existingIDs[userID] {
 			slog.Debug("Creating new mention", slog.String("component", "mentions"), slog.Int("user_id", userID), slog.String("source_type", params.SourceType), slog.Int("source_id", params.SourceID))
 
 			mentionID, err := s.createMention(&models.Mention{
@@ -352,10 +372,9 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 			}
 
 			newMentions = append(newMentions, struct {
-				mentionID   int
-				userID      int
-				displayName string
-			}{mentionID, userID, displayName})
+				mentionID int
+				userID    int
+			}{mentionID, userID})
 		}
 	}
 
@@ -387,9 +406,12 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 		slog.Error("Error checking if workspace is personal", slog.String("component", "mentions"), slog.Any("error", err))
 	}
 
+	var delivered []int
 	if !isPersonal {
 		for _, mention := range newMentions {
-			s.emitMentionNotification(params, mention.mentionID, mention.userID, mention.displayName)
+			if s.emitMentionNotification(params, mention.mentionID, mention.userID) {
+				delivered = append(delivered, mention.userID)
+			}
 		}
 	} else {
 		slog.Debug("Skipping notifications for personal workspace", slog.String("component", "mentions"), slog.Int("workspace_id", params.WorkspaceID))
@@ -397,7 +419,7 @@ func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
 
 	slog.Debug("ProcessMentions completed", slog.String("component", "mentions"), slog.Int("created", len(newMentions)), slog.Int("removed", countRemovedMentions(existingMentions, currentMentions)))
 
-	return nil
+	return delivered, nil
 }
 
 // canUserReceiveMention reports whether userID has enough access to the
@@ -482,15 +504,15 @@ func (s *MentionService) createMention(m *models.Mention) (int, error) {
 }
 
 // emitMentionNotification sends a notification for a new mention
-func (s *MentionService) emitMentionNotification(params ProcessMentionsParams, mentionID, mentionedUserID int, _ string) {
+func (s *MentionService) emitMentionNotification(params ProcessMentionsParams, mentionID, mentionedUserID int) bool {
 	if s.notificationService == nil {
-		return
+		return false
 	}
 
 	item, err := repository.NewItemRepository(s.db).FindByIDWithDetails(params.ItemID)
 	if err != nil {
 		slog.Error("Error fetching item details", slog.String("component", "mentions"), slog.Any("error", err))
-		return
+		return false
 	}
 
 	var actorFirstName, actorLastName string
@@ -558,7 +580,7 @@ func (s *MentionService) emitMentionNotification(params ProcessMentionsParams, m
 	// recipients without workspace view permission, and those must not be
 	// emailed either.
 	if s.mentionEmailNotifier == nil || len(notifications) == 0 {
-		return
+		return len(notifications) > 0
 	}
 	if err := s.mentionEmailNotifier.EnqueueMentionEmail(MentionEmailParams{
 		MentionID:      mentionID,
@@ -579,6 +601,7 @@ func (s *MentionService) emitMentionNotification(params ProcessMentionsParams, m
 			slog.Int("recipient_user_id", mentionedUserID),
 			slog.Any("error", err))
 	}
+	return true
 }
 
 // DeleteMentionsForSource removes all mentions for a source (called when comment/item is deleted)

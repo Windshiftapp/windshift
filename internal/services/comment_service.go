@@ -544,6 +544,24 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		return nil, NewServiceError(409, fmt.Sprintf("item %d was merged into item %d; comment on the canonical ticket instead", params.ItemID, *mergedInto))
 	}
 
+	mentionParams := ProcessMentionsParams{
+		SourceType: "comment", Content: params.Content, ItemID: params.ItemID,
+		WorkspaceID: item.WorkspaceID, ActorUserID: params.ActorUserID,
+	}
+	var mentions map[int]string
+	var mentionRecipientIDs []int
+	if s.mentionService != nil && !params.SuppressNotifications {
+		mentions, err = s.mentionService.resolveMentions(mentionParams)
+		if err != nil {
+			slog.Warn("failed to resolve comment mentions", slog.Int("item_id", params.ItemID), slog.Any("error", err))
+		} else if sendsCommentRuleNotifications(params.IsPrivate) {
+			mentionRecipientIDs, err = s.mentionService.notificationAudience(mentionParams, mentions)
+			if err != nil {
+				slog.Warn("failed to authorize comment mention recipients", slog.Int("item_id", params.ItemID), slog.Any("error", err))
+			}
+		}
+	}
+
 	// 3. Insert into DB
 	now := time.Now()
 	if params.CreatedAt != nil {
@@ -617,6 +635,7 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 	if _, err := itemevents.NewRecorder(s.db).CommentCreated(ctx, tx, item.WorkspaceID, itemevents.CommentCreatedV1{
 		ItemID: params.ItemID, CommentID: commentID, AuthorID: authorID,
 		PortalCustomerID: params.PortalCustomerID, IsPrivate: params.IsPrivate,
+		MentionRecipientIDs: mentionRecipientIDs,
 		SuppressSideEffects: params.SuppressNotifications,
 	}, metadata); err != nil {
 		return nil, err
@@ -658,7 +677,6 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		}
 	}
 
-	// Steps 5-8: notifications, mentions, webhooks, and email replies (skipped when SuppressNotifications is true)
 	if !params.SuppressNotifications {
 		// Idempotently follow internal commenters for reply notifications. Portal
 		// customers have no user watch; agent recipients are filtered downstream.
@@ -675,7 +693,15 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 			}
 		}
 
-		// 5. Emit notification event (if notificationService != nil)
+		var deliveredMentions []int
+		if len(mentions) > 0 {
+			mentionParams.SourceID = int(commentID)
+			deliveredMentions, err = s.mentionService.processResolvedMentions(mentionParams, mentions)
+			if err != nil {
+				slog.Warn("failed to process comment mentions", slog.Int64("comment_id", commentID), slog.Any("error", err))
+			}
+		}
+
 		if s.notificationService != nil && sendsCommentRuleNotifications(params.IsPrivate) {
 			// Get actor name for notification
 			var actorName string
@@ -704,26 +730,8 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 
 			event := notificationEventFromItem(item, params.ActorUserID, actorName)
 			event.EventType, event.Title = models.EventCommentCreated, "New Comment Added"
+			event.DirectRecipientIDs = deliveredMentions
 			s.notificationService.EmitEvent(event)
-		}
-
-		// 6. Process @mentions (if mentionService != nil)
-		if s.mentionService != nil {
-			if err := s.mentionService.ProcessMentions(ProcessMentionsParams{
-				SourceType:  "comment",
-				SourceID:    int(commentID),
-				Content:     params.Content, // Use original content for mention parsing
-				ItemID:      params.ItemID,
-				WorkspaceID: item.WorkspaceID,
-				ActorUserID: params.ActorUserID,
-			}); err != nil {
-				slog.Warn("failed to process mentions",
-					slog.String("component", "comment_service"),
-					slog.Int64("comment_id", commentID),
-					slog.Any("error", err),
-				)
-				// Don't fail the request if mention processing fails
-			}
 		}
 
 		// Create-only agent mention triggers require an internal credential principal;
@@ -1266,18 +1274,21 @@ func (s *CommentService) UpdateWithEffects(params UpdateCommentParams) (*models.
 		slog.Warn("failed to load item after comment update", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
 		return updated, nil
 	}
+	var deliveredMentions []int
+	if s.mentionService != nil {
+		deliveredMentions, err = s.mentionService.processMentions(ProcessMentionsParams{
+			SourceType: "comment", SourceID: params.CommentID, Content: params.Content,
+			ItemID: item.ID, WorkspaceID: item.WorkspaceID, ActorUserID: params.Actor.UserID,
+		})
+		if err != nil {
+			slog.Warn("failed to process updated comment mentions", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
+		}
+	}
 	if s.notificationService != nil && sendsCommentRuleNotifications(updated.IsPrivate) {
 		event := notificationEventFromItem(item, params.Actor.UserID, params.Actor.Username)
 		event.EventType, event.Title = models.EventCommentUpdated, "Comment Updated"
+		event.DirectRecipientIDs = deliveredMentions
 		s.notificationService.EmitEvent(event)
-	}
-	if s.mentionService != nil {
-		if err := s.mentionService.ProcessMentions(ProcessMentionsParams{
-			SourceType: "comment", SourceID: params.CommentID, Content: params.Content,
-			ItemID: item.ID, WorkspaceID: item.WorkspaceID, ActorUserID: params.Actor.UserID,
-		}); err != nil {
-			slog.Warn("failed to process updated comment mentions", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
-		}
 	}
 	if s.webhookSender != nil {
 		s.webhookSender.DispatchEvent("comment.updated", item)
