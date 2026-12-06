@@ -1,5 +1,6 @@
 <script>
-  import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../stores/notifications.js';
+  import { notifications, notificationActions } from '../stores/notifications.js';
+  import { useNotificationSeen } from '../features/notifications/useNotificationSeen.svelte.js';
   import Bell from '@lucide/svelte/icons/bell';
   import Check from '@lucide/svelte/icons/check';
   import Filter from '@lucide/svelte/icons/filter';
@@ -24,12 +25,7 @@
   let selectedStatus = $state('all'); // all, read, unread
   let showFilters = $state(false);
   let clearing = $state(false);
-  $effect(() => {
-    const displayedIDs = notificationActions.getNewIDs(filteredNotifications);
-    if (!displayedIDs.length) return;
-    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
-    return () => clearTimeout(timer);
-  });
+  useNotificationSeen(() => notificationActions.getNewIDs(filteredNotifications));
 
   // Filter options
   const typeOptions = $derived([

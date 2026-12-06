@@ -5,7 +5,8 @@
   import BellRing from '@lucide/svelte/icons/bell-ring';
   import BellOff from '@lucide/svelte/icons/bell-off';
   import CommandIcon from '@lucide/svelte/icons/command';
-  import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../stores/notifications.js';
+  import { notifications, notificationActions } from '../stores/notifications.js';
+  import { useNotificationSeen } from '../features/notifications/useNotificationSeen.svelte.js';
   import { navigate } from '../router.js';
   import { getPushState, enablePush, disablePush } from './pushClient.js';
   import { mobileActionUrl } from '../utils/actionUrl.js';
@@ -39,12 +40,7 @@
   );
   const hasUnread = $derived($notifications.some((n) => !n.read));
 
-  $effect(() => {
-    const displayedIDs = notificationActions.getNewIDs(list);
-    if (!displayedIDs.length) return;
-    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
-    return () => clearTimeout(timer);
-  });
+  useNotificationSeen(() => notificationActions.getNewIDs(list));
 
   async function open(n) {
     if (!n.read) notificationActions.markAsRead(n.id);

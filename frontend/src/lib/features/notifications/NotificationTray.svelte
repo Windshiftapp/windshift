@@ -4,7 +4,8 @@
   import Bell from '@lucide/svelte/icons/bell';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
-  import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../../stores/notifications.js';
+  import { notifications, notificationActions } from '../../stores/notifications.js';
+  import { useNotificationSeen } from './useNotificationSeen.svelte.js';
   import NotificationCard from '../notifications/NotificationCard.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
   import { navigate } from '../../router.js';
@@ -48,13 +49,7 @@
     closeFocus: ownedPopup.withinModal ? null : undefined,
   });
 
-  $effect(() => {
-    if (!$open) return;
-    const displayedIDs = notificationActions.getNewIDs($notifications);
-    if (!displayedIDs.length) return;
-    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
-    return () => clearTimeout(timer);
-  });
+  useNotificationSeen(() => ($open ? notificationActions.getNewIDs($notifications) : []));
 
   function closeDropdown() {
     open.set(false);
