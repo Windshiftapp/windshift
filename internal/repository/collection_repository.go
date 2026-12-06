@@ -216,9 +216,9 @@ func (r *CollectionRepository) CreateForImport(collection *models.Collection, us
 	var id int64
 	err := r.db.QueryRowWrite(`
 		INSERT INTO collections
-			(name, description, ql_query, filter_state, default_sort, is_public, is_private, public_milestone_swimlanes, workspace_id, category_id, created_by, public_slug, board_enabled, board_ever_published, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id
-	`, collection.Name, collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
+			(name, search_name, description, ql_query, filter_state, default_sort, is_public, is_private, public_milestone_swimlanes, workspace_id, category_id, created_by, public_slug, board_enabled, board_ever_published, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id
+	`, collection.Name, database.FoldSearchText(collection.Name), collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
 		collection.IsPublic, collection.IsPrivate, collection.PublicMilestoneSwimlanes, collection.WorkspaceID, collection.CategoryID, userID, collection.PublicSlug, collection.IsPublic, collection.IsPublic).Scan(&id)
 	if err != nil {
 		return fmt.Errorf("create imported collection: %w", err)
@@ -260,9 +260,9 @@ func (r *CollectionRepository) Create(collection *models.Collection, userID int,
 	var id int64
 	err := database.WithTx(r.db, func(tx database.Tx) error {
 		if err := tx.QueryRow(`
-		 INSERT INTO collections (name, description, ql_query, filter_state, default_sort, is_public, is_private, public_milestone_swimlanes, workspace_id, category_id, created_by, public_slug, board_enabled, board_ever_published, sharing_changed_at, sharing_changed_by, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id
-		`, collection.Name, collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
+		 INSERT INTO collections (name, search_name, description, ql_query, filter_state, default_sort, is_public, is_private, public_milestone_swimlanes, workspace_id, category_id, created_by, public_slug, board_enabled, board_ever_published, sharing_changed_at, sharing_changed_by, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id
+		`, collection.Name, database.FoldSearchText(collection.Name), collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
 			collection.IsPublic, collection.IsPrivate, collection.PublicMilestoneSwimlanes, collection.WorkspaceID, collection.CategoryID, userID, collection.PublicSlug, collection.IsPublic, collection.IsPublic, collection.SharingChangedAt, collection.SharingChangedBy).Scan(&id); err != nil {
 			return err
 		}
@@ -303,11 +303,11 @@ func (r *CollectionRepository) Update(id int, collection *models.Collection, aud
 		}
 		result, err := tx.Exec(`
 			UPDATE collections
-			SET name = ?, description = ?, ql_query = ?, filter_state = ?, default_sort = ?, is_public = ?, is_private = ?, public_milestone_swimlanes = ?, workspace_id = ?, category_id = ?, public_slug = ?, updated_at = CURRENT_TIMESTAMP,
+			SET name = ?, search_name = ?, description = ?, ql_query = ?, filter_state = ?, default_sort = ?, is_public = ?, is_private = ?, public_milestone_swimlanes = ?, workspace_id = ?, category_id = ?, public_slug = ?, updated_at = CURRENT_TIMESTAMP,
 			board_enabled = ?, board_standalone_enabled = ?, board_ever_published = board_ever_published OR ?, sharing_revision = sharing_revision + 1,
 			sharing_changed_at = ?, sharing_changed_by = ?
 			WHERE id = ? AND sharing_revision = ?
-		`, collection.Name, collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
+		`, collection.Name, database.FoldSearchText(collection.Name), collection.Description, collection.QLQuery, collection.FilterState, marshalCollectionSort(collection.DefaultSort),
 			collection.IsPublic, collection.IsPrivate, collection.PublicMilestoneSwimlanes, collection.WorkspaceID, collection.CategoryID, collection.PublicSlug,
 			collection.BoardEnabled, collection.BoardStandaloneEnabled, collection.BoardEnabled, collection.SharingChangedAt, collection.SharingChangedBy, id, collection.SharingRevision)
 		if err != nil {

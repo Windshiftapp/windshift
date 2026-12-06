@@ -3625,6 +3625,67 @@
         ]
       }
     },
+    "/channels/{channel_id}/board-placements/candidates": {
+      "get": {
+        "description": "List boards the actor can add to this portal. Management is scoped to the collection owner or portal manager; system administrators retain cross-owner sharing governance. Sharing does not grant source editing or requester privileges. Revision conflicts return 409 without changing stored state.",
+        "parameters": [
+          {
+            "Name": "page",
+            "In": "query",
+            "Description": "One-based page number.",
+            "Required": false,
+            "Schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "page_size",
+            "In": "query",
+            "Description": "Maximum number of resources to return.",
+            "Required": false,
+            "Schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "channel_id",
+            "In": "path",
+            "Description": "Positive numeric resource identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "q",
+            "In": "query",
+            "Description": "Case-insensitive board name substring.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List boards the actor can add to this portal",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/channels/{channel_id}/board-placements/{placement_id}": {
       "delete": {
         "description": "Unlink a portal board without deleting its source. Management is scoped to the collection owner or portal manager; system administrators retain cross-owner sharing governance. Sharing does not grant source editing or requester privileges. Revision conflicts return 409 without changing stored state.",

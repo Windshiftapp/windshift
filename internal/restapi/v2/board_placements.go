@@ -11,10 +11,15 @@ import (
 
 type boardPlacementApplication interface {
 	ListBoardPlacements(context.Context, int, int) ([]models.BoardPlacement, error)
+	ListBoardPlacementCandidates(context.Context, int, int, string, int, int) (services.BoardPlacementCandidatePage, error)
 	SaveBoardPlacement(context.Context, services.AuditActor, int, string, models.BoardPlacement) (*models.BoardPlacement, error)
 	DeleteBoardPlacement(context.Context, services.AuditActor, int, string, int) error
 	GetPortalExperienceSettings(context.Context, int, int) (*services.PortalExperienceSettings, error)
 	SavePortalExperienceSettings(context.Context, services.AuditActor, int, services.PortalExperienceSettings) (*services.PortalExperienceSettings, error)
+}
+
+type boardPlacementCandidateMeta struct {
+	InstanceEnabled bool `json:"instance_enabled"`
 }
 
 func registerBoardPlacementRoutes(b *routeBuilder, collections collectionApplication) {
@@ -72,6 +77,29 @@ func registerBoardPlacementRoutes(b *routeBuilder, collections collectionApplica
 		}
 		result, err := service.ListBoardPlacements(r.Context(), user.ID, id)
 		return result, collectionError(err)
+	})
+	b.PageMetadata("/channels/{channel_id}/board-placements/candidates", AuthAuthenticated, []string{"collections:read"}, func(r *http.Request) ([]services.BoardPlacementCandidate, Pagination, int, boardPlacementCandidateMeta, error) {
+		user, err := principal(r)
+		if err != nil {
+			return nil, Pagination{}, 0, boardPlacementCandidateMeta{}, err
+		}
+		id, err := pathID(r, "channel_id")
+		if err != nil {
+			return nil, Pagination{}, 0, boardPlacementCandidateMeta{}, err
+		}
+		page, err := ParsePage(r)
+		if err != nil {
+			return nil, Pagination{}, 0, boardPlacementCandidateMeta{}, err
+		}
+		service, err := application()
+		if err != nil {
+			return nil, Pagination{}, 0, boardPlacementCandidateMeta{}, err
+		}
+		result, err := service.ListBoardPlacementCandidates(r.Context(), user.ID, id, r.URL.Query().Get("q"), page.PageSize, page.Offset)
+		if err != nil {
+			return nil, page, 0, boardPlacementCandidateMeta{}, collectionError(err)
+		}
+		return result.Items, page, result.Total, boardPlacementCandidateMeta{InstanceEnabled: result.InstanceEnabled}, nil
 	})
 	for _, entry := range []struct {
 		method, path string

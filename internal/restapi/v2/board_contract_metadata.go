@@ -16,6 +16,7 @@ func applyBoardContractMetadata(route *Route) {
 		"POST /board-publications/{collection_id}/revoke":                    "Revoke and lock a board publication",
 		"POST /board-publications/{collection_id}/allow-republish":           "Clear a publication lock without republishing",
 		"GET /channels/{channel_id}/board-placements":                        "List linked board placements and effective audiences",
+		"GET /channels/{channel_id}/board-placements/candidates":             "List boards the actor can add to this portal",
 		"POST /channels/{channel_id}/board-placements":                       "Link a board publication to a portal",
 		"PUT /channels/{channel_id}/board-placements/{placement_id}":         "Update a portal board placement",
 		"DELETE /channels/{channel_id}/board-placements/{placement_id}":      "Unlink a portal board without deleting its source",
@@ -50,6 +51,9 @@ func applyBoardContractMetadata(route *Route) {
 		if strings.Contains(route.Path, "{"+name+"}") {
 			upsertParameter(route, ParameterMetadata{Name: name, In: "path", Required: true, Description: "Resource key resolved within the requested context.", Schema: map[string]any{"type": "string", "minLength": 1}})
 		}
+	}
+	if route.Path == "/channels/{channel_id}/board-placements/candidates" {
+		upsertParameter(route, stringQuery("q", "Case-insensitive board name substring."))
 	}
 	if route.Path == "/board-publications" || route.Path == "/admin/board-publications" {
 		upsertParameter(route, stringQuery("q", "Case-insensitive board name or slug substring."))

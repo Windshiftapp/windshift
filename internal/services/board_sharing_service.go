@@ -40,6 +40,7 @@ type BoardSharing struct {
 	WorkspaceID        *int                        `json:"workspace_id"`
 	WorkspaceName      string                      `json:"workspace_name"`
 	Scope              string                      `json:"scope"`
+	IsPrivate          bool                        `json:"is_private"`
 	Enabled            bool                        `json:"enabled"`
 	StandaloneEnabled  bool                        `json:"standalone_enabled"`
 	Slug               *string                     `json:"slug"`

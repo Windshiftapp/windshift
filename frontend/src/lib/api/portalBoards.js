@@ -4,6 +4,11 @@ export const portalBoards = {
   experience: (slug, options = {}) =>
     fetchAPIV2(`/portal/${encodeURIComponent(slug)}/experience`, options),
   list: (channelId) => fetchV2Data(`/channels/${channelId}/board-placements`),
+  candidates: (channelId, { q = '', page = 1, pageSize = 10 } = {}) => {
+    const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    if (q) query.set('q', q);
+    return fetchAPIV2(`/channels/${channelId}/board-placements/candidates?${query.toString()}`);
+  },
   save: (channelId, placement) =>
     fetchV2Data(
       `/channels/${channelId}/board-placements${placement.id ? `/${encodeURIComponent(placement.id)}` : ''}`,

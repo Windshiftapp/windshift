@@ -170,6 +170,7 @@ CREATE TABLE IF NOT EXISTS collection_categories (
 CREATE TABLE IF NOT EXISTS collections (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name TEXT NOT NULL,
+	search_name TEXT NOT NULL DEFAULT '',
 	description TEXT,
 	ql_query TEXT,
 	filter_state TEXT,

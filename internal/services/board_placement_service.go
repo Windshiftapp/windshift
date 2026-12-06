@@ -2,8 +2,10 @@ package services
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -45,6 +47,170 @@ func (s *CollectionApplicationService) requirePortalManager(ctx context.Context,
 	return nil
 }
 
+// requireEligibleBoardPlacementSource applies the same authority and board
+// state as creating the link, so discovery never reveals a board the actor
+// could not add.
+func (s *CollectionApplicationService) requireEligibleBoardPlacementSource(ctx context.Context, userID, channelID, collectionID int) error {
+	enabled, err := s.boardsEnabled()
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return NewServiceError(http.StatusConflict, "board sharing is paused on this instance")
+	}
+	admin, err := s.permissions.IsSystemAdmin(userID)
+	if err != nil {
+		return err
+	}
+	collection, err := s.repository.GetModel(collectionID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return ErrCollectionNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !admin && (collection.CreatedBy == nil || *collection.CreatedBy != userID) {
+		return ErrCollectionForbidden
+	}
+	if err := s.validatePublicPermission(userID, true); err != nil {
+		return err
+	}
+	var eligibleID int
+	from := boardPlacementEligibilityFrom(admin)
+	args := []any{channelID}
+	if !admin {
+		args = append(args, userID)
+	}
+	args = append(args, collectionID)
+	err = s.db.QueryRowContext(ctx, `SELECT c.id`+from+` AND c.id = ?`, args...).Scan(&eligibleID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	switch {
+	case collection.IsPrivate:
+		return NewServiceError(http.StatusConflict, "this board is private; make the collection shared before adding it to a portal")
+	case collection.PublicRevokedAt != nil:
+		return NewServiceError(http.StatusConflict, "an administrator must allow re-publishing this board")
+	case !collection.BoardEnabled:
+		return NewServiceError(http.StatusConflict, "enable board sharing for this collection before adding it to a portal")
+	default:
+		return NewServiceError(http.StatusConflict, "this board is already linked to this portal")
+	}
+}
+
+// boardPlacementEligibilityFrom is the single eligibility predicate shared by
+// discovery and creation. Callers authorize the portal manager separately and
+// bind the channel, optional owner, and trailing collection or search values.
+func boardPlacementEligibilityFrom(admin bool) string {
+	query := ` FROM collections c
+		LEFT JOIN users u ON u.id = c.created_by
+		LEFT JOIN workspaces w ON w.id = c.workspace_id
+		WHERE c.is_private = false AND c.board_enabled = true AND c.public_revoked_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM board_placements p WHERE p.channel_id = ? AND p.collection_id = c.id)`
+	if !admin {
+		query += ` AND c.created_by = ?`
+	}
+	return query
+}
+
+func boardPlacementUnavailableReason(board BoardSharing, instanceEnabled bool) string {
+	switch {
+	case !instanceEnabled:
+		return "Board sharing is paused on this instance."
+	case board.IsPrivate:
+		return "This collection is private."
+	case board.RevokedAt != nil:
+		return "This board publication was revoked."
+	case !board.Enabled:
+		return "Board sharing is disabled for this collection."
+	default:
+		return ""
+	}
+}
+
+type BoardPlacementCandidate struct {
+	CollectionID  int    `json:"collection_id"`
+	Name          string `json:"name"`
+	WorkspaceName string `json:"workspace_name"`
+	OwnerName     string `json:"owner_name"`
+}
+
+type BoardPlacementCandidatePage struct {
+	Items           []BoardPlacementCandidate
+	Total           int
+	InstanceEnabled bool
+}
+
+// ListBoardPlacementCandidates returns boards the actor may add to this portal.
+// It shares the save-time eligibility predicate, so the picker cannot offer a
+// board that would be rejected on save. Name and slug matching happens in the
+// database with Unicode-aware folding so counts and pages stay exact.
+func (s *CollectionApplicationService) ListBoardPlacementCandidates(ctx context.Context, userID, channelID int, query string, limit, offset int) (BoardPlacementCandidatePage, error) {
+	page := BoardPlacementCandidatePage{Items: []BoardPlacementCandidate{}}
+	if err := s.requirePortalManager(ctx, userID, channelID); err != nil {
+		return page, err
+	}
+	enabled, err := s.boardsEnabled()
+	if err != nil {
+		return page, err
+	}
+	page.InstanceEnabled = enabled
+	if !enabled {
+		return page, nil
+	}
+	admin, err := s.permissions.IsSystemAdmin(userID)
+	if err != nil {
+		return page, err
+	}
+	if !admin {
+		if err := s.validatePublicPermission(userID, true); err != nil {
+			if errors.Is(err, ErrCollectionForbidden) {
+				return page, nil
+			}
+			return page, err
+		}
+	}
+	from := boardPlacementEligibilityFrom(admin)
+	args := []any{channelID}
+	if !admin {
+		args = append(args, userID)
+	}
+	search := ""
+	if q := strings.TrimSpace(query); q != "" {
+		pattern := "%" + escapeBoardSearch(database.FoldSearchText(q)) + "%"
+		search = ` AND (c.search_name LIKE ? ESCAPE '!' OR COALESCE(c.public_slug, '') LIKE ? ESCAPE '!')`
+		args = append(args, pattern, pattern)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+from+search, args...).Scan(&page.Total); err != nil {
+		return page, err
+	}
+	selectCandidates := `SELECT c.id, c.name, COALESCE(w.name, ''), COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.username, '')` + from + search
+	queryArgs := make([]any, 0, len(args)+2)
+	queryArgs = append(queryArgs, args...)
+	queryArgs = append(queryArgs, max(1, limit), max(0, offset))
+	rows, err := s.db.QueryContext(ctx, selectCandidates+` ORDER BY c.search_name, c.id LIMIT ? OFFSET ?`, queryArgs...)
+	if err != nil {
+		return page, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var item BoardPlacementCandidate
+		if err := rows.Scan(&item.CollectionID, &item.Name, &item.WorkspaceName, &item.OwnerName); err != nil {
+			return page, err
+		}
+		page.Items = append(page.Items, item)
+	}
+	return page, rows.Err()
+}
+
+// escapeBoardSearch keeps literal wildcard characters out of a LIKE pattern.
+func escapeBoardSearch(value string) string {
+	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(value)
+}
+
 func (s *CollectionApplicationService) ListBoardPlacements(ctx context.Context, userID, channelID int) ([]models.BoardPlacement, error) {
 	if err := s.requirePortalManager(ctx, userID, channelID); err != nil {
 		return nil, err
@@ -77,6 +243,8 @@ func (s *CollectionApplicationService) ListBoardPlacements(ctx context.Context, 
 			baseline := board.Policy
 			effective := intersectBoardPolicies(baseline, policy, items[i].Policy)
 			items[i].SourceName, items[i].BaselinePolicy, items[i].EffectivePolicy, items[i].StandaloneEnabled = board.Name, &baseline, &effective, board.StandaloneEnabled
+			items[i].WorkspaceName, items[i].OwnerName = board.WorkspaceName, board.OwnerName
+			items[i].UnavailableReason = boardPlacementUnavailableReason(board, enabled)
 			break
 		}
 	}
@@ -85,7 +253,8 @@ func (s *CollectionApplicationService) ListBoardPlacements(ctx context.Context, 
 
 func (s *CollectionApplicationService) SaveBoardPlacement(ctx context.Context, actor AuditActor, channelID int, id string, input models.BoardPlacement) (*models.BoardPlacement, error) {
 	// Management summaries are read-only projections, not caller-controlled publication fields.
-	input.SourceName, input.BaselinePolicy, input.EffectivePolicy, input.StandaloneEnabled = "", nil, nil, false
+	input.SourceName, input.WorkspaceName, input.OwnerName, input.UnavailableReason = "", "", "", ""
+	input.BaselinePolicy, input.EffectivePolicy, input.StandaloneEnabled = nil, nil, false
 	if err := s.requirePortalManager(ctx, actor.UserID, channelID); err != nil {
 		return nil, err
 	}
@@ -104,10 +273,7 @@ func (s *CollectionApplicationService) SaveBoardPlacement(ctx context.Context, a
 		if input.Revision != 0 {
 			return nil, collectionValidation("new placements must omit revision")
 		}
-		if _, _, err := s.sharingCollection(actor.UserID, input.CollectionID); err != nil {
-			return nil, err
-		}
-		if err := s.validatePublicPermission(actor.UserID, true); err != nil {
+		if err := s.requireEligibleBoardPlacementSource(ctx, actor.UserID, channelID, input.CollectionID); err != nil {
 			return nil, err
 		}
 		id = uuid.NewString()
@@ -164,7 +330,7 @@ func (s *CollectionApplicationService) SaveBoardPlacement(ctx context.Context, a
 			Details: map[string]any{"before": before, "after": input, "portal_id": channelID, "placement_id": id}})
 	})
 	if database.IsUniqueConstraintError(err) {
-		return nil, ErrCollectionConflict
+		return nil, NewServiceError(http.StatusConflict, "this board is already linked to this portal")
 	}
 	if err != nil {
 		return nil, err

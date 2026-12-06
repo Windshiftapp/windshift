@@ -10,7 +10,10 @@ type BoardPlacement struct {
 	Policy            CustomerAccessPolicy  `json:"policy"`
 	Revision          int                   `json:"revision"`
 	SourceName        string                `json:"source_name,omitempty"`
+	WorkspaceName     string                `json:"workspace_name,omitempty"`
+	OwnerName         string                `json:"owner_name,omitempty"`
 	BaselinePolicy    *CustomerAccessPolicy `json:"baseline_policy,omitempty"`
 	EffectivePolicy   *CustomerAccessPolicy `json:"effective_policy,omitempty"`
 	StandaloneEnabled bool                  `json:"standalone_enabled"`
+	UnavailableReason string                `json:"unavailable_reason,omitempty"`
 }

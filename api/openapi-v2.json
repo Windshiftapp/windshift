@@ -1861,6 +1861,10 @@
                   "description": "The instance enabled value.",
                   "type": "boolean"
                 },
+                "is_private": {
+                  "description": "The is private value.",
+                  "type": "boolean"
+                },
                 "locations": {
                   "description": "The locations value.",
                   "items": {
@@ -2029,6 +2033,7 @@
                 "collection_id",
                 "enabled",
                 "instance_enabled",
+                "is_private",
                 "locations",
                 "milestone_swimlanes",
                 "name",
@@ -6369,6 +6374,10 @@
                 "description": "The instance enabled value.",
                 "type": "boolean"
               },
+              "is_private": {
+                "description": "The is private value.",
+                "type": "boolean"
+              },
               "locations": {
                 "description": "The locations value.",
                 "items": {
@@ -6537,6 +6546,7 @@
               "collection_id",
               "enabled",
               "instance_enabled",
+              "is_private",
               "locations",
               "milestone_swimlanes",
               "name",
@@ -6592,6 +6602,10 @@
                 },
                 "instance_enabled": {
                   "description": "The instance enabled value.",
+                  "type": "boolean"
+                },
+                "is_private": {
+                  "description": "The is private value.",
                   "type": "boolean"
                 },
                 "locations": {
@@ -6762,6 +6776,7 @@
                 "collection_id",
                 "enabled",
                 "instance_enabled",
+                "is_private",
                 "locations",
                 "milestone_swimlanes",
                 "name",
@@ -7211,6 +7226,64 @@
         ],
         "type": "object"
       },
+      "GetChannelsChannelIdBoardPlacementsCandidatesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "collection_id": {
+                  "description": "The collection id value.",
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "The name value.",
+                  "type": "string"
+                },
+                "owner_name": {
+                  "description": "The owner name value.",
+                  "type": "string"
+                },
+                "workspace_name": {
+                  "description": "The workspace name value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "collection_id",
+                "name",
+                "owner_name",
+                "workspace_name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "instance_enabled": {
+                "description": "The instance enabled value.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "instance_enabled"
+            ],
+            "type": "object"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "meta"
+        ],
+        "type": "object"
+      },
       "GetChannelsChannelIdBoardPlacementsResult": {
         "additionalProperties": false,
         "properties": {
@@ -7288,6 +7361,10 @@
                   "description": "The label value.",
                   "type": "string"
                 },
+                "owner_name": {
+                  "description": "The owner name value.",
+                  "type": "string"
+                },
                 "policy": {
                   "additionalProperties": false,
                   "description": "The policy value.",
@@ -7321,6 +7398,14 @@
                 "standalone_enabled": {
                   "description": "The standalone enabled value.",
                   "type": "boolean"
+                },
+                "unavailable_reason": {
+                  "description": "The unavailable reason value.",
+                  "type": "string"
+                },
+                "workspace_name": {
+                  "description": "The workspace name value.",
+                  "type": "string"
                 }
               },
               "required": [
@@ -70726,6 +70811,10 @@
                 "description": "The instance enabled value.",
                 "type": "boolean"
               },
+              "is_private": {
+                "description": "The is private value.",
+                "type": "boolean"
+              },
               "locations": {
                 "description": "The locations value.",
                 "items": {
@@ -70894,6 +70983,7 @@
               "collection_id",
               "enabled",
               "instance_enabled",
+              "is_private",
               "locations",
               "milestone_swimlanes",
               "name",
@@ -70969,6 +71059,10 @@
                 "description": "The instance enabled value.",
                 "type": "boolean"
               },
+              "is_private": {
+                "description": "The is private value.",
+                "type": "boolean"
+              },
               "locations": {
                 "description": "The locations value.",
                 "items": {
@@ -71137,6 +71231,7 @@
               "collection_id",
               "enabled",
               "instance_enabled",
+              "is_private",
               "locations",
               "milestone_swimlanes",
               "name",
@@ -71230,6 +71325,10 @@
             "description": "The label value.",
             "type": "string"
           },
+          "owner_name": {
+            "description": "The owner name value.",
+            "type": "string"
+          },
           "policy": {
             "additionalProperties": false,
             "description": "The policy value.",
@@ -71263,6 +71362,14 @@
           "standalone_enabled": {
             "description": "The standalone enabled value.",
             "type": "boolean"
+          },
+          "unavailable_reason": {
+            "description": "The unavailable reason value.",
+            "type": "string"
+          },
+          "workspace_name": {
+            "description": "The workspace name value.",
+            "type": "string"
           }
         },
         "required": [
@@ -71355,6 +71462,10 @@
                 "description": "The label value.",
                 "type": "string"
               },
+              "owner_name": {
+                "description": "The owner name value.",
+                "type": "string"
+              },
               "policy": {
                 "additionalProperties": false,
                 "description": "The policy value.",
@@ -71388,6 +71499,14 @@
               "standalone_enabled": {
                 "description": "The standalone enabled value.",
                 "type": "boolean"
+              },
+              "unavailable_reason": {
+                "description": "The unavailable reason value.",
+                "type": "string"
+              },
+              "workspace_name": {
+                "description": "The workspace name value.",
+                "type": "string"
               }
             },
             "required": [
@@ -102872,6 +102991,10 @@
                 "description": "The instance enabled value.",
                 "type": "boolean"
               },
+              "is_private": {
+                "description": "The is private value.",
+                "type": "boolean"
+              },
               "locations": {
                 "description": "The locations value.",
                 "items": {
@@ -103040,6 +103163,7 @@
               "collection_id",
               "enabled",
               "instance_enabled",
+              "is_private",
               "locations",
               "milestone_swimlanes",
               "name",
@@ -103133,6 +103257,10 @@
             "description": "The label value.",
             "type": "string"
           },
+          "owner_name": {
+            "description": "The owner name value.",
+            "type": "string"
+          },
           "policy": {
             "additionalProperties": false,
             "description": "The policy value.",
@@ -103166,6 +103294,14 @@
           "standalone_enabled": {
             "description": "The standalone enabled value.",
             "type": "boolean"
+          },
+          "unavailable_reason": {
+            "description": "The unavailable reason value.",
+            "type": "string"
+          },
+          "workspace_name": {
+            "description": "The workspace name value.",
+            "type": "string"
           }
         },
         "required": [
@@ -103258,6 +103394,10 @@
                 "description": "The label value.",
                 "type": "string"
               },
+              "owner_name": {
+                "description": "The owner name value.",
+                "type": "string"
+              },
               "policy": {
                 "additionalProperties": false,
                 "description": "The policy value.",
@@ -103291,6 +103431,14 @@
               "standalone_enabled": {
                 "description": "The standalone enabled value.",
                 "type": "boolean"
+              },
+              "unavailable_reason": {
+                "description": "The unavailable reason value.",
+                "type": "string"
+              },
+              "workspace_name": {
+                "description": "The workspace name value.",
+                "type": "string"
               }
             },
             "required": [
@@ -112147,6 +112295,98 @@
         ],
         "x-required-scopes": [
           "collections:write"
+        ]
+      }
+    },
+    "/channels/{channel_id}/board-placements/candidates": {
+      "get": {
+        "description": "List boards the actor can add to this portal. Management is scoped to the collection owner or portal manager; system administrators retain cross-owner sharing governance. Sharing does not grant source editing or requester privileges. Revision conflicts return 409 without changing stored state.",
+        "operationId": "getChannelsChannelIdBoardPlacementsCandidates",
+        "parameters": [
+          {
+            "description": "One-based page number.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum number of resources to return.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Positive numeric resource identifier.",
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Case-insensitive board name substring.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetChannelsChannelIdBoardPlacementsCandidatesResult"
+                }
+              }
+            },
+            "description": "List boards the actor can add to this portal response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List boards the actor can add to this portal",
+        "tags": [
+          "Administration"
+        ],
+        "x-required-scopes": [
+          "collections:read"
         ]
       }
     },

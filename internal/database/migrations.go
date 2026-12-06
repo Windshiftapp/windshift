@@ -4367,6 +4367,16 @@ END $$;
 			CREATE INDEX IF NOT EXISTS idx_agent_pr_reviews_status ON agent_pr_reviews(status, updated_at);
 			CREATE INDEX IF NOT EXISTS idx_agent_pr_reviews_run ON agent_pr_reviews(agent_run_id);
 		`,
+	},
+	{
+		Version:       "20261221_collections_search_name",
+		Name:          "Store folded collection names for board search",
+		CheckSQLite:   sqliteColumnCheck("collections", "search_name"),
+		CheckPostgres: pgColumnCheck("collections", "search_name"),
+		SQLite:        "applyCollectionsSearchName:v1",
+		Postgres:      "applyCollectionsSearchName:v1",
+		ApplySQLite:   applyCollectionsSearchName,
+		ApplyPostgres: applyCollectionsSearchName,
 	}}
 
 // actionTriggerMarkKeyRow is one pre-migration inactivity mark with the

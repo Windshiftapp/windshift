@@ -47,7 +47,7 @@ func (s *CollectionApplicationService) boardSharingRows(ids []int, admin, instan
 	}
 	placeholders, args := sqlPlaceholders(ids)
 	rows, err := s.db.Query(`SELECT c.id, c.name, c.created_by, COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.username, ''), u.is_active,
-	 c.workspace_id, COALESCE(w.name, ''), COALESCE(c.ql_query, ''), c.board_enabled, c.board_standalone_enabled,
+	 c.workspace_id, COALESCE(w.name, ''), COALESCE(c.ql_query, ''), c.is_private, c.board_enabled, c.board_standalone_enabled,
 	 c.public_slug, c.public_milestone_swimlanes, COALESCE(a.mode, 'public'), COALESCE(a.organisation_ids, '[]'),
 	 c.sharing_revision, c.public_revoked_at, c.public_revoke_reason, c.sharing_changed_at, c.sharing_changed_by,
 	 COALESCE(NULLIF(TRIM(actor.first_name || ' ' || actor.last_name), ''), actor.username, '')
@@ -63,7 +63,7 @@ func (s *CollectionApplicationService) boardSharingRows(ids []int, admin, instan
 		var item BoardSharing
 		var raw string
 		err := rows.Scan(&item.CollectionID, &item.Name, &item.OwnerID, &item.OwnerName, &item.OwnerActive,
-			&item.WorkspaceID, &item.WorkspaceName, &item.Scope, &item.Enabled, &item.StandaloneEnabled, &item.Slug,
+			&item.WorkspaceID, &item.WorkspaceName, &item.Scope, &item.IsPrivate, &item.Enabled, &item.StandaloneEnabled, &item.Slug,
 			&item.MilestoneSwimlanes, &item.Policy.Mode, &raw, &item.Revision, &item.RevokedAt, &item.RevokeReason,
 			&item.ChangedAt, &item.ChangedBy, &item.ChangedByName)
 		if err != nil {
