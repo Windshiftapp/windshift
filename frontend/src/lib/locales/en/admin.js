@@ -299,6 +299,7 @@ export default {
 
     // Notification Settings
     notifications: {
+      directMentionNotice: 'Mentions notify eligible people directly and are not configurable as rules.',
       title: 'Notification Settings',
       subtitle:
         'Create and manage notification configurations that can be assigned to configuration sets',

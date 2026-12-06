@@ -167,25 +167,8 @@ func (r *NotificationSettingsRepository) EnsureDefault() error {
 			return err
 		}
 
-		eventRules := []struct {
-			eventType      string
-			notifyAssignee bool
-			notifyCreator  bool
-		}{
-			{"item.assigned", true, false},
-			{"comment.created", true, true},
-			{"status.changed", true, true},
-		}
-		for _, rule := range eventRules {
-			if _, err := tx.Exec(
-				`INSERT INTO notification_event_rules
-				 (notification_setting_id, event_type, is_enabled, notify_assignee, notify_creator,
-				  notify_watchers, notify_workspace_admins)
-				 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				notificationSettingID, rule.eventType, true, rule.notifyAssignee, rule.notifyCreator, false, false,
-			); err != nil {
-				return err
-			}
+		if err := database.SeedDefaultNotificationRules(tx, notificationSettingID); err != nil {
+			return err
 		}
 
 		_, err := tx.Exec(

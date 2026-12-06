@@ -86,9 +86,10 @@ func (e *ItemCreationValidationError) Error() string { return e.Message }
 
 // ItemCreationService owns the shared user-facing item creation pipeline.
 type ItemCreationService struct {
-	db      database.Database
-	perm    *PermissionService
-	emitter ItemCreatedEmitter
+	db       database.Database
+	perm     *PermissionService
+	emitter  ItemCreatedEmitter
+	mentions *MentionService
 }
 
 func NewItemCreationService(db database.Database, perm *PermissionService) *ItemCreationService {
@@ -114,6 +115,10 @@ func EncodeCustomFieldValuesJSON(db database.Database, cfv map[string]any) (stri
 
 func (s *ItemCreationService) SetEmitter(emitter ItemCreatedEmitter) {
 	s.emitter = emitter
+}
+
+func (s *ItemCreationService) SetMentionService(mentions *MentionService) {
+	s.mentions = mentions
 }
 
 func (s *ItemCreationService) SetPermissionService(perm *PermissionService) {
@@ -272,6 +277,14 @@ func (s *ItemCreationService) create(
 	// Imported facts are historical: skip the live notification/webhook/automation
 	// pipeline even though validation and persistence used the canonical path.
 	if !itemevents.IsImportOrigin(metadata.ActorKind, metadata.SourceKind) {
+		if s.mentions != nil && result.Item.Description != "" && !metadata.SuppressSideEffects {
+			if err := s.mentions.ProcessMentions(ProcessMentionsParams{
+				SourceType: "item_description", SourceID: result.Item.ID, Content: result.Item.Description,
+				ItemID: result.Item.ID, WorkspaceID: result.Item.WorkspaceID, ActorUserID: actorUserID,
+			}); err != nil {
+				slog.Warn("failed to process initial description mentions", "item_id", result.Item.ID, "error", err)
+			}
+		}
 		if contextual, ok := s.emitter.(contextualItemCreatedEmitter); ok && actionContext != nil {
 			contextual.EmitItemCreatedWithContext(result.Item, actorUserID, *actionContext, actorUsername)
 		} else if s.emitter != nil {

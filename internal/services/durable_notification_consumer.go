@@ -193,13 +193,14 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		}
 		base.EventType, base.Title = models.EventItemDeleted, "Item Deleted"
 		base.TemplateData["descendants"] = payload.DescendantCount
+		base.DeletedItemWatcherIDs = payload.WatcherUserIDs
 		return []*NotificationEvent{base}, nil
 	case itemevents.CommentCreated:
 		var payload itemevents.CommentCreatedV1
 		if err := decodeNotificationPayload(event, &payload); err != nil {
 			return nil, err
 		}
-		if payload.IsPrivate || payload.SuppressSideEffects {
+		if !sendsCommentRuleNotifications(payload.IsPrivate) || payload.SuppressSideEffects {
 			return nil, nil
 		}
 		item, err := repository.NewItemRepository(c.db).FindByIDWithDetailsContext(ctx, payload.ItemID)
@@ -214,7 +215,8 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		if err := decodeNotificationPayload(event, &payload); err != nil {
 			return nil, err
 		}
-		if payload.SourceType != "item" || payload.Direction != "outgoing" {
+		if (payload.SourceType == "item" && payload.Direction != "outgoing") ||
+			(payload.SourceType != "item" && payload.Direction != "incoming") {
 			return nil, nil
 		}
 		item, err := repository.NewItemRepository(c.db).FindByIDWithDetailsContext(ctx, payload.ItemID)
@@ -297,6 +299,12 @@ func notificationEventFromItem(item *models.Item, actorID int, actorName string)
 			"item.id": item.ID, "user.name": actorName, "workspace.name": item.WorkspaceName, "workspace.key": item.WorkspaceKey,
 		},
 	}
+}
+
+// sendsCommentRuleNotifications keeps internal notes out of broadcasts. Explicit
+// mentions still require workspace access and an eligible internal user.
+func sendsCommentRuleNotifications(private bool) bool {
+	return !private
 }
 
 func itemEditNotifications(base *NotificationEvent, changes []itemevents.FieldChange, status *NotificationEvent) []*NotificationEvent {

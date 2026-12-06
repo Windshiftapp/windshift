@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +40,8 @@ type NotificationEvent struct {
 	ItemID                        int            // Work item ID (for action URL)
 	AssigneeID                    *int           // Current assignee (if applicable)
 	CreatorID                     *int           // Item creator (if applicable)
+	DeletedItemWatcherIDs         []int          // Active watchers at the time of deletion
+	DirectRecipientIDs            []int          // Recipients already notified directly for this occurrence
 	Title                         string         // Event title
 	TemplateData                  map[string]any // Data for template substitution
 	ReferencedWorkspaceID         int            // Optional secondary workspace whose content appears in TemplateData
@@ -54,17 +55,9 @@ type NotificationEvent struct {
 	SourceKind string
 }
 
-// RuleCache stores cached notification rules for fast lookup
+// RuleCache stores cached notification message templates.
 type RuleCache struct {
-	WorkspaceConfigSets map[int]int                            // workspace_id -> config_set_id
-	EventRules          map[int][]models.NotificationEventRule // config_set_id -> rules
-	Templates           map[string]string                      // template_name -> content
-	DefaultConfigSetID  int                                    // configuration_sets.is_default — fallback scheme when a workspace has none
-	PersonalWorkspaces  map[int]bool                           // workspace_id -> true for is_personal workspaces (never notified)
-	// SuppressAll fails closed: the personal-workspace load failed, so the
-	// exclusion set can't be trusted. Rule-based dispatch stops entirely until
-	// the next successful refresh instead of notifying personal workspaces.
-	SuppressAll   bool
+	Templates     map[string]string
 	LastRefreshed time.Time
 }
 
@@ -180,9 +173,7 @@ type NotificationService struct {
 	recipientEligible func(email string) bool
 
 	// Statistics
-	cacheHits   int64
-	cacheMisses int64
-	errors      int64
+	errors int64
 }
 
 // UnreadEmailBatches resolves one current workspace scope per recipient, then
@@ -722,11 +713,7 @@ func NewNotificationService(db database.Database, notificationManager Notificati
 		notificationAuth:    NewNotificationAuthorizer(db, permService, assetPermissionChecker),
 		config:              config,
 		ruleCache: &RuleCache{
-			WorkspaceConfigSets: make(map[int]int),
-			EventRules:          make(map[int][]models.NotificationEventRule),
-			Templates:           make(map[string]string),
-			PersonalWorkspaces:  make(map[int]bool),
-			LastRefreshed:       time.Time{},
+			Templates: make(map[string]string),
 		},
 		cacheStop: make(chan struct{}),
 	}
@@ -842,6 +829,18 @@ func (ns *NotificationService) NotifyUsersWithRecordsI18n(userIDs []int, workspa
 		I18nParams:         params,
 	}, ns.workspaceViewAuthorizer(workspaceID))
 	return notifications, err
+}
+
+func (ns *NotificationService) notifyApprovalApprovers(userIDs []int, item *models.Item, stepID, actorID int, spec directNotificationSpec) ([]models.Notification, error) {
+	spec.ActionURL = itemActionURL(item.WorkspaceID, item.ID)
+	spec.AuthorizationScope = models.NotificationScopeWorkspace
+	spec.WorkspaceID, spec.ItemID = &item.WorkspaceID, &item.ID
+	spec.SourceType, spec.SourceID = models.NotificationSourceApprovalStep, &stepID
+	approvals := repository.NewApprovalRepository(ns.db)
+	stored, _, err := ns.notifyUsersAtURL(userIDs, actorID, spec, func(userID int) (bool, error) {
+		return approvals.UserCanReceiveApprovalStep(context.Background(), userID, item.WorkspaceID, item.ID, stepID)
+	})
+	return stored, err
 }
 
 // NotifyUsersForAsset creates direct notifications for users who currently
@@ -1108,21 +1107,11 @@ func (ns *NotificationService) processEvent(ctx context.Context, event *Notifica
 func (ns *NotificationService) processEventWithKey(ctx context.Context, event *NotificationEvent, eventKey string) error {
 	slog.Debug("processing event", slog.String("component", "notifications"), slog.String("event_type", event.EventType), slog.Int("workspace_id", event.WorkspaceID), slog.Int("item_id", event.ItemID))
 
-	// Get configuration set for workspace
-	configSetID, err := ns.getConfigSetForWorkspace(event.WorkspaceID)
-	if err != nil || configSetID == 0 {
-		// No configuration set, skip notifications
-		slog.Debug("no config set for workspace, skipping notifications", slog.String("component", "notifications"), slog.Int("workspace_id", event.WorkspaceID))
+	rules, err := ns.eventRulesForWorkspace(ctx, event.WorkspaceID, event.EventType)
+	if err != nil {
 		return err
 	}
-
-	slog.Debug("found config set for workspace", slog.String("component", "notifications"), slog.Int("config_set_id", configSetID), slog.Int("workspace_id", event.WorkspaceID))
-
-	// Get event rules for this config set
-	rules := ns.getEventRules(configSetID, event.EventType)
 	if len(rules) == 0 {
-		// No rules for this event type
-		slog.Debug("no rules for event type in config set", slog.String("component", "notifications"), slog.String("event_type", event.EventType), slog.Int("config_set_id", configSetID))
 		return nil
 	}
 
@@ -1131,6 +1120,10 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 	// Resolve every rule into one atomic recipient batch for this event.
 	notifications := make([]models.Notification, 0)
 	now := time.Now()
+	actionURL := ""
+	if event.EventType != models.EventItemDeleted {
+		actionURL = itemActionURL(event.WorkspaceID, event.ItemID)
+	}
 	for _, rule := range rules {
 		if !rule.IsEnabled {
 			slog.Debug("rule is disabled, skipping", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID))
@@ -1173,7 +1166,7 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 				Type:                          ns.getNotificationType(event.EventType),
 				Timestamp:                     now,
 				Read:                          false,
-				ActionURL:                     itemActionURL(event.WorkspaceID, event.ItemID),
+				ActionURL:                     actionURL,
 				AuthorizationScope:            models.NotificationScopeWorkspace,
 				WorkspaceID:                   &event.WorkspaceID,
 				ItemID:                        &event.ItemID,
@@ -1197,117 +1190,14 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 	return nil
 }
 
-// refreshRuleCache reloads notification rules from database
+// refreshRuleCache reloads the optional templates used by notification rules.
 func (ns *NotificationService) refreshRuleCache() error {
 	ns.cacheMu.Lock()
 	defer ns.cacheMu.Unlock()
 
 	newCache := &RuleCache{
-		WorkspaceConfigSets: make(map[int]int),
-		EventRules:          make(map[int][]models.NotificationEventRule),
-		Templates:           make(map[string]string),
-		PersonalWorkspaces:  make(map[int]bool),
-		LastRefreshed:       time.Now(),
-	}
-
-	// Default configuration set — the fallback notification scheme for any
-	// workspace with no config set assigned, mirroring how an unassigned
-	// workflow falls back to workflows.is_default (workflow_service.go).
-	// A missing default row leaves this 0, which resolves to "no rules" (skip).
-	if err := ns.db.QueryRow(`SELECT id FROM configuration_sets WHERE is_default = true ORDER BY id LIMIT 1`).Scan(&newCache.DefaultConfigSetID); err != nil {
-		if !errors.Is(err, sql.ErrNoRows) {
-			slog.Warn("failed to load default configuration set for notifications", slog.String("component", "notifications"), slog.Any("error", err))
-		}
-	}
-
-	// Personal workspaces never receive rule-based notifications. Cache the
-	// set so the async resolver can skip them without a per-event query.
-	personalRows, err := ns.db.Query(`SELECT id FROM workspaces WHERE is_personal = true`)
-	if err != nil {
-		// Fail closed: without the exclusion set, personal workspaces would fall
-		// through to configured/default rules.
-		slog.Error("failed to load personal workspaces for notifications", slog.String("component", "notifications"), slog.Any("error", err))
-		newCache.SuppressAll = true
-	} else {
-		for personalRows.Next() {
-			var wsID int
-			if err := personalRows.Scan(&wsID); err != nil {
-				slog.Error("failed to scan personal workspace", slog.String("component", "notifications"), slog.Any("error", err))
-				continue
-			}
-			newCache.PersonalWorkspaces[wsID] = true
-		}
-		if err := personalRows.Err(); err != nil {
-			slog.Warn("failed to iterate personal workspaces", slog.String("component", "notifications"), slog.Any("error", err))
-		}
-		_ = personalRows.Close()
-	}
-
-	// Load workspace -> config_set mappings
-	rows, err := ns.db.Query(`
-		SELECT workspace_id, configuration_set_id
-		FROM workspace_configuration_sets
-	`)
-	if err != nil {
-		return fmt.Errorf("failed to load workspace configuration sets: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var workspaceID, configSetID int
-		if err = rows.Scan(&workspaceID, &configSetID); err != nil {
-			slog.Error("failed to scan workspace config set", slog.String("component", "notifications"), slog.Any("error", err))
-			continue
-		}
-		newCache.WorkspaceConfigSets[workspaceID] = configSetID
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("failed to iterate workspace configuration sets: %w", err)
-	}
-
-	// Load event rules for each config set with notification settings
-	ruleRows, err := ns.db.Query(`
-		SELECT
-			ner.id, ner.notification_setting_id, ner.event_type, ner.is_enabled,
-			ner.notify_assignee, ner.notify_creator, ner.notify_watchers, ner.notify_workspace_admins,
-			ner.custom_recipients, ner.message_template,
-			csns.configuration_set_id
-		FROM notification_event_rules ner
-		JOIN notification_settings ns ON ns.id = ner.notification_setting_id
-		JOIN configuration_set_notification_settings csns ON csns.notification_setting_id = ns.id
-		WHERE ns.is_active = true AND ner.is_enabled = true
-	`)
-	if err != nil {
-		return fmt.Errorf("failed to load notification event rules: %w", err)
-	}
-	defer func() { _ = ruleRows.Close() }()
-
-	for ruleRows.Next() {
-		var rule models.NotificationEventRule
-		var configSetID int
-		var customRecipients, messageTemplate *string
-
-		if err = ruleRows.Scan(
-			&rule.ID, &rule.NotificationSettingID, &rule.EventType, &rule.IsEnabled,
-			&rule.NotifyAssignee, &rule.NotifyCreator, &rule.NotifyWatchers, &rule.NotifyWorkspaceAdmins,
-			&customRecipients, &messageTemplate,
-			&configSetID,
-		); err != nil {
-			slog.Error("failed to scan notification event rule", slog.String("component", "notifications"), slog.Any("error", err))
-			continue
-		}
-
-		if customRecipients != nil {
-			rule.CustomRecipients = *customRecipients
-		}
-		if messageTemplate != nil {
-			rule.MessageTemplate = *messageTemplate
-		}
-
-		newCache.EventRules[configSetID] = append(newCache.EventRules[configSetID], rule)
-	}
-	if err := ruleRows.Err(); err != nil {
-		return fmt.Errorf("failed to iterate notification event rules: %w", err)
+		Templates:     make(map[string]string),
+		LastRefreshed: time.Now(),
 	}
 
 	// Load notification templates
@@ -1336,50 +1226,39 @@ func (ns *NotificationService) refreshRuleCache() error {
 	// Swap cache
 	ns.ruleCache = newCache
 
-	slog.Debug("notification rule cache refreshed", slog.String("component", "notifications"), slog.Int("workspace_count", len(newCache.WorkspaceConfigSets)), slog.Int("config_set_count", len(newCache.EventRules)), slog.Int("template_count", len(newCache.Templates)))
+	slog.Debug("notification template cache refreshed", slog.String("component", "notifications"), slog.Int("template_count", len(newCache.Templates)))
 
 	return nil
 }
 
-// getConfigSetForWorkspace skips personal workspaces, then uses the assigned
-// set or default. An assigned set with no rules intentionally suppresses
-// notifications and must not fall back.
-func (ns *NotificationService) getConfigSetForWorkspace(workspaceID int) (int, error) {
-	ns.cacheMu.RLock()
-	defer ns.cacheMu.RUnlock()
-
-	if ns.ruleCache.SuppressAll || ns.ruleCache.PersonalWorkspaces[workspaceID] {
-		return 0, nil
+// eventRulesForWorkspace reads the committed mapping and rules together so
+// provisioning and migration take effect without depending on invalidation.
+func (ns *NotificationService) eventRulesForWorkspace(ctx context.Context, workspaceID int, eventType string) ([]models.NotificationEventRule, error) {
+	rows, err := ns.db.QueryContext(ctx, `
+		SELECT rule.id, rule.notify_assignee, rule.notify_creator, rule.notify_watchers, rule.notify_workspace_admins,
+		       COALESCE(rule.custom_recipients, ''), COALESCE(rule.message_template, '')
+		FROM workspaces w
+		LEFT JOIN workspace_configuration_sets binding ON binding.workspace_id = w.id
+		JOIN configuration_set_notification_settings scheme ON scheme.configuration_set_id = COALESCE(
+			binding.configuration_set_id, (SELECT id FROM configuration_sets WHERE is_default = true ORDER BY id LIMIT 1))
+		JOIN notification_settings settings ON settings.id = scheme.notification_setting_id AND settings.is_active = true
+		JOIN notification_event_rules rule ON rule.notification_setting_id = settings.id
+		WHERE w.id = ? AND w.is_personal IS NOT TRUE AND rule.event_type = ? AND rule.is_enabled = true
+	`, workspaceID, eventType)
+	if err != nil {
+		return nil, fmt.Errorf("load workspace notification rules: %w", err)
 	}
-
-	if configSetID, exists := ns.ruleCache.WorkspaceConfigSets[workspaceID]; exists && configSetID != 0 {
-		atomic.AddInt64(&ns.cacheHits, 1)
-		return configSetID, nil
-	}
-
-	atomic.AddInt64(&ns.cacheMisses, 1)
-	return ns.ruleCache.DefaultConfigSetID, nil
-}
-
-// getEventRules retrieves event rules for a config set and event type (cached)
-func (ns *NotificationService) getEventRules(configSetID int, eventType string) []models.NotificationEventRule {
-	ns.cacheMu.RLock()
-	defer ns.cacheMu.RUnlock()
-
-	allRules, exists := ns.ruleCache.EventRules[configSetID]
-	if !exists {
-		return nil
-	}
-
-	// Filter rules for this specific event type
-	var matchingRules []models.NotificationEventRule
-	for _, rule := range allRules {
-		if rule.EventType == eventType {
-			matchingRules = append(matchingRules, rule)
+	defer func() { _ = rows.Close() }()
+	var rules []models.NotificationEventRule
+	for rows.Next() {
+		rule := models.NotificationEventRule{EventType: eventType, IsEnabled: true}
+		if err := rows.Scan(&rule.ID, &rule.NotifyAssignee, &rule.NotifyCreator, &rule.NotifyWatchers, &rule.NotifyWorkspaceAdmins,
+			&rule.CustomRecipients, &rule.MessageTemplate); err != nil {
+			return nil, fmt.Errorf("scan workspace notification rule: %w", err)
 		}
+		rules = append(rules, rule)
 	}
-
-	return matchingRules
+	return rules, rows.Err()
 }
 
 // determineRecipients determines who should receive notifications based on rule configuration
@@ -1424,10 +1303,16 @@ func (ns *NotificationService) determineRecipients(event *NotificationEvent, rul
 
 	// Add watchers
 	if rule.NotifyWatchers {
-		watcherIDs := ns.getItemWatchers(event.ItemID)
+		watcherIDs := event.DeletedItemWatcherIDs
+		if event.EventType != models.EventItemDeleted {
+			watcherIDs = ns.getItemWatchers(event.ItemID)
+		}
 		for _, watcherID := range watcherIDs {
 			recipientSet[watcherID] = true
 		}
+	}
+	for _, userID := range event.DirectRecipientIDs {
+		delete(recipientSet, userID)
 	}
 
 	// Re-authorize every recipient against current workspace view permission.
@@ -1645,11 +1530,12 @@ func (ns *NotificationService) generateNotificationMessage(event *NotificationEv
 // know. Previously the first line was silently discarded and event.Title was
 // always used, which made multi-line templates look broken in mailboxes.
 func (ns *NotificationService) applyTemplate(event *NotificationEvent, template string) (subject, body string) {
-	message := template
+	pairs := make([]string, 0, 2+2*len(event.TemplateData))
+	pairs = append(pairs, "{event.type}", event.EventType)
 	for key, value := range event.TemplateData {
-		placeholder := fmt.Sprintf("{%s}", key)
-		message = strings.ReplaceAll(message, placeholder, fmt.Sprintf("%v", value))
+		pairs = append(pairs, "{"+key+"}", fmt.Sprint(value))
 	}
+	message := strings.NewReplacer(pairs...).Replace(template)
 
 	lines := strings.SplitN(message, "\n", 2)
 	if len(lines) == 2 {
@@ -1702,6 +1588,12 @@ func (ns *NotificationService) getDefaultMessage(event *NotificationEvent) (subj
 		message = fmt.Sprintf("SLA breached (%s) for: %s", data["sla.metric"], getItemIdentifier())
 	case models.EventSLAWarning:
 		message = fmt.Sprintf("SLA warning (%s) for: %s", data["sla.metric"], getItemIdentifier())
+	case models.EventApprovalRequested:
+		message = fmt.Sprintf("Approval requested for: %s", getItemIdentifier())
+	case models.EventApprovalStepStarted:
+		message = fmt.Sprintf("An approval step is open on: %s", getItemIdentifier())
+	case models.EventApprovalDecided, models.EventApprovalCompleted, models.EventApprovalCancelled, models.EventApprovalEscalated:
+		message = fmt.Sprintf("%s for: %s", title, getItemIdentifier())
 	case models.EventMention:
 		actorName := "Someone"
 		if name, ok := data["actor.name"]; ok && name != nil && name != "" {
@@ -1730,6 +1622,9 @@ func (ns *NotificationService) getNotificationType(eventType string) string {
 		return "status_change"
 	case models.EventMention:
 		return "mention"
+	case models.EventApprovalRequested, models.EventApprovalStepStarted, models.EventApprovalDecided,
+		models.EventApprovalCompleted, models.EventApprovalCancelled, models.EventApprovalEscalated:
+		return "approval"
 	case models.EventItemDeleted:
 		return "warning"
 	default:
@@ -1793,8 +1688,6 @@ func (ns *NotificationService) GetStats() map[string]int64 {
 		"max_active_workers": int64(ns.config.EventWorkers),
 		"last_queue_wait_ms": lastWait.Milliseconds(),
 		"max_queue_wait_ms":  maxWait.Milliseconds(),
-		"cache_hits":         atomic.LoadInt64(&ns.cacheHits),
-		"cache_misses":       atomic.LoadInt64(&ns.cacheMisses),
 		"errors":             atomic.LoadInt64(&ns.errors),
 		"cache_age_seconds":  int64(time.Since(lastRefreshed).Seconds()),
 	}

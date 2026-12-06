@@ -334,17 +334,8 @@ func seedDefaultData(w seedWriter) error {
 		return fmt.Errorf("failed to create default notification setting: %w", err)
 	}
 
-	for _, rule := range defaultNotificationEventRules {
-		if _, err := w.Exec(
-			`INSERT INTO notification_event_rules
-			 (notification_setting_id, event_type, is_enabled, notify_assignee, notify_creator,
-			  notify_watchers, notify_workspace_admins)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			notificationSettingID, rule.eventType, true, rule.notifyAssignee,
-			rule.notifyCreator, rule.notifyWatchers, rule.notifyWorkspaceAdmins,
-		); err != nil {
-			return fmt.Errorf("failed to create notification rule for %s: %w", rule.eventType, err)
-		}
+	if err := SeedDefaultNotificationRules(w, notificationSettingID); err != nil {
+		return err
 	}
 
 	// 18. Link the notification setting to the default configuration set.
@@ -366,5 +357,22 @@ func seedDefaultData(w seedWriter) error {
 		return fmt.Errorf("failed to create no-customer organisation: %w", err)
 	}
 
+	return nil
+}
+
+// SeedDefaultNotificationRules inserts the common fresh-install and repair rules.
+func SeedDefaultNotificationRules(tx Tx, settingID int64) error {
+	for _, rule := range defaultNotificationEventRules {
+		if _, err := tx.Exec(
+			`INSERT INTO notification_event_rules
+			 (notification_setting_id, event_type, is_enabled, notify_assignee, notify_creator,
+			  notify_watchers, notify_workspace_admins)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			settingID, rule.eventType, true, rule.notifyAssignee,
+			rule.notifyCreator, rule.notifyWatchers, rule.notifyWorkspaceAdmins,
+		); err != nil {
+			return fmt.Errorf("failed to create notification rule for %s: %w", rule.eventType, err)
+		}
+	}
 	return nil
 }

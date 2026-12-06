@@ -197,6 +197,7 @@ export default {
       activeCanBeAssigned: '活跃（可分配给配置集）',
       addRule: '添加规则',
       noEventRulesConfigured: '未配置事件规则',
+      directMentionNotice: '提及会直接通知有权限的人员，不能配置为通知规则。',
       noEventRulesDesc: '添加规则以定义何时发送通知',
       rule: '规则',
       eventType: '事件类型',

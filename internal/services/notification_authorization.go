@@ -1,12 +1,14 @@
 package services
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 
 	"windshift/internal/database"
 	"windshift/internal/models"
+	"windshift/internal/repository"
 )
 
 // NotificationAuthorizer resolves the current permissions behind persisted
@@ -103,6 +105,13 @@ func (s *NotificationAuthorizationSnapshot) Visible(notification models.Notifica
 	case models.NotificationScopeWorkspace:
 		if notification.WorkspaceID == nil {
 			return false, nil
+		}
+		if notification.SourceType == models.NotificationSourceApprovalStep {
+			if notification.ItemID == nil || notification.SourceID == nil {
+				return false, nil
+			}
+			return repository.NewApprovalRepository(s.authorizer.db).UserCanReceiveApprovalStep(
+				context.Background(), s.userID, *notification.WorkspaceID, *notification.ItemID, *notification.SourceID)
 		}
 		_, baseVisible = s.workspaceIDs[*notification.WorkspaceID]
 	case models.NotificationScopeAsset:

@@ -369,6 +369,7 @@ export default {
       activeCanBeAssigned: 'Активна (можно назначать наборам конфигураций)',
       addRule: 'Добавить правило',
       noEventRulesConfigured: 'Правила событий не настроены',
+      directMentionNotice: 'Упоминания напрямую уведомляют пользователей с доступом и не настраиваются через правила.',
       noEventRulesDesc: 'Добавьте правила, определяющие, когда отправлять уведомления',
       configureSlaWarningThresholds: 'Настроить пороги предупреждений SLA',
       rule: 'Правило',

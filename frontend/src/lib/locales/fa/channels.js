@@ -19,6 +19,7 @@ export default {
     "closeToast": "بستن اعلان",
     "closeNotifications": "بستن اعلان ها",
     "viewAll": "مشاهده تمام اعلان ها",
+    "newCount": "{count} اعلان جدید",
     "dismiss": "رد کردن",
     "verifyEmail": "لطفا آدرس ایمیل خود را تأیید کنید",
     "verifyEmailDescription": "ما یک پیوند تأیید به ایمیل شما ارسال کرده ایم. برای تکمیل تنظیمات حساب خود روی پیوند کلیک کنید.",
@@ -29,6 +30,10 @@ export default {
     "error": "خطا",
     "filters": {
       "allTypes": "همه انواع",
+      "mentions": "اشاره‌ها",
+      "information": "اطلاعات",
+      "warnings": "هشدارها",
+      "approvals": "تأییدها",
       "assignments": "تخصیص‌ها",
       "comments": "نظرات",
       "statusChanges": "تغییرات وضعیت",

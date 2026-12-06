@@ -319,6 +319,7 @@ export default {
       activeCanBeAssigned: 'Активне (можна призначати наборам конфігурацій)',
       addRule: 'Додати правило',
       noEventRulesConfigured: 'Правила подій не налаштовано',
+      directMentionNotice: 'Згадки сповіщають користувачів із доступом напряму й не налаштовуються за допомогою правил.',
       noEventRulesDesc: 'Додайте правила, щоб визначити, коли надсилати сповіщення',
       configureSlaWarningThresholds: 'Налаштувати пороги попереджень SLA',
       rule: 'Правило',

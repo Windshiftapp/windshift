@@ -21,6 +21,7 @@ export default {
     closeToast: 'Zamknij powiadomienie',
     closeNotifications: 'Zamknij powiadomienia',
     viewAll: 'Zobacz wszystkie powiadomienia',
+    newCount: '{count} nowych powiadomień',
     dismiss: 'Odrzuć',
     // Weryfikacja e-mail
     verifyEmail: 'Potwierdź swój adres e-mail',
@@ -34,6 +35,10 @@ export default {
     // Etykiety filtrów dla NotificationsPage
     filters: {
       allTypes: 'Wszystkie typy',
+      mentions: 'Wzmianki',
+      information: 'Informacje',
+      warnings: 'Ostrzeżenia',
+      approvals: 'Zatwierdzenia',
       assignments: 'Przypisania',
       comments: 'Komentarze',
       statusChanges: 'Zmiany statusu',

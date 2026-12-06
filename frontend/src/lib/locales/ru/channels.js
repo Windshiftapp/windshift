@@ -25,6 +25,7 @@ export default {
     closeToast: 'Закрыть всплывающее уведомление',
     closeNotifications: 'Закрыть уведомления',
     viewAll: 'Показать все уведомления',
+    newCount: 'Новых уведомлений: {count}',
     dismiss: 'Закрыть',
     verifyEmail: 'Подтвердите адрес электронной почты',
     verifyEmailDescription: 'Мы отправили вам ссылку подтверждения. Перейдите по ней, чтобы завершить настройку учётной записи.',
@@ -35,6 +36,10 @@ export default {
     error: 'Ошибка',
     filters: {
       allTypes: 'Все типы',
+      mentions: 'Упоминания',
+      information: 'Информация',
+      warnings: 'Предупреждения',
+      approvals: 'Согласования',
       assignments: 'Назначения',
       comments: 'Комментарии',
       statusChanges: 'Изменения статуса',

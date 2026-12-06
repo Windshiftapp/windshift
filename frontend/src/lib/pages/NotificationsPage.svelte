@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { notifications, notificationActions } from '../stores/notifications.js';
+  import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../stores/notifications.js';
   import Bell from '@lucide/svelte/icons/bell';
   import Check from '@lucide/svelte/icons/check';
   import Filter from '@lucide/svelte/icons/filter';
@@ -25,16 +25,29 @@
   let selectedStatus = $state('all'); // all, read, unread
   let showFilters = $state(false);
   let clearing = $state(false);
+  const hasNew = $derived(notificationActions.getNewCount($notifications) > 0);
+
+  $effect(() => {
+    if (!hasNew) return;
+    const timer = setTimeout(notificationActions.markAllAsSeen, NOTIFICATION_SEEN_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
 
   // Filter options
-  const typeOptions = [
+  const typeOptions = $derived([
     { value: 'all', label: t('notifications.filters.allTypes') },
     { value: 'assignment', label: t('notifications.filters.assignments') },
     { value: 'comment', label: t('notifications.filters.comments') },
+    { value: 'mention', label: t('notifications.filters.mentions') },
+    { value: 'approval', label: t('notifications.filters.approvals') },
+    { value: 'info', label: t('notifications.filters.information') },
+    { value: 'warning', label: t('notifications.filters.warnings') },
+    { value: 'success', label: t('toast.success') },
+    { value: 'error', label: t('common.error') },
     { value: 'status_change', label: t('notifications.filters.statusChanges') },
     { value: 'reminder', label: t('notifications.filters.reminders') },
     { value: 'milestone', label: t('notifications.filters.milestones') }
-  ];
+  ]);
 
   const statusOptions = [
     { value: 'all', label: t('notifications.filters.all') },
@@ -64,7 +77,8 @@
       }
 
       // Type filter
-      if (selectedType !== 'all' && notification.type !== selectedType) {
+      const type = notification.type?.startsWith('approval.') ? 'approval' : notification.type;
+      if (selectedType !== 'all' && type !== selectedType) {
         return false;
       }
 

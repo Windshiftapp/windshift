@@ -319,6 +319,7 @@ export default {
       activeCanBeAssigned: 'Actief (kan aan configuratiesets worden toegewezen)',
       addRule: 'Regel toevoegen',
       noEventRulesConfigured: 'Geen gebeurtenisregels geconfigureerd',
+      directMentionNotice: 'Vermeldingen melden rechtstreeks aan bevoegde personen en zijn niet als regels instelbaar.',
       noEventRulesDesc: 'Voeg regels toe om te bepalen wanneer meldingen worden verzonden',
       configureSlaWarningThresholds: 'SLA-waarschuwingsdrempels configureren',
       rule: 'Regel',

@@ -63,6 +63,7 @@ func (h *ItemHandler) SetWebhookSender(sender *webhook.WebhookSender) {
 func (h *ItemHandler) SetMentionService(mentionService *services.MentionService) {
 	h.mentionService = mentionService
 	h.itemUpdate.SetMentionService(mentionService)
+	h.itemCreation.SetMentionService(mentionService)
 }
 
 func (h *ItemHandler) SetActionService(actionService interface {

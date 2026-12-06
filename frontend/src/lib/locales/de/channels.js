@@ -23,6 +23,7 @@ export default {
     closeToast: 'Toast schließen',
     closeNotifications: 'Benachrichtigungen schließen',
     viewAll: 'Alle Benachrichtigungen anzeigen',
+    newCount: '{count} neue Benachrichtigungen',
     dismiss: 'Schließen',
     verifyEmail: 'Bitte verifizieren Sie Ihre E-Mail-Adresse',
     verifyEmailDescription: 'Wir haben Ihnen einen Verifizierungslink per E-Mail gesendet. Klicken Sie auf den Link, um Ihre Kontoeinrichtung abzuschließen.',
@@ -33,6 +34,10 @@ export default {
     error: 'Fehler',
     filters: {
       allTypes: 'Alle Typen',
+      mentions: 'Erwähnungen',
+      information: 'Informationen',
+      warnings: 'Warnungen',
+      approvals: 'Genehmigungen',
       assignments: 'Zuweisungen',
       comments: 'Kommentare',
       statusChanges: 'Statusänderungen',

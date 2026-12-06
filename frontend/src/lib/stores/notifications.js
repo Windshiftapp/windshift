@@ -15,6 +15,7 @@ import { addToast, surfaceError } from './toasts.svelte.js';
 
 // Notification store
 export const notifications = writable([]);
+export const NOTIFICATION_SEEN_DELAY_MS = 5000;
 
 // Notification types that are important enough to interrupt the user with a toast.
 // Plain comments are intentionally excluded — the item view itself live-updates
@@ -151,11 +152,17 @@ export const notificationActions = {
   // email batch (the scheduler keys off read = false). Used by the tray's
   // auto-timer so passive viewing doesn't silently snooze the email digest.
   markAllAsSeen: async () => {
+    const seenIDs = new Set(get(notifications).map((item) => item.id));
+    const generation = pollerGeneration;
     try {
       await notificationsApi.markAllAsSeen();
+      if (loadPromise) await loadPromise;
+      if (generation !== pollerGeneration) return;
       const now = new Date().toISOString();
       notifications.update((items) =>
-        items.map((item) => (item.seen_at ? item : { ...item, seen_at: now }))
+        items.map((item) =>
+          item.seen_at || !seenIDs.has(item.id) ? item : { ...item, seen_at: now }
+        )
       );
     } catch (error) {
       console.error('Failed to mark all notifications as seen:', error);
@@ -222,6 +229,8 @@ export const notificationActions = {
   },
 
   // Get unread count
+  getNewCount: (items) => items.filter((item) => !item.read && !item.seen_at).length,
+
   getUnreadCount: (items) => {
     return items.filter((item) => !item.read).length;
   },

@@ -66,13 +66,25 @@ func sanitizeNotificationSetting(req *models.NotificationSetting) {
 	}
 }
 
-// validateEventRules rejects rule payloads where custom_recipients can't be
-// parsed as a JSON array of user IDs. Bughunt #7: the schema comment used to
-// mention "user IDs or email addresses" but determineRecipients only ever
-// unmarshalled []int — emails were silently dropped at delivery time. We now
-// reject them at write time with a clear 400 instead.
+// validateEventRules verifies the event and recipient identifiers before saving a scheme.
 func validateEventRules(rules []models.NotificationEventRule) error {
+	available := make(map[string]bool)
+	for _, event := range models.GetAvailableNotificationEvents() {
+		available[event.Type] = true
+	}
+	seen := make(map[string]bool)
 	for i, rule := range rules {
+		switch {
+		case rule.EventType == "":
+			return fmt.Errorf("rule %d: event_type is required", i+1)
+		case rule.EventType == models.EventMention:
+			return fmt.Errorf("rule %d: mentions are delivered directly and cannot be configured", i+1)
+		case !available[rule.EventType]:
+			return fmt.Errorf("rule %d: unknown event_type %q", i+1, rule.EventType)
+		case seen[rule.EventType]:
+			return fmt.Errorf("rule %d: event_type %q is already configured in this scheme", i+1, rule.EventType)
+		}
+		seen[rule.EventType] = true
 		trimmed := rule.CustomRecipients
 		if trimmed == "" || trimmed == "[]" {
 			continue

@@ -51,10 +51,12 @@ func newItemUpdateNotification(
 		CreatorID:   original.CreatorID,
 		Title:       title,
 		TemplateData: map[string]any{
-			"item.title": updated.Title,
-			"item.key":   fmt.Sprintf("%s-%d", updated.WorkspaceKey, updated.WorkspaceItemNumber),
-			"item.id":    updated.ID,
-			"user.name":  actorName,
+			"item.title":     updated.Title,
+			"item.key":       fmt.Sprintf("%s-%d", updated.WorkspaceKey, updated.WorkspaceItemNumber),
+			"item.id":        updated.ID,
+			"user.name":      actorName,
+			"workspace.name": updated.WorkspaceName,
+			"workspace.key":  updated.WorkspaceKey,
 		},
 	}
 }

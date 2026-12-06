@@ -21,6 +21,7 @@ export default {
     closeToast: 'Закрити сповіщення',
     closeNotifications: 'Закрити сповіщення',
     viewAll: 'Переглянути всі сповіщення',
+    newCount: 'Нових сповіщень: {count}',
     dismiss: 'Закрити',
     // Email verification
     verifyEmail: 'Підтвердьте свою адресу електронної пошти',
@@ -34,6 +35,10 @@ export default {
     // Filter labels for NotificationsPage
     filters: {
       allTypes: 'Усі типи',
+      mentions: 'Згадки',
+      information: 'Інформація',
+      warnings: 'Попередження',
+      approvals: 'Погодження',
       assignments: 'Призначення',
       comments: 'Коментарі',
       statusChanges: 'Зміни статусу',

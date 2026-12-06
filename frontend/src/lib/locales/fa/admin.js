@@ -356,6 +356,7 @@ export default {
       "activeCanBeAssigned": "فعال (می توان به مجموعه های پیکربندی اختصاص داد)",
       "addRule": "قانون اضافه کنید",
       "noEventRulesConfigured": "هیچ قانون رویدادی پیکربندی نشده است",
+      "directMentionNotice": "اشاره‌ها مستقیماً به افراد واجد شرایط اطلاع داده می‌شوند و به‌صورت قانون قابل تنظیم نیستند.",
       "noEventRulesDesc": "قوانینی را برای تعیین زمان ارسال اعلان‌ها اضافه کنید",
       "configureSlaWarningThresholds": "آستانه های هشدار SLA را پیکربندی کنید",
       "rule": "قانون",

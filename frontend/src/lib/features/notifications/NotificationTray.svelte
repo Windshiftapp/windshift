@@ -1,19 +1,16 @@
 <script>
   import { createOwnedPopup } from '../../utils/overlayScope.js';
   const ownedPopup = createOwnedPopup();
-  import { onMount, onDestroy } from 'svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
-  import { notifications, notificationActions } from '../../stores/notifications.js';
+  import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../../stores/notifications.js';
   import NotificationCard from '../notifications/NotificationCard.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
   import { navigate } from '../../router.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { createPopover, melt } from '@melt-ui/svelte';
   import { toStore } from 'svelte/store';
-
-  const AUTO_SEEN_DELAY_MS = 5000;
 
   let {
     expanded = false,
@@ -22,7 +19,8 @@
     onOpenChange = null,
   } = $props();
 
-  let unreadCount = $state(0);
+  const unreadCount = $derived(notificationActions.getUnreadCount($notifications));
+  const newCount = $derived(notificationActions.getNewCount($notifications));
 
   // Portal above the sidebar stacking context.
   const controlledOpen = toStore(
@@ -50,31 +48,11 @@
     closeFocus: ownedPopup.withinModal ? null : undefined,
   });
 
-  // Track unread notifications.
-  let unsubscribe;
-  onMount(() => {
-    unsubscribe = notifications.subscribe(items => {
-      unreadCount = notificationActions.getUnreadCount(items);
-    });
-  });
-
-  // Mark seen after a sustained open, but never read: email batching still
-  // depends on unread rows. Closing early cancels the timer.
-  let autoSeenTimer;
-  let unsubscribeOpen = open.subscribe((isOpen) => {
-    clearTimeout(autoSeenTimer);
-    autoSeenTimer = null;
-    if (isOpen) {
-      autoSeenTimer = setTimeout(() => {
-        notificationActions.markAllAsSeen();
-      }, AUTO_SEEN_DELAY_MS);
-    }
-  });
-
-  onDestroy(() => {
-    if (unsubscribe) unsubscribe();
-    if (unsubscribeOpen) unsubscribeOpen();
-    clearTimeout(autoSeenTimer);
+  const hasNew = $derived(newCount > 0);
+  $effect(() => {
+    if (!$open || !hasNew) return;
+    const timer = setTimeout(notificationActions.markAllAsSeen, NOTIFICATION_SEEN_DELAY_MS);
+    return () => clearTimeout(timer);
   });
 
   function closeDropdown() {
@@ -103,19 +81,19 @@
     class="w-full h-10 rounded flex items-center {expanded
       ? 'justify-start px-3'
       : 'justify-center'} cursor-pointer nav-button {$open ? 'nav-button-selected' : ''}"
-    title={unreadCount > 0 ? t('notifications.unreadCount', { count: unreadCount }) : t('notifications.title')}
-    aria-label={unreadCount > 0 ? t('notifications.unreadCount', { count: unreadCount }) : t('notifications.title')}
+    title={newCount > 0 ? t('notifications.newCount', { count: newCount }) : t('notifications.title')}
+    aria-label={newCount > 0 ? t('notifications.newCount', { count: newCount }) : t('notifications.title')}
   >
     <span class="relative">
       <Bell class="w-5 h-5 flex-shrink-0" />
 
-      <!-- Unread count badge -->
-      {#if unreadCount > 0}
+      {#if newCount > 0}
         <span
+          data-testid="notifications-new-badge"
           class="absolute -top-1 -right-1 text-xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center"
           style="background-color: var(--ds-danger); color: var(--ds-text-inverse);"
         >
-          {unreadCount > 99 ? '99+' : unreadCount}
+          {newCount > 99 ? '99+' : newCount}
         </span>
       {/if}
     </span>
@@ -140,6 +118,7 @@
         <div class="flex items-center gap-2">
           {#if unreadCount > 0}
             <button
+              data-testid="notifications-mark-all-read"
               onclick={handleMarkAllRead}
               class="text-sm font-medium flex items-center gap-1"
               style="color: var(--ds-link);"

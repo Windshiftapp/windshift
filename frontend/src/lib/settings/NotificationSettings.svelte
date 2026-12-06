@@ -3,6 +3,7 @@
   import { referenceDisplayCache } from '../stores/referenceDisplayCache.svelte.js';
   import FormField from '../components/FormField.svelte';
   import { notificationSettings as notificationSettingsApi } from '../api/notifications.js';
+  import { getAdminUsers } from '../api/users.js';
   import { authStore } from '../stores/auth.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
   import { errorToast } from '../stores/toasts.svelte.js';
@@ -27,6 +28,7 @@
   import EntityManagerPage from './EntityManagerPage.svelte';
 
   let availableEvents = $state([]);
+  let recipientUsers = $state([]);
   let editingSetting = $state(null);
   let translationEditor = $state(null);
   let showCustomMessage = $state([]);
@@ -46,13 +48,43 @@
     { id: 'workspace_admins', name: t('settings.notifications.workspaceAdmins') },
   ];
 
+  function customRecipientIDs(rule) {
+    try {
+      return JSON.parse(rule.custom_recipients || '[]').filter((id) => Number.isInteger(id) && id > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  function recipientOptions(rule) {
+    const choices = recipientUsers
+      .filter((user) => user.is_active && !user.is_agent)
+      .map((user) => ({
+        id: `user:${user.id}`,
+        name: `@${user.username}`,
+      }));
+    for (const id of customRecipientIDs(rule)) {
+      if (!choices.some((option) => option.id === `user:${id}`)) {
+        const user = recipientUsers.find((entry) => entry.id === id);
+        choices.push({ id: `user:${id}`, name: user ? `@${user.username}` : `#${id}` });
+      }
+    }
+    return [...recipientItems, ...choices];
+  }
+
+  function eventOptions(index) {
+    return availableEvents.filter(({ type }) =>
+      !formData.event_rules.some((rule, ruleIndex) => ruleIndex !== index && rule.event_type === type)
+    );
+  }
+
   function getRecipientValue(rule) {
     const result = [];
     if (rule.notify_assignee) result.push('assignee');
     if (rule.notify_creator) result.push('creator');
     if (rule.notify_watchers) result.push('watchers');
     if (rule.notify_workspace_admins) result.push('workspace_admins');
-    return result;
+    return [...result, ...customRecipientIDs(rule).map((id) => `user:${id}`)];
   }
 
   function handleRecipientsChange(index, selectedIds) {
@@ -62,14 +94,19 @@
       notify_creator: selectedIds.includes('creator'),
       notify_watchers: selectedIds.includes('watchers'),
       notify_workspace_admins: selectedIds.includes('workspace_admins'),
+      custom_recipients: JSON.stringify(selectedIds
+        .filter((id) => id.startsWith('user:'))
+        .map((id) => Number(id.slice(5)))),
     };
   }
 
   async function loadSettings() {
-    const [settings] = await Promise.all([
+    const [settings, users] = await Promise.all([
       notificationSettingsApi.getAll(),
+      getAdminUsers(),
       loadAvailableEvents(),
     ]);
+    recipientUsers = users || [];
     return settings || [];
   }
 
@@ -286,6 +323,8 @@
         </div>
       </div>
     {/if}
+    <Checkbox bind:checked={formData.is_active} label={t('common.active')} size="small" />
+    <p class="text-sm text-ds-text-subtle">{t('settings.notifications.directMentionNotice')}</p>
 
     <div>
       <div class="flex items-center justify-between mb-4">
@@ -312,7 +351,7 @@
                   <Label color="default" required class="mb-1">{t('settings.notifications.eventType')}</Label>
                   <BasePicker
                     bind:value={rule.event_type}
-                    items={availableEvents || []}
+                     items={eventOptions(index)}
                     placeholder={t('settings.notifications.selectEventType')}
                     showUnassigned={true}
                     unassignedLabel={t('settings.notifications.selectEventType')}
@@ -354,7 +393,7 @@
                 <Label color="default" class="mb-1">{t('settings.notifications.notifyRecipients')}</Label>
                 <BasePicker
                   value={getRecipientValue(rule)}
-                  items={recipientItems}
+                   items={recipientOptions(rule)}
                   multiple={true}
                   placeholder={t('settings.notifications.selectRecipients')}
                   onChange={(selectedIds) => handleRecipientsChange(index, selectedIds)}

@@ -19,6 +19,7 @@ export default {
     closeToast: 'Close toast',
     closeNotifications: 'Close notifications',
     viewAll: 'View all notifications',
+    newCount: '{count} new notifications',
     dismiss: 'Dismiss',
     // Email verification
     verifyEmail: 'Please verify your email address',
@@ -34,6 +35,10 @@ export default {
       allTypes: 'All Types',
       assignments: 'Assignments',
       comments: 'Comments',
+      mentions: 'Mentions',
+      information: 'Information',
+      warnings: 'Warnings',
+      approvals: 'Approvals',
       statusChanges: 'Status Changes',
       reminders: 'Reminders',
       milestones: 'Milestones',

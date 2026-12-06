@@ -19,6 +19,7 @@ export default {
     closeToast: 'Fermer le message instantané',
     closeNotifications: 'Fermer les notifications',
     viewAll: 'Voir toutes les notifications',
+    newCount: '{count} nouvelles notifications',
     dismiss: 'Ignorer',
     // Email verification
     verifyEmail: 'Veuillez vérifier votre adresse e-mail',
@@ -32,6 +33,10 @@ export default {
     // Filter labels for NotificationsPage
     filters: {
       allTypes: 'Tous les types',
+      mentions: 'Mentions',
+      information: 'Informations',
+      warnings: 'Avertissements',
+      approvals: 'Approbations',
       assignments: 'Attributions',
       comments: 'Commentaires',
       statusChanges: 'Changements de statut',
