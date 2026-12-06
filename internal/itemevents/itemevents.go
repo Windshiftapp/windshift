@@ -138,6 +138,7 @@ type ItemSnapshot struct {
 	StatusID                *int           `json:"status_id,omitempty"`
 	PriorityID              *int           `json:"priority_id,omitempty"`
 	AssigneeID              *int           `json:"assignee_id,omitempty"`
+	TeamID                  *int           `json:"team_id,omitempty"`
 	CreatorID               *int           `json:"creator_id,omitempty"`
 	CreatorPortalCustomerID *int           `json:"creator_portal_customer_id,omitempty"`
 	ParentID                *int           `json:"parent_id,omitempty"`
@@ -172,6 +173,7 @@ func Snapshot(item *models.Item) ItemSnapshot {
 		StatusID:                item.StatusID,
 		PriorityID:              item.PriorityID,
 		AssigneeID:              item.AssigneeID,
+		TeamID:                  item.TeamID,
 		CreatorID:               item.CreatorID,
 		CreatorPortalCustomerID: item.CreatorPortalCustomerID,
 		ParentID:                item.ParentID,
@@ -225,6 +227,7 @@ func Changes(before, after *models.Item) []FieldChange {
 	add("status_id", pointerValue(before.StatusID), pointerValue(after.StatusID))
 	add("priority_id", pointerValue(before.PriorityID), pointerValue(after.PriorityID))
 	add("assignee_id", pointerValue(before.AssigneeID), pointerValue(after.AssigneeID))
+	add("team_id", pointerValue(before.TeamID), pointerValue(after.TeamID))
 	add("creator_id", pointerValue(before.CreatorID), pointerValue(after.CreatorID))
 	add("creator_portal_customer_id", pointerValue(before.CreatorPortalCustomerID), pointerValue(after.CreatorPortalCustomerID))
 	add("reporter_id", pointerValue(before.ReporterID), pointerValue(after.ReporterID))
@@ -302,6 +305,7 @@ type StatusChangedV1 struct {
 type DeletedV1 struct {
 	Item                ItemSnapshot       `json:"item"`
 	DescendantCount     int                `json:"descendant_count"`
+	WatcherUserIDs      []int              `json:"watcher_user_ids,omitempty"`
 	Automation          *AutomationContext `json:"automation,omitempty"`
 	SuppressSideEffects bool               `json:"suppress_side_effects,omitempty"`
 }
@@ -562,10 +566,31 @@ func (r *Recorder) StatusLooped(ctx context.Context, tx database.Tx, item *model
 }
 
 func (r *Recorder) Deleted(ctx context.Context, tx database.Tx, item *models.Item, descendantCount int, metadata Metadata) (*events.Event, error) {
+	watchers, err := deleteWatcherSnapshot(ctx, tx, item.ID)
+	if err != nil {
+		return nil, fmt.Errorf("snapshot item watchers: %w", err)
+	}
 	return r.append(ctx, tx, Deleted, item.WorkspaceID, item.ID, metadata, DeletedV1{
-		Item: Snapshot(item), DescendantCount: descendantCount, Automation: metadata.Automation,
+		Item: Snapshot(item), DescendantCount: descendantCount, WatcherUserIDs: watchers, Automation: metadata.Automation,
 		SuppressSideEffects: metadata.SuppressSideEffects,
 	})
+}
+
+func deleteWatcherSnapshot(ctx context.Context, tx database.Tx, itemID int) ([]int, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT user_id FROM item_watches WHERE item_id = ? AND is_active = true ORDER BY user_id`, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var watchers []int
+	for rows.Next() {
+		var userID int
+		if err := rows.Scan(&userID); err != nil {
+			return nil, err
+		}
+		watchers = append(watchers, userID)
+	}
+	return watchers, rows.Err()
 }
 
 // Merged appends the merge fact to both aggregates so each item's stream

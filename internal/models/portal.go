@@ -925,12 +925,13 @@ const (
 	EventSLAWarning  = "sla.warning"
 
 	// Approval events
-	EventApprovalRequested   = "approval.requested"
-	EventApprovalStepStarted = "approval.step_started"
-	EventApprovalDecided     = "approval.decided"
-	EventApprovalCompleted   = "approval.completed"
-	EventApprovalCancelled   = "approval.cancelled"
-	EventApprovalEscalated   = "approval.escalated"
+	EventApprovalRequested         = "approval.requested"
+	EventApprovalStepStarted       = "approval.step_started"
+	EventApprovalDecided           = "approval.decided"
+	EventApprovalCompleted         = "approval.completed"
+	EventApprovalCancelled         = "approval.cancelled"
+	EventApprovalEscalated         = "approval.escalated"
+	NotificationSourceApprovalStep = "approval.step"
 )
 
 // GetAvailableNotificationEvents returns all available notification event types
@@ -943,12 +944,11 @@ func GetAvailableNotificationEvents() []NotificationEvent {
 		{EventCommentCreated, "Comment Added", "When a comment is added to a work item", "comment"},
 		{EventCommentUpdated, "Comment Updated", "When a comment is modified", "comment"},
 		{EventCommentDeleted, "Comment Deleted", "When a comment is deleted", "comment"},
-		{EventItemLinked, "Item Linked", "When work items are linked together", "link"},
-		{EventItemUnlinked, "Item Unlinked", "When work item links are removed", "link"},
+		{EventItemLinked, "Item Linked", "When a link is added (notifies the source item, or the only item endpoint)", "link"},
+		{EventItemUnlinked, "Item Unlinked", "When a link is removed (notifies the source item, or the only item endpoint)", "link"},
 		{EventStatusChanged, "Status Changed", "When a work item's status is changed", "status"},
 		{EventSLABreached, "SLA Breached", "When a work item misses an SLA goal", "sla"},
 		{EventSLAWarning, "SLA Warning", "When a work item approaches an SLA goal", "sla"},
-		{EventMention, "User Mentioned", "When a user is @mentioned in a comment or description", "mention"},
 		{EventApprovalRequested, "Approval Requested", "When an item enters a status that requires approval", "approval"},
 		{EventApprovalStepStarted, "Approval Step Started", "When a new approval step opens for its approvers", "approval"},
 		{EventApprovalDecided, "Approval Decision Made", "When an approver approves, rejects, or comments on a request", "approval"},

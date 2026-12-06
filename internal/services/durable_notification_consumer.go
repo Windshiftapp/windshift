@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 
 	"windshift/internal/actionevents"
@@ -147,7 +148,11 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 			return nil, err
 		}
 		base.EventType, base.Title = models.EventItemCreated, "New Item Created"
-		return []*NotificationEvent{base}, nil
+		out := []*NotificationEvent{base}
+		if hasItemAssignee(base) {
+			out = append(out, itemNotificationOfType(base, models.EventItemAssigned, "Item Assigned"))
+		}
+		return out, nil
 	case itemevents.Updated:
 		var payload itemevents.UpdatedV1
 		if err := decodeNotificationPayload(event, &payload); err != nil {
@@ -157,13 +162,7 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		if err != nil {
 			return nil, err
 		}
-		if changedNotificationField(payload.Changes, "assignee_id") {
-			assigned := cloneNotificationEvent(base)
-			assigned.EventType, assigned.Title = models.EventItemAssigned, "Item Assigned"
-			return []*NotificationEvent{assigned}, nil
-		}
-		base.EventType, base.Title = models.EventItemUpdated, "Item Updated"
-		return []*NotificationEvent{base}, nil
+		return itemEditNotifications(base, payload.Changes, nil), nil
 	case itemevents.StatusChanged:
 		var payload itemevents.StatusChangedV1
 		if err := decodeNotificationPayload(event, &payload); err != nil {
@@ -179,16 +178,10 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 				return nil, fmt.Errorf("load notification status: %w", err)
 			}
 		}
-		base.EventType, base.Title = models.EventStatusChanged, "Status Changed"
-		base.TemplateData["status.name"] = statusName
-		out := []*NotificationEvent{base}
-		if changedNotificationField(payload.Changes, "assignee_id") {
-			assigned := cloneNotificationEvent(base)
-			assigned.EventType, assigned.Title = models.EventItemAssigned, "Item Assigned"
-			delete(assigned.TemplateData, "status.name")
-			out = append(out, assigned)
-		}
-		return out, nil
+		status := itemNotificationOfType(base, models.EventStatusChanged, "Status Changed")
+		status.TemplateData = maps.Clone(base.TemplateData)
+		status.TemplateData["status.name"] = statusName
+		return itemEditNotifications(base, payload.Changes, status), nil
 	case itemevents.Deleted:
 		var payload itemevents.DeletedV1
 		if err := decodeNotificationPayload(event, &payload); err != nil {
@@ -200,13 +193,14 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		}
 		base.EventType, base.Title = models.EventItemDeleted, "Item Deleted"
 		base.TemplateData["descendants"] = payload.DescendantCount
+		base.DeletedItemWatcherIDs = payload.WatcherUserIDs
 		return []*NotificationEvent{base}, nil
 	case itemevents.CommentCreated:
 		var payload itemevents.CommentCreatedV1
 		if err := decodeNotificationPayload(event, &payload); err != nil {
 			return nil, err
 		}
-		if payload.IsPrivate || payload.SuppressSideEffects {
+		if !sendsCommentRuleNotifications(payload.IsPrivate) || payload.SuppressSideEffects {
 			return nil, nil
 		}
 		item, err := repository.NewItemRepository(c.db).FindByIDWithDetailsContext(ctx, payload.ItemID)
@@ -221,7 +215,8 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		if err := decodeNotificationPayload(event, &payload); err != nil {
 			return nil, err
 		}
-		if payload.SourceType != "item" || payload.Direction != "outgoing" {
+		if (payload.SourceType == "item" && payload.Direction != "outgoing") ||
+			(payload.SourceType != "item" && payload.Direction != "incoming") {
 			return nil, nil
 		}
 		item, err := repository.NewItemRepository(c.db).FindByIDWithDetailsContext(ctx, payload.ItemID)
@@ -306,21 +301,44 @@ func notificationEventFromItem(item *models.Item, actorID int, actorName string)
 	}
 }
 
-func changedNotificationField(changes []itemevents.FieldChange, field string) bool {
-	for _, change := range changes {
-		if change.Field == field {
-			return true
-		}
-	}
-	return false
+// sendsCommentRuleNotifications keeps internal notes out of broadcasts. Explicit
+// mentions still require workspace access and an eligible internal user.
+func sendsCommentRuleNotifications(private bool) bool {
+	return !private
 }
 
-func cloneNotificationEvent(source *NotificationEvent) *NotificationEvent {
-	clone := *source
-	clone.TemplateData = make(map[string]any, len(source.TemplateData))
-	for key, value := range source.TemplateData {
-		clone.TemplateData[key] = value
+func itemEditNotifications(base *NotificationEvent, changes []itemevents.FieldChange, status *NotificationEvent) []*NotificationEvent {
+	var out []*NotificationEvent
+	if status != nil {
+		out = append(out, status)
 	}
+	ordinaryEdit := len(changes) == 0 && status == nil
+	assigneeChanged := false
+	for _, change := range changes {
+		switch change.Field {
+		case "assignee_id":
+			assigneeChanged = true
+		case "status_id":
+		default:
+			ordinaryEdit = true
+		}
+	}
+	if assigneeChanged && hasItemAssignee(base) {
+		out = append(out, itemNotificationOfType(base, models.EventItemAssigned, "Item Assigned"))
+	}
+	if ordinaryEdit {
+		out = append(out, itemNotificationOfType(base, models.EventItemUpdated, "Item Updated"))
+	}
+	return out
+}
+
+func hasItemAssignee(event *NotificationEvent) bool {
+	return event.AssigneeID != nil && *event.AssigneeID > 0
+}
+
+func itemNotificationOfType(source *NotificationEvent, eventType, title string) *NotificationEvent {
+	clone := *source
+	clone.EventType, clone.Title = eventType, title
 	return &clone
 }
 

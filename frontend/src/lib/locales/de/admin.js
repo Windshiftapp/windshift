@@ -305,6 +305,7 @@ export default {
       activeCanBeAssigned: 'Aktiv (kann Konfigurationssets zugewiesen werden)',
       addRule: 'Regel hinzufügen',
       noEventRulesConfigured: 'Keine Ereignisregeln konfiguriert',
+      directMentionNotice: 'Erwähnungen benachrichtigen berechtigte Personen direkt und können nicht als Regeln konfiguriert werden.',
       noEventRulesDesc: 'Regeln hinzufügen, um festzulegen, wann Benachrichtigungen gesendet werden sollen',
       rule: 'Regel',
       eventType: 'Ereignistyp',

@@ -676,7 +676,7 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		}
 
 		// 5. Emit notification event (if notificationService != nil)
-		if s.notificationService != nil {
+		if s.notificationService != nil && sendsCommentRuleNotifications(params.IsPrivate) {
 			// Get actor name for notification
 			var actorName string
 			if params.PortalCustomerID != nil {
@@ -696,30 +696,15 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 				}
 			}
 
-			// Construct the item key (e.g., "TST-1")
-			itemKey := fmt.Sprintf("%s-%d", item.WorkspaceKey, item.WorkspaceItemNumber)
-
 			slog.Debug("emitting notification event for comment",
 				slog.String("component", "comment_service"),
 				slog.Int("item_id", params.ItemID),
 				slog.Int("actor_user_id", params.ActorUserID),
 			)
 
-			s.notificationService.EmitEvent(&NotificationEvent{
-				EventType:   models.EventCommentCreated,
-				WorkspaceID: item.WorkspaceID,
-				ActorUserID: params.ActorUserID,
-				ItemID:      params.ItemID,
-				AssigneeID:  item.AssigneeID,
-				CreatorID:   item.CreatorID,
-				Title:       "New Comment Added",
-				TemplateData: map[string]any{
-					"item.title": item.Title,
-					"item.key":   itemKey,
-					"item.id":    params.ItemID,
-					"user.name":  actorName,
-				},
-			})
+			event := notificationEventFromItem(item, params.ActorUserID, actorName)
+			event.EventType, event.Title = models.EventCommentCreated, "New Comment Added"
+			s.notificationService.EmitEvent(event)
 		}
 
 		// 6. Process @mentions (if mentionService != nil)
@@ -1190,35 +1175,30 @@ func normalizeImportedCommentSource(content string) string {
 
 // Update updates a comment's content
 func (s *CommentService) Update(commentID int, content string, userID int) (*models.Comment, error) {
+	comment, _, err := s.updateContent(commentID, content)
+	return comment, err
+}
+
+func (s *CommentService) updateContent(commentID int, content string) (*models.Comment, bool, error) {
 	if err := validateCommentSource(content); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	tx, err := s.db.Begin()
 	if err != nil {
-		return nil, fmt.Errorf("failed to begin comment transaction: %w", err)
+		return nil, false, fmt.Errorf("failed to begin comment transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Check if comment exists. Portal-authored comments have a NULL author_id,
-	// so existence must not depend on scanning author_id into a non-null int.
-	var itemID int
-	err = tx.QueryRow("SELECT item_id FROM comments WHERE id = ?", commentID).Scan(&itemID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("comment %d: %w", commentID, repository.ErrNotFound)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to check comment: %w", err)
-	}
-
-	// Update the comment
 	now := time.Now()
-	_, err = tx.ExecWrite(updateCommentSQL, content, now, commentID)
+	result, err := tx.ExecWrite(`UPDATE comments SET content = ?, updated_at = ? WHERE id = ? AND content <> ?`,
+		content, now, commentID, content)
 	if err != nil {
-		return nil, fmt.Errorf("failed to update comment: %w", err)
+		return nil, false, fmt.Errorf("failed to update comment: %w", err)
 	}
-	if err := repository.NewItemRepository(s.db).TouchActivity(tx, itemID, now); err != nil {
-		return nil, fmt.Errorf("failed to record comment activity: %w", err)
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return nil, false, fmt.Errorf("check comment update: %w", err)
 	}
 
 	// Fetch and return the updated comment
@@ -1240,7 +1220,15 @@ func (s *CommentService) Update(commentID int, content string, userID int) (*mod
 		&authorName, &authorEmail,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch updated comment: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, fmt.Errorf("comment %d: %w", commentID, repository.ErrNotFound)
+		}
+		return nil, false, fmt.Errorf("failed to fetch updated comment: %w", err)
+	}
+	if updated > 0 {
+		if err := s.itemRepo.TouchActivity(tx, comment.ItemID, now); err != nil {
+			return nil, false, fmt.Errorf("failed to record comment activity: %w", err)
+		}
 	}
 
 	if authorIDNull.Valid {
@@ -1258,36 +1246,30 @@ func (s *CommentService) Update(commentID int, content string, userID int) (*mod
 		comment.AuthorEmail = authorEmail.String
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit comment update: %w", err)
+		return nil, false, fmt.Errorf("failed to commit comment update: %w", err)
 	}
 
-	// Live-update publish (WI-483): the comment edit committed.
-	PublishItemChange(comment.ItemID)
-
-	return &comment, nil
+	if updated > 0 {
+		PublishItemChange(comment.ItemID)
+	}
+	return &comment, updated > 0, nil
 }
 
 // UpdateWithEffects updates a comment and emits every post-commit integration effect.
 func (s *CommentService) UpdateWithEffects(params UpdateCommentParams) (*models.Comment, error) {
-	before, err := s.Get(params.CommentID)
-	if err != nil {
-		return nil, err
+	updated, changed, err := s.updateContent(params.CommentID, params.Content)
+	if err != nil || !changed {
+		return updated, err
 	}
-	updated, err := s.Update(params.CommentID, params.Content, params.Actor.UserID)
-	if err != nil {
-		return nil, err
-	}
-	item, err := s.itemRepo.FindByIDWithDetails(before.ItemID)
+	item, err := s.itemRepo.FindByIDWithDetails(updated.ItemID)
 	if err != nil {
 		slog.Warn("failed to load item after comment update", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
 		return updated, nil
 	}
-	if s.notificationService != nil {
-		s.notificationService.EmitEvent(&NotificationEvent{
-			EventType: models.EventCommentUpdated, WorkspaceID: item.WorkspaceID,
-			ActorUserID: params.Actor.UserID, ItemID: item.ID, AssigneeID: item.AssigneeID, CreatorID: item.CreatorID,
-			Title: "Comment Updated", TemplateData: map[string]any{"item.title": item.Title, "item.id": item.ID, "user.name": params.Actor.Username},
-		})
+	if s.notificationService != nil && sendsCommentRuleNotifications(updated.IsPrivate) {
+		event := notificationEventFromItem(item, params.Actor.UserID, params.Actor.Username)
+		event.EventType, event.Title = models.EventCommentUpdated, "Comment Updated"
+		s.notificationService.EmitEvent(event)
 	}
 	if s.mentionService != nil {
 		if err := s.mentionService.ProcessMentions(ProcessMentionsParams{
@@ -1300,10 +1282,10 @@ func (s *CommentService) UpdateWithEffects(params UpdateCommentParams) (*models.
 	if s.webhookSender != nil {
 		s.webhookSender.DispatchEvent("comment.updated", item)
 	}
-	if s.issueSync != nil && !updated.IsPrivate && before.AuthorID != nil {
+	if s.issueSync != nil && !updated.IsPrivate && updated.AuthorID != nil {
 		issueSync := s.issueSync
 		commentID := params.CommentID
-		authorID := *before.AuthorID
+		authorID := *updated.AuthorID
 		content := params.Content
 		enqueueCommentSync(func(ctx context.Context) {
 			issueSync.PushCommentUpdateToGitHub(ctx, commentID, authorID, content)
@@ -1374,12 +1356,10 @@ func (s *CommentService) DeleteWithEffects(params DeleteCommentParams) error {
 			slog.Warn("failed to delete comment mentions", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
 		}
 	}
-	if s.notificationService != nil {
-		s.notificationService.EmitEvent(&NotificationEvent{
-			EventType: models.EventCommentDeleted, WorkspaceID: item.WorkspaceID,
-			ActorUserID: params.Actor.UserID, ItemID: item.ID, AssigneeID: item.AssigneeID, CreatorID: item.CreatorID,
-			Title: "Comment Deleted", TemplateData: map[string]any{"item.title": item.Title, "item.id": item.ID, "user.name": params.Actor.Username},
-		})
+	if s.notificationService != nil && sendsCommentRuleNotifications(comment.IsPrivate) {
+		event := notificationEventFromItem(item, params.Actor.UserID, params.Actor.Username)
+		event.EventType, event.Title = models.EventCommentDeleted, "Comment Deleted"
+		s.notificationService.EmitEvent(event)
 	}
 	if s.webhookSender != nil {
 		s.webhookSender.DispatchEvent("comment.deleted", item)

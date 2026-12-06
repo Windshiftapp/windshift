@@ -278,6 +278,7 @@ export default {
       activeCanBeAssigned: 'Actif (peut être attribué à un ensemble de configuration)',
       addRule: 'Ajouter une règle',
       noEventRulesConfigured: 'Aucune règle d\'événement configurée',
+      directMentionNotice: 'Les mentions notifient directement les personnes autorisées et ne peuvent pas être configurées sous forme de règles.',
       noEventRulesDesc: 'Ajoutez des règles pour définir quand envoyer les notifications',
       rule: 'Règle',
       eventType: 'Type d\'événement',

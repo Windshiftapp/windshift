@@ -319,6 +319,7 @@ export default {
       activeCanBeAssigned: 'Aktywne (można przypisać do zestawów konfiguracji)',
       addRule: 'Dodaj regułę',
       noEventRulesConfigured: 'Nie skonfigurowano reguł zdarzeń',
+      directMentionNotice: 'Wzmianki powiadamiają bezpośrednio uprawnione osoby i nie można ich konfigurować jako reguł.',
       noEventRulesDesc: 'Dodaj reguły, aby określić, kiedy powiadomienia mają być wysyłane',
       configureSlaWarningThresholds: 'Konfiguruj progi ostrzeżeń SLA',
       rule: 'Reguła',

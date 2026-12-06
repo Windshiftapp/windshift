@@ -19,6 +19,7 @@ export default {
     closeToast: '关闭提示',
     closeNotifications: '关闭通知',
     viewAll: '查看所有通知',
+    newCount: '{count} 条新通知',
     dismiss: '忽略',
     verifyEmail: '请验证您的电子邮件地址',
     verifyEmailDescription: '我们已向您的邮箱发送了验证链接。点击链接以完成账户设置。',
@@ -29,6 +30,10 @@ export default {
     error: '错误',
     filters: {
       allTypes: '所有类型',
+      mentions: '提及',
+      information: '信息',
+      warnings: '警告',
+      approvals: '审批',
       assignments: '分配',
       comments: '评论',
       statusChanges: '状态变更',

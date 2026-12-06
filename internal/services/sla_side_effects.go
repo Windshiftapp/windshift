@@ -66,21 +66,24 @@ func (e *SLASideEffectEmitter) stage(tx database.Tx, cycle *models.ItemSLACycle,
 // slaOccurrenceTarget is the enriched item/metric/workspace data a lane worker
 // needs to build the notification or action event.
 type slaOccurrenceTarget struct {
-	workspaceID  int
-	itemNumber   int
-	workspaceKey string
-	title        string
-	metricName   string
+	workspaceID   int
+	itemNumber    int
+	workspaceKey  string
+	workspaceName string
+	title         string
+	metricName    string
+	assigneeID    *int
+	creatorID     *int
 }
 
 func loadSLAOccurrenceTarget(ctx context.Context, db database.Database, occurrence SLAOccurrence) (*slaOccurrenceTarget, error) {
 	var target slaOccurrenceTarget
-	err := db.QueryRowContext(ctx, `SELECT i.workspace_id, i.workspace_item_number, i.title, w.key, m.name
+	err := db.QueryRowContext(ctx, `SELECT i.workspace_id, i.workspace_item_number, i.title, w.key, w.name, m.name, i.assignee_id, i.creator_id
 		FROM items i
 		JOIN workspaces w ON w.id = i.workspace_id
 		JOIN sla_metrics m ON m.id = ?
 		WHERE i.id = ?`, occurrence.MetricID, occurrence.ItemID).
-		Scan(&target.workspaceID, &target.itemNumber, &target.title, &target.workspaceKey, &target.metricName)
+		Scan(&target.workspaceID, &target.itemNumber, &target.title, &target.workspaceKey, &target.workspaceName, &target.metricName, &target.assigneeID, &target.creatorID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -106,15 +109,20 @@ func buildSLANotificationEvent(ctx context.Context, db database.Database, occurr
 		EventType:   occurrence.EventType,
 		WorkspaceID: occurrence.WorkspaceID,
 		ItemID:      occurrence.ItemID,
+		AssigneeID:  target.assigneeID,
+		CreatorID:   target.creatorID,
 		Title:       fmt.Sprintf("SLA %s: %s", slaOutcomeLabel(occurrence.EventType), target.metricName),
 		TemplateData: map[string]any{
-			"item.id":      occurrence.ItemID,
-			"item.key":     itemKey,
-			"item.title":   target.title,
-			"sla.metric":   target.metricName,
-			"sla.elapsed":  time.Duration(occurrence.ElapsedMs) * time.Millisecond,
-			"sla.goal":     time.Duration(occurrence.GoalDurationMs) * time.Millisecond,
-			"sla.breached": occurrence.BreachedAt,
+			"item.id":        occurrence.ItemID,
+			"item.key":       itemKey,
+			"item.title":     target.title,
+			"workspace.name": target.workspaceName,
+			"workspace.key":  target.workspaceKey,
+			"user.name":      "System",
+			"sla.metric":     target.metricName,
+			"sla.elapsed":    time.Duration(occurrence.ElapsedMs) * time.Millisecond,
+			"sla.goal":       time.Duration(occurrence.GoalDurationMs) * time.Millisecond,
+			"sla.breached":   occurrence.BreachedAt,
 		},
 	}
 	if occurrence.ThresholdKey != "" {

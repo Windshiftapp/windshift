@@ -19,6 +19,7 @@ export default {
     closeToast: 'Melding sluiten',
     closeNotifications: 'Meldingen sluiten',
     viewAll: 'Alle meldingen bekijken',
+    newCount: '{count} nieuwe meldingen',
     dismiss: 'Sluiten',
     // Email verification
     verifyEmail: 'Verifieer je e-mailadres',
@@ -32,6 +33,10 @@ export default {
     // Filter labels for NotificationsPage
     filters: {
       allTypes: 'Alle types',
+      mentions: 'Vermeldingen',
+      information: 'Informatie',
+      warnings: 'Waarschuwingen',
+      approvals: 'Goedkeuringen',
       assignments: 'Toewijzingen',
       comments: 'Reacties',
       statusChanges: 'Statuswijzigingen',

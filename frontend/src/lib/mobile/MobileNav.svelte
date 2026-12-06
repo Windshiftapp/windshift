@@ -5,7 +5,7 @@
   import Timer from '@lucide/svelte/icons/timer';
   import Bell from '@lucide/svelte/icons/bell';
   import { currentRoute } from '../router.js';
-  import { notifications } from '../stores/notifications.js';
+  import { notifications, notificationActions } from '../stores/notifications.js';
   import { timerStore } from '../stores/timerStore.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
 
@@ -18,7 +18,7 @@
   ];
 
   const activeView = $derived($currentRoute.view);
-  const unreadCount = $derived($notifications.filter((n) => !n.read).length);
+  const newCount = $derived(notificationActions.getNewCount($notifications));
 </script>
 
 <nav class="mobile-nav" data-testid="mobile-nav">
@@ -33,8 +33,8 @@
     >
       <span class="icon-wrap">
         <tab.icon size={22} />
-        {#if tab.view === 'mobile-notifications' && unreadCount > 0}
-          <span class="badge" data-testid="mobile-nav-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+        {#if tab.view === 'mobile-notifications' && newCount > 0}
+          <span class="badge" data-testid="mobile-nav-unread-badge" aria-label={t('notifications.newCount', { count: newCount })}>{newCount > 99 ? '99+' : newCount}</span>
         {/if}
         {#if tab.view === 'mobile-timer' && timerStore.hasActive}
           <span class="dot" data-testid="mobile-nav-timer-dot"></span>

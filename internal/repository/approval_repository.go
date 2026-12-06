@@ -344,6 +344,20 @@ func (r *ApprovalRepository) ActorHasActivePoolMembershipOnItem(ctx context.Cont
 	return true, nil
 }
 
+// UserCanReceiveApprovalStep verifies the pending step, item, and workspace together.
+func (r *ApprovalRepository) UserCanReceiveApprovalStep(ctx context.Context, userID, workspaceID, itemID, stepID int) (bool, error) {
+	var eligible bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM approval_step_instances step
+		JOIN approval_requests request ON request.id = step.approval_request_id
+		JOIN items item ON item.id = request.item_id
+		JOIN approval_step_approvers approver ON approver.approval_step_instance_id = step.id
+		WHERE step.id = ? AND step.status = 'pending' AND request.status = 'pending'
+		  AND item.id = ? AND item.workspace_id = ? AND approver.user_id = ? AND approver.is_active = true
+	)`, stepID, itemID, workspaceID, userID).Scan(&eligible)
+	return eligible, err
+}
+
 // FindGatedRequestForTransition returns the pending approval request id when
 // (itemID, fromStatusID, toStatusID) names a transition the request engine
 // owns (its approve_transition_id or deny_transition_id), or (nil, nil) when
