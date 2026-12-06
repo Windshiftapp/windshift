@@ -38,11 +38,11 @@
     [...$notifications].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
   );
   const hasUnread = $derived($notifications.some((n) => !n.read));
-  const hasNew = $derived(notificationActions.getNewCount($notifications) > 0);
 
   $effect(() => {
-    if (!hasNew) return;
-    const timer = setTimeout(notificationActions.markAllAsSeen, NOTIFICATION_SEEN_DELAY_MS);
+    const displayedIDs = notificationActions.getNewIDs(list);
+    if (!displayedIDs.length) return;
+    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
     return () => clearTimeout(timer);
   });
 

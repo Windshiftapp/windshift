@@ -87,7 +87,7 @@ func (s *ApprovalService) Escalate(ctx context.Context, stepInstanceID, actorUse
 			}); err != nil {
 				return out, err
 			}
-			newID, err := s.advanceRequestAfterStep(ctx, tx, req, si, models.ApprovalStepStatusApproved, actorUserID, itemRepo)
+			newID, err := s.advanceRequestAfterStep(ctx, tx, req, si, models.ApprovalStepStatusApproved, actorFromUser(actorUserID), itemRepo)
 			if err != nil {
 				return out, err
 			}
@@ -109,7 +109,7 @@ func (s *ApprovalService) Escalate(ctx context.Context, stepInstanceID, actorUse
 			}); err != nil {
 				return out, err
 			}
-			if _, err := s.advanceRequestAfterStep(ctx, tx, req, si, models.ApprovalStepStatusRejected, actorUserID, itemRepo); err != nil {
+			if _, err := s.advanceRequestAfterStep(ctx, tx, req, si, models.ApprovalStepStatusRejected, actorFromUser(actorUserID), itemRepo); err != nil {
 				return out, err
 			}
 			out.ran = true

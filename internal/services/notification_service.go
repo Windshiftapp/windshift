@@ -41,7 +41,7 @@ type NotificationEvent struct {
 	AssigneeID                    *int           // Current assignee (if applicable)
 	CreatorID                     *int           // Item creator (if applicable)
 	DeletedItemWatcherIDs         []int          // Active watchers at the time of deletion
-	DirectRecipientIDs            []int          // Recipients covered by a direct notice for this occurrence
+	DirectRecipientIDs            []int          // Recipients already notified directly for this occurrence
 	Title                         string         // Event title
 	TemplateData                  map[string]any // Data for template substitution
 	ReferencedWorkspaceID         int            // Optional secondary workspace whose content appears in TemplateData
@@ -1065,21 +1065,26 @@ func (ns *NotificationService) TryEmitEvent(event *NotificationEvent) bool {
 		atomic.AddInt64(&ns.errors, 1)
 		return false
 	}
+	canonical := ns.canonicalFacts
 	if ns.durableIngress != nil {
-		if err := ns.durableIngress.Emit(context.Background(), event); err != nil {
+		canonical = ns.durableIngress.canonical
+	}
+	if canonical && isCanonicalItemNotification(event.EventType) {
+		return true
+	}
+	return ns.emitRuleNotification(event, "")
+}
+
+func (ns *NotificationService) emitRuleNotification(event *NotificationEvent, eventKey string) bool {
+	if ns.durableIngress != nil {
+		if err := ns.durableIngress.emit(context.Background(), event, eventKey); err != nil {
 			slog.Error("failed to admit durable notification event", "event_type", event.EventType, "error", err)
 			atomic.AddInt64(&ns.errors, 1)
 			return false
 		}
 		return true
 	}
-	// Canonical item notifications are derived from staged canonical facts when
-	// the dispatcher is wired. The legacy coordinator still calls this for them;
-	// treat it as a no-op so the effect is not delivered twice.
-	if ns.durableIngress == nil && ns.canonicalFacts && isCanonicalItemNotification(event.EventType) {
-		return true
-	}
-	admitted := ns.admitEnvelope(notificationEnvelope{Kind: envelopeKindEvent, Event: event}, event.EventType, "")
+	admitted := ns.admitEnvelope(notificationEnvelope{Kind: envelopeKindEvent, Event: event}, event.EventType, eventKey)
 	if !admitted {
 		slog.Warn("notification lane dropped event", slog.String("component", "notifications"), slog.String("event_type", event.EventType), slog.Int("workspace_id", event.WorkspaceID))
 		atomic.AddInt64(&ns.errors, 1)

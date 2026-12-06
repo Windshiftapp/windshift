@@ -43,7 +43,10 @@ func (ns *NotificationService) handleLaneCandidate(ctx context.Context, candidat
 		if envelope.Event == nil {
 			return errors.New("notification candidate missing event")
 		}
-		return ns.processEvent(ctx, envelope.Event)
+		if candidate.Key == "" {
+			return ns.processEvent(ctx, envelope.Event)
+		}
+		return ns.processEventWithKey(ctx, envelope.Event, candidate.Key)
 	case envelopeKindFact:
 		if envelope.Fact == nil {
 			return errors.New("notification candidate missing fact")

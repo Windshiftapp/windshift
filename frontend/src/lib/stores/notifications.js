@@ -147,14 +147,7 @@ export const notificationActions = {
     }
   },
 
-  // Mark all as "seen" — i.e. the user has looked at the tray. Distinct from
-  // read: this drops the new-since-last-glance cue but does NOT suppress the
-  // email batch (the scheduler keys off read = false). Used by the tray's
-  // auto-timer so passive viewing doesn't silently snooze the email digest.
-  markAllAsSeen: async () => {
-    const ids = get(notifications)
-      .filter((item) => !item.read && !item.seen_at)
-      .map((item) => item.id);
+  markAsSeen: async (ids) => {
     const generation = pollerGeneration;
     try {
       for (let offset = 0; offset < ids.length; offset += NOTIFICATION_PAGE_SIZE) {
@@ -172,7 +165,7 @@ export const notificationActions = {
         );
       }
     } catch (error) {
-      console.error('Failed to mark all notifications as seen:', error);
+      console.error('Failed to mark notifications as seen:', error);
     }
   },
 
@@ -237,6 +230,7 @@ export const notificationActions = {
 
   // Get unread count
   getNewCount: (items) => items.filter((item) => !item.read && !item.seen_at).length,
+  getNewIDs: (items) => items.filter((item) => !item.read && !item.seen_at).map((item) => item.id),
 
   getUnreadCount: (items) => {
     return items.filter((item) => !item.read).length;

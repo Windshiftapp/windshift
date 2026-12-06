@@ -48,10 +48,11 @@
     closeFocus: ownedPopup.withinModal ? null : undefined,
   });
 
-  const hasNew = $derived(newCount > 0);
   $effect(() => {
-    if (!$open || !hasNew) return;
-    const timer = setTimeout(notificationActions.markAllAsSeen, NOTIFICATION_SEEN_DELAY_MS);
+    if (!$open) return;
+    const displayedIDs = notificationActions.getNewIDs($notifications);
+    if (!displayedIDs.length) return;
+    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
     return () => clearTimeout(timer);
   });
 

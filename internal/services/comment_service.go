@@ -549,18 +549,13 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		WorkspaceID: item.WorkspaceID, ActorUserID: params.ActorUserID,
 	}
 	var mentions map[int]string
-	var mentionRecipientIDs []int
-	if s.mentionService != nil && !params.SuppressNotifications {
+	if s.mentionService != nil && !params.SuppressNotifications && params.ActorUserID > 0 {
 		mentions, err = s.mentionService.resolveMentions(mentionParams)
 		if err != nil {
 			slog.Warn("failed to resolve comment mentions", slog.Int("item_id", params.ItemID), slog.Any("error", err))
-		} else if sendsCommentRuleNotifications(params.IsPrivate) {
-			mentionRecipientIDs, err = s.mentionService.notificationAudience(mentionParams, mentions)
-			if err != nil {
-				slog.Warn("failed to authorize comment mention recipients", slog.Int("item_id", params.ItemID), slog.Any("error", err))
-			}
 		}
 	}
+	deferRuleNotification := len(mentions) > 0 && s.notificationService != nil && sendsCommentRuleNotifications(params.IsPrivate)
 
 	// 3. Insert into DB
 	now := time.Now()
@@ -632,12 +627,13 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 	// support first-response metric, but must not drive live operational side
 	// effects such as per-comment audit entries or presence tracking.
 	importOrigin := itemevents.IsImportOrigin(metadata.ActorKind, metadata.SourceKind)
-	if _, err := itemevents.NewRecorder(s.db).CommentCreated(ctx, tx, item.WorkspaceID, itemevents.CommentCreatedV1{
+	commentFact, err := itemevents.NewRecorder(s.db).CommentCreated(ctx, tx, item.WorkspaceID, itemevents.CommentCreatedV1{
 		ItemID: params.ItemID, CommentID: commentID, AuthorID: authorID,
 		PortalCustomerID: params.PortalCustomerID, IsPrivate: params.IsPrivate,
-		MentionRecipientIDs: mentionRecipientIDs,
-		SuppressSideEffects: params.SuppressNotifications,
-	}, metadata); err != nil {
+		DeferRuleNotification: deferRuleNotification,
+		SuppressSideEffects:   params.SuppressNotifications,
+	}, metadata)
+	if err != nil {
 		return nil, err
 	}
 	if isPublicAgentComment(params.IsPrivate, params.AuthorID, params.PortalCustomerID) {
@@ -702,7 +698,7 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 			}
 		}
 
-		if s.notificationService != nil && sendsCommentRuleNotifications(params.IsPrivate) {
+		if s.notificationService != nil && !importOrigin && sendsCommentRuleNotifications(params.IsPrivate) {
 			// Get actor name for notification
 			var actorName string
 			if params.PortalCustomerID != nil {
@@ -728,10 +724,15 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 				slog.Int("actor_user_id", params.ActorUserID),
 			)
 
-			event := notificationEventFromItem(item, params.ActorUserID, actorName)
+			event := notificationEventFromItem(item, eventActorUserID(*commentFact), actorName)
+			event.ActorKind, event.SourceKind = commentFact.ActorKind, commentFact.SourceKind
 			event.EventType, event.Title = models.EventCommentCreated, "New Comment Added"
 			event.DirectRecipientIDs = deliveredMentions
-			s.notificationService.EmitEvent(event)
+			if deferRuleNotification {
+				s.notificationService.emitRuleNotification(event, commentFact.Key)
+			} else {
+				s.notificationService.EmitEvent(event)
+			}
 		}
 
 		// Create-only agent mention triggers require an internal credential principal;

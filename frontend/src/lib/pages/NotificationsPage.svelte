@@ -1,5 +1,4 @@
 <script>
-  import { onMount } from 'svelte';
   import { NOTIFICATION_SEEN_DELAY_MS, notifications, notificationActions } from '../stores/notifications.js';
   import Bell from '@lucide/svelte/icons/bell';
   import Check from '@lucide/svelte/icons/check';
@@ -18,18 +17,17 @@
   import Card from '../components/Card.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
 
-  let filteredNotifications = $state([]);
-  let unreadCount = $state(0);
+  const filteredNotifications = $derived(applyFilters($notifications));
+  const unreadCount = $derived(notificationActions.getUnreadCount($notifications));
   let searchQuery = $state('');
   let selectedType = $state('all'); // all, assignment, comment, status_change, reminder, milestone
   let selectedStatus = $state('all'); // all, read, unread
   let showFilters = $state(false);
   let clearing = $state(false);
-  const hasNew = $derived(notificationActions.getNewCount($notifications) > 0);
-
   $effect(() => {
-    if (!hasNew) return;
-    const timer = setTimeout(notificationActions.markAllAsSeen, NOTIFICATION_SEEN_DELAY_MS);
+    const displayedIDs = notificationActions.getNewIDs(filteredNotifications);
+    if (!displayedIDs.length) return;
+    const timer = setTimeout(() => notificationActions.markAsSeen(displayedIDs), NOTIFICATION_SEEN_DELAY_MS);
     return () => clearTimeout(timer);
   });
 
@@ -55,18 +53,8 @@
     { value: 'read', label: t('notifications.filters.readOnly') }
   ];
 
-  // Subscribe to notifications store
-  onMount(() => {
-    const unsubscribe = notifications.subscribe(items => {
-      applyFilters(items);
-      unreadCount = notificationActions.getUnreadCount(items);
-    });
-
-    return unsubscribe;
-  });
-
   function applyFilters(items) {
-    filteredNotifications = items.filter(notification => {
+    return items.filter(notification => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -126,7 +114,6 @@
     searchQuery = '';
     selectedType = 'all';
     selectedStatus = 'all';
-    applyFilters($notifications);
   }
 
   // Build action menu items
@@ -154,12 +141,6 @@
     ];
   }
 
-  // Watch for changes to trigger filtering
-  $effect(() => {
-    // Re-run when notifications, search query, type filter, or status filter changes
-    const _ = [searchQuery, selectedType, selectedStatus];
-    applyFilters($notifications);
-  });
 </script>
 
 <div class="min-h-screen" style="background-color: var(--ds-surface);">

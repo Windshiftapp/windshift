@@ -37,19 +37,13 @@ type DurableNotificationIngress struct {
 	canonical bool
 }
 
-func (i *DurableNotificationIngress) Emit(ctx context.Context, notificationEvent *NotificationEvent) error {
-	if notificationEvent == nil {
-		return errors.New("notification event is required")
-	}
-	if i.canonical && isCanonicalItemNotification(notificationEvent.EventType) {
-		return nil
-	}
+func (i *DurableNotificationIngress) emit(ctx context.Context, notificationEvent *NotificationEvent, eventKey string) error {
 	workspaceID := notificationEvent.WorkspaceID
 	input, err := actionevents.NewSideEffectEvent(actionevents.SideEffectInput{
 		Payload: notificationEvent, WorkspaceID: &workspaceID,
 		AggregateType: "notification_item", AggregateID: fmt.Sprint(notificationEvent.ItemID),
 		EventType: DurableNotificationRequestedEvent, ActorUserID: notificationEvent.ActorUserID,
-		ActorKind: notificationEvent.ActorKind, SourceKind: notificationEvent.SourceKind,
+		ActorKind: notificationEvent.ActorKind, SourceKind: notificationEvent.SourceKind, CausationEventKey: eventKey,
 	})
 	if err != nil {
 		return fmt.Errorf("encode durable notification event: %w", err)
@@ -200,7 +194,7 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		if err := decodeNotificationPayload(event, &payload); err != nil {
 			return nil, err
 		}
-		if !sendsCommentRuleNotifications(payload.IsPrivate) || payload.SuppressSideEffects {
+		if !sendsCommentRuleNotifications(payload.IsPrivate) || payload.SuppressSideEffects || payload.DeferRuleNotification {
 			return nil, nil
 		}
 		item, err := repository.NewItemRepository(c.db).FindByIDWithDetailsContext(ctx, payload.ItemID)
@@ -209,7 +203,6 @@ func (c *DurableNotificationConsumer) notificationEvents(ctx context.Context, ev
 		}
 		base := notificationEventFromItem(item, actorID, actorName)
 		base.EventType, base.Title = models.EventCommentCreated, "New Comment Added"
-		base.DirectRecipientIDs = payload.MentionRecipientIDs
 		return []*NotificationEvent{base}, nil
 	case itemevents.Linked, itemevents.Unlinked:
 		var payload itemevents.LinkChangedV1

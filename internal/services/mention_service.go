@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -326,15 +324,6 @@ func (s *MentionService) resolveMentions(params ProcessMentionsParams) (map[int]
 		currentMentions[userID] = displayName
 	}
 	return currentMentions, nil
-}
-
-func (s *MentionService) notificationAudience(params ProcessMentionsParams, mentions map[int]string) ([]int, error) {
-	ns := s.notificationService
-	if len(mentions) == 0 || ns == nil || ns.notificationManager == nil {
-		return nil, nil
-	}
-	ids := slices.Sorted(maps.Keys(mentions))
-	return ns.directNotificationRecipients(ids, params.ActorUserID, ns.workspaceViewAuthorizer(params.WorkspaceID))
 }
 
 func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, currentMentions map[int]string) ([]int, error) {
