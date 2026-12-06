@@ -48,15 +48,19 @@ type GeneralSettings struct {
 }
 
 // BrandingResponse is the public, render-facing projection of instance
-// branding. It carries only logos, layout, title, and the display currency.
+// branding. It carries only logos, layout, title, brand colors, and the
+// display currency.
 type BrandingResponse struct {
-	SiteTitle       string `json:"site_title"`
-	Currency        string `json:"currency"`
-	BrandLayout     string `json:"brand_layout"`
-	LogoURL         string `json:"logo_url,omitempty"`
-	LogoURLDark     string `json:"logo_url_dark,omitempty"`
-	LogoFullURL     string `json:"logo_full_url,omitempty"`
-	LogoFullURLDark string `json:"logo_full_url_dark,omitempty"`
+	SiteTitle        string `json:"site_title"`
+	Currency         string `json:"currency"`
+	BrandLayout      string `json:"brand_layout"`
+	LogoURL          string `json:"logo_url,omitempty"`
+	LogoURLDark      string `json:"logo_url_dark,omitempty"`
+	LogoFullURL      string `json:"logo_full_url,omitempty"`
+	LogoFullURLDark  string `json:"logo_full_url_dark,omitempty"`
+	FaviconURL       string `json:"favicon_url,omitempty"`
+	ButtonColorLight string `json:"button_color_light,omitempty"`
+	ButtonColorDark  string `json:"button_color_dark,omitempty"`
 }
 
 // siteTitle reads the persisted title, falling back to the product default.
@@ -158,6 +162,9 @@ func (h *GeneralSettingsHandler) GetBranding(w http.ResponseWriter, r *http.Requ
 		response.LogoURLDark = theme.LogoURLDark
 		response.LogoFullURL = theme.LogoFullURL
 		response.LogoFullURLDark = theme.LogoFullURLDark
+		response.FaviconURL = theme.FaviconURL
+		response.ButtonColorLight = theme.ButtonColorLight
+		response.ButtonColorDark = theme.ButtonColorDark
 		if models.IsValidBrandLayout(theme.BrandLayout) {
 			response.BrandLayout = theme.BrandLayout
 		}

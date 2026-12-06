@@ -12,7 +12,8 @@
   import LogIn from '@lucide/svelte/icons/log-in';
   import Github from '@tabler/icons-svelte-runes/icons/brand-github';
   import Key from '@lucide/svelte/icons/key';
-  import { brandStore } from '../stores/brand.svelte.js';
+  import { brandStore, resolveBrandMark } from '../stores/brand.svelte.js';
+  import { themeStore } from '../stores/theme.svelte.js';
   import Button from '../components/Button.svelte';
   import Checkbox from '../components/Checkbox.svelte';
   import Input from '../components/Input.svelte';
@@ -53,6 +54,7 @@
   // This browser has completed a passkey sign-in here before, so the passkey
   // call to action keeps the prominent slot instead of the quiet one.
   let passkeyRemembered = $state(false);
+  const markSrc = $derived(resolveBrandMark(themeStore.isDarkMode));
 
   // Auth policy status (fetched on mount)
   let policyStatus = $state({
@@ -332,7 +334,7 @@
     <!-- Header -->
     <div class="text-center mb-6">
       <div class="flex justify-center mb-4">
-        <img src="windshift-3.svg" alt={brandStore.siteTitle} class="w-12 h-12" />
+        <img src={markSrc} alt={brandStore.siteTitle} class="w-12 h-12" />
       </div>
       <h2 class="text-xl font-medium text-[var(--ds-text)]">{t('auth.signIn')}</h2>
       <p class="text-sm text-[var(--ds-text-subtle)] mt-1">{t('auth.loginSubtitle')}</p>

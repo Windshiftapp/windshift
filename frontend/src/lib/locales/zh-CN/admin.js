@@ -17,6 +17,9 @@ export default {
     darkMode: '深色模式',
     systemDefault: '跟随系统',
     themeManager: {
+      favicon: '网站图标',
+      faviconHelp: '显示在浏览器标签页中的方形图标。留空时回退到侧边栏图标。',
+      buttonColor: '按钮颜色',
       background: '背景', text: '文本',
       brandLayout: '侧边栏品牌',
       brandLayoutMarkText: '图标 + 文字',

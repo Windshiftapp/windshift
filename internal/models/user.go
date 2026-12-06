@@ -282,9 +282,17 @@ type Theme struct {
 	// BrandLayout selects what the expanded sidebar lockup renders:
 	// mark_text (mark + site title), mark_only, or full_logo. The collapsed
 	// sidebar always renders the mark.
-	BrandLayout string    `json:"brand_layout"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	BrandLayout string `json:"brand_layout"`
+	// Optional site favicon shown in the browser tab. When empty the built-in
+	// favicon is kept.
+	FaviconURL string `json:"favicon_url,omitempty"`
+	// Optional brand color applied on top of the navigation colors. It
+	// recolors primary buttons, links, selected states and focus rings. Empty
+	// means "keep the built-in design-system default" for that mode.
+	ButtonColorLight string    `json:"button_color_light,omitempty"`
+	ButtonColorDark  string    `json:"button_color_dark,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // ThemeCreateRequest represents the payload for creating a new theme
@@ -300,6 +308,9 @@ type ThemeCreateRequest struct {
 	LogoFullURL             string `json:"logo_full_url"`
 	LogoFullURLDark         string `json:"logo_full_url_dark"`
 	BrandLayout             string `json:"brand_layout"`
+	FaviconURL              string `json:"favicon_url"`
+	ButtonColorLight        string `json:"button_color_light"`
+	ButtonColorDark         string `json:"button_color_dark"`
 }
 
 // ThemeUpdateRequest represents the payload for updating a theme
@@ -315,5 +326,8 @@ type ThemeUpdateRequest struct {
 	LogoFullURL             string `json:"logo_full_url"`
 	LogoFullURLDark         string `json:"logo_full_url_dark"`
 	BrandLayout             string `json:"brand_layout"`
+	FaviconURL              string `json:"favicon_url"`
+	ButtonColorLight        string `json:"button_color_light"`
+	ButtonColorDark         string `json:"button_color_dark"`
 	IsActive                bool   `json:"is_active"`
 }

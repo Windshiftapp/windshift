@@ -15,7 +15,8 @@
   import Button from '../components/Button.svelte';
   import Seagulls from '../components/Seagulls.svelte';
   import Checkbox from '../components/Checkbox.svelte';
-  import { brandStore } from '../stores/brand.svelte.js';
+  import { brandStore, resolveBrandMark } from '../stores/brand.svelte.js';
+  import { themeStore } from '../stores/theme.svelte.js';
   import Toggle from '../components/Toggle.svelte';
   import Progress from '../components/Progress.svelte';
   import { i18n, SUPPORTED_LOCALES, t } from '../stores/i18n.svelte.js';
@@ -40,6 +41,7 @@
   /** @type {Record<string, string>} */
   let fieldErrors = $state({});
   let selectedLanguage = $state(i18n.locale);
+  const markSrc = $derived(resolveBrandMark(themeStore.isDarkMode));
   const languageOptions = SUPPORTED_LOCALES.map(locale => ({
     value: locale.code,
     label: locale.name,
@@ -602,7 +604,7 @@
         <!-- Header -->
         <div class="text-center mb-6">
           <div class="flex justify-center mb-3">
-            <img src="windshift-3.svg" alt={brandStore.siteTitle} class="w-14 h-14" />
+            <img src={markSrc} alt={brandStore.siteTitle} class="w-14 h-14" />
           </div>
           <h1 class="text-2xl sm:text-3xl font-semibold mb-2 text-ds-text" >{t('setup.welcomeTo', { appName: brandStore.siteTitle })}</h1>
           <p class="text-base sm:text-lg text-ds-text-subtle" >{t('setup.setupMessage')}</p>

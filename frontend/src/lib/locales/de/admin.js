@@ -21,6 +21,10 @@ export default {
     darkMode: 'Dunkler Modus',
     systemDefault: 'Systemstandard',
     themeManager: {
+      favicon: 'Favicon',
+      faviconHelp:
+        'Quadratisches Symbol im Browser-Tab. Fällt auf die Marke der Seitenleiste zurück, wenn leer.',
+      buttonColor: 'Schaltflächenfarbe',
       background: 'Hintergrund', text: 'Text',
       brandLayout: 'Marke in der Seitenleiste',
       brandLayoutMarkText: 'Symbol + Text',

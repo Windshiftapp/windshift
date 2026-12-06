@@ -22,6 +22,7 @@
   import LazyRootDialog from './lib/components/LazyRootDialog.svelte';
   import LazyRootView from './lib/components/LazyRootView.svelte';
   import { activateVirtualAudience } from './lib/virtualization/scrollRestoration';
+  import { applyBrandTheme } from './lib/utils/brandTheme.js';
 
   // Root surfaces are intentionally loaded only after startup has resolved the
   // route/auth boundary. Keep these as direct import() calls so Vite can split
@@ -298,6 +299,11 @@
     themeAudience = nextAudience;
     const generation = ++themeLoadGeneration;
     void loadAndApplyTheme($authStore.isAuthenticated, generation);
+  });
+
+  $effect(() => {
+    const isDark = themeStore.resolvedTheme === 'dark';
+    applyBrandTheme(brandStore.snapshot, isDark);
   });
 
   // Sync i18n locale with user's saved language preference

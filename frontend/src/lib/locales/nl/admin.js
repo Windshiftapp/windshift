@@ -23,6 +23,10 @@ export default {
     darkMode: 'Donkere modus',
     systemDefault: 'Systeemstandaard',
     themeManager: {
+      favicon: 'Favicon',
+      faviconHelp:
+        'Vierkant pictogram in het browsertabblad. Valt terug op het zijbalkmerk wanneer leeg.',
+      buttonColor: 'Knopkleur',
       background: 'Achtergrond', text: 'Tekst',
       brandLayout: 'Zijbalkmerk',
       brandLayoutMarkText: 'Merkteken + tekst',

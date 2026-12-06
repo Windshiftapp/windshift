@@ -4533,7 +4533,24 @@ END $$;
 		CheckPostgres: pgColumnCheck("e2b_run_state", "creation_id"),
 		SQLite:        `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
 		Postgres:      `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
-	}}
+	},
+	{
+		Version:       "20261213_theme_colors_favicon",
+		Name:          "Add site favicon and button color columns to themes",
+		CheckSQLite:   sqliteColumnCheck("themes", "favicon_url"),
+		CheckPostgres: pgColumnCheck("themes", "favicon_url"),
+		SQLite: `
+			ALTER TABLE themes ADD COLUMN favicon_url TEXT;
+			ALTER TABLE themes ADD COLUMN button_color_light TEXT NOT NULL DEFAULT '';
+			ALTER TABLE themes ADD COLUMN button_color_dark TEXT NOT NULL DEFAULT '';
+		`,
+		Postgres: `
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS favicon_url TEXT;
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS button_color_light TEXT NOT NULL DEFAULT '';
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS button_color_dark TEXT NOT NULL DEFAULT '';
+		`,
+	},
+}
 
 const generalChatDraftsMigration = `
 	ALTER TABLE agent_sessions ADD COLUMN draft_text TEXT NOT NULL DEFAULT '';

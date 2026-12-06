@@ -277,6 +277,10 @@ CREATE TABLE IF NOT EXISTS themes (
 	logo_full_url TEXT,
 	logo_full_url_dark TEXT,
 	brand_layout TEXT NOT NULL DEFAULT 'mark_text',
+	-- migration: 20261213_theme_colors_favicon
+	favicon_url TEXT,
+	button_color_light TEXT NOT NULL DEFAULT '',
+	button_color_dark TEXT NOT NULL DEFAULT '',
 	created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
 	updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );

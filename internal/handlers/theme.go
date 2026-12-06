@@ -67,7 +67,7 @@ func (h *ThemeHandler) GetActiveTheme(w http.ResponseWriter, r *http.Request) {
 // dark logo URLs). Returns the labeled warnings so the handler can surface
 // them on the response. Colors are short identifier-shaped CSS values (hex /
 // rgb / hsl); HTML inside them would corrupt the rendered CSS rule.
-func sanitizeThemeFields(name, description, navBgLight, navTextLight, navBgDark, navTextDark, logoURL, logoURLDark, logoFullURL, logoFullURLDark *string) []string {
+func sanitizeThemeFields(name, description, navBgLight, navTextLight, navBgDark, navTextDark, logoURL, logoURLDark, logoFullURL, logoFullURLDark, faviconURL, buttonColorLight, buttonColorDark *string) []string {
 	return sanitize.ApplyAllWithWarnings(
 		sanitize.Pair{Target: name, Policy: sanitize.PlainTextField, Label: "Name"},
 		sanitize.Pair{Target: description, Policy: sanitize.RichText, Label: "Description"},
@@ -79,6 +79,9 @@ func sanitizeThemeFields(name, description, navBgLight, navTextLight, navBgDark,
 		sanitize.Pair{Target: logoURLDark, Policy: sanitize.PlainTextField, Label: "Dark mode logo URL"},
 		sanitize.Pair{Target: logoFullURL, Policy: sanitize.PlainTextField, Label: "Full logo URL"},
 		sanitize.Pair{Target: logoFullURLDark, Policy: sanitize.PlainTextField, Label: "Dark mode full logo URL"},
+		sanitize.Pair{Target: faviconURL, Policy: sanitize.PlainTextField, Label: "Favicon URL"},
+		sanitize.Pair{Target: buttonColorLight, Policy: sanitize.ShortIdentifier, Label: "Light button color"},
+		sanitize.Pair{Target: buttonColorDark, Policy: sanitize.ShortIdentifier, Label: "Dark button color"},
 	)
 }
 
@@ -123,7 +126,8 @@ func (h *ThemeHandler) CreateTheme(w http.ResponseWriter, r *http.Request) {
 	warnings := sanitizeThemeFields(&req.Name, &req.Description,
 		&req.NavBackgroundColorLight, &req.NavTextColorLight,
 		&req.NavBackgroundColorDark, &req.NavTextColorDark,
-		&req.LogoURL, &req.LogoURLDark, &req.LogoFullURL, &req.LogoFullURLDark)
+		&req.LogoURL, &req.LogoURLDark, &req.LogoFullURL, &req.LogoFullURLDark,
+		&req.FaviconURL, &req.ButtonColorLight, &req.ButtonColorDark)
 	if req.BrandLayout == "" {
 		req.BrandLayout = models.BrandLayoutMarkText
 	}
@@ -144,6 +148,10 @@ func (h *ThemeHandler) CreateTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg := validateLogoURL("Dark mode full logo URL", req.LogoFullURLDark); msg != "" {
+		respondValidationError(w, r, msg)
+		return
+	}
+	if msg := validateLogoURL("Favicon URL", req.FaviconURL); msg != "" {
 		respondValidationError(w, r, msg)
 		return
 	}
@@ -180,7 +188,8 @@ func (h *ThemeHandler) UpdateTheme(w http.ResponseWriter, r *http.Request) {
 	warnings := sanitizeThemeFields(&req.Name, &req.Description,
 		&req.NavBackgroundColorLight, &req.NavTextColorLight,
 		&req.NavBackgroundColorDark, &req.NavTextColorDark,
-		&req.LogoURL, &req.LogoURLDark, &req.LogoFullURL, &req.LogoFullURLDark)
+		&req.LogoURL, &req.LogoURLDark, &req.LogoFullURL, &req.LogoFullURLDark,
+		&req.FaviconURL, &req.ButtonColorLight, &req.ButtonColorDark)
 	if req.BrandLayout == "" {
 		req.BrandLayout = models.BrandLayoutMarkText
 	}
@@ -201,6 +210,10 @@ func (h *ThemeHandler) UpdateTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg := validateLogoURL("Dark mode full logo URL", req.LogoFullURLDark); msg != "" {
+		respondValidationError(w, r, msg)
+		return
+	}
+	if msg := validateLogoURL("Favicon URL", req.FaviconURL); msg != "" {
 		respondValidationError(w, r, msg)
 		return
 	}
