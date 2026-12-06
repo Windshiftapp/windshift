@@ -1148,8 +1148,7 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 
 		slog.Debug("determined recipients for rule", slog.String("component", "notifications"), slog.Int("recipient_count", len(recipients)), slog.Int("rule_id", rule.ID), slog.Any("recipients", recipients))
 
-		// Generate notification message
-		title, message := ns.generateNotificationMessage(event, &rule)
+		title, message, observerMessage := ns.generateNotificationMessage(event, &rule)
 
 		// Build one notification for each recipient.
 		for _, userID := range recipients {
@@ -1163,10 +1162,14 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 			if eventKey != "" {
 				deliveryKey = fmt.Sprintf("%s:%d:%d", eventKey, rule.ID, userID)
 			}
+			body := message
+			if observerMessage != "" && (event.AssigneeID == nil || *event.AssigneeID != userID) {
+				body = observerMessage
+			}
 			notifications = append(notifications, models.Notification{
 				UserID:                        userID,
 				Title:                         title,
-				Message:                       message,
+				Message:                       body,
 				Type:                          ns.getNotificationType(event.EventType),
 				Timestamp:                     now,
 				Read:                          false,
@@ -1620,22 +1623,18 @@ func (ns *NotificationService) getItemWatchers(itemID int) []int {
 }
 
 // generateNotificationMessage generates title and message for a notification
-func (ns *NotificationService) generateNotificationMessage(event *NotificationEvent, rule *models.NotificationEventRule) (subject, body string) {
-	// Use custom template if provided
-	if rule.MessageTemplate != "" {
-		return ns.applyTemplate(event, rule.MessageTemplate)
+func (ns *NotificationService) generateNotificationMessage(event *NotificationEvent, rule *models.NotificationEventRule) (subject, body, observerBody string) {
+	template := rule.MessageTemplate
+	hasTemplate := template != ""
+	if !hasTemplate {
+		ns.cacheMu.RLock()
+		template, hasTemplate = ns.ruleCache.Templates[event.EventType]
+		ns.cacheMu.RUnlock()
 	}
-
-	// Check for DB template
-	ns.cacheMu.RLock()
-	template, hasTemplate := ns.ruleCache.Templates[event.EventType]
-	ns.cacheMu.RUnlock()
-
 	if hasTemplate {
-		return ns.applyTemplate(event, template)
+		subject, body = ns.applyTemplate(event, template)
+		return subject, body, ""
 	}
-
-	// Fall back to default templates
 	return ns.getDefaultMessage(event)
 }
 
@@ -1660,7 +1659,7 @@ func (ns *NotificationService) applyTemplate(event *NotificationEvent, template 
 }
 
 // getDefaultMessage generates default notification message based on event type
-func (ns *NotificationService) getDefaultMessage(event *NotificationEvent) (subject, body string) {
+func (ns *NotificationService) getDefaultMessage(event *NotificationEvent) (subject, body, observerBody string) {
 	title := event.Title
 
 	var message string
@@ -1685,7 +1684,8 @@ func (ns *NotificationService) getDefaultMessage(event *NotificationEvent) (subj
 	case models.EventItemDeleted:
 		message = fmt.Sprintf("Work item deleted: %s", getItemIdentifier())
 	case models.EventItemAssigned:
-		message = fmt.Sprintf("You have been assigned to: %s", getItemIdentifier())
+		item := getItemIdentifier()
+		return title, fmt.Sprintf("You have been assigned to: %s", item), fmt.Sprintf("Assignee changed for: %s", item)
 	case models.EventStatusChanged:
 		message = fmt.Sprintf("Status changed to %s for: %s", data["status.name"], getItemIdentifier())
 	case models.EventCommentCreated:
@@ -1716,7 +1716,7 @@ func (ns *NotificationService) getDefaultMessage(event *NotificationEvent) (subj
 		message = fmt.Sprintf("Event: %s", event.EventType)
 	}
 
-	return title, message
+	return title, message, ""
 }
 
 // getNotificationType maps event types to notification types for UI display
