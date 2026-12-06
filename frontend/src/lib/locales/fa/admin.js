@@ -17,6 +17,9 @@ export default {
     "darkMode": "حالت تاریک",
     "systemDefault": "پیش فرض سیستم",
     "themeManager": {
+      "favicon": "فاوآیکون",
+      "faviconHelp": "آیکون مربعی که در زبانه مرورگر نمایش داده می‌شود. در صورت خالی بودن، از نشان نوار کناری استفاده می‌شود.",
+      "buttonColor": "رنگ دکمه",
       "background": "پس زمینه",
       "text": "متن",
       "brandLayout": "برند نوار کناری",

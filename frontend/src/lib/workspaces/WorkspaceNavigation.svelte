@@ -747,7 +747,9 @@
   }
 
   .ws-nav-item.active {
-    background: var(--ds-surface-selected);
+    /* Brand-tinted selected state, matching the main navigation rail
+       (.nav-button-selected) so a custom button/brand color applies here too. */
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
     color: var(--ds-text);
     font-weight: var(--ds-weight-medium);
   }

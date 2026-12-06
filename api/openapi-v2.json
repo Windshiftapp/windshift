@@ -33628,6 +33628,14 @@
                     "description": "The builtin key value.",
                     "type": "string"
                   },
+                  "button_color_dark": {
+                    "description": "The button color dark value.",
+                    "type": "string"
+                  },
+                  "button_color_light": {
+                    "description": "The button color light value.",
+                    "type": "string"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
@@ -33643,6 +33651,10 @@
                   },
                   "display_name": {
                     "description": "The display name value.",
+                    "type": "string"
+                  },
+                  "favicon_url": {
+                    "description": "The favicon url value.",
                     "type": "string"
                   },
                   "id": {
@@ -63428,6 +63440,14 @@
                     "description": "The builtin key value.",
                     "type": "string"
                   },
+                  "button_color_dark": {
+                    "description": "The button color dark value.",
+                    "type": "string"
+                  },
+                  "button_color_light": {
+                    "description": "The button color light value.",
+                    "type": "string"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
@@ -63443,6 +63463,10 @@
                   },
                   "display_name": {
                     "description": "The display name value.",
+                    "type": "string"
+                  },
+                  "favicon_url": {
+                    "description": "The favicon url value.",
                     "type": "string"
                   },
                   "id": {

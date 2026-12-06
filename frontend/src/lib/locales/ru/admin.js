@@ -22,6 +22,10 @@ export default {
     darkMode: 'Тёмная тема',
     systemDefault: 'Системная тема',
     themeManager: {
+      favicon: 'Значок сайта',
+      faviconHelp:
+        'Квадратный значок на вкладке браузера. Если пусто — используется знак из боковой панели.',
+      buttonColor: 'Цвет кнопок',
       background: 'Фон', text: 'Текст',
       brandLayout: 'Бренд в боковой панели',
       brandLayoutMarkText: 'Знак + текст',

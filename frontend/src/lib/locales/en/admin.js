@@ -23,6 +23,10 @@ export default {
     darkMode: 'Dark Mode',
     systemDefault: 'System Default',
     themeManager: {
+      favicon: 'Favicon',
+      faviconHelp:
+        'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.',
+      buttonColor: 'Button color',
       background: 'Background', text: 'Text',
       brandLayout: 'Sidebar brand',
       brandLayoutMarkText: 'Mark + text',

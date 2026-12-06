@@ -56,7 +56,8 @@
   }
 
   .ws-nav-item.active:not(.danger) {
-    background: var(--ds-surface-selected);
+    /* Brand-tinted selected state so a custom button/brand color applies here. */
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
     color: var(--ds-text);
   }
 </style>

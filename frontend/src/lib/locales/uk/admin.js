@@ -23,6 +23,10 @@ export default {
     darkMode: 'Темна тема',
     systemDefault: 'Як у системі',
     themeManager: {
+      favicon: 'Фавікон',
+      faviconHelp:
+        'Квадратний значок на вкладці браузера. Якщо порожньо — використовується знак із бічної панелі.',
+      buttonColor: 'Колір кнопок',
       background: 'Фон', text: 'Текст',
       brandLayout: 'Брендинг бічної панелі',
       brandLayoutMarkText: 'Емблема + текст',

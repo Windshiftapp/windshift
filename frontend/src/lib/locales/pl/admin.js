@@ -23,6 +23,10 @@ export default {
     darkMode: 'Tryb ciemny',
     systemDefault: 'Domyślne systemowe',
     themeManager: {
+      favicon: 'Ikona strony',
+      faviconHelp:
+        'Kwadratowa ikona na karcie przeglądarki. Gdy pusta, używany jest znak z paska bocznego.',
+      buttonColor: 'Kolor przycisków',
       background: 'Tło', text: 'Tekst',
       brandLayout: 'Znak marki na pasku bocznym',
       brandLayoutMarkText: 'Znak + tekst',

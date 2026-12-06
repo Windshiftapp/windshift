@@ -993,7 +993,7 @@
   }
 
   .header-button--active {
-    background: var(--ds-surface-selected);
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
     color: var(--ds-text);
   }
 
@@ -1129,7 +1129,7 @@
   }
 
   .tree-item.active .page-button {
-    background: var(--ds-surface-selected);
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
     font-weight: var(--ds-weight-medium);
   }
 
