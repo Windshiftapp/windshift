@@ -262,6 +262,9 @@ func init() {
 			}
 			filter := repository.WorklogListFilter{UserID: env.UserID, ProjectID: args.ProjectID, AccessibleProjectIDs: projects,
 				Limit: limit, Offset: max(args.Offset, 0), UnlinkedOnly: args.UnlinkedOnly}
+			if env.Source == SourceStandardAgent {
+				filter.WorkspaceIDs = append([]int{}, env.AccessibleWorkspaceIDs...)
+			}
 			_, loc := services.ResolveTimezoneOrUTC(env.Timezone)
 			if args.DateFrom != "" {
 				start, _, err := services.CivilDateRangeUTC(args.DateFrom, args.DateFrom, loc)

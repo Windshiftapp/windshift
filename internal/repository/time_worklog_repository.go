@@ -555,11 +555,14 @@ type WorklogListFilter struct {
 	UnlinkedOnly         bool
 	UserID               int
 	AccessibleProjectIDs []int
-	DateFromUnix         *int64
-	DateToExclusiveUnix  *int64
-	ProjectID            *int
-	Limit                int
-	Offset               int
+	// WorkspaceIDs restricts rows to bookings linked to items in those
+	// workspaces. A non-nil empty slice matches nothing.
+	WorkspaceIDs        []int
+	DateFromUnix        *int64
+	DateToExclusiveUnix *int64
+	ProjectID           *int
+	Limit               int
+	Offset              int
 }
 
 // ListForUser returns a page of the user's worklogs, newest first, with the
@@ -603,6 +606,16 @@ func (r *TimeWorklogRepository) ListForUser(f WorklogListFilter) ([]models.Workl
 	}
 	if f.UnlinkedOnly {
 		query += " AND w.item_id IS NULL"
+	}
+	if f.WorkspaceIDs != nil {
+		if len(f.WorkspaceIDs) == 0 {
+			query += " AND 1=0"
+		} else {
+			query += " AND i.workspace_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(f.WorkspaceIDs)), ",") + ")"
+			for _, id := range f.WorkspaceIDs {
+				qa = append(qa, id)
+			}
+		}
 	}
 	query += " ORDER BY w.start_time DESC, w.id DESC"
 
