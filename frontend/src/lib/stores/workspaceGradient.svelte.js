@@ -107,13 +107,26 @@ export function hydrateWorkspaceGradientLayout(workspaceId, layout) {
   applyGradientFromLayout(layout);
 }
 
-// Clear all gradient stores to defaults
-export function clearWorkspaceGradient() {
+/**
+ * Drop the cached homepage layout so the next load re-reads it, without
+ * clearing the appearance the pane is painting. A same-workspace view change
+ * keeps the transition painted and still re-fetches section and widget edits.
+ * @returns {void}
+ */
+export function invalidateWorkspaceGradientCache() {
   loadGeneration += 1;
   loadPromise = null;
   loadPromiseKey = null;
   cachedWorkspaceKey = null;
   cachedLayout = null;
+}
+
+/**
+ * Clear all gradient stores to defaults.
+ * @returns {void}
+ */
+export function clearWorkspaceGradient() {
+  invalidateWorkspaceGradientCache();
   workspaceGradientIndex.set(0);
   applyToAllViews.set(false);
   workspaceBackgroundImageUrl.set(null);
