@@ -14,6 +14,7 @@
   import Hash from '@lucide/svelte/icons/hash';
   import Clock from '@lucide/svelte/icons/clock';
   import ItemTypeIcon from '../components/ItemTypeIcon.svelte';
+  import { getAppLocale } from '../stores/appLocale.svelte.js';
   import { workItemFormStore } from '../stores/workItemFormStore.svelte.js';
   import { workspacesStore } from '../stores/workspaces.svelte.js';
   import { workspacePermissions } from '../stores/workspacePermissions.svelte.js';
@@ -45,6 +46,11 @@
 
   // Use the store
   let store = $derived(formStore);
+
+  const sortedIterations = $derived.by(() => {
+    const collator = new Intl.Collator(getAppLocale(), { numeric: true });
+    return [...store.iterations].sort((a, b) => collator.compare(a.name, b.name));
+  });
 
   // Track priority object for display (not persisted)
   let selectedPriorityObj = $state(null);
@@ -493,7 +499,7 @@
     {#if store.isFieldConfigured('iteration') && !store.isFieldRequired('iteration')}
       <ChipPicker
         value={store.formData.iteration_id}
-        items={[{ id: null, name: t('common.none') }, ...store.iterations]}
+        items={[{ id: null, name: t('common.none') }, ...sortedIterations]}
         getValue={(iteration) => iteration.id}
         getLabel={(iteration) => iteration.name}
         icon={Calendar}
@@ -771,7 +777,7 @@
             <NativeSelect
               id="work-item-iteration-required"
               value={store.formData.iteration_id == null ? '' : String(store.formData.iteration_id)}
-              options={store.iterations.map((iteration) => ({ value: String(iteration.id), label: iteration.name }))}
+              options={sortedIterations.map((iteration) => ({ value: String(iteration.id), label: iteration.name }))}
               placeholder={t('items.selectIteration')}
               onchange={(value) => store.formData.iteration_id = value ? Number(value) : null}
             />
