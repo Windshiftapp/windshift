@@ -4413,7 +4413,22 @@ END $$;
 			      WHERE rtf.request_type_id = rt.id AND rtf.field_identifier = 'title'
 			  );
 		`,
+	},
+	{
+		Version:       "20261229_repair_time_project_customers",
+		Name:          "Repair time projects orphaned after the original customer backfill",
+		CheckSQLite:   noOrphanedTimeProjects,
+		CheckPostgres: noOrphanedTimeProjects,
+		SQLite:        repairTimeProjectCustomers,
+		Postgres:      repairTimeProjectCustomers,
 	}}
+
+const noOrphanedTimeProjects = `SELECT CASE WHEN EXISTS (SELECT 1 FROM time_projects WHERE customer_id IS NULL) THEN 0 ELSE 1 END`
+
+const repairTimeProjectCustomers = `
+	UPDATE time_projects
+	SET customer_id = (SELECT id FROM customer_organisations WHERE builtin_key = 'no_customer')
+	WHERE customer_id IS NULL`
 
 // actionTriggerMarkKeyRow is one pre-migration inactivity mark with the
 // action's original trigger identity, used to backfill the canonical key.
