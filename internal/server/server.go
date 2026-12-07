@@ -2047,39 +2047,6 @@ func (s *Server) initialize() error {
 	customerAccessHandler.SetItemAccess(itemApplication)
 	// Chat tools write through the same item and worklog pipelines as HTTP.
 	aiHandler.SetMutationServices(itemApplication, timeWorklogService)
-	// Standard profiles execute in-process through the canonical aitools
-	// registry. Wiring is intentionally late because their final comments,
-	// approval tools, and item/worklog mutations use the fully configured
-	// application services above; Resume must not start a queued run before
-	// those services are installed.
-	if bindingSvc != nil {
-		standardDispatcher, err := standardagent.New(standardagent.Options{
-			DB:                     s.db,
-			Runs:                   repository.NewAgentRunRepository(s.db),
-			Bindings:               agentBindingRepo,
-			LLMs:                   llmManager,
-			Permissions:            permService,
-			TimePermissions:        timePermissionService,
-			Timers:                 timerService,
-			Comments:               commentService,
-			Approvals:              approvalService,
-			Notifications:          s.notificationService,
-			ActionService:          s.actionService,
-			ItemApplication:        itemApplication,
-			TimeWorklogService:     timeWorklogService,
-			PageApplicationService: pageApplication,
-			PageDiagramService:     pageDiagramService,
-			Registry:               aitools.Default,
-		})
-		if err != nil {
-			return fmt.Errorf("construct Standard agent runtime: %w", err)
-		}
-		bindingSvc.SetStandardRunDispatcher(standardDispatcher)
-		s.standardAgentDispatcher = standardDispatcher
-		if err := standardDispatcher.Resume(context.Background()); err != nil {
-			return fmt.Errorf("resume Standard agent runtime: %w", err)
-		}
-	}
 	itemDetailApplication := services.NewItemDetailApplicationService(s.db, itemApplication, itemLinkService, permService).
 		WithContextReaders(screenHandler, requestTypeHandler, actionApplication).
 		WithStoryPointRollups(repository.NewItemRepository(s.db))
@@ -2219,6 +2186,36 @@ func (s *Server) initialize() error {
 		toolReads.ItemSLA = s.slaEngine.ItemSLA
 	}
 	aiHandler.SetToolReads(toolReads)
+
+	if bindingSvc != nil {
+		standardDispatcher, err := standardagent.New(standardagent.Options{
+			DB:                     s.db,
+			Runs:                   repository.NewAgentRunRepository(s.db),
+			Bindings:               agentBindingRepo,
+			LLMs:                   llmManager,
+			Permissions:            permService,
+			TimePermissions:        timePermissionService,
+			Timers:                 timerService,
+			Comments:               commentService,
+			Approvals:              approvalService,
+			Notifications:          s.notificationService,
+			ActionService:          s.actionService,
+			ItemApplication:        itemApplication,
+			TimeWorklogService:     timeWorklogService,
+			PageApplicationService: pageApplication,
+			PageDiagramService:     pageDiagramService,
+			ReadServices:           toolReads,
+			Registry:               aitools.Default,
+		})
+		if err != nil {
+			return fmt.Errorf("construct Standard agent runtime: %w", err)
+		}
+		bindingSvc.SetStandardRunDispatcher(standardDispatcher)
+		s.standardAgentDispatcher = standardDispatcher
+		if err := standardDispatcher.Resume(context.Background()); err != nil {
+			return fmt.Errorf("resume Standard agent runtime: %w", err)
+		}
+	}
 
 	// execute_script runs author-supplied JavaScript as the effective action
 	// executor. REST calls from the script go through the mounted v2 handler

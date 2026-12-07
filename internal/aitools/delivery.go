@@ -373,6 +373,9 @@ func deliveryReport(ctx context.Context, env *Env, args deliveryReportArgs) (any
 		if err != nil {
 			return nil, err
 		}
+		if !env.planningContainerVisible(iteration.IsGlobal, iteration.WorkspaceID) {
+			return nil, repository.ErrNotFound
+		}
 		if args.From == "" && args.To == "" {
 			args.From, args.To = iteration.StartDate, iteration.EndDate
 		}

@@ -175,8 +175,31 @@ func (e *Env) HasWorkspaceAccess(workspaceID int) bool {
 	return false
 }
 
+// planningContainerVisible reports whether a planning container (iteration or
+// milestone) is inside this caller's surface. General chat and MCP act with the
+// user's full accessible workspace set, so they only need the container to be
+// readable by that user; Standard runs are bound to their profile workspace, so
+// containers from another workspace — and global containers that aggregate
+// across workspaces — stay out of reach.
+func (e *Env) planningContainerVisible(isGlobal bool, workspaceID *int) bool {
+	if e.Source != SourceStandardAgent {
+		return true
+	}
+	if isGlobal || workspaceID == nil {
+		return false
+	}
+	return e.HasWorkspaceAccess(*workspaceID)
+}
+
+// allowScope reports whether the caller may use an optional capability behind a
+// token scope. Cookie-authenticated chat and Standard runs are authorized by
+// their catalog plus the acting identity's resource permissions; only MCP
+// carries a token scope set to consult.
 func (e *Env) allowScope(scope string) bool {
-	return e.Source == SourceAIChat || (e.ScopeAllowed != nil && e.ScopeAllowed(scope))
+	if e.Source == SourceAIChat || e.Source == SourceStandardAgent {
+		return true
+	}
+	return e.ScopeAllowed != nil && e.ScopeAllowed(scope)
 }
 
 // eventMetadata describes this adapter's writes as agent-actor provenance, so
