@@ -30,6 +30,15 @@ func registerScreenRead[A any](screens []string, name, description string, group
 		Access: AccessRead, Risk: RiskLow, Run: run})
 }
 
+// registerPersonalRead registers a read of the calling user's own account-wide
+// data. Chat and MCP act as that user and keep the tool; Standard profiles are
+// bound to one workspace and speak for an acting identity, so the actor's wider
+// account must not leak into the conversation.
+func registerPersonalRead[A any](screens []string, name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
+	Register(Default, Tool[A]{Name: name, Description: description, Group: group, Scopes: scopes, Discoverable: true, Screens: screens,
+		Access: AccessRead, Risk: RiskLow, Sources: []string{SourceAIChat, SourceMCP}, Run: run})
+}
+
 type itemRef struct {
 	ItemID  int    `json:"item_id,omitempty"`
 	ItemKey string `json:"item_key,omitempty" jsonschema:"Work-item key such as PROJ-42"`
@@ -221,7 +230,7 @@ func orderedContributors(totals map[int]bookedContributor) []bookedContributor {
 }
 
 func linkedTestEvidence(ctx context.Context, env *Env, item *models.Item) (map[string]any, error) {
-	if !env.allowScope(auth.ScopeTestsRead) {
+	if !env.allowsData(CapabilityTests, auth.ScopeTestsRead) {
 		return nil, nil
 	}
 	allowed, err := env.PermService.HasWorkspacePermission(env.UserID, item.WorkspaceID, models.PermissionTestView)
@@ -248,15 +257,21 @@ func taskDelivery(ctx context.Context, env *Env, item *models.Item, effort *item
 	if err != nil {
 		return nil, err
 	}
-	contributors := orderedContributors(effort.Contributors)
 	result := map[string]any{
 		"item": itemToSummary(item), "url": itemURL(item), "created_at": item.CreatedAt, "completion": completion,
-		"estimate_minutes": item.EstimateMinutes, "visible_booked_minutes": effort.Minutes,
-		"contributor_count": len(contributors), "contributors": contributors[:min(len(contributors), 20)],
-		"status_durations": elapsed,
+		"estimate_minutes": item.EstimateMinutes, "status_durations": elapsed,
 	}
-	if len(contributors) == 0 {
-		result["worklog_evidence"] = "no visible worklogs"
+	if env.allowsData(CapabilityTime, auth.ScopeTimeRead) {
+		if effort == nil {
+			effort = &itemEffort{}
+		}
+		contributors := orderedContributors(effort.Contributors)
+		result["visible_booked_minutes"] = effort.Minutes
+		result["contributor_count"] = len(contributors)
+		result["contributors"] = contributors[:min(len(contributors), 20)]
+		if len(contributors) == 0 {
+			result["worklog_evidence"] = "no visible worklogs"
+		}
 	}
 	if !includeEvidence {
 		return result, nil
@@ -321,9 +336,12 @@ func deliverySummary(ctx context.Context, env *Env, args deliverySummaryArgs) (a
 	if err := args.filter(&filter, location, false); err != nil {
 		return nil, err
 	}
-	totals, err := readItemEffort(ctx, env, items, filter)
-	if err != nil {
-		return nil, err
+	totals := map[int]*itemEffort{}
+	if env.allowsData(CapabilityTime, auth.ScopeTimeRead) {
+		totals, err = readItemEffort(ctx, env, items, filter)
+		if err != nil {
+			return nil, err
+		}
 	}
 	completed, err := repository.NewItemRepository(env.DB).CompletionFacts(ctx, items)
 	if err != nil {
@@ -359,12 +377,15 @@ func deliveryReport(ctx context.Context, env *Env, args deliveryReportArgs) (any
 	if args.View != "effort" && args.View != "variance" && args.View != "coverage" {
 		return nil, errors.New("view must be effort, variance, or coverage")
 	}
-	if args.CollectionID > 0 && !env.allowScope(auth.ScopeCollectionsRead) {
+	if args.CollectionID > 0 && !env.allowsData(CapabilityPlanningActivity, auth.ScopeCollectionsRead) {
 		return nil, errors.New("collection scope is unavailable")
 	}
 	if args.IterationID > 0 {
-		if !env.allowScope(auth.ScopeIterationsRead) {
+		if !env.allowsData(CapabilityPlanningActivity, auth.ScopeIterationsRead) {
 			return nil, errors.New("iteration scope is unavailable")
+		}
+		if !env.allowsData(CapabilityTime, auth.ScopeTimeRead) {
+			return nil, errors.New("time capability is unavailable")
 		}
 		if env.ReadServices == nil || env.ReadServices.Planning == nil {
 			return nil, errors.New("planning service is unavailable")
@@ -382,6 +403,9 @@ func deliveryReport(ctx context.Context, env *Env, args deliveryReportArgs) (any
 	}
 	if len(env.AccessibleWorkspaceIDs) == 0 || (args.WorkspaceID > 0 && !env.HasWorkspaceAccess(args.WorkspaceID)) {
 		return nil, errors.New("report scope not found")
+	}
+	if !env.allowsData(CapabilityTime, auth.ScopeTimeRead) {
+		return nil, errors.New("time capability is unavailable")
 	}
 	filter, err := env.worklogReadFilter()
 	if err != nil {
@@ -571,7 +595,7 @@ func worklogPage(env *Env, filter repository.WorklogDetailFilter, dates reportDa
 	if err != nil {
 		return nil, err
 	}
-	canReadItems := env.allowScope(auth.ScopeItemsRead)
+	canReadItems := env.allowsData(CapabilityReadComment, auth.ScopeItemsRead)
 	rows = services.RedactInaccessibleWorklogItems(rows, func(workspaceID int) (bool, error) {
 		return canReadItems && env.HasWorkspaceAccess(workspaceID), nil
 	})

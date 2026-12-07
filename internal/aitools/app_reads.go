@@ -38,6 +38,17 @@ func registerApplicationRead[A any](name, description string, group CapabilityGr
 	registerScreenApplicationRead(nil, name, description, group, scopes, run)
 }
 
+// registerPersonalApplicationRead is registerApplicationRead for an
+// account-wide personal read that stays off workspace-bound Standard profiles.
+func registerPersonalApplicationRead[A any](screens []string, name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
+	registerPersonalRead(screens, name, description, group, scopes, func(ctx context.Context, env *Env, args A) (any, error) {
+		if env.ReadServices == nil {
+			return nil, errors.New("application service is unavailable")
+		}
+		return run(ctx, env, args)
+	})
+}
+
 // registerScreenApplicationRead is registerApplicationRead plus the General-chat
 // screens that admit the tool without a discovery round trip.
 func registerScreenApplicationRead[A any](screens []string, name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
@@ -86,8 +97,13 @@ type queueArgs struct {
 }
 
 func (args queueArgs) read(ctx context.Context, env *Env) ([]services.QueueView, error) {
-	if args.CollectionID != nil && (*args.CollectionID <= 0 || !env.allowScope(auth.ScopeCollectionsRead)) {
-		return nil, errors.New("collection scope is unavailable")
+	if args.CollectionID != nil {
+		if *args.CollectionID <= 0 || !env.allowsData(CapabilityPlanningActivity, auth.ScopeCollectionsRead) {
+			return nil, errors.New("collection scope is unavailable")
+		}
+		if env.Source == SourceStandardAgent {
+			return nil, repository.ErrNotFound
+		}
 	}
 	if args.CollectionID == nil && !env.HasWorkspaceAccess(args.WorkspaceID) || args.WorkspaceID > 0 && !env.HasWorkspaceAccess(args.WorkspaceID) {
 		return nil, errors.New("queue scope not found")
@@ -345,7 +361,7 @@ func init() {
 			}
 			return env.ReadServices.ItemSLA(ctx, item.ID, item.WorkspaceID)
 		})
-	registerApplicationRead("list_my_approvals", "List the authenticated user's approval inbox across items.", CapabilityUsersApprovals, []string{auth.ScopeApprovalsRead},
+	registerPersonalApplicationRead(nil, "list_my_approvals", "List the authenticated user's approval inbox across items.", CapabilityUsersApprovals, []string{auth.ScopeApprovalsRead},
 		func(ctx context.Context, env *Env, a approvalsArgs) (any, error) {
 			if a.Status == "" {
 				a.Status = "pending"

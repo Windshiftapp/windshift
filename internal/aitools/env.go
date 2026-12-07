@@ -41,6 +41,12 @@ type Env struct {
 	AuditDetails map[string]any
 	// Grants contains immutable resources supplied by the Standard run snapshot.
 	Grants *models.RunGrants
+	// CapabilityGroups are the Standard profile's configured groups. Standard
+	// tools that span groups consult them so a profile without the Time or
+	// Tests group cannot read that data through a Planning tool. Adapters that
+	// admit tools by scope (chat, MCP) leave it empty and the scope checks
+	// apply instead.
+	CapabilityGroups []string
 
 	PermService     *services.PermissionService
 	TimePermService *services.TimePermissionService
@@ -191,15 +197,39 @@ func (e *Env) planningContainerVisible(isGlobal bool, workspaceID *int) bool {
 	return e.HasWorkspaceAccess(*workspaceID)
 }
 
-// allowScope reports whether the caller may use an optional capability behind a
-// token scope. Cookie-authenticated chat and Standard runs are authorized by
-// their catalog plus the acting identity's resource permissions; only MCP
-// carries a token scope set to consult.
-func (e *Env) allowScope(scope string) bool {
-	if e.Source == SourceAIChat || e.Source == SourceStandardAgent {
+// hasCapability reports whether a Standard run configured the capability
+// group. Reads and comment always apply, matching the mandatory preset. Other
+// surfaces admit tools by scope, so their catalog already answers this.
+func (e *Env) hasCapability(group CapabilityGroup) bool {
+	if e.Source != SourceStandardAgent {
 		return true
 	}
-	return e.ScopeAllowed != nil && e.ScopeAllowed(scope)
+	if group == CapabilityReadComment {
+		return true
+	}
+	for _, configured := range e.CapabilityGroups {
+		if configured == string(group) {
+			return true
+		}
+	}
+	return false
+}
+
+// allowsData reports whether the caller may read data owned by a capability
+// group. Standard runs answer from their configured groups; other surfaces
+// answer from the token scope set.
+func (e *Env) allowsData(group CapabilityGroup, scope string) bool {
+	if e.Source == SourceStandardAgent {
+		return e.hasCapability(group)
+	}
+	return e.allowScope(scope)
+}
+
+// allowScope reports whether an MCP token carries the optional capability's
+// scope. Cookie-authenticated chat is authorized by its catalog and the acting
+// identity's permissions; Standard runs are answered by allowsData instead.
+func (e *Env) allowScope(scope string) bool {
+	return e.Source == SourceAIChat || (e.ScopeAllowed != nil && e.ScopeAllowed(scope))
 }
 
 // eventMetadata describes this adapter's writes as agent-actor provenance, so

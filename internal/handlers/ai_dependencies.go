@@ -1131,6 +1131,7 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		Source:                 mode.source,
 		RunID:                  begun.RunID,
 		AccessibleWorkspaceIDs: mode.accessibleWorkspaceIDs,
+		CapabilityGroups:       mode.capabilityGroups,
 		AuditDetails: map[string]any{
 			"agent_session_id":          session.ID,
 			"agent_message_id":          begun.MessageID,
@@ -1310,6 +1311,7 @@ type chatExecutionMode struct {
 	grantsJSON             string
 	source                 string
 	accessibleWorkspaceIDs []int
+	capabilityGroups       []string
 	entries                []aitools.Entry
 	discoverable           []aitools.Entry
 	terminalTools          map[string]bool
@@ -1462,6 +1464,7 @@ func (h *AIHandler) prepareChatMode(ctx context.Context, user *models.User, sess
 		grantsJSON:             grantsJSON,
 		source:                 aitools.SourceStandardAgent,
 		accessibleWorkspaceIDs: []int{profile.WorkspaceID},
+		capabilityGroups:       append([]string(nil), profile.CapabilityGroups...),
 		entries:                entries,
 		terminalTools:          aitooladapter.TerminalTools(entries),
 		systemPrompt: fmt.Sprintf(`You are %s, a Standard workspace agent.

@@ -273,6 +273,7 @@ func (d *Dispatcher) RunPrivateTest(ctx context.Context, binding *models.Workspa
 		Timezone:               timezone,
 		Source:                 aitools.SourceStandardAgent,
 		AccessibleWorkspaceIDs: []int{workspaceID},
+		CapabilityGroups:       binding.CapabilityGroups,
 		AuditDetails: map[string]any{
 			"agent_profile_id":       binding.ID,
 			"agent_profile_version":  binding.ProfileVersion,
@@ -464,6 +465,7 @@ func (d *Dispatcher) execute(run *models.AgentRun) {
 		RunID:                  run.ID,
 		Grants:                 &grants,
 		AccessibleWorkspaceIDs: []int{run.WorkspaceID},
+		CapabilityGroups:       snapshot.CapabilityGroups,
 		AuditDetails: map[string]any{
 			"agent_run_id":              run.ID,
 			"agent_profile_id":          snapshot.BindingID,
