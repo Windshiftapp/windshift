@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -859,12 +858,6 @@ func (s *SyncService) processPullRequest(ctx context.Context, provider Provider,
 	return nil
 }
 
-// prCommentTriggerRE matches the literal agent trigger token as a whole word
-// (so "@agentic" does not match) case-insensitively. Detection only — the
-// most-recently-active binding is chosen downstream, so no "@agent:<name>"
-// parsing is needed.
-var prCommentTriggerRE = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(models.DefaultAgentTriggerToken) + `\b`)
-
 // pollPRCommentTriggers starts only new non-agent continuation requests; first poll seeds the cursor.
 func (s *SyncService) pollPRCommentTriggers(ctx context.Context, provider Provider, owner, repo string, pr PullRequest, repoID, workspaceID int, itemIDs []int) {
 	if s.continuationStarter == nil {
@@ -903,7 +896,7 @@ func (s *SyncService) pollPRCommentTriggers(ctx context.Context, provider Provid
 			firstSight = !reviewKindSeen[kind]
 		}
 		if firstSight && !isRecentFirstSight(event, now) {
-			if kind != "issue_comment" && prCommentTriggerRE.MatchString(event.Body) && !strings.Contains(event.Body, models.AgentCommentMarker) {
+			if kind != "issue_comment" && hasAgentTrigger(event.Body) && !strings.Contains(event.Body, models.AgentCommentMarker) {
 				eventID, insertErr := s.insertPRReviewEvent(ctx, repoID, workspaceID, itemID, pr.Number, event)
 				if insertErr == nil {
 					s.setReviewEventStatus(ctx, eventID, "ignored", "historical review baseline", 0)

@@ -161,7 +161,7 @@ func (s *SyncService) hasReviewKindLedger(ctx context.Context, repoID, prNumber 
 // webhook adapters can call it directly; periodic polling calls the same path
 // as reconciliation, and the ledger uniqueness key prevents double admission.
 func (s *SyncService) IngestPRReviewEvent(ctx context.Context, provider Provider, owner, repo string, pr PullRequest, repoID, workspaceID, itemID int, event IssueComment) (int64, error) {
-	if strings.Contains(event.Body, models.AgentCommentMarker) || !prCommentTriggerRE.MatchString(event.Body) {
+	if strings.Contains(event.Body, models.AgentCommentMarker) || !hasAgentTrigger(event.Body) {
 		return 0, nil
 	}
 	eventID, err := s.insertPRReviewEvent(ctx, repoID, workspaceID, itemID, pr.Number, event)
