@@ -174,11 +174,16 @@ type WorklogDetailFilter struct {
 	UserID               *int // Optional logger filter in addition to viewer access.
 	ItemID               *int
 	ItemIDs              []int
-	DateFromUnix         *int64
-	DateToExclusiveUnix  *int64
-	ClipToDateRange      bool
-	Limit                int
-	Offset               int
+	// WorkspaceIDs restricts rows to bookings linked to items in those
+	// workspaces. A non-nil empty slice matches nothing, so a workspace-bound
+	// caller with no visible workspaces sees no bookings. Unlinked bookings
+	// have no workspace and are excluded too.
+	WorkspaceIDs        []int
+	DateFromUnix        *int64
+	DateToExclusiveUnix *int64
+	ClipToDateRange     bool
+	Limit               int
+	Offset              int
 }
 
 // WorklogAggregateInput is the slim projection feeding server-side report aggregation.
@@ -353,6 +358,18 @@ func worklogDetailWhere(filter WorklogDetailFilter) (query string, args []any) {
 		query += " AND w.item_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.ItemIDs)), ",") + ")"
 		for _, id := range filter.ItemIDs {
 			args = append(args, id)
+		}
+	}
+	if filter.WorkspaceIDs != nil {
+		if len(filter.WorkspaceIDs) == 0 {
+			query += " AND 1=0"
+		} else {
+			placeholders := make([]string, len(filter.WorkspaceIDs))
+			for i, id := range filter.WorkspaceIDs {
+				placeholders[i] = "?"
+				args = append(args, id)
+			}
+			query += " AND w.item_id IN (SELECT wi.id FROM items wi WHERE wi.workspace_id IN (" + strings.Join(placeholders, ",") + "))"
 		}
 	}
 	if filter.DateFromUnix != nil {

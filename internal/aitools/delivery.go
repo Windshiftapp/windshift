@@ -129,6 +129,9 @@ func (e *Env) worklogReadFilter() (repository.WorklogDetailFilter, error) {
 		return repository.WorklogDetailFilter{}, err
 	}
 	filter := repository.WorklogDetailFilter{AccessibleProjectIDs: projects, ManagedProjectIDs: managed}
+	if e.Source == SourceStandardAgent {
+		filter.WorkspaceIDs = append([]int{}, e.AccessibleWorkspaceIDs...)
+	}
 	if managed != nil {
 		filter.ViewerID = &e.UserID
 	}
@@ -663,7 +666,7 @@ func init() {
 	registerScreenRead([]string{ScreenItem}, "get_task_delivery_summary", "Start here for what happened on specific tickets and who logged how much time. Returns visible booked minutes, workflow durations, recorded completion, discussion and linked SCM evidence.", CapabilityPlanningActivity, effortScopes, deliverySummary)
 	registerScreenRead([]string{ScreenItem, ScreenTime}, "list_item_worklogs", "List visible booked entries behind a task's effort, including logger, project, dates, and notes.", CapabilityTime, effortScopes, itemWorklogs)
 	registerRead("list_project_worklogs", "Drill into individual bookings behind a time project's totals, including unlinked entries. Optionally filter by logger and local dates. Project managers can read other loggers' entries.", CapabilityTime, []string{auth.ScopeTimeRead}, projectWorklogs)
-	registerScreenRead([]string{ScreenPlanning, ScreenIteration, ScreenMilestone}, "get_delivery_effort_report", "Summarize booked effort and outcomes for one workspace, collection, or iteration over a local date range. Returns task and contributor totals plus estimate and coverage signals. Per-task evidence is omitted unless include_evidence=true.", CapabilityPlanningActivity, effortScopes, deliveryReport)
+	registerScreenRead([]string{ScreenPlanning, ScreenIteration, ScreenMilestone}, "get_delivery_effort_report", "Summarize booked effort and outcomes for one workspace, collection, or iteration over a local date range. Returns task and contributor totals plus estimate and coverage signals. Per-task evidence is omitted unless include_evidence=true.", CapabilityTime, effortScopes, deliveryReport)
 	registerScreenRead([]string{ScreenItem}, "get_item_time_rollup", "Compare direct estimate and visible booked minutes with totals on visible descendants.", CapabilityTime, effortScopes, itemTimeRollup)
 	registerScreenRead([]string{ScreenItem}, "list_item_history", "See changes to an item, including actor, timestamp and old and new field values.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemPageArgs) (any, error) {
 		item, err := args.read(ctx, env)
