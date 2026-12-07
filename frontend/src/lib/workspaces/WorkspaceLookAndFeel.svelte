@@ -294,6 +294,7 @@
 {:else if workspace}
   <StaticViewBackground
     dotGrid={false}
+    override={!loading}
     backgroundStyle={backgroundStyle}
     class="look-and-feel-wrapper"
     testid="workspace-look-and-feel"

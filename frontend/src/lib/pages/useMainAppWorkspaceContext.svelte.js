@@ -19,6 +19,7 @@ export function useMainAppWorkspaceContext(getRoute, getPersonalWorkspaceId) {
   let ready = $state(false);
   let generation = $state(0);
   let request = 0;
+  let activeWorkspaceId = null;
 
   // Remove outgoing content first so save-on-leave handlers still see its state.
   $effect.pre(() => {
@@ -35,14 +36,19 @@ export function useMainAppWorkspaceContext(getRoute, getPersonalWorkspaceId) {
     async function activate() {
       await tick();
       if (token !== request) return;
-      resetScopedNavigation();
+      const workspaceChanged =
+        context.kind !== 'workspace' || String(context.workspaceId) !== String(activeWorkspaceId);
+      resetScopedNavigation({ keepWorkspaceGradient: !workspaceChanged });
       if (context.kind === 'workspace') {
+        activeWorkspaceId = context.workspaceId;
         await hydrateCurrentWorkspaceFromSharedData(context.workspaceId);
         if (token !== request) return;
         await loadWorkspaceGradient(context.workspaceId);
       } else if (context.kind === 'personal-pending') {
+        activeWorkspaceId = null;
         void workspacesStore.loadPersonalWorkspace();
       } else if (context.kind === 'global-collection') {
+        activeWorkspaceId = null;
         await workspaceDataStore.initializeGlobal();
       }
       if (token !== request) return;

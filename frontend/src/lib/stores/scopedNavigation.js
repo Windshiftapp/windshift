@@ -13,15 +13,22 @@ import { workspaceDataStore } from './workspaceDataStore.svelte.js';
 import { clearWorkspaceGradient } from './workspaceGradient.svelte.js';
 import { currentWorkspace } from './workspaces.svelte.js';
 
-/** Reset read projections only; session state and captured writes outlive navigation. */
-export function resetScopedNavigation() {
+/**
+ * Reset read projections only; session state and captured writes outlive
+ * navigation.
+ *
+ * @param {{ keepWorkspaceGradient?: boolean }} [options] Keep the cached
+ *   workspace appearance across a view change inside one workspace; a workspace
+ *   change still clears it so the previous appearance cannot leak.
+ */
+export function resetScopedNavigation({ keepWorkspaceGradient = false } = {}) {
   collectionStore.reset();
   workspaceCollectionCatalog.reset();
   backlogStore.reset();
   milestonesStore.reset();
   workspaceDataStore.reset();
   currentWorkspace.clear();
-  clearWorkspaceGradient();
+  if (!keepWorkspaceGradient) clearWorkspaceGradient();
   itemDetailStore.reset();
   workItemFormStore.reset();
   collectionEditorOptions.reset();

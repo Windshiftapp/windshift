@@ -11,7 +11,7 @@
   import CollectionNavigation from '../features/collections/CollectionNavigation.svelte';
   import MainSidebar from '../layout/MainSidebar.svelte';
   import SidebarResizeHandle from '../layout/SidebarResizeHandle.svelte';
-  import { isCollectionContentView, VIEW_BACKGROUND_CONTEXT } from '../layout/viewBackgroundContext.js';
+  import { paneAppearanceForView } from '../layout/viewAppearance.js';
   import '../layout/viewBackground.css';
   import {
     GLOBAL_COLLECTION_VIEWS,
@@ -23,6 +23,7 @@
   import { toLogical } from '../runtime/contextPath.js';
   import { authStore } from '../stores/auth.svelte.js';
   import { currentWorkspace, workspacesStore } from '../stores/workspaces.svelte.js';
+  import { homepageStore } from '../stores/homepageStore.svelte.js';
   import { uiStore } from '../stores/ui.svelte.js';
   import { workspaceDataStore } from '../stores/workspaceDataStore.svelte.js';
   import { aiStore } from '../stores/aiStore.svelte.js';
@@ -57,13 +58,8 @@
   } from '../layout/viewBackgroundPane.svelte.js';
 
   const backgroundStyles = useGradientStyles();
-  const sharedBackgroundActive = $derived(isCollectionContentView($currentRoute.view));
   const backgroundView = $derived($currentRoute.view);
-  setContext(VIEW_BACKGROUND_CONTEXT, {
-    get active() {
-      return sharedBackgroundActive;
-    },
-  });
+  const paneAppearance = $derived(paneAppearanceForView(backgroundView));
   setContext(VIEW_BACKGROUND_PANE_CONTEXT, {
     get view() {
       return backgroundView;
@@ -118,19 +114,28 @@
       ? `width: ${terminalState.splitPercent}%; flex-shrink: 0;`
       : 'flex: 1;'
   );
-  // Views paint their appearance on a pane outside the scroller so a custom
-  // image is not repainted on every scroll frame (WI-2515). Collection views
-  // share one appearance; other views register theirs while mounted (WI-2580).
   const registeredBackground = $derived(paneBackground(backgroundView));
+  const paneBaselineStyle = $derived.by(() => {
+    if (paneAppearance?.source === 'workspace') return backgroundStyles.stationaryBackgroundStyle;
+    if (paneAppearance?.source === 'dashboard') return homepageStore.stationaryBackgroundStyle;
+    return '';
+  });
+  const paneBaselineContextVars = $derived.by(() => {
+    if (paneAppearance?.contextVars === false) return '';
+    return paneAppearance?.source === 'workspace' ? backgroundStyles.contextVars : '';
+  });
+  const paneBaselineDotGrid = $derived.by(() => {
+    if (!paneAppearance) return false;
+    if (paneAppearance.dotGrid !== undefined) return paneAppearance.dotGrid;
+    if (paneAppearance.source === 'workspace') return !backgroundStyles.hasCustomBackground;
+    if (paneAppearance.source === 'dashboard') return !homepageStore.hasCustomBackground;
+    return false;
+  });
   const paneBackgroundStyle = $derived(
-    sharedBackgroundActive
-      ? backgroundStyles.stationaryBackgroundStyle
-      : (registeredBackground?.style() ?? '')
+    registeredBackground?.style() ?? paneBaselineStyle
   );
   const paneDotGrid = $derived(
-    sharedBackgroundActive
-      ? !backgroundStyles.hasCustomBackground
-      : (registeredBackground?.dotGrid() ?? false)
+    registeredBackground?.dotGrid() ?? paneBaselineDotGrid
   );
   let isResizingTerminal = $state(false);
   let resizeStartX = $state(0);
@@ -573,7 +578,7 @@
             bind:this={mainScrollElement}
             data-testid="main-content-scroll"
             class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
-            style={sharedBackgroundActive ? backgroundStyles.contextVars : ''}
+            style={paneBaselineContextVars}
           >
             {#if navigationLifetime.ready}
               {#key navigationLifetime.generation}

@@ -1,19 +1,19 @@
 import { untrack } from 'svelte';
 
 /**
- * Appearance requests for the shell's stationary background pane.
+ * Live appearance override for the shell's stationary background pane.
  *
  * The pane lives in the app shell, outside the scrolling <main> surface, so a
- * custom workspace or dashboard image is painted once instead of being repainted
- * on every scroll frame (WI-2515, WI-2580). Views describe what to paint; the
- * shell owns the paint so its element identity survives route swaps and the
- * appearance never flashes between views.
+ * custom image is painted once instead of being repainted on every scroll frame
+ * (WI-2515). The route's saved appearance is the baseline (viewAppearance.js);
+ * this registry is only for views that paint something the route cannot
+ * describe, such as the look-and-feel editor's unsaved preview (WI-2580).
  *
  * Registrations form a stack: the most recently registered view wins, and
  * unmounting it falls back to the view underneath. A registration is only
- * considered while its owning route view is current, so a route swap clears
- * the outgoing appearance on the first paint instead of waiting for the old
- * view's unmount (which can trail the new view by a frame).
+ * considered while its owning route view is current, so a route swap drops the
+ * outgoing override on the first paint instead of waiting for the old view's
+ * unmount (which can trail the new view by a frame).
  *
  * Requests are read-only closures so the shell re-evaluates them with the
  * owning view's reactivity instead of the view writing state on every change.
@@ -34,8 +34,13 @@ import { untrack } from 'svelte';
  */
 export const VIEW_BACKGROUND_PANE_CONTEXT = 'windshift:view-background-pane';
 
-/** @type {PaneBackgroundRequest[]} */
-let stack = $state([]);
+/**
+ * `$state.raw`: the requests hold closures and must keep their identity so the
+ * unregister callback can find its own entry. A deep `$state` proxy would make
+ * `entry !== request` always true and leak every registration.
+ * @type {PaneBackgroundRequest[]}
+ */
+let stack = $state.raw([]);
 
 /**
  * @param {PaneBackgroundRequest} request

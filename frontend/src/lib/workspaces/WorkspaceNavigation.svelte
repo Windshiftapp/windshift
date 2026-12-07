@@ -479,7 +479,7 @@
     </div>
   {:else}
     <div class="flex flex-col items-center space-y-1 mt-6">
-      {@render collapsedNavIcon({ href: getNavigationUrl('overview'), label: t('workspaceSettings.views.overview'), icon: Home, isActive: $currentRoute.view === 'workspace-overview' })}
+      {@render collapsedNavIcon({ href: getNavigationUrl('overview'), label: t('workspaceSettings.views.overview'), icon: Home, testId: 'workspace-nav-overview', isActive: $currentRoute.view === 'workspace-overview' })}
 
       {#each visibleWorkspaceViews as view (view.id)}
         {@render collapsedNavIcon({ href: getNavigationUrl(view.id), label: viewLabel(view), icon: view.icon, isActive: $currentRoute.view === `workspace-${view.id}` })}
@@ -586,7 +586,7 @@
     scrollTestid="workspace-navigation-scroll"
   >
     <nav class="px-4 space-y-1 pb-2">
-      {@render navLink({ href: getNavigationUrl('overview'), label: t('workspaceSettings.views.overview'), tooltip: t('commandPalette.commands.workspaceOverview.description'), icon: Home, isActive: $currentRoute.view === 'workspace-overview' })}
+      {@render navLink({ href: getNavigationUrl('overview'), label: t('workspaceSettings.views.overview'), tooltip: t('commandPalette.commands.workspaceOverview.description'), icon: Home, testId: 'workspace-nav-overview', isActive: $currentRoute.view === 'workspace-overview' })}
 
       {#each visibleWorkspaceViews as view (view.id)}
         {@render navLink({ href: getNavigationUrl(view.id), label: viewLabel(view), tooltip: viewTooltip(view), icon: view.icon, testId: view.testId, isActive: $currentRoute.view === `workspace-${view.id}` })}
@@ -660,7 +660,7 @@
             {/each}
 
             {#if canAdmin}
-              {@render navLink({ href: `/workspaces/${workspaceId}/look-and-feel`, label: t('lookAndFeel.title'), tooltip: t('lookAndFeel.subtitle'), icon: Palette, isActive: $currentRoute.view === 'workspace-look-and-feel' })}
+              {@render navLink({ href: `/workspaces/${workspaceId}/look-and-feel`, label: t('lookAndFeel.title'), tooltip: t('lookAndFeel.subtitle'), icon: Palette, testId: 'workspace-nav-look-and-feel', isActive: $currentRoute.view === 'workspace-look-and-feel' })}
               {@render navLink({ href: `/workspaces/${workspaceId}/settings/general`, label: t('workspaceSettings.title'), tooltip: t('workspaceSettings.subtitle', { name: $currentWorkspace?.name || t('common.workspace') }), icon: Settings, testId: 'workspace-nav-settings', isActive: isSettingsActive() })}
             {/if}
           </div>

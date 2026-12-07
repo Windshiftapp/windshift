@@ -32,7 +32,6 @@
 
   import WidgetWrapper from '../widgets/WidgetWrapper.svelte';
   import DashboardCustomizationSidebar from '../layout/DashboardCustomizationSidebar.svelte';
-  import { registerPaneBackground } from '../layout/viewBackgroundPane.svelte.js';
 
   // Dashboard widgets
   import DailyBriefingWidget from '../widgets/dashboard/DailyBriefingWidget.svelte';
@@ -257,15 +256,6 @@
   function getSectionWidgets(sectionId) {
     return homepageStore.getWidgetsForSection(sectionId);
   }
-  // The dashboard appearance is painted by the shell's stationary pane, not by
-  // this scrolling container (WI-2580).
-  $effect.pre(() =>
-    registerPaneBackground({
-      view: 'homepage',
-      style: () => homepageStore.stationaryBackgroundStyle,
-      dotGrid: () => !homepageStore.hasCustomBackground,
-    })
-  );
 </script>
 
 <DashboardCustomizationSidebar

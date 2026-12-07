@@ -1,17 +1,13 @@
 <script>
   import { getContext } from 'svelte';
-  import { VIEW_BACKGROUND_CONTEXT } from './viewBackgroundContext.js';
   import {
     registerPaneBackground,
     VIEW_BACKGROUND_PANE_CONTEXT,
   } from './viewBackgroundPane.svelte.js';
   import './viewBackground.css';
 
-  const sharedBackground = getContext(VIEW_BACKGROUND_CONTEXT);
-  // The shell paints registered appearances on a pane outside the scroller.
-  // Standalone use (design-system viewer) has no pane and paints here instead.
   const paneHost = getContext(VIEW_BACKGROUND_PANE_CONTEXT);
-  const paintsLocally = $derived(!paneHost && !sharedBackground?.active);
+  const paintsLocally = $derived(!paneHost);
   let {
     // Pass the stationary variant (e.g. useGradientStyles().stationaryBackgroundStyle):
     // the shell paints it on a pane that never scrolls, so a viewport-fixed
@@ -20,6 +16,7 @@
     // Custom background shorthands override the default dots; forms can opt out.
     dotGrid = true,
     contextVars = '',
+    override = false,
     class: className = '',
     // min-h-screen suits views that scroll inside main; views that are
     // themselves viewport-height scrollers pass min-h-full instead.
@@ -35,11 +32,9 @@
     children
   } = $props();
 
-  // Collection views share one appearance painted by the shell; everything else
-  // hands its appearance to the shell pane instead of painting it here.
   $effect.pre(() => {
     const view = paneHost?.view;
-    if (!paneHost || sharedBackground?.active) return;
+    if (!paneHost || !override) return;
     return registerPaneBackground({
       view,
       style: () => backgroundStyle,
