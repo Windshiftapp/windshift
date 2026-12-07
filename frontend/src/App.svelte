@@ -265,7 +265,9 @@
 
   async function checkSetupWizardState() {
     if (!setupCompleted || !$authStore.isAuthenticated || enrollmentRequired) return;
-    const userId = $authStore.currentUser?.id ?? null;
+    const user = $authStore.currentUser;
+    if (user?.is_system_admin !== true || $currentRoute.view === 'portal') return;
+    const userId = user.id;
     if (userId == null || setupWizardCheckedFor === userId) return;
     setupWizardCheckedFor = userId;
     try {
@@ -277,8 +279,7 @@
         showWelcomeAssistant = true;
       }
     } catch {
-      // Non-admin users and upgraded instances without the check endpoint
-      // must not see the continuation assistant.
+      return;
     }
   }
 
