@@ -99,15 +99,15 @@ func NewTimeWorklogRepository(db database.Database) *TimeWorklogRepository {
 	return &TimeWorklogRepository{db: db}
 }
 
-const worklogDetailSelect = `SELECT w.id, w.project_id, c.id, w.item_id, w.description, w.date, w.start_time,
+const worklogDetailSelect = `SELECT w.id, w.project_id, COALESCE(c.id, 0) AS customer_id, w.item_id, w.description, w.date, w.start_time,
        w.end_time, w.duration_minutes, w.created_at, w.updated_at,
-       c.name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
+       COALESCE(c.name, '') AS customer_name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
        p.settings,
        (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id),
        w.user_id, COALESCE(u.first_name || ' ' || u.last_name, '')
 FROM time_worklogs w
 JOIN time_projects p ON w.project_id = p.id
-JOIN customer_organisations c ON p.customer_id = c.id
+LEFT JOIN customer_organisations c ON p.customer_id = c.id
 LEFT JOIN items i ON w.item_id = i.id
 LEFT JOIN workspaces ws ON i.workspace_id = ws.id
 LEFT JOIN users u ON w.user_id = u.id`
@@ -207,10 +207,10 @@ func (r *TimeWorklogRepository) StreamAggregateInputs(ctx context.Context, filte
 	where, args := worklogDetailWhere(filter)
 	query := `SELECT COALESCE(w.item_id, 0), w.start_time, w.end_time, w.duration_minutes,
 	       COALESCE(w.user_id, 0), COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.username, ''),
-	       w.project_id, p.name, c.id, c.name, COALESCE(c.builtin_key, '')
+	       w.project_id, p.name, COALESCE(c.id, 0), COALESCE(c.name, ''), COALESCE(c.builtin_key, '')
 	FROM time_worklogs w
 	JOIN time_projects p ON w.project_id = p.id
-	JOIN customer_organisations c ON p.customer_id = c.id
+	LEFT JOIN customer_organisations c ON p.customer_id = c.id
 	LEFT JOIN users u ON w.user_id = u.id
 	` + where + "\n ORDER BY w.start_time ASC, w.id ASC"
 
@@ -553,14 +553,14 @@ func (r *TimeWorklogRepository) ListForUser(f WorklogListFilter) ([]models.Workl
 	if f.AccessibleProjectIDs != nil && len(f.AccessibleProjectIDs) == 0 {
 		return []models.Worklog{}, 0, nil
 	}
-	query := `SELECT w.id, w.project_id, c.id, w.item_id, w.description, w.date, w.start_time,
+	query := `SELECT w.id, w.project_id, COALESCE(c.id, 0) AS customer_id, w.item_id, w.description, w.date, w.start_time,
 	       w.end_time, w.duration_minutes, w.created_at, w.updated_at,
-	       c.name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
+	       COALESCE(c.name, '') AS customer_name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
 	       p.settings as project_settings,
 	       (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id) as project_total_hours
 	FROM time_worklogs w
 	JOIN time_projects p ON w.project_id = p.id
-	JOIN customer_organisations c ON p.customer_id = c.id
+	LEFT JOIN customer_organisations c ON p.customer_id = c.id
 	LEFT JOIN items i ON w.item_id = i.id
 	LEFT JOIN workspaces ws ON i.workspace_id = ws.id
 	WHERE w.user_id = ?`
