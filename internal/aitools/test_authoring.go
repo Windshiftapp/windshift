@@ -69,7 +69,7 @@ func testManagementToolResult(value any, err error, notFound string) (any, error
 
 func init() {
 	Register(Default, Tool[createTestCaseArgs]{
-		Name: "create_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite},
+		Name: "create_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite}, Discoverable: true,
 		Description: "Create a test case with steps (action/data/expected), labels, or BDD Gherkin. Prefer status draft until reviewed. Use only synthetic test data or safe external references, never secrets. Folder and labels must belong to this workspace.",
 		Run: func(_ context.Context, env *Env, args createTestCaseArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestManage) {
@@ -80,7 +80,7 @@ func init() {
 		},
 	})
 	Register(Default, Tool[updateTestCaseArgs]{
-		Name: "update_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite},
+		Name: "update_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite}, Discoverable: true,
 		Description: "Edit a case in its workspace. Omitted fields are preserved; explicit steps/label_ids arrays replace the entire collection (empty clears). clear_folder moves to the root. Format/workspace are immutable. Review drafts before activating.",
 		Run: func(_ context.Context, env *Env, args updateTestCaseArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestManage) {
@@ -97,7 +97,7 @@ func init() {
 		},
 	})
 	Register(Default, Tool[archiveTestCaseArgs]{
-		Name: "archive_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite},
+		Name: "archive_test_case", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite}, Discoverable: true,
 		Description: "Archive a test case reversibly by setting status inactive. Keeps case, links, steps, and execution history; does not hard-delete. Restore with update_test_case status active or draft.",
 		Run: func(_ context.Context, env *Env, args archiveTestCaseArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestManage) {
@@ -109,7 +109,7 @@ func init() {
 		},
 	})
 	Register(Default, Tool[bulkTestCasesArgs]{
-		Name: "bulk_test_cases", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite},
+		Name: "bulk_test_cases", Group: CapabilityTests, Access: AccessWrite, Risk: RiskMedium, Scopes: []string{auth.ScopeTestsWrite}, Discoverable: true,
 		Description: "Create, update (labels/folder/status/steps), or archive 1..50 cases. All references must belong to this workspace and are checked before any write. Returns ordered per-case results; validation failures may coexist with successes. Every successful case mutation is audited.",
 		Run: func(_ context.Context, env *Env, args bulkTestCasesArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestManage) {
@@ -131,7 +131,7 @@ func init() {
 		},
 	})
 	Register(Default, Tool[testEffectivenessArgs]{
-		Name: "get_test_effectiveness", Group: CapabilityTests, Access: AccessRead, Risk: RiskLow, Scopes: []string{auth.ScopeTestsRead},
+		Name: "get_test_effectiveness", Group: CapabilityTests, Access: AccessRead, Risk: RiskLow, Scopes: []string{auth.ScopeTestsRead}, Discoverable: true, Screens: []string{ScreenTestReports},
 		Description: "Rank test cases by observed defect-finding executions in a time window. Returns distinct linked Bugs, executions, outcomes, evidence and finding rate with explicit denominator and limitations. Zero-execution and no-link cases remain visible. Offset pages are independent samples of a mutable ranking, not a consistent snapshot; concurrent edits or new links can shift rows. Not proof of causation or ineffectiveness.",
 		Run: func(_ context.Context, env *Env, args testEffectivenessArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestView) {

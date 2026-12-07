@@ -236,12 +236,14 @@ func init() {
 	})
 
 	Register(Default, Tool[createPageArgs]{
-		Name:        "create_page",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Create a workspace knowledge page. Requires workspace page.create/page.admin/workspace.admin and parent edit access when parent_id is set.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "create_page",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Create a workspace knowledge page. Requires workspace page.create/page.admin/workspace.admin and parent edit access when parent_id is set.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args createPageArgs) (any, error) {
 			if strings.TrimSpace(args.Title) == "" {
 				return map[string]string{"error": "title is required"}, nil
@@ -258,12 +260,14 @@ func init() {
 	})
 
 	Register(Default, Tool[updatePageArgs]{
-		Name:        "update_page",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Update a page title and/or Markdown content. Requires edit access to the page.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "update_page",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Update a page title and/or Markdown content. Requires edit access to the page.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args updatePageArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -287,12 +291,14 @@ func init() {
 	})
 
 	Register(Default, Tool[movePageArgs]{
-		Name:        "move_page",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Move or reorder a page. Requires edit access to the moved page and destination parent.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "move_page",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Move or reorder a page. Requires edit access to the moved page and destination parent.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args movePageArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -308,12 +314,14 @@ func init() {
 	})
 
 	Register(Default, Tool[archivePageArgs]{
-		Name:        "archive_page",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessDestructive,
-		Risk:        RiskHigh,
-		Description: "Archive a page and its subtree. Requires page.admin on every subtree page and workspace page.delete.",
-		Scopes:      []string{auth.ScopePagesDelete},
+		Name:         "archive_page",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessDestructive,
+		Risk:         RiskHigh,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Archive a page and its subtree. Requires page.admin on every subtree page and workspace page.delete.",
+		Scopes:       []string{auth.ScopePagesDelete},
 		Run: func(_ context.Context, env *Env, args archivePageArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -329,12 +337,14 @@ func init() {
 	})
 
 	Register(Default, Tool[restorePageRevisionArgs]{
-		Name:        "restore_page_revision",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Restore a page's title/content from a revision. Also unarchives the page when the target is archived.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "restore_page_revision",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Restore a page's title/content from a revision. Also unarchives the page when the target is archived.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args restorePageRevisionArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -350,12 +360,14 @@ func init() {
 	})
 
 	Register(Default, Tool[getPagePermissionsArgs]{
-		Name:        "get_page_permissions",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "Read a page's inherit flag, current caller effective level, and explicit ACL rows.",
-		Scopes:      []string{auth.ScopePagesRead},
+		Name:         "get_page_permissions",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Read a page's inherit flag, current caller effective level, and explicit ACL rows.",
+		Scopes:       []string{auth.ScopePagesRead},
 		Run: func(_ context.Context, env *Env, args getPagePermissionsArgs) (any, error) {
 			pageSvc := services.NewPageService(env.DB)
 			page, ok, err := loadAuthorizedPage(env, pageSvc, args.PageID, services.PageOpView)
@@ -371,12 +383,14 @@ func init() {
 	})
 
 	Register(Default, Tool[grantPagePermissionArgs]{
-		Name:        "grant_page_permission",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessAdmin,
-		Risk:        RiskHigh,
-		Description: "Grant a user, group, or role view/edit/admin access on a page. Requires page.admin.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "grant_page_permission",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessAdmin,
+		Risk:         RiskHigh,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Grant a user, group, or role view/edit/admin access on a page. Requires page.admin.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args grantPagePermissionArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -392,12 +406,14 @@ func init() {
 	})
 
 	Register(Default, Tool[revokePagePermissionArgs]{
-		Name:        "revoke_page_permission",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessAdmin,
-		Risk:        RiskHigh,
-		Description: "Revoke a page ACL row. Requires page.admin.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "revoke_page_permission",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessAdmin,
+		Risk:         RiskHigh,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Revoke a page ACL row. Requires page.admin.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args revokePagePermissionArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)
@@ -412,12 +428,14 @@ func init() {
 	})
 
 	Register(Default, Tool[setPageInheritanceArgs]{
-		Name:        "set_page_inheritance",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessAdmin,
-		Risk:        RiskHigh,
-		Description: "Enable or disable permission inheritance on a page. Requires page.admin.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "set_page_inheritance",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessAdmin,
+		Risk:         RiskHigh,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Enable or disable permission inheritance on a page. Requires page.admin.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(_ context.Context, env *Env, args setPageInheritanceArgs) (any, error) {
 			pageSvc := pageApplicationService(env).PageService()
 			page, ok := loadWorkspacePage(env, pageSvc, args.PageID)

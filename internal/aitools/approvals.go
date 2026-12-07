@@ -20,6 +20,10 @@ type getItemApprovalsArgs struct {
 	ItemKey string `json:"item_key,omitempty" jsonschema:"The item key like PROJ-42"`
 }
 
+// itemApprovalScopes gate item-scoped approval content like other item reads;
+// approvals have no dedicated v1 route to mirror.
+var itemApprovalScopes = []string{auth.ScopeItemsRead}
+
 type approvalStepOut struct {
 	Order     int      `json:"order"`
 	Status    string   `json:"status"`
@@ -51,12 +55,14 @@ type getItemApprovalsOut struct {
 
 func init() {
 	Register(Default, Tool[getItemApprovalsArgs]{
-		Name:        "get_item_approvals",
-		Group:       CapabilityUsersApprovals,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "Get the approval state and history for a work item: the current pending approval request (if any), step status, who can approve, and the full audit trail of approve/reject/comment/cancel decisions with their comments.",
-		Scopes:      []string{auth.ScopeItemsRead}, // item-scoped content; no dedicated v1 route, gate like other item reads
+		Name:         "get_item_approvals",
+		Group:        CapabilityUsersApprovals,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Description:  "Get the approval state and history for a work item: the current pending approval request (if any), step status, who can approve, and the full audit trail of approve/reject/comment/cancel decisions with their comments.",
+		Scopes:       itemApprovalScopes,
+		Discoverable: true,
+		Screens:      []string{ScreenItem},
 		Run: func(ctx context.Context, env *Env, args getItemApprovalsArgs) (any, error) {
 			itemID, err := resolveItemID(env.DB, args.ItemID, args.ItemKey)
 			if err != nil {

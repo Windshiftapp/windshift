@@ -88,7 +88,7 @@ func listItemTestResults(ctx context.Context, env *Env, args itemTestResultsArgs
 }
 
 func init() {
-	registerRead("list_item_test_results",
+	registerScreenRead([]string{ScreenItem, ScreenTestRun}, "list_item_test_results",
 		"Read recorded test results explicitly linked to a task, including notes, observed results, and links to the runs. Use result_id from a delivery summary to read one result, or filter and page through several.",
 		CapabilityTests, []string{auth.ScopeItemsRead, auth.ScopeTestsRead}, listItemTestResults)
 }

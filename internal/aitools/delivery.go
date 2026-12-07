@@ -14,9 +14,20 @@ import (
 	"windshift/internal/services"
 )
 
+// registerRead registers a deliberately deferred specialist read: chat loads
+// it through search_tools while MCP and Standard-agent profiles see it whenever
+// their scopes or capability group allow it. Source eligibility is left to the
+// adapters and never derived from the chat deferral flag.
 func registerRead[A any](name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
-	Register(Default, Tool[A]{Name: name, Description: description, Group: group, Scopes: scopes, Discoverable: true,
-		Access: AccessRead, Risk: RiskLow, Run: run, Sources: []string{SourceAIChat, SourceMCP}})
+	registerScreenRead(nil, name, description, group, scopes, run)
+}
+
+// registerScreenRead is registerRead plus the General-chat screens whose
+// first-request catalog admits the tool directly, so an immediately relevant
+// specialist tool needs no discovery round trip.
+func registerScreenRead[A any](screens []string, name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
+	Register(Default, Tool[A]{Name: name, Description: description, Group: group, Scopes: scopes, Discoverable: true, Screens: screens,
+		Access: AccessRead, Risk: RiskLow, Run: run})
 }
 
 type itemRef struct {
@@ -622,12 +633,12 @@ func itemTimeRollup(ctx context.Context, env *Env, args itemRef) (any, error) {
 func init() {
 	itemScope := []string{auth.ScopeItemsRead}
 	effortScopes := []string{auth.ScopeItemsRead, auth.ScopeTimeRead}
-	registerRead("get_task_delivery_summary", "Start here for what happened on specific tickets and who logged how much time. Returns visible booked minutes, workflow durations, recorded completion, discussion and linked SCM evidence.", CapabilityPlanningActivity, effortScopes, deliverySummary)
-	registerRead("list_item_worklogs", "List visible booked entries behind a task's effort, including logger, project, dates, and notes.", CapabilityTime, effortScopes, itemWorklogs)
+	registerScreenRead([]string{ScreenItem}, "get_task_delivery_summary", "Start here for what happened on specific tickets and who logged how much time. Returns visible booked minutes, workflow durations, recorded completion, discussion and linked SCM evidence.", CapabilityPlanningActivity, effortScopes, deliverySummary)
+	registerScreenRead([]string{ScreenItem, ScreenTime}, "list_item_worklogs", "List visible booked entries behind a task's effort, including logger, project, dates, and notes.", CapabilityTime, effortScopes, itemWorklogs)
 	registerRead("list_project_worklogs", "Drill into individual bookings behind a time project's totals, including unlinked entries. Optionally filter by logger and local dates. Project managers can read other loggers' entries.", CapabilityTime, []string{auth.ScopeTimeRead}, projectWorklogs)
-	registerRead("get_delivery_effort_report", "Summarize booked effort and outcomes for one workspace, collection, or iteration over a local date range. Returns task and contributor totals plus estimate and coverage signals. Per-task evidence is omitted unless include_evidence=true.", CapabilityPlanningActivity, effortScopes, deliveryReport)
-	registerRead("get_item_time_rollup", "Compare direct estimate and visible booked minutes with totals on visible descendants.", CapabilityTime, effortScopes, itemTimeRollup)
-	registerRead("list_item_history", "See changes to an item, including actor, timestamp and old and new field values.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemPageArgs) (any, error) {
+	registerScreenRead([]string{ScreenPlanning, ScreenIteration, ScreenMilestone}, "get_delivery_effort_report", "Summarize booked effort and outcomes for one workspace, collection, or iteration over a local date range. Returns task and contributor totals plus estimate and coverage signals. Per-task evidence is omitted unless include_evidence=true.", CapabilityPlanningActivity, effortScopes, deliveryReport)
+	registerScreenRead([]string{ScreenItem}, "get_item_time_rollup", "Compare direct estimate and visible booked minutes with totals on visible descendants.", CapabilityTime, effortScopes, itemTimeRollup)
+	registerScreenRead([]string{ScreenItem}, "list_item_history", "See changes to an item, including actor, timestamp and old and new field values.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemPageArgs) (any, error) {
 		item, err := args.read(ctx, env)
 		if err != nil {
 			return nil, err
@@ -643,7 +654,7 @@ func init() {
 		result["url"] = itemURL(item)
 		return result, nil
 	})
-	registerRead("list_item_transitions", "Show the available status options and associated screen or approval requirements before moving an item.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemRef) (any, error) {
+	registerScreenRead([]string{ScreenItem}, "list_item_transitions", "Show the available status options and associated screen or approval requirements before moving an item.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemRef) (any, error) {
 		item, err := args.read(ctx, env)
 		if err != nil {
 			return nil, err
@@ -669,14 +680,14 @@ func init() {
 		}
 		return out, nil
 	})
-	registerRead("get_item_status_durations", "Get elapsed time in each workflow state from status history. Use worklog tools for booked effort.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemRef) (any, error) {
+	registerScreenRead([]string{ScreenItem}, "get_item_status_durations", "Get elapsed time in each workflow state from status history. Use worklog tools for booked effort.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemRef) (any, error) {
 		item, err := args.read(ctx, env)
 		if err != nil {
 			return nil, err
 		}
 		return env.itemApplication().StatusDurations(ctx, env.UserID, item.ID)
 	})
-	registerRead("list_item_scm_links", "List linked branches, commits, and pull requests with their last recorded state and URL.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemPageArgs) (any, error) {
+	registerScreenRead([]string{ScreenItem}, "list_item_scm_links", "List linked branches, commits, and pull requests with their last recorded state and URL.", CapabilityPlanningActivity, itemScope, func(ctx context.Context, env *Env, args itemPageArgs) (any, error) {
 		item, err := args.read(ctx, env)
 		if err != nil {
 			return nil, err

@@ -49,6 +49,31 @@ const (
 	RiskHigh   RiskLevel = "high"
 )
 
+// ChatScreen identifies a General-chat surface whose focused tools join the
+// first-request catalog. The chat adapter maps its own view identifiers onto
+// these stable names; tools declare affinity so the catalog surface is
+// described in the registry instead of a second tool list.
+const (
+	ScreenItem         = "item"
+	ScreenPlanning     = "planning"
+	ScreenIteration    = "iteration"
+	ScreenMilestone    = "milestone"
+	ScreenActions      = "actions"
+	ScreenActionEditor = "action-editor"
+	ScreenPages        = "pages"
+	ScreenQueue        = "queue"
+	ScreenTestRun      = "test-run"
+	ScreenTestReports  = "test-reports"
+	ScreenTime         = "time"
+)
+
+var chatScreens = map[string]bool{
+	ScreenItem: true, ScreenPlanning: true, ScreenIteration: true,
+	ScreenMilestone: true, ScreenActions: true, ScreenActionEditor: true,
+	ScreenPages: true, ScreenQueue: true, ScreenTestRun: true,
+	ScreenTestReports: true, ScreenTime: true,
+}
+
 // Tool is the canonical definition of a single AI tool. Args is a typed
 // struct (with json/jsonschema tags) describing the parameters; Run
 // implements the actual business logic and returns whatever the tool's
@@ -73,12 +98,17 @@ type Tool[Args any] struct {
 	Scopes []string
 	// Sources restricts adapters when the tool needs a runtime-specific context. Empty permits all.
 	Sources []string
-	// Discoverable keeps the tool out of General chat's default catalog to
+	// Discoverable keeps the tool out of General chat's routine catalog to
 	// keep the context window small. The chat model surfaces it through the
-	// search_tools tool when the task needs it. Adapters that expose the full
-	// catalog — MCP and Standard-agent profiles — ignore the flag.
+	// search_tools tool when the task needs it, and Screens re-admits it
+	// directly on the surfaces where it is immediately relevant. Standard
+	// agents select tools by capability group instead and ignore the flag.
 	Discoverable bool
-	Run          func(ctx context.Context, env *Env, args Args) (any, error)
+	// Screens lists the General-chat screens on which this tool joins the
+	// first-request catalog even when Discoverable is set. It never widens
+	// source eligibility or authorization.
+	Screens []string
+	Run     func(ctx context.Context, env *Env, args Args) (any, error)
 }
 
 // Entry is the type-erased view of a registered Tool, suitable for use
@@ -96,6 +126,8 @@ type Entry struct {
 	Sources []string
 	// Discoverable is copied from the Tool; see Tool.Discoverable.
 	Discoverable bool
+	// Screens is copied from the Tool; see Tool.Screens.
+	Screens []string
 	// Schema is the JSON Schema for the tool's Args, derived from the
 	// typed Args struct via jsonschema.For. Pre-computed at register time.
 	Schema json.RawMessage
@@ -145,6 +177,11 @@ func Register[Args any](r *Registry, t Tool[Args]) {
 	if !validRiskLevel(t.Risk) {
 		panic("aitools: tool " + t.Name + " must declare a valid Risk level")
 	}
+	for _, screen := range t.Screens {
+		if !chatScreens[screen] {
+			panic("aitools: tool " + t.Name + " declares unknown chat screen: " + screen)
+		}
+	}
 
 	schema, err := jsonschema.For[Args](nil)
 	if err != nil {
@@ -166,6 +203,7 @@ func Register[Args any](r *Registry, t Tool[Args]) {
 		Access:       t.Access,
 		Risk:         t.Risk,
 		Discoverable: t.Discoverable,
+		Screens:      slices.Clone(t.Screens),
 		Scopes:       t.Scopes,
 		Sources:      slices.Clone(t.Sources),
 		Schema:       schemaJSON,
@@ -184,6 +222,17 @@ func Register[Args any](r *Registry, t Tool[Args]) {
 
 func (e Entry) AvailableFor(source string) bool {
 	return len(e.Sources) == 0 || slices.Contains(e.Sources, source)
+}
+
+// FocusedOn reports whether this entry belongs to the first-request catalog
+// for any of the supplied chat screens.
+func (e Entry) FocusedOn(screens []string) bool {
+	for _, screen := range screens {
+		if slices.Contains(e.Screens, screen) {
+			return true
+		}
+	}
+	return false
 }
 
 func validCapabilityGroup(group CapabilityGroup) bool {

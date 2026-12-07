@@ -172,12 +172,14 @@ type listRecentActivityOut struct {
 
 func init() {
 	Register(Default, Tool[createMilestoneArgs]{
-		Name:        "create_milestone",
-		Group:       CapabilityPlanningActivity,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Create a milestone in an accessible workspace.",
-		Scopes:      []string{auth.ScopeItemsWrite},
+		Name:         "create_milestone",
+		Group:        CapabilityPlanningActivity,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPlanning, ScreenMilestone},
+		Description:  "Create a milestone in an accessible workspace.",
+		Scopes:       []string{auth.ScopeItemsWrite},
 		Run: func(_ context.Context, env *Env, args createMilestoneArgs) (any, error) {
 			if strings.TrimSpace(args.Name) == "" {
 				return map[string]string{"error": "name is required"}, nil
@@ -291,12 +293,14 @@ func init() {
 	})
 
 	Register(Default, Tool[createIterationArgs]{
-		Name:        "create_iteration",
-		Group:       CapabilityPlanningActivity,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Create an iteration in an accessible workspace.",
-		Scopes:      []string{auth.ScopeItemsWrite},
+		Name:         "create_iteration",
+		Group:        CapabilityPlanningActivity,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPlanning, ScreenIteration},
+		Description:  "Create an iteration in an accessible workspace.",
+		Scopes:       []string{auth.ScopeItemsWrite},
 		Run: func(_ context.Context, env *Env, args createIterationArgs) (any, error) {
 			if strings.TrimSpace(args.Name) == "" {
 				return map[string]string{"error": "name is required"}, nil

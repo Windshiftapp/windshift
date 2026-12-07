@@ -88,28 +88,35 @@ func EntriesForScopes(registry *aitools.Registry, scopes []string) []aitools.Ent
 	return out
 }
 
-// EntriesForGeneralChat admits the small default catalog for cookie-
+// EntriesForGeneralChat admits the small routine catalog for cookie-
 // authenticated chat: the permission-checked tools minus the discoverable
-// specialist surface, which the model loads on demand with search_tools.
-func EntriesForGeneralChat(registry *aitools.Registry) []aitools.Entry {
-	return generalChatEntries(registry, false)
+// specialist surface, plus the specialist tools focused on the caller's
+// current screens. Everything else stays available through search_tools.
+func EntriesForGeneralChat(registry *aitools.Registry, screens ...string) []aitools.Entry {
+	return generalChatEntries(registry, false, screens)
 }
 
 // DiscoverableGeneralChatEntries returns the specialist tools that General
-// chat can surface through tool discovery.
-func DiscoverableGeneralChatEntries(registry *aitools.Registry) []aitools.Entry {
-	return generalChatEntries(registry, true)
+// chat can still surface through tool discovery. Tools already admitted by a
+// focused screen are not repeated here.
+func DiscoverableGeneralChatEntries(registry *aitools.Registry, screens ...string) []aitools.Entry {
+	return generalChatEntries(registry, true, screens)
 }
 
-func generalChatEntries(registry *aitools.Registry, discoverable bool) []aitools.Entry {
+func generalChatEntries(registry *aitools.Registry, discoverable bool, screens []string) []aitools.Entry {
 	scopes := append(slices.Clone(auth.DefaultAgentScopes),
 		auth.ScopeCollectionsRead, auth.ScopeApprovalsRead, auth.ScopeNotificationsRead, auth.ScopeReviewsRead)
 	all := EntriesForScopes(registry, scopes)
 	out := make([]aitools.Entry, 0, len(all))
 	for _, entry := range all {
-		if entry.Discoverable == discoverable {
-			out = append(out, entry)
+		if discoverable {
+			if !entry.Discoverable || entry.FocusedOn(screens) {
+				continue
+			}
+		} else if entry.Discoverable && !entry.FocusedOn(screens) {
+			continue
 		}
+		out = append(out, entry)
 	}
 	return out
 }

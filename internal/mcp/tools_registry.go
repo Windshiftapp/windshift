@@ -20,6 +20,7 @@ func (ms *MCPServer) registerAITools() {
 			continue
 		}
 		entry := e // capture per iteration
+		ms.toolScopes[entry.Name] = append([]string(nil), entry.Scopes...)
 		ms.server.AddTool(&mcp.Tool{
 			Name:        entry.Name,
 			Description: entry.Description,
@@ -71,6 +72,48 @@ func (ms *MCPServer) registerAITools() {
 			return result, nil
 		})
 	}
+}
+
+// filterToolListing narrows the tools/list result to the tools the calling
+// bearer token can actually invoke. Listings and dispatch therefore agree:
+// a narrow token never sees a tool that would reject its call, and
+// write-implies-read comes from the same CheckTokenPermissions rule the
+// call-time gate uses. Per-resource authorization still happens inside each
+// tool.
+func (ms *MCPServer) filterToolListing(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		result, err := next(ctx, method, req)
+		if err != nil || method != methodListTools {
+			return result, err
+		}
+		list, ok := result.(*mcp.ListToolsResult)
+		if !ok {
+			return result, err
+		}
+		list.Tools = ms.toolsVisibleToToken(ctx, list.Tools)
+		return list, nil
+	}
+}
+
+// toolsVisibleToToken keeps the registered tools every one of whose required
+// scopes the token holds. Everything in the listing came from the registry at
+// construction, so an unknown tool is a bug and fails closed.
+func (ms *MCPServer) toolsVisibleToToken(ctx context.Context, tools []*mcp.Tool) []*mcp.Tool {
+	token := apiTokenFromContext(ctx)
+	if token == nil {
+		return nil
+	}
+	visible := make([]*mcp.Tool, 0, len(tools))
+	for _, tool := range tools {
+		scopes, ok := ms.toolScopes[tool.Name]
+		if !ok {
+			continue
+		}
+		if ms.deps.TokenManager.CheckTokenPermissions(token, scopes) {
+			visible = append(visible, tool)
+		}
+	}
+	return visible
 }
 
 func toolAnnotations(entry aitools.Entry) *mcp.ToolAnnotations {

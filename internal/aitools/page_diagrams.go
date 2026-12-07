@@ -38,12 +38,14 @@ type updatePageDiagramArgs struct {
 
 func init() {
 	Register(Default, Tool[createPageDiagramArgs]{
-		Name:        "create_page_diagram",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Create an editable Mermaid-seeded or Excalidraw diagram and embed it at the explicit start/end of a Page.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "create_page_diagram",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Create an editable Mermaid-seeded or Excalidraw diagram and embed it at the explicit start/end of a Page.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(ctx context.Context, env *Env, args createPageDiagramArgs) (any, error) {
 			service, page, result := authorizedPageDiagramService(env, args.PageID)
 			if result != nil {
@@ -65,12 +67,14 @@ func init() {
 	})
 
 	Register(Default, Tool[listPageDiagramsArgs]{
-		Name:        "list_page_diagrams",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "List editable diagrams embedded in a Page, including their attachment IDs, kinds, payloads, and current Page content hash.",
-		Scopes:      []string{auth.ScopePagesRead},
+		Name:         "list_page_diagrams",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "List editable diagrams embedded in a Page, including their attachment IDs, kinds, payloads, and current Page content hash.",
+		Scopes:       []string{auth.ScopePagesRead},
 		Run: func(ctx context.Context, env *Env, args listPageDiagramsArgs) (any, error) {
 			service, page, result := authorizedPageDiagramService(env, args.PageID)
 			if result != nil {
@@ -85,12 +89,14 @@ func init() {
 	})
 
 	Register(Default, Tool[getPageDiagramArgs]{
-		Name:        "get_page_diagram",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "Fetch one editable Page diagram by its Page and attachment IDs, including the Mermaid seed or Excalidraw scene.",
-		Scopes:      []string{auth.ScopePagesRead},
+		Name:         "get_page_diagram",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Fetch one editable Page diagram by its Page and attachment IDs, including the Mermaid seed or Excalidraw scene.",
+		Scopes:       []string{auth.ScopePagesRead},
 		Run: func(ctx context.Context, env *Env, args getPageDiagramArgs) (any, error) {
 			service, page, result := authorizedPageDiagramService(env, args.PageID)
 			if result != nil {
@@ -105,12 +111,14 @@ func init() {
 	})
 
 	Register(Default, Tool[updatePageDiagramArgs]{
-		Name:        "update_page_diagram",
-		Group:       CapabilityKnowledgeDiagrams,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Description: "Replace exactly one embedded Page diagram with a new immutable Mermaid-seeded or Excalidraw attachment.",
-		Scopes:      []string{auth.ScopePagesWrite},
+		Name:         "update_page_diagram",
+		Group:        CapabilityKnowledgeDiagrams,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Discoverable: true,
+		Screens:      []string{ScreenPages},
+		Description:  "Replace exactly one embedded Page diagram with a new immutable Mermaid-seeded or Excalidraw attachment.",
+		Scopes:       []string{auth.ScopePagesWrite},
 		Run: func(ctx context.Context, env *Env, args updatePageDiagramArgs) (any, error) {
 			service, page, result := authorizedPageDiagramService(env, args.PageID)
 			if result != nil {

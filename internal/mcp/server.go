@@ -42,9 +42,17 @@ type MCPServer struct {
 	server  *mcp.Server
 	handler http.Handler
 	deps    Deps
+	// toolScopes snapshots each advertised tool's required token scopes so
+	// tools/list can be filtered per token without another registry walk.
+	toolScopes map[string][]string
 }
 
+// methodListTools is the JSON-RPC method whose result advertises the catalog.
+const methodListTools = "tools/list"
+
 // NewMCPServer creates and configures the MCP server with all tools registered.
+// The advertised listing is narrowed per token by filterToolListing; call-time
+// scope checks stay in place underneath.
 func NewMCPServer(deps Deps) *MCPServer {
 	server := mcp.NewServer(
 		&mcp.Implementation{
@@ -55,12 +63,13 @@ func NewMCPServer(deps Deps) *MCPServer {
 	)
 
 	ms := &MCPServer{
-		server: server,
-		deps:   deps,
+		server:     server,
+		deps:       deps,
+		toolScopes: make(map[string][]string),
 	}
 
-	// Register all tools from the shared aitools registry.
 	ms.registerAITools()
+	server.AddReceivingMiddleware(ms.filterToolListing)
 
 	// Create the HTTP handler with auth wrapper
 	streamHandler := mcp.NewStreamableHTTPHandler(

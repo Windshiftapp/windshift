@@ -125,30 +125,39 @@ func (e *DiscoveringExecutor) discover(arguments string) (string, error) {
 }
 
 // discoverStopwords carry no selection signal; a query of only stopwords does
-// not match anything.
+// not match anything. Comparison words such as "vs" join them so a question
+// like "what is done vs open" keeps only the terms that name tools.
 var discoverStopwords = map[string]bool{
 	"a": true, "an": true, "and": true, "are": true, "by": true, "do": true,
 	"for": true, "from": true, "how": true, "i": true, "in": true, "is": true,
 	"it": true, "me": true, "my": true, "of": true, "on": true, "or": true,
 	"our": true, "show": true, "that": true, "the": true, "this": true,
-	"to": true, "was": true, "what": true, "which": true, "who": true, "with": true,
+	"to": true, "versus": true, "vs": true, "was": true, "what": true,
+	"which": true, "who": true, "with": true,
 }
 
 // discoverSynonyms lets a natural question reach the tool vocabulary:
-// "sprint" finds iteration tools, "ticket" finds item tools, and "booked time
-// by person" finds worklog and effort reports.
+// "sprint" finds iteration tools, "ticket" finds item tools, "booked time
+// by person" finds worklog and effort reports, and done/open wording finds
+// the sprint, milestone, and completion readers.
 var discoverSynonyms = map[string][]string{
 	"automation": {"action", "automation"},
 	"booking":    {"booked", "worklog", "time"},
 	"booked":     {"booked", "worklog", "time", "minutes"},
+	"completed":  {"completed", "complete", "completion"},
 	"delivery":   {"delivery", "effort", "outcome", "completion"},
+	"done":       {"done", "complete", "completed", "completion", "progress"},
 	"effort":     {"effort", "booked", "time", "minutes", "estimate"},
 	"evidence":   {"evidence", "comment", "test", "result", "scm", "link"},
 	"hours":      {"minutes", "time", "worklog", "booked"},
 	"iteration":  {"iteration", "sprint"},
+	"left":       {"remaining", "incomplete", "progress"},
+	"open":       {"open", "remaining", "incomplete", "progress", "total"},
 	"people":     {"person", "contributor", "user", "member"},
 	"person":     {"person", "contributor", "user", "member"},
+	"progress":   {"progress", "completion", "percent", "remaining"},
 	"qa":         {"test", "qa", "result", "coverage"},
+	"remaining":  {"remaining", "incomplete", "open", "progress"},
 	"sprint":     {"iteration", "sprint"},
 	"task":       {"item", "task"},
 	"ticket":     {"item", "task", "ticket"},

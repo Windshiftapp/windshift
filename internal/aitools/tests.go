@@ -259,12 +259,14 @@ func init() {
 	// list_test_cases
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[listTestCasesArgs]{
-		Name:        "list_test_cases",
-		Group:       CapabilityTests,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Scopes:      []string{auth.ScopeTestsRead},
-		Description: "Search test-case summaries with bounded lexical retrieval (not semantic overlap). Defaults to 50 cases across all folders, excluding inactive cases; page using offset and total. Fetch full steps with get_test_case.",
+		Name:         "list_test_cases",
+		Group:        CapabilityTests,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Scopes:       []string{auth.ScopeTestsRead},
+		Discoverable: true,
+		Screens:      []string{ScreenTestReports},
+		Description:  "Search test-case summaries with bounded lexical retrieval (not semantic overlap). Defaults to 50 cases across all folders, excluding inactive cases; page using offset and total. Fetch full steps with get_test_case.",
 		Run: func(_ context.Context, env *Env, args listTestCasesArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestView) {
 				return testToolError("workspace not found"), nil
@@ -305,12 +307,14 @@ func init() {
 	// get_test_case
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[getTestCaseArgs]{
-		Name:        "get_test_case",
-		Group:       CapabilityTests,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Scopes:      []string{auth.ScopeTestsRead},
-		Description: "Get a test case by ID, including its steps (action / data / expected result).",
+		Name:         "get_test_case",
+		Group:        CapabilityTests,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Scopes:       []string{auth.ScopeTestsRead},
+		Discoverable: true,
+		Screens:      []string{ScreenTestRun, ScreenTestReports},
+		Description:  "Get a test case by ID, including its steps (action / data / expected result).",
 		Run: func(_ context.Context, env *Env, args getTestCaseArgs) (any, error) {
 			caseSvc := services.NewTestCaseService(env.DB)
 			wsID, ok := resolveTestEntityWorkspace(env, args.WorkspaceID, models.PermissionTestView, func(wsID int) (bool, error) {
@@ -362,12 +366,14 @@ func init() {
 	// list_test_runs
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[listTestRunsArgs]{
-		Name:        "list_test_runs",
-		Group:       CapabilityTests,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Scopes:      []string{auth.ScopeTestsRead},
-		Description: "List test runs in a workspace, optionally filtered by test set or assignee.",
+		Name:         "list_test_runs",
+		Group:        CapabilityTests,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Scopes:       []string{auth.ScopeTestsRead},
+		Discoverable: true,
+		Screens:      []string{ScreenTestRun, ScreenTestReports},
+		Description:  "List test runs in a workspace, optionally filtered by test set or assignee.",
 		Run: func(_ context.Context, env *Env, args listTestRunsArgs) (any, error) {
 			if !hasTestPermission(env, args.WorkspaceID, models.PermissionTestView) {
 				return testToolError("workspace not found"), nil
@@ -393,12 +399,14 @@ func init() {
 	// get_test_run
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[getTestRunArgs]{
-		Name:        "get_test_run",
-		Group:       CapabilityTests,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Scopes:      []string{auth.ScopeTestsRead},
-		Description: "Get a test run by ID, including its per-test-case results and a pass/fail summary.",
+		Name:         "get_test_run",
+		Group:        CapabilityTests,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Scopes:       []string{auth.ScopeTestsRead},
+		Discoverable: true,
+		Screens:      []string{ScreenTestRun},
+		Description:  "Get a test run by ID, including its per-test-case results and a pass/fail summary.",
 		Run: func(_ context.Context, env *Env, args getTestRunArgs) (any, error) {
 			runSvc := services.NewTestRunService(env.DB)
 			wsID, ok := resolveTestEntityWorkspace(env, args.WorkspaceID, models.PermissionTestView, func(wsID int) (bool, error) {
@@ -434,12 +442,13 @@ func init() {
 	// start_test_run
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[startTestRunArgs]{
-		Name:        "start_test_run",
-		Group:       CapabilityTests,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Scopes:      []string{auth.ScopeTestsWrite},
-		Description: "Start a new test run from a test set (set_id) or a saved run template (template_id). Initializes a not_run result for every test case in the set.",
+		Name:         "start_test_run",
+		Group:        CapabilityTests,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Scopes:       []string{auth.ScopeTestsWrite},
+		Discoverable: true,
+		Description:  "Start a new test run from a test set (set_id) or a saved run template (template_id). Initializes a not_run result for every test case in the set.",
 		Run: func(_ context.Context, env *Env, args startTestRunArgs) (any, error) {
 			switch {
 			case args.TemplateID != nil && *args.TemplateID > 0:
@@ -456,12 +465,13 @@ func init() {
 	// end_test_run
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[endTestRunArgs]{
-		Name:        "end_test_run",
-		Group:       CapabilityTests,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Scopes:      []string{auth.ScopeTestsWrite},
-		Description: "Mark a test run as ended and return its final result summary.",
+		Name:         "end_test_run",
+		Group:        CapabilityTests,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Scopes:       []string{auth.ScopeTestsWrite},
+		Discoverable: true,
+		Description:  "Mark a test run as ended and return its final result summary.",
 		Run: func(_ context.Context, env *Env, args endTestRunArgs) (any, error) {
 			runSvc := services.NewTestRunService(env.DB)
 			wsID, ok := resolveTestEntityWorkspace(env, args.WorkspaceID, models.PermissionTestExecute, func(wsID int) (bool, error) {
@@ -497,12 +507,13 @@ func init() {
 	// record_test_result
 	// ------------------------------------------------------------------------
 	Register(Default, Tool[recordTestResultArgs]{
-		Name:        "record_test_result",
-		Group:       CapabilityTests,
-		Access:      AccessWrite,
-		Risk:        RiskMedium,
-		Scopes:      []string{auth.ScopeTestsWrite},
-		Description: "Record the result of a test case in a test run (status passed | failed | blocked | skipped, with optional notes and actual result).",
+		Name:         "record_test_result",
+		Group:        CapabilityTests,
+		Access:       AccessWrite,
+		Risk:         RiskMedium,
+		Scopes:       []string{auth.ScopeTestsWrite},
+		Discoverable: true,
+		Description:  "Record the result of a test case in a test run (status passed | failed | blocked | skipped, with optional notes and actual result).",
 		Run: func(_ context.Context, env *Env, args recordTestResultArgs) (any, error) {
 			switch args.Status {
 			case "passed", "failed", "blocked", "skipped":

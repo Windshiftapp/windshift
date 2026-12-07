@@ -155,12 +155,14 @@ type stopTimerOut struct {
 
 func init() {
 	Register(Default, Tool[temporalContextArgs]{
-		Name:        "get_temporal_context",
-		Group:       CapabilityTime,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "Get authoritative current local and UTC time context for relative phrases such as today or yesterday. Defaults to the acting user's IANA timezone.",
-		Scopes:      []string{auth.ScopeTimeRead},
+		Name:         "get_temporal_context",
+		Group:        CapabilityTime,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Discoverable: true,
+		Screens:      []string{ScreenTime},
+		Description:  "Get authoritative current local and UTC time context for relative phrases such as today or yesterday. Defaults to the acting user's IANA timezone.",
+		Scopes:       []string{auth.ScopeTimeRead},
 		Run: func(_ context.Context, env *Env, args temporalContextArgs) (any, error) {
 			timezone := env.Timezone
 			if args.Timezone != "" {
@@ -241,12 +243,14 @@ func init() {
 	})
 
 	Register(Default, Tool[listWorklogsArgs]{
-		Name:        "list_worklogs",
-		Group:       CapabilityTime,
-		Access:      AccessRead,
-		Risk:        RiskLow,
-		Description: "List the current user's time tracking worklogs with optional date and project filters.",
-		Scopes:      []string{auth.ScopeTimeRead},
+		Name:         "list_worklogs",
+		Group:        CapabilityTime,
+		Access:       AccessRead,
+		Risk:         RiskLow,
+		Discoverable: true,
+		Screens:      []string{ScreenTime},
+		Description:  "List the current user's time tracking worklogs with optional date and project filters.",
+		Scopes:       []string{auth.ScopeTimeRead},
 		Run: func(ctx context.Context, env *Env, args listWorklogsArgs) (any, error) {
 			limit := args.Limit
 			if limit <= 0 || limit > 200 {

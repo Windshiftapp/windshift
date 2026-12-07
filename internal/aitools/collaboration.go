@@ -214,8 +214,8 @@ func init() {
 			}
 			return result, nil
 		})
-	registerApplicationRead("get_item_dependencies", "Find open prerequisites, completed prerequisites, and downstream work blocked by this item.", CapabilityPlanningActivity, items, itemDependencies)
-	registerRead("get_item_hierarchy", "Read the visible ancestor path and the item's direct subtasks.", CapabilityPlanningActivity, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "get_item_dependencies", "Find open prerequisites, completed prerequisites, and downstream work blocked by this item.", CapabilityPlanningActivity, items, itemDependencies)
+	registerScreenRead([]string{ScreenItem}, "get_item_hierarchy", "Read the visible ancestor path and the item's direct subtasks.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a itemPageArgs) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {
@@ -390,7 +390,7 @@ func init() {
 			}
 			return result, nil
 		})
-	registerRead("get_item_watchers", "Show who follows a task and whether you are watching it.", CapabilityUsersApprovals, items,
+	registerScreenRead([]string{ScreenItem}, "get_item_watchers", "Show who follows a task and whether you are watching it.", CapabilityUsersApprovals, items,
 		func(ctx context.Context, env *Env, a itemPageArgs) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {
@@ -408,7 +408,7 @@ func init() {
 			result["caller_status"] = status
 			return result, nil
 		})
-	registerApplicationRead("list_item_request_participants", "Show the external participants already involved in a visible support request.", CapabilityUsersApprovals, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "list_item_request_participants", "Show the external participants already involved in a visible support request.", CapabilityUsersApprovals, items,
 		func(ctx context.Context, env *Env, a itemPageArgs) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {

@@ -35,7 +35,13 @@ type ReadServices struct {
 }
 
 func registerApplicationRead[A any](name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
-	registerRead(name, description, group, scopes, func(ctx context.Context, env *Env, args A) (any, error) {
+	registerScreenApplicationRead(nil, name, description, group, scopes, run)
+}
+
+// registerScreenApplicationRead is registerApplicationRead plus the General-chat
+// screens that admit the tool without a discovery round trip.
+func registerScreenApplicationRead[A any](screens []string, name, description string, group CapabilityGroup, scopes []string, run func(context.Context, *Env, A) (any, error)) {
+	registerScreenRead(screens, name, description, group, scopes, func(ctx context.Context, env *Env, args A) (any, error) {
 		if env.ReadServices == nil {
 			return nil, errors.New("application service is unavailable")
 		}
@@ -184,7 +190,7 @@ func init() {
 	iterations := []string{auth.ScopeIterationsRead}
 	actions := []string{auth.ScopeActionsRead}
 	assets := []string{auth.ScopeAssetsRead}
-	registerRead("list_collections", "Find readable saved boards and collections by name or workspace.", CapabilityPlanningActivity, collections,
+	registerScreenRead([]string{ScreenPlanning}, "list_collections", "Find readable saved boards and collections by name or workspace.", CapabilityPlanningActivity, collections,
 		func(_ context.Context, env *Env, a collectionArgs) (any, error) {
 			if a.WorkspaceID != nil && !env.HasWorkspaceAccess(*a.WorkspaceID) {
 				return nil, errors.New("workspace not found")
@@ -197,14 +203,14 @@ func init() {
 			}
 			return pageResult(rows, total, offset), nil
 		})
-	registerRead("list_collection_items", "List items in a saved collection using its saved query and the actor's workspace visibility.", CapabilityPlanningActivity, []string{auth.ScopeItemsRead, auth.ScopeCollectionsRead},
+	registerScreenRead([]string{ScreenPlanning}, "list_collection_items", "List items in a saved collection using its saved query and the actor's workspace visibility.", CapabilityPlanningActivity, []string{auth.ScopeItemsRead, auth.ScopeCollectionsRead},
 		func(ctx context.Context, env *Env, a collectionItemsArgs) (any, error) {
 			if a.CollectionID <= 0 {
 				return nil, errors.New("collection_id must be positive")
 			}
 			return env.listScopeItems(ctx, 0, a.CollectionID, "", a.toolPage)
 		})
-	registerApplicationRead("get_iteration_progress", "Read the app's sprint/iteration completion counts, dates, and status breakdown.", CapabilityPlanningActivity, iterations,
+	registerScreenApplicationRead([]string{ScreenIteration, ScreenPlanning}, "get_iteration_progress", "Read the app's sprint/iteration completion counts, dates, and status breakdown.", CapabilityPlanningActivity, iterations,
 		func(_ context.Context, env *Env, a iterationArgs) (any, error) {
 			value, err := env.ReadServices.Planning.GetIterationProgress(env.UserID, a.IterationID)
 			if err != nil {
@@ -214,7 +220,7 @@ func init() {
 				"status": value.Status, "total_items": value.TotalItems, "completed_items": value.CompletedItems, "percent_complete": value.PercentComplete,
 				"status_breakdown": value.StatusBreakdown, "url": fmt.Sprintf("/iterations/%d", a.IterationID)}, nil
 		})
-	registerApplicationRead("get_milestone_progress", "Read the app's milestone due date, completion counts and a bounded list of remaining items.", CapabilityPlanningActivity, milestones,
+	registerScreenApplicationRead([]string{ScreenMilestone, ScreenPlanning}, "get_milestone_progress", "Read the app's milestone due date, completion counts and a bounded list of remaining items.", CapabilityPlanningActivity, milestones,
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
 			value, err := env.ReadServices.Planning.GetMilestoneProgress(env.UserID, a.MilestoneID)
 			if err != nil {
@@ -227,7 +233,7 @@ func init() {
 			return map[string]any{"id": a.MilestoneID, "name": value.MilestoneName, "target_date": value.TargetDate, "total_items": value.TotalItems,
 				"completed_items": value.CompletedItems, "status_breakdown": value.StatusBreakdown, "items_by_category": groups, "url": fmt.Sprintf("/milestones/%d", a.MilestoneID)}, nil
 		})
-	registerApplicationRead("list_item_attachments", "List visible attachment metadata for a work item.", CapabilityPlanningActivity, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "list_item_attachments", "List visible attachment metadata for a work item.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a itemPageArgs) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {
@@ -246,7 +252,7 @@ func init() {
 			}
 			return pageResult(data, total, offset), nil
 		})
-	registerApplicationRead("read_item_attachment_text", "Read up to 16 KiB of a visible plain-text attachment belonging to the supplied item. Shows whether the preview was truncated.", CapabilityPlanningActivity, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "read_item_attachment_text", "Read up to 16 KiB of a visible plain-text attachment belonging to the supplied item. Shows whether the preview was truncated.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a attachmentArgs) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {
@@ -285,11 +291,11 @@ func init() {
 			}
 			return map[string]any{"attachment_id": a.AttachmentID, "name": attachment.OriginalFilename, "text": string(body), "truncated": truncated, "item_url": itemURL(item)}, nil
 		})
-	registerRead("list_queues", "List the visible support queue names and counts for a workspace or saved collection.", CapabilityPlanningActivity, items,
+	registerScreenRead([]string{ScreenQueue}, "list_queues", "List the visible support queue names and counts for a workspace or saved collection.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a queueArgs) (any, error) {
 			return a.read(ctx, env)
 		})
-	registerRead("list_queue_items", "List items matching the selected saved support queue.", CapabilityPlanningActivity, items,
+	registerScreenRead([]string{ScreenQueue}, "list_queue_items", "List items matching the selected saved support queue.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a queueItemsArgs) (any, error) {
 			if (a.QueueID > 0) == (a.QueueKey != "") {
 				return nil, errors.New("provide one queue_id or queue_key")
@@ -309,7 +315,7 @@ func init() {
 			}
 			return nil, errors.New("queue not found")
 		})
-	registerApplicationRead("get_item_sla", "Read the deadlines and current SLA-cycle states for a ticket.", CapabilityPlanningActivity, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "get_item_sla", "Read the deadlines and current SLA-cycle states for a ticket.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a itemRef) (any, error) {
 			item, err := a.read(ctx, env)
 			if err != nil {
@@ -332,7 +338,7 @@ func init() {
 			}
 			return pageResult(rows, total, offset), nil
 		})
-	registerApplicationRead("list_actions", "List workspace automation names, trigger types and enabled state.", CapabilityActions, actions,
+	registerScreenApplicationRead([]string{ScreenActions, ScreenActionEditor}, "list_actions", "List workspace automation names, trigger types and enabled state.", CapabilityActions, actions,
 		func(_ context.Context, env *Env, a workspaceArgs) (any, error) {
 			if err := a.check(env); err != nil {
 				return nil, err
@@ -347,7 +353,7 @@ func init() {
 			}
 			return map[string]any{"actions": out, "total": len(rows), "truncated": len(rows) > 100}, nil
 		})
-	registerApplicationRead("list_action_logs", "List recorded workspace automation runs and their statuses. Detailed execution payloads are omitted.", CapabilityActions, actions,
+	registerScreenApplicationRead([]string{ScreenActions, ScreenActionEditor}, "list_action_logs", "List recorded workspace automation runs and their statuses. Detailed execution payloads are omitted.", CapabilityActions, actions,
 		func(_ context.Context, env *Env, a actionLogsArgs) (any, error) {
 			if err := a.check(env); err != nil {
 				return nil, err
@@ -365,7 +371,7 @@ func init() {
 			}
 			return pageResult(out, total, offset), nil
 		})
-	registerApplicationRead("list_item_agent_runs", "Read a ticket's recent agent run statuses and summaries. Page back using the last run ID.", CapabilityPlanningActivity, items,
+	registerScreenApplicationRead([]string{ScreenItem}, "list_item_agent_runs", "Read a ticket's recent agent run statuses and summaries. Page back using the last run ID.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a struct {
 			itemRef
 			BeforeID int `json:"before_id,omitempty"`
@@ -428,7 +434,7 @@ func init() {
 			}
 			return map[string]any{"asset": item, "links": links, "url": fmt.Sprintf("/assets/%d", a.AssetID)}, nil
 		})
-	registerRead("get_worklog_totals", "Report visible booked time totals grouped by project, person and civil day over a bounded local date range.", CapabilityTime, timeRead,
+	registerScreenRead([]string{ScreenTime}, "get_worklog_totals", "Report visible booked time totals grouped by project, person and civil day over a bounded local date range.", CapabilityTime, timeRead,
 		func(ctx context.Context, env *Env, a worklogTotalsArgs) (any, error) {
 			filter, err := env.worklogReadFilter()
 			if err != nil {
@@ -460,7 +466,7 @@ func init() {
 			return map[string]any{"from": a.From, "to": a.To, "timezone": zone, "daily": slicePage(result.Daily, a.toolPage),
 				"totals": slicePage(result.Totals, a.toolPage), "visible_booked_minutes": minutes, "visible_entries": entries}, nil
 		})
-	registerRead("list_page_revisions", "List visible page revision authors and timestamps without loading historical bodies.", CapabilityKnowledgeDiagrams, []string{auth.ScopePagesRead},
+	registerScreenRead([]string{ScreenPages}, "list_page_revisions", "List visible page revision authors and timestamps without loading historical bodies.", CapabilityKnowledgeDiagrams, []string{auth.ScopePagesRead},
 		func(_ context.Context, env *Env, a pageHistoryArgs) (any, error) {
 			if err := a.check(env); err != nil {
 				return nil, err
@@ -477,7 +483,7 @@ func init() {
 			}
 			return pageResult(result, total, offset), nil
 		})
-	registerApplicationRead("list_milestone_activity", "Read the milestone activity timeline, including visible member changes.", CapabilityPlanningActivity, milestones,
+	registerScreenApplicationRead([]string{ScreenMilestone}, "list_milestone_activity", "Read the milestone activity timeline, including visible member changes.", CapabilityPlanningActivity, milestones,
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
 			limit, offset := a.bounds()
 			rows, more, err := env.ReadServices.MilestoneActivity.List(env.UserID, a.MilestoneID, services.MilestoneActivityListParams{Limit: limit, Offset: offset})
@@ -490,15 +496,15 @@ func init() {
 			}
 			return out, nil
 		})
-	registerApplicationRead("get_milestone_test_statistics", "Read recorded milestone test statistics.", CapabilityTests, []string{auth.ScopeMilestonesRead, auth.ScopeTestsRead},
+	registerScreenApplicationRead([]string{ScreenMilestone, ScreenTestReports}, "get_milestone_test_statistics", "Read recorded milestone test statistics.", CapabilityTests, []string{auth.ScopeMilestonesRead, auth.ScopeTestsRead},
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
 			return env.ReadServices.Planning.GetMilestoneTestStatistics(env.UserID, a.MilestoneID)
 		})
-	registerApplicationRead("get_iteration_burndown", "Read how remaining work changed over an iteration.", CapabilityPlanningActivity, iterations,
+	registerScreenApplicationRead([]string{ScreenIteration}, "get_iteration_burndown", "Read how remaining work changed over an iteration.", CapabilityPlanningActivity, iterations,
 		func(_ context.Context, env *Env, a iterationArgs) (any, error) {
 			return env.ReadServices.Planning.GetIterationBurndown(env.UserID, a.IterationID)
 		})
-	registerRead("get_test_reports_summary", "Read workspace QA results and failure trends over a bounded period.", CapabilityTests, []string{auth.ScopeTestsRead},
+	registerScreenRead([]string{ScreenTestReports}, "get_test_reports_summary", "Read workspace QA results and failure trends over a bounded period.", CapabilityTests, []string{auth.ScopeTestsRead},
 		func(_ context.Context, env *Env, a testReportsArgs) (any, error) {
 			if err := a.check(env); err != nil {
 				return nil, err

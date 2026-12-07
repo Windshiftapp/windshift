@@ -573,6 +573,57 @@ type ChatRequest struct {
 var chatItemKeyPattern = regexp.MustCompile(`^[A-Za-z0-9]{2,10}-\d{1,19}$`)
 var chatQueueKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,49}$`)
 
+// chatScreens maps the caller's current location onto the aitools chat screens
+// whose focused tools join General chat's first-request catalog. A screen is a
+// tool-selection hint, never an authorization input: every tool still re-checks
+// workspace access and resource permissions. Unknown locations stay on the
+// routine catalog and use search_tools for specialist work.
+func chatScreens(ctx *ChatContext) []string {
+	if ctx == nil {
+		return nil
+	}
+	switch ctx.View {
+	case "item-detail":
+		if ctx.ItemID > 0 || chatItemKeyPattern.MatchString(ctx.ItemKey) {
+			return []string{aitools.ScreenItem}
+		}
+	case "workspace-board", "collection-board", "workspace-backlog", "collection-backlog", "workspace-list", "collection-list", "workspace-roadmap", "collection-roadmap":
+		return []string{aitools.ScreenPlanning}
+	case "workspace-queue":
+		return []string{aitools.ScreenPlanning, aitools.ScreenQueue}
+	case "iteration-detail", "iteration-dependencies":
+		if ctx.IterationID > 0 {
+			return []string{aitools.ScreenIteration, aitools.ScreenPlanning}
+		}
+	case "milestone-detail":
+		if ctx.MilestoneID > 0 {
+			return []string{aitools.ScreenMilestone, aitools.ScreenPlanning}
+		}
+	case "workspace-actions":
+		if ctx.ActionID > 0 {
+			return []string{aitools.ScreenActionEditor}
+		}
+		if ctx.WorkspaceID > 0 {
+			return []string{aitools.ScreenActions}
+		}
+	case "workspace-pages":
+		if ctx.WorkspaceID > 0 {
+			return []string{aitools.ScreenPages}
+		}
+	case "test-run-detail", "test-run-summary-print", "test-execution":
+		if ctx.TestRunID > 0 {
+			return []string{aitools.ScreenTestRun}
+		}
+	case "test-reports":
+		if ctx.WorkspaceID > 0 {
+			return []string{aitools.ScreenTestReports}
+		}
+	case "time", "time-report-print":
+		return []string{aitools.ScreenTime}
+	}
+	return nil
+}
+
 // chatToolSet is the catalog a session offers, keyed by tool name. Page hints
 // name only tools the model can actually call, so disabling the opt-in bundle
 // also removes the guidance that points at it.
@@ -595,6 +646,23 @@ func (set chatToolSet) has(names ...string) bool {
 		}
 	}
 	return true
+}
+
+// itemTestHint names the QA readers that answer test questions for the item in
+// view. Coverage needs the numeric item and workspace IDs; results accept
+// either reference. The hint never names a tool outside the session catalog.
+func itemTestHint(tools chatToolSet, itemRef string, workspaceID int) string {
+	parts := make([]string, 0, 2)
+	if tools.has("list_item_test_results") {
+		parts = append(parts, fmt.Sprintf("For test results and pass/fail questions, call list_item_test_results with %s;", itemRef))
+	}
+	if tools.has("get_item_test_coverage") && workspaceID > 0 {
+		parts = append(parts, fmt.Sprintf("for acceptance-criteria coverage call get_item_test_coverage with workspace_id=%d and the item's numeric id.", workspaceID))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, " ")
 }
 
 // timeEntriesHint suggests the narrowest reader for the bookings behind a time
@@ -642,10 +710,14 @@ func buildChatContextHint(ctx *ChatContext, tools chatToolSet) string {
 			if !tools.has("describe_action_catalog", "create_action") {
 				return ""
 			}
-			return fmt.Sprintf(
-				"\n\nThe user is on the action settings page for workspace %d. If they ask you to build an automation, use describe_action_catalog to discover available triggers and nodes, list_action_templates for shipped blueprints, then create_action to persist a new automation in this workspace. After create_action succeeds, do not call it again; summarize the created automation to the user.",
+			hint := fmt.Sprintf(
+				"\n\nThe user is on the action settings page for workspace %d.",
 				ctx.WorkspaceID,
 			)
+			if tools.has("list_actions") {
+				hint += " If they ask what automations exist, start with list_actions for this workspace."
+			}
+			return hint + " If they ask you to build an automation, use describe_action_catalog to discover available triggers and nodes, list_action_templates for shipped blueprints, then create_action to persist a new automation in this workspace. After create_action succeeds, do not call it again; summarize the created automation to the user."
 		}
 	case "workspace-pages":
 		if ctx.PageID > 0 {
@@ -669,6 +741,9 @@ func buildChatContextHint(ctx *ChatContext, tools chatToolSet) string {
 				parts = append(parts, `For effort or outcome questions, call search_tools with query "task delivery summary" to load the delivery tools, then use them with this item.`)
 			}
 			parts = append(parts, fmt.Sprintf("For other item details or before an edit, call get_item with item_key=%q.", ctx.ItemKey))
+			if qa := itemTestHint(tools, fmt.Sprintf("item_key=%q", ctx.ItemKey), 0); qa != "" {
+				parts = append(parts, qa)
+			}
 			edits := fmt.Sprintf("Use update_item with item_key=%q for field changes, transition_item with item_key=%q for status changes, and add_comment with item_key=%q for comments", ctx.ItemKey, ctx.ItemKey, ctx.ItemKey)
 			if tools.has("get_item_hierarchy") {
 				edits += ", and get_item_hierarchy for subtasks"
@@ -687,6 +762,9 @@ func buildChatContextHint(ctx *ChatContext, tools chatToolSet) string {
 				parts = append(parts, `For effort or outcome questions, call search_tools with query "task delivery summary" to load the delivery tools, then use them with this item.`)
 			}
 			parts = append(parts, fmt.Sprintf("For other item details or before an edit, call get_item with item_id=%d.", ctx.ItemID))
+			if qa := itemTestHint(tools, fmt.Sprintf("item_id=%d", ctx.ItemID), ctx.WorkspaceID); qa != "" {
+				parts = append(parts, qa)
+			}
 			edits := fmt.Sprintf("Use update_item with item_id=%d for field changes, transition_item with item_id=%d for status changes, and add_comment with item_id=%d for comments", ctx.ItemID, ctx.ItemID, ctx.ItemID)
 			if tools.has("get_item_hierarchy") {
 				edits += ", and get_item_hierarchy for subtasks"
@@ -718,32 +796,43 @@ func buildChatContextHint(ctx *ChatContext, tools chatToolSet) string {
 		return fmt.Sprintf("\n\nThe user is on the support queue (workspace_id=%d, collection_id=%d, queue_id=%d, queue_key=%q). Omit zero/empty identifiers.", ctx.WorkspaceID, ctx.CollectionID, ctx.QueueID, key)
 	case "iteration-detail", "iteration-dependencies":
 		if ctx.IterationID > 0 {
-			if !tools.has("get_iteration_progress") {
-				return fmt.Sprintf("\n\nThe current sprint/iteration has iteration_id=%d.", ctx.IterationID)
+			parts := make([]string, 0, 3)
+			if tools.has("get_iteration_progress") {
+				parts = append(parts, fmt.Sprintf("Use get_iteration_progress with iteration_id=%d for the reported sprint totals instead of counting a page of items", ctx.IterationID))
+			} else {
+				parts = append(parts, fmt.Sprintf("The current sprint/iteration has iteration_id=%d", ctx.IterationID))
 			}
-			hint := fmt.Sprintf("\n\nThe current sprint/iteration has iteration_id=%d. Use get_iteration_progress for progress", ctx.IterationID)
 			if tools.has("get_delivery_effort_report") {
-				return hint + ", and get_delivery_effort_report for booked effort."
+				parts = append(parts, "use get_delivery_effort_report for booked effort on the sprint")
 			}
-			return hint + "."
+			parts = append(parts, fmt.Sprintf("for which items are in the sprint, call list_items with filter %q (not a top-level iteration parameter)", fmt.Sprintf("iterationId = %d", ctx.IterationID)))
+			return "\n\nThe user is on the current sprint/iteration. " + strings.Join(parts, "; ") + "."
 		}
 	case "milestone-detail":
 		if ctx.MilestoneID > 0 {
-			if !tools.has("get_milestone_progress") {
-				return fmt.Sprintf("\n\nThe current milestone has milestone_id=%d.", ctx.MilestoneID)
+			parts := make([]string, 0, 2)
+			if tools.has("get_milestone_progress") {
+				parts = append(parts, fmt.Sprintf("Use get_milestone_progress with milestone_id=%d for the reported completion totals and remaining items", ctx.MilestoneID))
+			} else {
+				parts = append(parts, fmt.Sprintf("The current milestone has milestone_id=%d", ctx.MilestoneID))
 			}
-			return fmt.Sprintf("\n\nThe current milestone has milestone_id=%d. Use get_milestone_progress for progress.", ctx.MilestoneID)
+			parts = append(parts, fmt.Sprintf("for which items belong to the milestone, call list_items with filter %q (not a top-level milestone parameter)", fmt.Sprintf("milestoneId = %d", ctx.MilestoneID)))
+			return "\n\nThe user is on the current milestone. " + strings.Join(parts, "; ") + "."
 		}
 	case "test-run-detail", "test-run-summary-print", "test-execution":
 		if ctx.TestRunID > 0 && ctx.WorkspaceID > 0 {
-			return fmt.Sprintf("\n\nThe current QA run has run_id=%d in workspace_id=%d. Use get_test_run for its recorded results.", ctx.TestRunID, ctx.WorkspaceID)
+			return fmt.Sprintf("\n\nThe current QA run has run_id=%d in workspace_id=%d. Use get_test_run for its recorded results; for a specific ticket's linked results, call list_item_test_results with that item's id or key.", ctx.TestRunID, ctx.WorkspaceID)
 		}
 	case "test-reports":
 		if ctx.WorkspaceID > 0 {
 			if !tools.has("get_test_reports_summary") {
 				return fmt.Sprintf("\n\nThe current QA reports are in workspace_id=%d. Use list_test_runs for recorded test runs.", ctx.WorkspaceID)
 			}
-			return fmt.Sprintf("\n\nThe current QA reports are in workspace_id=%d. Use get_test_reports_summary for recorded test results and trends.", ctx.WorkspaceID)
+			hint := fmt.Sprintf("\n\nThe current QA reports are in workspace_id=%d. Use get_test_reports_summary for recorded test results and trends", ctx.WorkspaceID)
+			if tools.has("get_test_effectiveness") {
+				hint += ", and get_test_effectiveness for defect-finding evidence by test case"
+			}
+			return hint + "."
 		}
 	case "time", "time-report-print":
 		from, fromErr := time.Parse(time.DateOnly, ctx.DateFrom)
@@ -1280,8 +1369,9 @@ func (h *AIHandler) prepareChatMode(ctx context.Context, user *models.User, sess
 			}
 			runWorkspaceID = chatCtx.WorkspaceID
 		}
-		entries := aitooladapter.EntriesForGeneralChat(aitools.Default)
-		discoverable := aitooladapter.DiscoverableGeneralChatEntries(aitools.Default)
+		screens := chatScreens(chatCtx)
+		entries := aitooladapter.EntriesForGeneralChat(aitools.Default, screens...)
+		discoverable := aitooladapter.DiscoverableGeneralChatEntries(aitools.Default, screens...)
 		callable := make([]aitools.Entry, 0, len(entries)+len(discoverable))
 		callable = append(callable, entries...)
 		callable = append(callable, discoverable...)
