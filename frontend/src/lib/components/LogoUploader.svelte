@@ -13,6 +13,7 @@
     onUpload = () => {},
     onRemove = () => {},
     uploading = false,
+    disabled = false,
     label = null,
     helpText = null,
     maxHeight = '50px',
@@ -66,14 +67,14 @@
       <FileInput
         {accept}
         onchange={handleFileChange}
-        disabled={uploading || !attachmentStatus.enabled}
+        disabled={disabled || uploading || !attachmentStatus.enabled}
         class="hidden"
       />
       <Button
         variant="default"
         size="sm"
         icon={Upload}
-        disabled={uploading || !attachmentStatus.enabled}
+        disabled={disabled || uploading || !attachmentStatus.enabled}
         onclick={(e) => e.target.closest('label').querySelector('input').click()}
       >
         {uploading ? t('workspaceSettings.uploading', 'Uploading...') : t('lookAndFeel.uploadLogo', 'Upload Logo')}

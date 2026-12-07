@@ -224,7 +224,6 @@ export default {
     formUrl: '表单 URL',
     formTheme: '主题',
     formBrandColor: '品牌颜色',
-    formLogoUrl: '标志 URL',
     formSuccessMessage: '默认成功消息',
     formSuccessMessagePlaceholder: '感谢您的提交！',
     formRedirectUrl: '重定向 URL',

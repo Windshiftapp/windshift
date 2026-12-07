@@ -57,7 +57,7 @@ function isTestFile(file) {
 function scriptSegments(file, source) {
   if (!file.endsWith('.svelte')) return [{ code: source }];
   const segments = [];
-  const re = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+  const re = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi;
   let match;
   while ((match = re.exec(source))) segments.push({ code: match[1] });
   return segments;

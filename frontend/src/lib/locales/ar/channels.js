@@ -220,7 +220,6 @@ export default {
     formUrl: 'رابط النموذج',
     formTheme: 'المظهر',
     formBrandColor: 'لون العلامة التجارية',
-    formLogoUrl: 'رابط الشعار',
     formSuccessMessage: 'رسالة النجاح الافتراضية',
     formSuccessMessagePlaceholder: 'شكرًا لك على الإرسال!',
     formRedirectUrl: 'رابط إعادة التوجيه',

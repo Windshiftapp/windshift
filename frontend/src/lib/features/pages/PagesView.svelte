@@ -36,7 +36,7 @@
   let draftTitle = $state('');
   let draftContent = $state('');
   let dirty = $state(false);
-  let loadingPage = $state(false);
+  let loadingPage = $state(pageId != null);
   let error = $state('');
   // Monotonic token for loadPage. A user who clicks page A then quickly
   // page B can get the slow A response back after B's fast response —
@@ -73,13 +73,7 @@
   // conflicting with our own immediately preceding save.
   const contentHashByPageId = new Map();
 
-  const pageAutosaveQueue = createPageAutosaveQueue(
-    persistSaveSnapshot,
-    (left, right) =>
-      left.workspaceId === right.workspaceId &&
-      left.title === right.title &&
-      left.content === right.content
-  );
+  const enqueueSave = createPageAutosaveQueue(persistSaveSnapshot);
 
   const pageLinksState = createPageLinksState();
 
@@ -138,6 +132,7 @@
       draftTitle = '';
       draftContent = '';
       dirty = false;
+      loadingPage = false;
       saveStatus = 'idle';
       pageLinksState.clear();
       pageEffectiveLevel = '';
@@ -291,7 +286,7 @@
       content: draftContent,
       expectedContentHash: selectedPage.content_hash,
     };
-    return pageAutosaveQueue.enqueue(snapshot.pageId, snapshot);
+    return enqueueSave(snapshot);
   }
 
   async function persistSaveSnapshot(snapshot) {

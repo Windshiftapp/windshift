@@ -276,17 +276,11 @@ func (h *TimeCustomerHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	projectCount, err := h.repo.CountTimeProjects(id)
-	if err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-	if projectCount > 0 {
-		respondValidationError(w, r, "Cannot delete customer with associated projects")
-		return
-	}
-
 	if err := h.repo.Delete(id); err != nil {
+		if errors.Is(err, repository.ErrCustomerHasTimeProjects) {
+			respondValidationError(w, r, "Cannot delete customer with associated projects")
+			return
+		}
 		if errors.Is(err, repository.ErrNotFound) {
 			respondNotFound(w, r, "customer")
 			return

@@ -823,13 +823,23 @@ func (m *Manager) preserveInstalledLicense(pluginName, pluginPath, stagingPath s
 }
 
 // ensureEntryPoint verifies the staged plugin contains the WASM module the
-// manifest names, so a broken archive fails before promotion.
+// manifest names, so a broken archive fails before promotion. The entry point
+// is confined to the staging root on the same terms as archive entries, so an
+// uploaded manifest cannot point the check at a file outside its own plugin.
 func ensureEntryPoint(stagingPath string, manifest PluginManifest) error {
 	entryPoint := manifest.EntryPoint
 	if entryPoint == "" {
 		entryPoint = "plugin.wasm"
 	}
-	if _, err := os.Stat(filepath.Join(stagingPath, entryPoint)); err != nil {
+	rel, err := archiveRelativePath(entryPoint, "")
+	if err != nil {
+		return fmt.Errorf("invalid entry point in manifest: %w", err)
+	}
+	entryPath, err := securejoin.SecureJoin(stagingPath, rel)
+	if err != nil {
+		return fmt.Errorf("invalid entry point path in manifest: %w", err)
+	}
+	if _, err := os.Stat(entryPath); err != nil {
 		return fmt.Errorf("entry point %q not found in plugin archive: %w", entryPoint, err)
 	}
 	return nil

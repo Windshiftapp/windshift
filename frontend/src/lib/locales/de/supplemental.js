@@ -107,7 +107,6 @@ export default {
     "formSlugRequired": "Formular-Slug ist erforderlich",
     "formSlugInvalid": "Slug muss aus 1–40 Kleinbuchstaben, Zahlen oder Bindestrichen bestehen und darf nicht mit einem Bindestrich beginnen oder enden oder aufeinanderfolgende Bindestriche enthalten.",
     "formBrandColorInvalid": "Die Markenfarbe muss ein 6-stelliger Hexadezimalcode sein (z. B. #14b8a6).",
-    "formLogoUrlInvalid": "Die Logo-URL muss eine gültige http(s)-URL sein.",
     "formRedirectUrlInvalid": "Die Umleitungs-URL muss eine gültige http(s)-URL sein.",
     "formSuccessMessage": "Standard-Erfolgsmeldung",
     "formSuccessMessagePlaceholder": "Vielen Dank für Ihre Einsendung!",

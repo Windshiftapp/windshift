@@ -187,6 +187,7 @@
       <ChannelAdminSettings bind:channelFormData {saving} onSave={handleSaveSettings}>
         <ChannelFormConfig
           bind:this={formConfigRef}
+          {channelId}
           bind:formData={formChannelFormData}
         />
       </ChannelAdminSettings>

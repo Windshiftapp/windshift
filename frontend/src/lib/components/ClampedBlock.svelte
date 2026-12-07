@@ -17,40 +17,22 @@
     children,
   } = $props();
 
-  let inner = $state(null);
+  /** @type {DOMRectReadOnly | undefined} */
+  let contentRect = $state();
   let expanded = $state(false);
-  let overflows = $state(false);
-
-  // Measure the inner element, which is never height-constrained, so the
-  // overflow check stays stable while the outer block is expanded.
-  function measure() {
-    if (!inner) return;
-    overflows = enabled && inner.scrollHeight > maxHeight + 1;
-  }
-
-  $effect(() => {
-    if (!inner) return;
-    measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(inner);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  });
+  let overflows = $derived(enabled && (contentRect?.height ?? 0) > maxHeight + 1);
 </script>
 
 <div class="relative min-w-0">
   <div
     class="overflow-hidden"
-    class:clamped={enabled && overflows && !expanded}
+    class:clamped={overflows && !expanded}
     style:max-height={enabled && !expanded ? `${maxHeight}px` : 'none'}
   >
-    <div bind:this={inner}>{@render children()}</div>
+    <div class="flow-root" bind:contentRect>{@render children()}</div>
   </div>
 </div>
-{#if enabled && overflows}
+{#if overflows}
   <button
     type="button"
     data-testid={testId}

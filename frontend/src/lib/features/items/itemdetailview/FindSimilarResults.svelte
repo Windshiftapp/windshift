@@ -1,9 +1,9 @@
 <script>
-  import { objectDisplayName } from '../../utils/systemLabels.js';
+  import { objectDisplayName } from '../../../utils/systemLabels.js';
   import ExternalLink from '@lucide/svelte/icons/external-link';
-  import Lozenge from '../../components/Lozenge.svelte';
-  import DescriptionText from '../../components/DescriptionText.svelte';
-  import ItemKey from '../../components/ItemKey.svelte';
+  import Lozenge from '../../../components/Lozenge.svelte';
+  import DescriptionText from '../../../components/DescriptionText.svelte';
+  import ItemKey from '../../../components/ItemKey.svelte';
 
   let { similarItems = [], summary = '', onnavigate = null } = $props();
 

@@ -4415,6 +4415,14 @@ END $$;
 		`,
 	},
 	{
+		Version:       "20261229_repair_time_project_customers",
+		Name:          "Repair time projects orphaned after the original customer backfill",
+		CheckSQLite:   noOrphanedTimeProjects,
+		CheckPostgres: noOrphanedTimeProjects,
+		SQLite:        repairTimeProjectCustomers,
+		Postgres:      repairTimeProjectCustomers,
+	},
+	{
 		Version:  "20261229_default_create_screen_iteration",
 		Name:     "Add optional iteration to the default work item create screen",
 		SQLite:   defaultCreateScreenIterationSQL,
@@ -4448,6 +4456,13 @@ const defaultCreateScreenIterationSQL = `
 		WHERE f.screen_id = s.id AND f.field_type = 'system' AND f.placement = 'sidebar' AND f.hint IS NULL
 	  );
 `
+
+const noOrphanedTimeProjects = `SELECT CASE WHEN EXISTS (SELECT 1 FROM time_projects WHERE customer_id IS NULL) THEN 0 ELSE 1 END`
+
+const repairTimeProjectCustomers = `
+	UPDATE time_projects
+	SET customer_id = (SELECT id FROM customer_organisations WHERE builtin_key = 'no_customer')
+	WHERE customer_id IS NULL`
 
 // actionTriggerMarkKeyRow is one pre-migration inactivity mark with the
 // action's original trigger identity, used to backfill the canonical key.

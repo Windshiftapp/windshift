@@ -879,8 +879,8 @@ func validateGeneralChannelURLs(config *models.ChannelConfig, validateWebhookURL
 		}
 	}
 	if config.FormLogoURL != "" {
-		if err := utils.ValidateClientRedirectURL(config.FormLogoURL); err != nil {
-			return channelConfigInvalid("Form logo URL must be an http(s) URL")
+		if err := utils.ValidateBrowserAssetURL(config.FormLogoURL); err != nil {
+			return channelConfigInvalid("Form logo URL must be an HTTP(S) URL or same-origin path")
 		}
 	}
 	return nil

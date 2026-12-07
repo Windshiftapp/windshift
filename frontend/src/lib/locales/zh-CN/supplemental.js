@@ -143,7 +143,6 @@ export default {
     "formSlugRequired": "表单标识为必填项",
     "formSlugInvalid": "标识必须是 1–40 个小写字母、数字或连字符，并且不能以连字符开头或结尾，也不能包含连续的连字符。",
     "formBrandColorInvalid": "品牌颜色必须是 6 位十六进制代码（例如 #14b8a6）。",
-    "formLogoUrlInvalid": "徽标 URL 必须是有效的 http(s) URL。",
     "formRedirectUrlInvalid": "重定向 URL 必须是有效的 http(s) URL。",
     "formSuccessMessage": "默认成功消息",
     "formSuccessMessagePlaceholder": "感谢您的提交！",

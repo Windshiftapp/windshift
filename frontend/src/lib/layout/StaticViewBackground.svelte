@@ -38,8 +38,10 @@
   // Collection views share one appearance painted by the shell; everything else
   // hands its appearance to the shell pane instead of painting it here.
   $effect.pre(() => {
+    const view = paneHost?.view;
     if (!paneHost || sharedBackground?.active) return;
     return registerPaneBackground({
+      view,
       style: () => backgroundStyle,
       dotGrid: () => dotGrid,
     });

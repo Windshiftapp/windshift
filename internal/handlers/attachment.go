@@ -62,8 +62,8 @@ func (h *AttachmentHandler) SetPagePermissionService(ps *services.PagePermission
 	h.pagePermissionService = ps
 }
 
-// SetChannelService wires channel-manager authorization for public portal
-// branding uploads (portal logo/background). Without this, those uploads fail
+// SetChannelService wires channel-manager authorization for public branding
+// uploads (portal logo/background, form logo). Without this, those uploads fail
 // closed except for the system-admin fallback below.
 func (h *AttachmentHandler) SetChannelService(cs *services.ChannelService) {
 	h.channelService = cs
@@ -277,7 +277,7 @@ func (h *AttachmentHandler) authorizeUploadEntity(w http.ResponseWriter, r *http
 		}
 		return true
 
-	case "portal_background", "portal_logo":
+	case "portal_background", "portal_logo", "form_logo":
 		// Public portal branding URLs are served anonymously via
 		// /api/portal-assets/{id}, so the upload itself must be authorized —
 		// not just the later bind into channel config. entityID is the channel
@@ -287,7 +287,7 @@ func (h *AttachmentHandler) authorizeUploadEntity(w http.ResponseWriter, r *http
 			return false
 		}
 		if entityID <= 0 {
-			respondValidationError(w, r, "entity_id is required for portal branding uploads")
+			respondValidationError(w, r, "entity_id is required for portal and form branding uploads")
 			return false
 		}
 		if h.channelService != nil {
@@ -378,7 +378,7 @@ func classifyAttachment(entityType, category string) (attachmentKind, error) {
 		switch category {
 		case "avatar", "workspace_avatar", "team_avatar", "customer_avatar",
 			"workspace_background", "portal_background", "portal_logo",
-			"hub_logo", "theme_logo":
+			"form_logo", "hub_logo", "theme_logo":
 			entityType = category
 		default:
 			entityType = "item" // legacy default
@@ -408,6 +408,8 @@ func classifyAttachment(entityType, category string) (attachmentKind, error) {
 		return attachmentKind{entityType: "portal_background", collection: "portal_backgrounds", imageOnly: true, requiresEntityID: true, publicAsset: true, urlKey: "background_url", message: "Portal background uploaded successfully"}, nil
 	case "portal_logo":
 		return attachmentKind{entityType: "portal_logo", collection: "portal_logos", imageOnly: true, requiresEntityID: true, publicAsset: true, urlKey: "logo_url", message: "Portal logo uploaded successfully"}, nil
+	case "form_logo":
+		return attachmentKind{entityType: "form_logo", collection: "form_logos", imageOnly: true, requiresEntityID: true, publicAsset: true, urlKey: "logo_url", message: "Form logo uploaded successfully"}, nil
 	case "hub_logo":
 		return attachmentKind{entityType: "hub_logo", collection: "hub_logos", imageOnly: true, publicAsset: true, urlKey: "logo_url", message: "Hub logo uploaded successfully"}, nil
 	case "theme_logo":
@@ -845,7 +847,7 @@ func (h *AttachmentHandler) authorizeAttachmentRead(w http.ResponseWriter, r *ht
 		// route is auth-gated so portal customer sessions can't reach here.
 		_, ok := RequireAuth(w, r)
 		return ok
-	case "portal_background", "portal_logo", "hub_logo":
+	case "portal_background", "portal_logo", "form_logo", "hub_logo":
 		// Canonical access route is /api/portal-assets/{id}; refuse to serve
 		// portal/hub branding through the cookie-auth path so there is exactly
 		// one place that gates them.

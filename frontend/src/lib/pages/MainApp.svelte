@@ -58,12 +58,17 @@
 
   const backgroundStyles = useGradientStyles();
   const sharedBackgroundActive = $derived(isCollectionContentView($currentRoute.view));
+  const backgroundView = $derived($currentRoute.view);
   setContext(VIEW_BACKGROUND_CONTEXT, {
     get active() {
       return sharedBackgroundActive;
     },
   });
-  setContext(VIEW_BACKGROUND_PANE_CONTEXT, true);
+  setContext(VIEW_BACKGROUND_PANE_CONTEXT, {
+    get view() {
+      return backgroundView;
+    },
+  });
 
   let showCommandPalette = $state(false);
   let showCreateModal = $state(false);
@@ -116,7 +121,7 @@
   // Views paint their appearance on a pane outside the scroller so a custom
   // image is not repainted on every scroll frame (WI-2515). Collection views
   // share one appearance; other views register theirs while mounted (WI-2580).
-  const registeredBackground = $derived(paneBackground());
+  const registeredBackground = $derived(paneBackground(backgroundView));
   const paneBackgroundStyle = $derived(
     sharedBackgroundActive
       ? backgroundStyles.stationaryBackgroundStyle

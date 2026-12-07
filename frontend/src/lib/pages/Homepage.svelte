@@ -261,6 +261,7 @@
   // this scrolling container (WI-2580).
   $effect.pre(() =>
     registerPaneBackground({
+      view: 'homepage',
       style: () => homepageStore.stationaryBackgroundStyle,
       dotGrid: () => !homepageStore.hasCustomBackground,
     })

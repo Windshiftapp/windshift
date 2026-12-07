@@ -227,7 +227,6 @@ export default {
     formUrl: 'Form URL',
     formTheme: 'Theme',
     formBrandColor: 'Brand Color',
-    formLogoUrl: 'Logo URL',
     formSuccessMessage: 'Default Success Message',
     formSuccessMessagePlaceholder: 'Thank you for your submission!',
     formRedirectUrl: 'Redirect URL',

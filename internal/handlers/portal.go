@@ -1284,6 +1284,7 @@ func (h *PortalHandler) DownloadPortalAttachment(w http.ResponseWriter, r *http.
 	allowedPortalAssetTypes := map[string]bool{
 		"portal_logo":       true,
 		"portal_background": true,
+		"form_logo":         true,
 		"hub_logo":          true,
 		"theme_logo":        true,
 	}

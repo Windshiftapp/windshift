@@ -216,7 +216,7 @@ type ChannelConfig struct {
 	FormSlug           string `json:"form_slug,omitempty"`            // URL-friendly identifier for form channel
 	FormTheme          string `json:"form_theme,omitempty"`           // "light", "dark", "auto"
 	FormBrandColor     string `json:"form_brand_color,omitempty"`     // Primary color for form UI
-	FormLogoURL        string `json:"form_logo_url,omitempty"`        // Optional logo
+	FormLogoURL        string `json:"form_logo_url,omitempty"`        // Uploaded logo or external asset URL
 	FormWorkspaceIDs   []int  `json:"form_workspace_ids"`             // Target workspaces for submissions
 	FormSuccessMessage string `json:"form_success_message,omitempty"` // Default post-submit message
 	FormRedirectURL    string `json:"form_redirect_url,omitempty"`    // Optional redirect after submit

@@ -1,6 +1,6 @@
 <script>
-  import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
-  import CopyButton from '../../components/CopyButton.svelte';
+  import MilkdownEditor from '../../../editors/LazyMilkdownEditor.svelte';
+  import CopyButton from '../../../components/CopyButton.svelte';
 
   let { briefing = '', itemKey = '' } = $props();
 </script>
@@ -17,4 +17,3 @@
     <MilkdownEditor content={briefing} readonly={true} showToolbar={false} compact={true} />
   </div>
 </div>
-

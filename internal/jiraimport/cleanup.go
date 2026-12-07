@@ -129,14 +129,15 @@ func (s *Service) cleanupMappings(jobID string) ([]mapping, error) {
 			WHEN 'test_case' THEN 7 WHEN 'item' THEN 8
 			WHEN 'portal_customer_channel' THEN 9 WHEN 'portal_customer_role' THEN 10
 			WHEN 'request_type' THEN 11 WHEN 'portal_customer' THEN 12
-			WHEN 'customer_organisation' THEN 13 WHEN 'portal' THEN 14
+			WHEN 'portal' THEN 14
 			WHEN 'asset' THEN 15 WHEN 'asset_category' THEN 16 WHEN 'asset_status' THEN 17
 			WHEN 'asset_type' THEN 18 WHEN 'asset_set' THEN 19
 			WHEN 'board_configuration' THEN 20 WHEN 'collection' THEN 21
 			WHEN 'iteration' THEN 22 WHEN 'milestone' THEN 23
 			WHEN 'configuration_set' THEN 24 WHEN 'screen' THEN 25 WHEN 'workflow' THEN 26
 			WHEN 'custom_field' THEN 27 WHEN 'status' THEN 28 WHEN 'item_type' THEN 29
-			WHEN 'time_project' THEN 30 WHEN 'workspace' THEN 31 ELSE 32 END,
+			WHEN 'time_project' THEN 30 WHEN 'workspace' THEN 31
+			WHEN 'customer_organisation' THEN 32 ELSE 33 END,
 			id
 	`, jobID)
 	if err != nil {
@@ -213,7 +214,16 @@ func (s *Service) deleteMapping(jobID string, item mapping, deleted map[string]i
 		if reused {
 			return false, nil
 		}
-		tableName = "customer_organisations"
+		err = s.customerOrgs.Delete(item.windshiftID)
+		switch {
+		case errors.Is(err, repository.ErrCustomerHasTimeProjects):
+			return true, nil
+		case errors.Is(err, repository.ErrNotFound):
+			return false, nil
+		case err == nil:
+			deleted[item.entityType]++
+		}
+		return false, err
 	case "portal":
 		reused, err := s.reusedEntity(jobID, item.entityType, item.windshiftID)
 		if err != nil {

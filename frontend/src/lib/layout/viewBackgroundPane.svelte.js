@@ -10,12 +10,16 @@ import { untrack } from 'svelte';
  * appearance never flashes between views.
  *
  * Registrations form a stack: the most recently registered view wins, and
- * unmounting it falls back to the view underneath.
+ * unmounting it falls back to the view underneath. A registration is only
+ * considered while its owning route view is current, so a route swap clears
+ * the outgoing appearance on the first paint instead of waiting for the old
+ * view's unmount (which can trail the new view by a frame).
  *
  * Requests are read-only closures so the shell re-evaluates them with the
  * owning view's reactivity instead of the view writing state on every change.
  *
  * @typedef {Object} PaneBackgroundRequest
+ * @property {string} view Route view that owns this registration.
  * @property {() => string} style CSS declarations for the pane. Use the
  *   stationary (non-fixed) variant so the image does not repaint while content
  *   scrolls.
@@ -49,7 +53,13 @@ export function registerPaneBackground(request) {
   };
 }
 
-/** @returns {PaneBackgroundRequest | null} */
-export function paneBackground() {
-  return stack.at(-1) ?? null;
+/**
+ * @param {string} view Route view that owns the registration.
+ * @returns {PaneBackgroundRequest | null}
+ */
+export function paneBackground(view) {
+  for (let index = stack.length - 1; index >= 0; index -= 1) {
+    if (stack[index].view === view) return stack[index];
+  }
+  return null;
 }

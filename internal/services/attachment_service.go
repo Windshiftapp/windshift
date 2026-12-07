@@ -184,7 +184,7 @@ func (s *AttachmentService) CreateRecord(params CreateAttachmentParams) (int64, 
 	case "avatar",
 		"workspace_avatar", "workspace_background",
 		"team_avatar", "customer_avatar",
-		"portal_background", "portal_logo", "hub_logo":
+		"portal_background", "portal_logo", "form_logo", "hub_logo":
 		itemID = nil
 	default:
 		itemID = params.ItemID

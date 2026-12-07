@@ -635,6 +635,7 @@
           {:else if channel.type === 'form'}
             <ChannelFormConfig
               bind:this={formConfigRef}
+              channelId={channel.id}
               bind:formData={formChannelFormData}
             />
           {:else}

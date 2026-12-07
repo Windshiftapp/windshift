@@ -143,7 +143,6 @@ export default {
     "formSlugRequired": "Se requiere slug de formulario",
     "formSlugInvalid": "El slug debe tener entre 1 y 40 letras minúsculas, números o guiones, y no puede comenzar ni terminar con un guión ni contener guiones consecutivos.",
     "formBrandColorInvalid": "El color de la marca debe ser un código hexadecimal de 6 dígitos (por ejemplo, #14b8a6).",
-    "formLogoUrlInvalid": "La URL del logotipo debe ser una URL http(s) válida.",
     "formRedirectUrlInvalid": "La URL de redireccionamiento debe ser una URL http(s) válida.",
     "formSuccessMessage": "Mensaje de éxito predeterminado",
     "formSuccessMessagePlaceholder": "¡Gracias por su envío!",

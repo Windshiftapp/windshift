@@ -223,13 +223,23 @@ func (h *FormHandler) publicFormChannel(slug string, result *channelResult) Publ
 			safeRedirectURL = ""
 		}
 	}
+	safeLogoURL := result.config.FormLogoURL
+	if safeLogoURL != "" {
+		if err := utils.ValidateBrowserAssetURL(safeLogoURL); err != nil {
+			slog.Warn("dropped unsafe form_logo_url from form channel response",
+				slog.String("component", "forms"),
+				slog.String("slug", slug),
+				slog.Any("error", err))
+			safeLogoURL = ""
+		}
+	}
 	return PublicFormChannel{
 		ChannelID:      result.channel.ID,
 		Name:           result.channel.Name,
 		Slug:           result.config.FormSlug,
 		Theme:          result.config.FormTheme,
 		BrandColor:     result.config.FormBrandColor,
-		LogoURL:        result.config.FormLogoURL,
+		LogoURL:        safeLogoURL,
 		SuccessMessage: result.config.FormSuccessMessage,
 		RedirectURL:    safeRedirectURL,
 		Attachments:    h.publicFormAttachmentConfig(),

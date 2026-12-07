@@ -179,7 +179,7 @@
       "count": 49
     },
     {
-      "file": "src/lib/components/AIModalShell.svelte",
+      "file": "src/lib/features/items/itemdetailview/AIModalShell.svelte",
       "count": 7
     },
     {
@@ -335,7 +335,7 @@
       "count": 9
     },
     {
-      "file": "src/lib/dialogs/AIConfirmModal.svelte",
+      "file": "src/lib/features/items/itemdetailview/AIConfirmModal.svelte",
       "count": 13
     },
     {
@@ -799,7 +799,7 @@
       "count": 18
     },
     {
-      "file": "src/lib/features/items/AIActionsDropdown.svelte",
+      "file": "src/lib/features/items/itemdetailview/AIActionsDropdown.svelte",
       "count": 6
     },
     {
@@ -807,7 +807,7 @@
       "count": 21
     },
     {
-      "file": "src/lib/features/items/CatchMeUpBriefing.svelte",
+      "file": "src/lib/features/items/itemdetailview/CatchMeUpBriefing.svelte",
       "count": 3
     },
     {
@@ -831,7 +831,7 @@
       "count": 17
     },
     {
-      "file": "src/lib/features/items/FindSimilarResults.svelte",
+      "file": "src/lib/features/items/itemdetailview/FindSimilarResults.svelte",
       "count": 5
     },
     {

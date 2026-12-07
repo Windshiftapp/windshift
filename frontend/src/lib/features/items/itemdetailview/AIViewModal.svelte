@@ -1,5 +1,5 @@
 <script>
-  import AIModalShell from '../components/AIModalShell.svelte';
+  import AIModalShell from './AIModalShell.svelte';
 
   let {
     show = $bindable(false),

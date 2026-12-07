@@ -1,7 +1,11 @@
 <script>
   import { t } from '../../stores/i18n.svelte.js';
+  import { attachments } from '../../api/misc.js';
+  import { uploadBrandImage } from '../../utils/brandLogoUpload.js';
+  import { surfaceError } from '../../stores/toasts.svelte.js';
   import Input from '../../components/Input.svelte';
   import Label from '../../components/Label.svelte';
+  import LogoUploader from '../../components/LogoUploader.svelte';
   import DescriptionText from '../../components/DescriptionText.svelte';
 	import TextField from '../../components/TextField.svelte';
 	import TextareaField from '../../components/TextareaField.svelte';
@@ -17,7 +21,31 @@
       success_message: '',
       redirect_url: ''
     }),
+    channelId = null,
   } = $props();
+
+  let uploadingLogo = $state(false);
+
+  async function handleLogoUpload(files) {
+    if (!channelId) return;
+    uploadingLogo = true;
+    try {
+      const url = await uploadBrandImage(files, {
+        category: 'form_logo',
+        entityId: channelId,
+        upload: attachments.upload,
+      });
+      if (url) formData.logo_url = url;
+    } catch (err) {
+      surfaceError(err, { context: 'uploadFormLogo' });
+    } finally {
+      uploadingLogo = false;
+    }
+  }
+
+  function removeLogo() {
+    formData.logo_url = '';
+  }
 
   const themes = [
     { value: 'light', label: 'Light' },
@@ -47,9 +75,6 @@
     }
     if (formData.brand_color && !HEX_COLOR_PATTERN.test(formData.brand_color)) {
       return { valid: false, message: t('channel.formBrandColorInvalid') };
-    }
-    if (!isValidHttpUrl(formData.logo_url)) {
-      return { valid: false, message: t('channel.formLogoUrlInvalid') };
     }
     if (!isValidHttpUrl(formData.redirect_url)) {
       return { valid: false, message: t('channel.formRedirectUrlInvalid') };
@@ -126,11 +151,12 @@
     </div>
 
     <div>
-      <TextField
-        label={t('channel.formLogoUrl')}
-        labelColor="default"
-        placeholder="https://example.com/logo.png"
-        bind:value={formData.logo_url}
+      <LogoUploader
+        currentLogoUrl={formData.logo_url || null}
+        onUpload={handleLogoUpload}
+        onRemove={removeLogo}
+        uploading={uploadingLogo}
+        disabled={!channelId}
       />
     </div>
 

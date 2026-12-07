@@ -143,7 +143,6 @@ export default {
     "formSlugRequired": "O slug do formulário é obrigatório",
     "formSlugInvalid": "O slug deve ter de 1 a 40 letras minúsculas, números ou hífens e não pode começar ou terminar com um hífen ou conter hífens consecutivos.",
     "formBrandColorInvalid": "A cor da marca deve ser um código hexadecimal de 6 dígitos (por exemplo, #14b8a6).",
-    "formLogoUrlInvalid": "O URL do logotipo deve ser um URL http(s) válido.",
     "formRedirectUrlInvalid": "O URL de redirecionamento deve ser um URL http(s) válido.",
     "formSuccessMessage": "Mensagem de sucesso padrão",
     "formSuccessMessagePlaceholder": "Obrigado pelo seu envio!",

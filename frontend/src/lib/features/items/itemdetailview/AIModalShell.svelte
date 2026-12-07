@@ -1,9 +1,9 @@
 <script>
-  import { t } from '../stores/i18n.svelte.js';
+  import { t } from '../../../stores/i18n.svelte.js';
   const instanceId = $props.id();
   import X from '@lucide/svelte/icons/x';
-  import Spinner from './Spinner.svelte';
-  import ModalBackdrop from './ModalBackdrop.svelte';
+  import Spinner from '../../../components/Spinner.svelte';
+  import ModalBackdrop from '../../../components/ModalBackdrop.svelte';
 
   let {
     show = $bindable(false),

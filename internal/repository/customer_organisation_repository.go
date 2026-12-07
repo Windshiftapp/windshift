@@ -175,33 +175,32 @@ func (r *CustomerOrganisationRepository) Update(id int, c *models.CustomerOrgani
 	return now, nil
 }
 
-// Delete removes a customer_organisation row. Returns ErrNotFound when no row
-// matches the given id.
-func (r *CustomerOrganisationRepository) Delete(id int) error {
-	//nolint:misspell // British spelling matches the table name.
-	result, err := r.db.ExecWrite("DELETE FROM customer_organisations WHERE id = ?", id)
-	if err != nil {
-		return fmt.Errorf("delete customer_organisation %d: %w", id, err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("delete customer_organisation %d rows affected: %w", id, err)
-	}
-	if rowsAffected == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
+var ErrCustomerHasTimeProjects = errors.New("customer has associated time projects")
 
-// CountTimeProjects returns the number of time_projects pointing at the given
-// customer; the handler uses this to refuse a delete that would orphan
-// projects.
-func (r *CustomerOrganisationRepository) CountTimeProjects(customerID int) (int, error) {
-	var n int
-	if err := r.db.QueryRow("SELECT COUNT(*) FROM time_projects WHERE customer_id = ?", customerID).Scan(&n); err != nil {
-		return 0, fmt.Errorf("count time_projects for customer %d: %w", customerID, err)
-	}
-	return n, nil
+// Delete locks the customer before checking project references so a concurrent
+// assignment cannot be cleared by ON DELETE SET NULL.
+func (r *CustomerOrganisationRepository) Delete(id int) error {
+	return database.WithTx(r.db, func(tx database.Tx) error {
+		query := "SELECT id FROM customer_organisations WHERE id = ?"
+		if r.db.GetDriverName() == "postgres" {
+			query += " FOR UPDATE"
+		}
+		var customerID int
+		if err := tx.QueryRow(query, id).Scan(&customerID); errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return fmt.Errorf("lock customer %d: %w", id, err)
+		}
+		err := tx.QueryRow(`
+			DELETE FROM customer_organisations WHERE id = ?
+			AND NOT EXISTS (SELECT 1 FROM time_projects WHERE customer_id = ?)
+			RETURNING id
+		`, id, id).Scan(&customerID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrCustomerHasTimeProjects
+		}
+		return err
+	})
 }
 
 func scanCustomerOrganisation(scanner interface {

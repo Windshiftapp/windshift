@@ -143,7 +143,6 @@ export default {
     "formSlugRequired": "مطلوب معرّف مختصر للنموذج",
     "formSlugInvalid": "يجب أن يتكون المُعرّف المختصر من 1 إلى 40 حرفًا صغيرًا أو أرقامًا أو واصلات، ولا يجوز أن يبدأ أو ينتهي بواصلة أو يحتوي على واصلات متتالية.",
     "formBrandColorInvalid": "يجب أن يكون لون العلامة التجارية رمزًا سداسيًا مكونًا من 6 أرقام (على سبيل المثال #14b8a6).",
-    "formLogoUrlInvalid": "يجب أن يكون عنوان URL للشعار عبارة عن عنوان URL صالح لـ http(s).",
     "formRedirectUrlInvalid": "يجب أن يكون عنوان URL لإعادة التوجيه عبارة عن عنوان URL صالح لـ http(s).",
     "formSuccessMessage": "رسالة النجاح الافتراضية",
     "formSuccessMessagePlaceholder": "شكرًا لك على الإرسال!",

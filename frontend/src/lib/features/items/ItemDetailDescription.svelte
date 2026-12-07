@@ -12,7 +12,7 @@
   import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
   import PluginEditorHost from '../../editors/PluginEditorHost.svelte';
   import AttachmentDiagramList from '../assets/AttachmentDiagramList.svelte';
-  import AIActionsDropdown from './AIActionsDropdown.svelte';
+  import AIActionsDropdown from './itemdetailview/AIActionsDropdown.svelte';
   import { getShortcut, matchesShortcut, getDisplayString } from '../../utils/keyboardShortcuts.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { attachmentStatus } from '../../stores/attachmentStatus.svelte.js';
