@@ -49,9 +49,7 @@ type defaultScreenField struct {
 	fieldWidth      string
 }
 
-// defaultScreenFields is the full edit/view layout. Planning fields
-// (milestone, iteration, start/end dates) live here so they stay available
-// after an item exists.
+// defaultScreenFields is the full edit/view layout.
 var defaultScreenFields = []defaultScreenField{
 	{"system", "title", 1, true, "full"},
 	{"system", "description", 2, false, "full"},
@@ -66,9 +64,7 @@ var defaultScreenFields = []defaultScreenField{
 	{"system", "labels", 11, false, "full"},
 }
 
-// defaultCreateScreenFields is the leaner create layout. Planning fields are
-// intentionally omitted so first-run creation stays focused; they remain on
-// the edit screen once the item exists.
+// defaultCreateScreenFields is the leaner create layout.
 var defaultCreateScreenFields = []defaultScreenField{
 	{"system", "title", 1, true, "full"},
 	{"system", "description", 2, false, "full"},
@@ -77,6 +73,7 @@ var defaultCreateScreenFields = []defaultScreenField{
 	{"system", "assignee", 5, false, "half"},
 	{"system", "due_date", 6, false, "half"},
 	{"system", "labels", 7, false, "full"},
+	{"system", "iteration", 8, false, "half"},
 }
 
 type defaultLinkType struct {

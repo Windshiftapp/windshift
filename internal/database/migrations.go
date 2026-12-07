@@ -4413,7 +4413,41 @@ END $$;
 			      WHERE rtf.request_type_id = rt.id AND rtf.field_identifier = 'title'
 			  );
 		`,
-	}}
+	},
+	{
+		Version:  "20261229_default_create_screen_iteration",
+		Name:     "Add optional iteration to the default work item create screen",
+		SQLite:   defaultCreateScreenIterationSQL,
+		Postgres: defaultCreateScreenIterationSQL,
+	},
+}
+
+// defaultCreateScreenIterationSQL adds Iteration to the original field layout
+// of the built-in create screen while preserving customized field layouts.
+const defaultCreateScreenIterationSQL = `
+	WITH original_fields (field_identifier, display_order, is_required, field_width) AS (
+		VALUES
+			('title', 1, TRUE, 'full'),
+			('description', 2, FALSE, 'full'),
+			('status', 3, TRUE, 'half'),
+			('priority', 4, FALSE, 'half'),
+			('assignee', 5, FALSE, 'half'),
+			('due_date', 6, FALSE, 'half'),
+			('labels', 7, FALSE, 'full')
+	)
+	INSERT INTO screen_fields (screen_id, field_type, field_identifier, display_order, is_required, field_width)
+	SELECT s.id, 'system', 'iteration', 8, FALSE, 'half'
+	FROM screens s
+	WHERE s.builtin_key = 'default_create'
+	  AND (SELECT COUNT(*) FROM screen_fields f WHERE f.screen_id = s.id) = (SELECT COUNT(*) FROM original_fields)
+	  AND NOT EXISTS (
+		SELECT field_identifier, display_order, is_required, field_width FROM original_fields
+		EXCEPT
+		SELECT f.field_identifier, f.display_order, f.is_required, f.field_width
+		FROM screen_fields f
+		WHERE f.screen_id = s.id AND f.field_type = 'system' AND f.placement = 'sidebar' AND f.hint IS NULL
+	  );
+`
 
 // actionTriggerMarkKeyRow is one pre-migration inactivity mark with the
 // action's original trigger identity, used to backfill the canonical key.
