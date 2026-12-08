@@ -1,6 +1,7 @@
 <script>
   import { customWidgets } from '../../api/customWidgets.js';
   import { loadCustomWidgetRenderer } from '../../openui/render.js';
+  import { combineCql, searchHref as buildSearchHref } from '../../openui/drilldown.js';
   import { assetSpec, itemSpec, linksSpec, sourceKey } from '../../openui/querySpec.js';
   import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
   import { t } from '../../stores/i18n.svelte.js';
@@ -105,6 +106,18 @@
     return queries?.asset?.asset_set_id ?? null;
   }
 
+  /**
+   * Carry a workspace-scoped widget's workspace into its drill-down filters,
+   * so Search counts the same rows the chart did.
+   * @param {string} cql
+   * @returns {string}
+   */
+  function searchHrefFor(cql) {
+    const workspaceId = Number(widget?.workspace_id) || 0;
+    const query = workspaceId > 0 ? combineCql(cql, `workspaceId = ${workspaceId}`) : cql;
+    return buildSearchHref(query);
+  }
+
   $effect(() => {
     // refreshKey changes after the builder edits this widget.
     void refreshKey;
@@ -162,6 +175,7 @@
     assetSetId={assetSetIdFromQueries(widget.queries)}
     {requestSource}
     openItem={(itemId, workspaceId) => itemModalStore.open(itemId, workspaceId ?? null)}
+    searchHref={searchHrefFor}
   />
 {:else}
   <div class="space-y-2" data-testid="custom-widget-loading">

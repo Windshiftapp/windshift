@@ -6,6 +6,9 @@
 
 import { fieldValue } from './querySpec.js';
 
+/** @type {string} */
+export const DEFAULT_UNKNOWN_LABEL = 'Unknown';
+
 /** Resolve a group label, falling back to a stable placeholder. */
 function groupLabel(row, groupBy, unknownLabel) {
   const value = fieldValue(row, groupBy);
@@ -24,7 +27,11 @@ function numericValue(row, field) {
  * Count rows per distinct value of `groupBy`.
  * @returns {Array<{label: string, value: number}>} sorted by value desc
  */
-export function groupCount(rows, groupBy, { unknownLabel = 'Unknown', limit = 0 } = {}) {
+export function groupCount(
+  rows,
+  groupBy,
+  { unknownLabel = DEFAULT_UNKNOWN_LABEL, limit = 0 } = {}
+) {
   const buckets = new Map();
   for (const row of rows ?? []) {
     const label = groupLabel(row, groupBy, unknownLabel);
@@ -37,7 +44,12 @@ export function groupCount(rows, groupBy, { unknownLabel = 'Unknown', limit = 0 
  * Sum `field` per distinct value of `groupBy`.
  * @returns {Array<{label: string, value: number}>} sorted by value desc
  */
-export function groupSum(rows, groupBy, field, { unknownLabel = 'Unknown', limit = 0 } = {}) {
+export function groupSum(
+  rows,
+  groupBy,
+  field,
+  { unknownLabel = DEFAULT_UNKNOWN_LABEL, limit = 0 } = {}
+) {
   const buckets = new Map();
   for (const row of rows ?? []) {
     const label = groupLabel(row, groupBy, unknownLabel);
@@ -139,7 +151,7 @@ export function groupRows(rows, options = {}) {
     field = '',
     mode = 'fanout',
     limit = 0,
-    unknownLabel = 'Unknown',
+    unknownLabel = DEFAULT_UNKNOWN_LABEL,
   } = options;
   const linkedPrefix = 'linked_items.';
   if (typeof groupBy === 'string' && groupBy.startsWith(linkedPrefix)) {

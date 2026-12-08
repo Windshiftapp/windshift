@@ -333,12 +333,13 @@ export function initRouter() {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (e.button !== undefined && e.button !== 0) return;
     if (e.defaultPrevented) return;
-    const anchor = /** @type {HTMLElement} */ (e.target).closest('a');
-    if (!anchor?.href) return;
+    const anchor = /** @type {Element} */ (e.target).closest('a');
+    const href = anchor?.getAttribute('href');
+    if (!href) return;
     const target = anchor.getAttribute('target');
     if (target && target !== '_self') return;
     if (anchor.hasAttribute('download')) return;
-    const url = new URL(anchor.href);
+    const url = new URL(href, window.location.href);
     if (url.origin !== window.location.origin) return;
     if (
       url.hash &&

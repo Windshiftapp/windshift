@@ -1,5 +1,6 @@
 <script>
   import { groupRows } from '../aggregate.js';
+  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
   import { useChartSource } from './chartSource.svelte.js';
 
@@ -16,7 +17,8 @@
    *     field?: string,
    *     group_limit?: number,
    *     link_mode?: 'fanout'|'primary',
-   *     entity?: 'item'|'asset'
+   *     entity?: 'item'|'asset',
+   *     group_links?: Array<{ label: string, query?: string }>
    *   }
    * }}
    */
@@ -37,23 +39,47 @@
   });
 
   const total = $derived(buckets.reduce((sum, bucket) => sum + bucket.value, 0));
+
+  const bucketLinks = $derived(
+    groupSearchLinks(buckets, {
+      query: props.query,
+      groupBy: props.group_by,
+      groupLinks: props.group_links,
+      entity: chart.entity,
+      searchHref: chart.context?.searchHref,
+    })
+  );
 </script>
+
+{#snippet progressRow(bucket)}
+  <div class="flex items-center justify-between text-xs" style="color: var(--ds-text-subtle);">
+    <span class="truncate">{bucket.label}</span>
+    <span>{bucket.value}</span>
+  </div>
+  <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full" style="background-color: var(--ds-surface-raised);">
+    <div
+      class="h-full rounded-full"
+      style="width: {total > 0 ? Math.round((bucket.value / total) * 100) : 0}%; background-color: var(--ds-accent, #6366f1);"
+    ></div>
+  </div>
+{/snippet}
 
 <SourceBoundary source={chart.source}>
   {#snippet ready()}
     <ul class="space-y-2" data-testid="openui-progress-list">
-      {#each buckets as bucket (bucket.label)}
+      {#each buckets as bucket, index (bucket.label)}
         <li>
-          <div class="flex items-center justify-between text-xs" style="color: var(--ds-text-subtle);">
-            <span class="truncate">{bucket.label}</span>
-            <span>{bucket.value}</span>
-          </div>
-          <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full" style="background-color: var(--ds-surface-raised);">
-            <div
-              class="h-full rounded-full"
-              style="width: {total > 0 ? Math.round((bucket.value / total) * 100) : 0}%; background-color: var(--ds-accent, #6366f1);"
-            ></div>
-          </div>
+          {#if bucketLinks[index]}
+            <a
+              class="block no-underline transition-opacity hover:opacity-90"
+              href={bucketLinks[index]}
+              data-testid="openui-progress-link-{index}"
+            >
+              {@render progressRow(bucket)}
+            </a>
+          {:else}
+            {@render progressRow(bucket)}
+          {/if}
         </li>
       {/each}
     </ul>

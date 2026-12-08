@@ -66,6 +66,24 @@ const limit = z
   .optional()
   .describe('Maximum rows to fetch, 1-1000. Use 1000 only for charts and aggregations.');
 
+const groupLinks = z
+  .array(
+    z.object({
+      label: z.string().describe('Group label exactly as shown, for example "High".'),
+      query: z
+        .string()
+        .optional()
+        .describe(
+          'CQL filter ANDed with the chart query when this group is clicked. Omit it when the whole chart query is the right target, for example an aggregated group.'
+        ),
+    })
+  )
+  .max(50)
+  .optional()
+  .describe(
+    'Search filters for group clicks. The host derives the filter from group_by when an entry is missing; add entries when it cannot, such as linked_items groups or labels that differ from the CQL value.'
+  );
+
 const TitleDef = defineComponent({
   name: 'Title',
   description: 'A short heading inside a card or section.',
@@ -201,6 +219,7 @@ const BarChartDef = defineComponent({
       .describe(
         'Only for group_by fields on linked_items: count a row once per link (fanout) or once in total (primary). Defaults to fanout.'
       ),
+    group_links: groupLinks,
   }),
   component: BarChart,
 });
@@ -268,6 +287,7 @@ const PieChartDef = defineComponent({
       .enum(['fanout', 'primary'])
       .optional()
       .describe('Only for group_by fields on linked_items. Defaults to fanout.'),
+    group_links: groupLinks,
   }),
   component: PieChart,
 });
@@ -288,6 +308,7 @@ const ProgressListDef = defineComponent({
       .enum(['fanout', 'primary'])
       .optional()
       .describe('Only for group_by fields on linked_items. Defaults to fanout.'),
+    group_links: groupLinks,
   }),
   component: ProgressList,
 });

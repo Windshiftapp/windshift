@@ -1,6 +1,7 @@
 <script>
   import Chart from '../../widgets/Chart.svelte';
   import { groupRows } from '../aggregate.js';
+  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
   import { useChartSource } from './chartSource.svelte.js';
 
@@ -18,7 +19,8 @@
    *     group_limit?: number,
    *     donut?: boolean,
    *     link_mode?: 'fanout'|'primary',
-   *     entity?: 'item'|'asset'
+   *     entity?: 'item'|'asset',
+   *     group_links?: Array<{ label: string, query?: string }>
    *   }
    * }}
    */
@@ -38,8 +40,22 @@
     });
   });
 
+  const bucketLinks = $derived(
+    groupSearchLinks(buckets, {
+      query: props.query,
+      groupBy: props.group_by,
+      groupLinks: props.group_links,
+      entity: chart.entity,
+      searchHref: chart.context?.searchHref,
+    })
+  );
+
   const slices = $derived(
-    buckets.map((bucket) => ({ label: bucket.label, value: bucket.value }))
+    buckets.map((bucket, index) => ({
+      label: bucket.label,
+      value: bucket.value,
+      href: bucketLinks[index],
+    }))
   );
 </script>
 

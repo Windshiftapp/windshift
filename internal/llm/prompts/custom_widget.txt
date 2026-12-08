@@ -45,10 +45,10 @@ Data:
 - `MetricRow(children)` — a row of `Metric`s
 - `ItemsTable(query?, columns?, sort?, limit?, entity?)` — `columns` is a comma-separated field list
 - `ItemList(query?, sort?, limit?, entity?)`
-- `BarChart(query?, group_by, sort?, limit?, metric?, field?, group_limit?, entity?, link_mode?)`
+- `BarChart(query?, group_by, sort?, limit?, metric?, field?, group_limit?, entity?, link_mode?, group_links?)`
 - `LineChart(query?, field?, bucket?, sort?, limit?, metric?, entity?, label?, series2?)` — `bucket`: day|week|month, `field` is the date field (default `created_at`), `label` names the first line in the legend. `series2` is an object `{query?, field?, metric?, label?, color?, dashed?, sort?, limit?}` that draws a second line on the same time axis; give it its own `query` to compare two filters (for example opened vs closed) and its own `field` when the two lines bucket on different dates. Both lines share the chart's `bucket`.
-- `PieChart(query?, group_by, sort?, limit?, metric?, field?, group_limit?, donut?, entity?, link_mode?)` — share-of-total pie; use it only when the request says pie or donut, otherwise `BarChart` compares better
-- `ProgressList(query?, group_by, sort?, limit?, metric?, field?, group_limit?, entity?, link_mode?)` — share-of-total bars
+- `PieChart(query?, group_by, sort?, limit?, metric?, field?, group_limit?, donut?, entity?, link_mode?, group_links?)` — share-of-total pie; use it only when the request says pie or donut, otherwise `BarChart` compares better
+- `ProgressList(query?, group_by, sort?, limit?, metric?, field?, group_limit?, entity?, link_mode?, group_links?)` — share-of-total bars
 - `ProgressChart(query?, completed_query, label?, limit?, entity?)` — one completion percentage: the `completed_query` count over the `query` count. Use it for release or milestone progress; both counts come from the server, so it needs no rows and a small limit is enough.
 - `ActivityFeed(query?, sort?, limit?, entity?)`
 
@@ -103,6 +103,42 @@ does not use it. Keep the `ql`, `sort`, and `limit` identical to what the
 program passes to its data components. A `LineChart` `series2` with its own
 query is fetched automatically, so it is not repeated in the queries block;
 put the first line's query there.
+
+### Drilling into a chart
+
+Clicking a bar, pie slice, or progress row opens Search filtered to that group:
+the chart's query AND a filter for the clicked label. For the plain row fields
+`status`, `priority`, `type`, `assignee`, and `workspace` the host derives that
+filter itself, for example `priority = "High"`. Add `group_links` only when it
+cannot: `linked_items.<field>` groups, multi-valued fields, labels that differ
+from the CQL value, or groups that should search the whole chart query. Each
+entry is `{ label: "…", query: "…" }` with the label exactly as the data
+displays it, and `query` is ANDed with the chart query. Omit `query` to search
+the whole chart query. An aggregated group (the "Other" slice) is not
+clickable.
+
+Because arguments are positional, reaching `group_links` means passing every
+earlier argument. This pie groups unassigned work by priority and lets a click
+search one priority (here the filter could be derived; the explicit links show
+the shape):
+
+```
+root = Card([
+  PieChart("assignee IS NULL AND status_completed = false", "priority", "", 1000, "count", "", 8, false, "item", "fanout", [{ label: "High", query: "priority = \"High\"" }, { label: "Low", query: "priority = \"Low\"" }])
+])
+```
+
+```
+{"item": {"ql": "assignee IS NULL AND status_completed = false", "limit": 1000}}
+```
+
+A linked-item group needs the entry because the label is not a row value:
+
+```
+root = Card([
+  BarChart("", "linked_items.creator", "", 1000, "count", "", 10, "item", "fanout", [{ label: "Ada", query: "creator = \"Ada\"" }])
+])
+```
 
 ## Rules
 

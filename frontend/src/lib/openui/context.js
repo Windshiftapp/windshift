@@ -25,6 +25,7 @@ const WIDGET_DATA_KEY = Symbol('windshift-openui-widget-data');
  * @property {number|null} [assetSetId] set chosen in the builder for asset queries
  * @property {(spec: object, key: string) => void} [requestSource] fetch a spec the prefetch missed
  * @property {(itemId: number, workspaceId?: number|null) => void} [openItem]
+ * @property {(cql: string) => string|null} [searchHref] build a Search link for a CQL filter
  * @property {number|null} [workspaceId]
  * @property {string} [locale]
  */

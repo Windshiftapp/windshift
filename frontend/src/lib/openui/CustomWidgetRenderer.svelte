@@ -18,6 +18,7 @@
    *   workspaceId?: number|null,
    *   requestSource?: ((spec: object, key: string) => void) | null,
    *   openItem?: ((itemId: number, workspaceId?: number|null) => void) | null,
+   *   searchHref?: ((cql: string) => string|null) | null,
    *   onParseErrors?: ((errors: Array<object>) => void) | null
    * }}
    */
@@ -29,6 +30,7 @@
     workspaceId = null,
     requestSource = null,
     openItem = null,
+    searchHref = null,
     onParseErrors = null,
   } = $props();
 
@@ -51,6 +53,9 @@
     },
     get openItem() {
       return openItem;
+    },
+    get searchHref() {
+      return searchHref;
     },
   });
 

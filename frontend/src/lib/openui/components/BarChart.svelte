@@ -1,6 +1,7 @@
 <script>
   import Chart from '../../widgets/Chart.svelte';
   import { groupRows } from '../aggregate.js';
+  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
   import { useChartSource } from './chartSource.svelte.js';
 
@@ -15,7 +16,8 @@
    *     field?: string,
    *     group_limit?: number,
    *     link_mode?: 'fanout'|'primary',
-   *     entity?: 'item'|'asset'
+   *     entity?: 'item'|'asset',
+   *     group_links?: Array<{ label: string, query?: string }>
    *   }
    * }}
    */
@@ -36,6 +38,15 @@
   });
 
   const categories = $derived(buckets.map((bucket) => bucket.label));
+  const categoryHrefs = $derived(
+    groupSearchLinks(buckets, {
+      query: props.query,
+      groupBy: props.group_by,
+      groupLinks: props.group_links,
+      entity: chart.entity,
+      searchHref: chart.context?.searchHref,
+    })
+  );
   const series = $derived([
     {
       key: 'value',
@@ -48,6 +59,6 @@
 
 <SourceBoundary source={chart.source}>
   {#snippet ready()}
-    <Chart type="bar" {series} {categories} minHeight={160} showYAxis={false} />
+    <Chart type="bar" {series} {categories} {categoryHrefs} minHeight={160} showYAxis={false} />
   {/snippet}
 </SourceBoundary>

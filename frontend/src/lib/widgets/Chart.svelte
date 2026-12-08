@@ -34,9 +34,8 @@
     barHeight: barHeightProp = 24,
     barGap = 8,
     tooltipContent = null,
-    // Pie charts take their slices from `series`, one per category, unless the
-    // caller passes an explicit `slices` array of {label, value, color?}.
     slices: slicesProp = null,
+    categoryHrefs = [],
     maxSlices = 10,
     donut = false
   } = $props();
@@ -262,7 +261,8 @@
       ? slicesProp.map((slice, index) => ({
           label: String(slice.label ?? ''),
           value: Math.max(Number(slice.value) || 0, 0),
-          color: slice.color ?? PIE_COLORS[index % PIE_COLORS.length]
+          color: slice.color ?? PIE_COLORS[index % PIE_COLORS.length],
+          href: slice.href ?? null
         }))
       : series.map((s, index) => ({
           label: String(categories[index] ?? s.label ?? ''),
@@ -375,6 +375,50 @@
   }
 </script>
 
+{#snippet barShape(index)}
+  {@const barSeries = series[0]}
+  {@const barValue = barSeries.values[index] || 0}
+  {@const barHeight = ((barValue - dMin) / vRange) * ch}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <rect
+    x={getX(index) - bw / 2} y={pad.top + ch - barHeight}
+    width={bw} height={barHeight}
+    rx={barRadius} fill={barSeries.color}
+    opacity={hoveredIndex === index ? 1 : 0.85}
+    class="chart-point"
+    tabindex="-1"
+    onmouseenter={() => showTip(index, getX(index), getY(barValue))}
+    onmouseleave={hideTip}
+  />
+{/snippet}
+
+{#snippet pieSliceShape(slice)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <path
+    d={slice.path}
+    fill={slice.color}
+    stroke="var(--ds-surface-raised, white)"
+    stroke-width={pieData.length > 1 ? 1 : 0}
+    opacity={hoveredIndex === null || hoveredIndex === slice.index ? 1 : 0.55}
+    class="chart-point"
+    tabindex="-1"
+    role={slice.href ? undefined : 'img'}
+    aria-label={slice.href ? undefined : `${slice.label}: ${fmtVal(slice.value)}`}
+    data-testid="chart-slice-{slice.index}"
+    onmouseenter={() => showSliceTip(slice, slice.labelPoint.x, slice.labelPoint.y)}
+    onfocus={() => showSliceTip(slice, slice.labelPoint.x, slice.labelPoint.y)}
+    onmouseleave={hideTip}
+    onblur={hideTip}
+  />
+{/snippet}
+
+{#snippet pieLegendContent(slice)}
+  <span class="pie-legend-dot" style="background:{slice.color};"></span>
+  <span class="pie-legend-label" title={slice.label}>{slice.label}</span>
+  <span class="pie-legend-value">{fmtVal(slice.value)}</span>
+  <span class="pie-legend-percent">{Math.round(slice.percent)}%</span>
+{/snippet}
+
 {#if type === 'pie' ? pieSlices.length > 0 : series.length > 0 && categories.length > 0}
   <div class="chart" class:chart--hbar={type === 'horizontal-bar'} class:chart--pie={type === 'pie'}>
     {#if legendVisible && type !== 'pie'}
@@ -469,20 +513,18 @@
             <!-- ── BAR ── -->
             {:else if type === 'bar'}
               {#each categories as _, i}
-                {@const s = series[0]}
-                {@const v = s.values[i] || 0}
-                {@const h = ((v - dMin) / vRange) * ch}
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <rect
-                  x={getX(i) - bw / 2} y={pad.top + ch - h}
-                  width={bw} height={h}
-                  rx={barRadius} fill={s.color}
-                  opacity={hoveredIndex === i ? 1 : 0.85}
-                  class="chart-point"
-                  tabindex="-1"
-                  onmouseenter={() => showTip(i, getX(i), getY(v))}
-                  onmouseleave={hideTip}
-                />
+                {#if categoryHrefs[i]}
+                  <a
+                    class="chart-point-link"
+                    href={categoryHrefs[i]}
+                    aria-label={categories[i]}
+                    data-testid="chart-bar-link-{i}"
+                  >
+                    {@render barShape(i)}
+                  </a>
+                {:else}
+                  {@render barShape(i)}
+                {/if}
               {/each}
 
             <!-- ── PIE ── -->
@@ -493,23 +535,18 @@
                 </text>
               {:else}
                 {#each pieData as slice (slice.label)}
-                  <!-- svelte-ignore a11y_no_static_element_interactions -->
-                  <path
-                    d={slice.path}
-                    fill={slice.color}
-                    stroke="var(--ds-surface-raised, white)"
-                    stroke-width={pieData.length > 1 ? 1 : 0}
-                    opacity={hoveredIndex === null || hoveredIndex === slice.index ? 1 : 0.55}
-                    class="chart-point"
-                    tabindex="-1"
-                    role="img"
-                    aria-label="{slice.label}: {fmtVal(slice.value)}"
-                    data-testid="chart-slice-{slice.index}"
-                    onmouseenter={() => showSliceTip(slice, slice.labelPoint.x, slice.labelPoint.y)}
-                    onfocus={() => showSliceTip(slice, slice.labelPoint.x, slice.labelPoint.y)}
-                    onmouseleave={hideTip}
-                    onblur={hideTip}
-                  />
+                  {#if slice.href}
+                    <a
+                      class="chart-point-link"
+                      href={slice.href}
+                      aria-label="{slice.label}: {fmtVal(slice.value)}"
+                      data-testid="chart-slice-link-{slice.index}"
+                    >
+                      {@render pieSliceShape(slice)}
+                    </a>
+                  {:else}
+                    {@render pieSliceShape(slice)}
+                  {/if}
                 {/each}
                 {#each pieData as slice (slice.label)}
                   {#if sliceShowsLabel(slice)}
@@ -645,10 +682,17 @@
               onmouseenter={() => showSliceTip(slice, slice.labelPoint.x, slice.labelPoint.y)}
               onmouseleave={hideTip}
             >
-              <span class="pie-legend-dot" style="background:{slice.color};"></span>
-              <span class="pie-legend-label" title={slice.label}>{slice.label}</span>
-              <span class="pie-legend-value">{fmtVal(slice.value)}</span>
-              <span class="pie-legend-percent">{Math.round(slice.percent)}%</span>
+              {#if slice.href}
+                <a
+                  class="pie-legend-link"
+                  href={slice.href}
+                  data-testid="chart-slice-legend-link-{slice.index}"
+                >
+                  {@render pieLegendContent(slice)}
+                </a>
+              {:else}
+                {@render pieLegendContent(slice)}
+              {/if}
             </li>
           {/each}
         </ul>
@@ -847,6 +891,29 @@
     font-size: 0.75rem;
     color: var(--ds-text-subtle);
     transition: opacity 0.1s ease;
+  }
+
+  .pie-legend-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pie-legend-link:hover .pie-legend-label {
+    text-decoration: underline;
+  }
+
+  .chart-point-link {
+    cursor: pointer;
+  }
+
+  .chart-point-link:focus-visible {
+    outline: 2px solid var(--ds-border-focused, #6366f1);
+    outline-offset: 2px;
   }
 
   .pie-legend-item--muted {
