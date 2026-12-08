@@ -238,6 +238,7 @@ export default {
         driverDocker: 'Docker runner',
         driverE2B: 'E2B sandbox',
         apiBaseURL: 'API base URL',
+        sandboxBaseURL: 'Sandbox base URL (optional)',
         templateID: 'Template ID',
         runTimeoutHours: 'Run timeout (hours)',
         startupTimeoutSeconds: 'Startup timeout (seconds)',

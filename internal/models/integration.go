@@ -1607,6 +1607,10 @@ type RunnerPoolConfig struct {
 	// APIBaseURL is the E2B-compatible API origin, including scheme and
 	// host. Required for driver=e2b. The API key is not stored here.
 	APIBaseURL string `json:"api_base_url,omitempty"`
+	// SandboxBaseURL is the origin that serves sandbox (envd) traffic when it
+	// differs from APIBaseURL, e.g. a self-hosted E2B client proxy on its own
+	// port. Optional; empty uses the provider-returned domain.
+	SandboxBaseURL string `json:"sandbox_base_url,omitempty"`
 	// TemplateID is the sandbox template that provides windshift-agent.
 	TemplateID string `json:"template_id,omitempty"`
 	// TimeoutSecs is the run limit and the sandbox refresh target. 0 uses

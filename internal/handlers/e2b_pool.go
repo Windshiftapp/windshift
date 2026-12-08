@@ -49,6 +49,9 @@ func validateRunnerPoolConfig(configStr string) (models.RunnerPoolConfig, string
 		if !validE2BAPIBase(config.APIBaseURL) {
 			return models.RunnerPoolConfig{}, "api_base_url must be an absolute URL with a host"
 		}
+		if config.SandboxBaseURL != "" && !validE2BAPIBase(config.SandboxBaseURL) {
+			return models.RunnerPoolConfig{}, "sandbox_base_url must be an absolute URL with a host"
+		}
 		if strings.TrimSpace(config.TemplateID) == "" {
 			return models.RunnerPoolConfig{}, "template_id is required"
 		}

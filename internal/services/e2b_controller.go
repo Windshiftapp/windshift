@@ -42,7 +42,7 @@ type E2BController struct {
 	keys    *sso.SecretEncryption
 	baseURL string
 	owner   string
-	client  func(apiBase, apiKey string) *e2b.Client
+	client  func(apiBase, sandboxBase, apiKey string) *e2b.Client
 	now     func() time.Time
 
 	stopCh       chan struct{}
@@ -66,8 +66,8 @@ func NewE2BController(runs *repository.AgentRunRepository, store *repository.E2B
 		keys:    sso.NewSecretEncryptionWithInfo(sessionSecret, E2BPoolKeyInfo),
 		baseURL: strings.TrimRight(baseURL, "/"),
 		owner:   e2bOwner(),
-		client: func(apiBase, apiKey string) *e2b.Client {
-			return &e2b.Client{APIBase: apiBase, APIKey: apiKey}
+		client: func(apiBase, sandboxBase, apiKey string) *e2b.Client {
+			return &e2b.Client{APIBase: apiBase, SandboxBase: sandboxBase, APIKey: apiKey}
 		},
 		now:    func() time.Time { return time.Now().UTC() },
 		stopCh: make(chan struct{}),
@@ -322,7 +322,7 @@ func (c *E2BController) supervise(ctx context.Context, pool e2bPool, runID int) 
 	if run.Status != models.AgentRunStatusRunning {
 		return
 	}
-	client := c.client(pool.config.APIBaseURL, pool.apiKey)
+	client := c.client(pool.config.APIBaseURL, pool.config.SandboxBaseURL, pool.apiKey)
 	state, err := c.store.RunState(ctx, runID)
 	if err != nil {
 		c.fail(ctx, client, run, "", fmt.Sprintf("load sandbox state: %v", err))

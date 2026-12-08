@@ -27,6 +27,10 @@ type Sandbox struct {
 	EnvdAccessToken string
 	Domain          string
 	APIBase         string
+	// SandboxBase is the origin that serves sandbox (envd) traffic. Self-hosted
+	// E2B returns no Domain, so the operator sets this when the sandbox traffic
+	// origin differs from the control API origin.
+	SandboxBase string
 }
 
 // ProcEvent is one decoded envd process event.
@@ -42,7 +46,11 @@ type ProcEvent struct {
 type Client struct {
 	APIBase string
 	APIKey  string
-	HTTP    *http.Client
+	// SandboxBase is the origin that serves sandbox (envd) traffic, when it is
+	// not the control API origin. Empty keeps the provider-returned domain and
+	// the APIBase fallback.
+	SandboxBase string
+	HTTP        *http.Client
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -85,7 +93,7 @@ func (c *Client) Create(ctx context.Context, req CreateRequest) (Sandbox, error)
 	if out.SandboxID == "" {
 		return Sandbox{}, fmt.Errorf("e2b create: response has no sandboxID")
 	}
-	return Sandbox{ID: out.SandboxID, EnvdAccessToken: out.EnvdAccessToken, Domain: out.Domain, APIBase: c.APIBase}, nil
+	return Sandbox{ID: out.SandboxID, EnvdAccessToken: out.EnvdAccessToken, Domain: out.Domain, APIBase: c.APIBase, SandboxBase: c.SandboxBase}, nil
 }
 
 // Connect refreshes a sandbox and returns a new envd access token.
@@ -102,7 +110,7 @@ func (c *Client) Connect(ctx context.Context, sandboxID string, timeout time.Dur
 	if out.SandboxID == "" {
 		out.SandboxID = sandboxID
 	}
-	return Sandbox{ID: out.SandboxID, EnvdAccessToken: out.EnvdAccessToken, Domain: out.Domain, APIBase: c.APIBase}, nil
+	return Sandbox{ID: out.SandboxID, EnvdAccessToken: out.EnvdAccessToken, Domain: out.Domain, APIBase: c.APIBase, SandboxBase: c.SandboxBase}, nil
 }
 
 // SetTimeout sets the sandbox TTL to timeout from now.
@@ -298,6 +306,15 @@ func (c *Client) envd(ctx context.Context, sb Sandbox, path string, body []byte)
 }
 
 func envdBase(sb Sandbox) string {
+	// An operator-supplied sandbox origin wins: self-hosted E2B serves envd
+	// through a client proxy on a different port than the control API and
+	// returns no Domain, so the APIBase fallback below would 404.
+	if base := strings.TrimSpace(sb.SandboxBase); base != "" {
+		if strings.Contains(base, "://") {
+			return strings.TrimRight(base, "/")
+		}
+		return "https://" + strings.TrimRight(base, "/")
+	}
 	domain := strings.TrimSpace(sb.Domain)
 	if domain != "" {
 		if strings.Contains(domain, "://") {

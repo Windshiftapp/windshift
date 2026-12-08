@@ -69,6 +69,7 @@
       enabled: true,
       driver: 'docker',
       apiBase: '',
+      sandboxBase: '',
       templateId: '',
       timeoutHours: 2,
       startupTimeout: 120,
@@ -161,6 +162,9 @@
     if (poolForm.driver === 'e2b') {
       config.driver = 'e2b';
       config.api_base_url = poolForm.apiBase.trim();
+      if (poolForm.sandboxBase.trim()) {
+        config.sandbox_base_url = poolForm.sandboxBase.trim();
+      }
       config.template_id = poolForm.templateId.trim();
       config.timeout_secs = Math.round(Number(poolForm.timeoutHours) * 3600);
       config.startup_timeout_secs = Math.round(Number(poolForm.startupTimeout));
@@ -476,6 +480,10 @@
           <label class="block">
             <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.apiBaseURL')}</span>
             <Input class="mt-1" size="small" bind:value={poolForm.apiBase} placeholder="https://api.e2b.app" />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.sandboxBaseURL')}</span>
+            <Input class="mt-1" size="small" bind:value={poolForm.sandboxBase} placeholder="http://localhost:3002" />
           </label>
           <label class="block">
             <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.templateID')}</span>
