@@ -72,7 +72,7 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 	b.WriteString("  chmod 644 \"$tmp\"\n")
 	b.WriteString("  mv -f \"$tmp\" \"$dir/ws.toml\"\n")
 	b.WriteString("}\n")
-	fmt.Fprintf(&b, "mkdir -p %s\n", strconv.Quote(e2bWorkspaceRoot))
+	fmt.Fprintf(&b, "mkdir -p %s\n", shellQuote(e2bWorkspaceRoot))
 	for i, repo := range repos {
 		owner, name, ok := splitSlug(repo.Slug)
 		if !ok {
@@ -92,31 +92,31 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 		if baseRef == "" {
 			baseRef = "main"
 		}
-		fmt.Fprintf(&b, "if [ ! -d %s/.git ]; then\n", strconv.Quote(dest))
+		fmt.Fprintf(&b, "if [ ! -d %s/.git ]; then\n", shellQuote(dest))
 		if repo.ContinueBranch != "" || repo.ReviewHeadSHA != "" || len(repo.ReviewFetchRefs) > 0 {
-			fmt.Fprintf(&b, "  git clone %s %s\n", strconv.Quote(proxy), strconv.Quote(dest))
+			fmt.Fprintf(&b, "  git clone %s %s\n", shellQuote(proxy), shellQuote(dest))
 		} else {
-			fmt.Fprintf(&b, "  git clone --branch %s --single-branch %s %s\n", strconv.Quote(baseRef), strconv.Quote(proxy), strconv.Quote(dest))
+			fmt.Fprintf(&b, "  git clone --branch %s --single-branch %s %s\n", shellQuote(baseRef), shellQuote(proxy), shellQuote(dest))
 		}
 		for _, ref := range repo.ReviewFetchRefs {
-			fmt.Fprintf(&b, "  git -C %s fetch origin %s\n", strconv.Quote(dest), strconv.Quote(ref))
+			fmt.Fprintf(&b, "  git -C %s fetch origin %s\n", shellQuote(dest), shellQuote(ref))
 		}
 		if repo.ContinueBranch != "" {
-			fmt.Fprintf(&b, "  git -C %s fetch origin %s\n", strconv.Quote(dest), strconv.Quote(repo.ContinueBranch))
+			fmt.Fprintf(&b, "  git -C %s fetch origin %s\n", shellQuote(dest), shellQuote(repo.ContinueBranch))
 		}
 		switch {
 		case repo.ReviewHeadSHA != "":
-			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", strconv.Quote(dest), strconv.Quote(branch), strconv.Quote(repo.ReviewHeadSHA))
+			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", shellQuote(dest), shellQuote(branch), shellQuote(repo.ReviewHeadSHA))
 		case repo.ContinueBranch != "":
-			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", strconv.Quote(dest), strconv.Quote(branch), strconv.Quote("origin/"+repo.ContinueBranch))
+			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", shellQuote(dest), shellQuote(branch), shellQuote("origin/"+repo.ContinueBranch))
 		default:
-			fmt.Fprintf(&b, "  git -C %s checkout -B %s\n", strconv.Quote(dest), strconv.Quote(branch))
+			fmt.Fprintf(&b, "  git -C %s checkout -B %s\n", shellQuote(dest), shellQuote(branch))
 		}
-		fmt.Fprintf(&b, "  git -C %s rev-parse HEAD > %s\n", strconv.Quote(dest), strconv.Quote(dest+"/.windshift-base"))
+		fmt.Fprintf(&b, "  git -C %s rev-parse HEAD > %s\n", shellQuote(dest), shellQuote(dest+"/.windshift-base"))
 		b.WriteString("fi\n")
 		// After the checkout, so a repository-provided ws.toml cannot win.
-		fmt.Fprintf(&b, "write_config %s\n", strconv.Quote(dest))
-		fmt.Fprintf(&b, "base=$(cat %s)\n", strconv.Quote(dest+"/.windshift-base"))
+		fmt.Fprintf(&b, "write_config %s\n", shellQuote(dest))
+		fmt.Fprintf(&b, "base=$(cat %s)\n", shellQuote(dest+"/.windshift-base"))
 		fmt.Fprintf(&b, "printf '{\"slug\":%%s,\"path\":%%s,\"branch\":%%s,\"base_commit\":\"%%s\",\"push\":%t}\\n' %s %s %s \"$base\"\n",
 			push, shellSingleJSON(repo.Slug), shellSingleJSON(dest), shellSingleJSON(branch))
 		plan.Repos = append(plan.Repos, e2bCheckoutRepo{Slug: repo.Slug, Path: dest, Branch: branch, Push: push, BaseRef: baseRef})
@@ -124,10 +124,17 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 	if layout.Multi {
 		// The agent's cwd is the workspace root; pin its config after every
 		// checkout so nothing a repo ships can shadow it.
-		fmt.Fprintf(&b, "write_config %s\n", strconv.Quote(e2bWorkspaceRoot))
+		fmt.Fprintf(&b, "write_config %s\n", shellQuote(e2bWorkspaceRoot))
 	}
 	plan.Script = b.String()
 	return plan, nil
+}
+
+// shellQuote returns value as a single-quoted POSIX shell word. Unlike
+// strconv.Quote, single quotes stop $, `, and \ expansion, so a ref, slug, or
+// path is passed to the command verbatim and cannot change it.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 func shellSingleJSON(value string) string {
@@ -180,7 +187,7 @@ func e2bPushScript(repos []e2bPreparedRepo) string {
 			fmt.Fprintf(&b, "printf '{\"slug\":%%s,\"skipped\":true}\\n' %s\n", shellSingleJSON(repo.Slug))
 			continue
 		}
-		fmt.Fprintf(&b, "path=%s\nbranch=%s\nbase=%s\n", strconv.Quote(repo.Path), strconv.Quote(repo.Branch), strconv.Quote(repo.BaseCommit))
+		fmt.Fprintf(&b, "path=%s\nbranch=%s\nbase=%s\n", shellQuote(repo.Path), shellQuote(repo.Branch), shellQuote(repo.BaseCommit))
 		b.WriteString("head=$(git -C \"$path\" rev-parse HEAD)\n")
 		b.WriteString("if [ \"$head\" = \"$base\" ]; then\n")
 		fmt.Fprintf(&b, "  printf '{\"slug\":%%s,\"skipped\":true,\"base_commit\":\"%%s\"}\\n' %s \"$base\"\n", shellSingleJSON(repo.Slug))

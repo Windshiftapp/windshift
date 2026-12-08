@@ -628,7 +628,7 @@ func (c *E2BController) readAgent(ctx context.Context, client *e2b.Client, sb e2
 		startup = deadline
 	}
 	var stdout bytes.Buffer
-	var agentErr, summary string
+	var agentErr, summary, outcome string
 	sawStarting := false
 	sawIdle := false
 	refresh := time.NewTicker(e2bRefreshEvery)
@@ -667,13 +667,13 @@ func (c *E2BController) readAgent(ctx context.Context, client *e2b.Client, sb e2
 				if !sawIdle {
 					return RunnerResult{}, errors.New("windshift-agent exited before session_idle")
 				}
-				return agentResult(summary, agentErr), nil
+				return agentResult(summary, agentErr, outcome), nil
 			}
 			if ev.Err != nil && ev.ExitCode == nil {
 				return RunnerResult{}, ev.Err
 			}
 			stdout.WriteString(ev.Stdout)
-			c.consumeAgentLines(ctx, run.ID, &stdout, &sawStarting, &sawIdle, &agentErr, &summary)
+			c.consumeAgentLines(ctx, run.ID, &stdout, &sawStarting, &sawIdle, &agentErr, &summary, &outcome)
 			if ev.ExitCode != nil && !sawIdle {
 				if agentErr != "" {
 					return RunnerResult{}, errors.New(agentErr)
@@ -681,13 +681,13 @@ func (c *E2BController) readAgent(ctx context.Context, client *e2b.Client, sb e2
 				return RunnerResult{}, fmt.Errorf("windshift-agent exited %d", *ev.ExitCode)
 			}
 			if sawIdle {
-				return agentResult(summary, agentErr), nil
+				return agentResult(summary, agentErr, outcome), nil
 			}
 		}
 	}
 }
 
-func (c *E2BController) consumeAgentLines(ctx context.Context, runID int, buf *bytes.Buffer, sawStarting, sawIdle *bool, agentErr, summary *string) {
+func (c *E2BController) consumeAgentLines(ctx context.Context, runID int, buf *bytes.Buffer, sawStarting, sawIdle *bool, agentErr, summary, outcome *string) {
 	for {
 		line, err := buf.ReadBytes('\n')
 		if err != nil {
@@ -704,6 +704,7 @@ func (c *E2BController) consumeAgentLines(ctx context.Context, runID int, buf *b
 			Type    string `json:"type"`
 			Message string `json:"message"`
 			Summary string `json:"summary"`
+			Outcome string `json:"outcome"`
 		}
 		if json.Unmarshal([]byte(text), &event) != nil || event.Type == "" {
 			continue
@@ -717,15 +718,19 @@ func (c *E2BController) consumeAgentLines(ctx context.Context, runID int, buf *b
 			if event.Summary != "" {
 				*summary = event.Summary
 			}
+			*outcome = event.Outcome
 		case "session_idle":
 			*sawIdle = true
 		}
 	}
 }
 
-func agentResult(summary, agentErr string) RunnerResult {
+func agentResult(summary, agentErr, outcome string) RunnerResult {
 	if agentErr != "" {
 		return RunnerResult{Status: models.AgentRunStatusFailed, Error: agentErr, Summary: summary}
+	}
+	if outcome == "blocked" {
+		return RunnerResult{Status: models.AgentRunStatusFailed, Error: "agent blocked: " + summary, Summary: summary}
 	}
 	return RunnerResult{Status: models.AgentRunStatusSucceeded, Summary: summary}
 }
