@@ -25,6 +25,11 @@ import (
 
 var errE2BLeaseLost = errors.New("lost e2b controller lease")
 
+// errE2BCreateInconclusive means a sandbox create may have succeeded but the
+// controller could not confirm it. The run is left for a later tick so a
+// duplicate sandbox is not created.
+var errE2BCreateInconclusive = errors.New("sandbox create outcome unknown")
+
 const (
 	e2bLeaseTTL     = 30 * time.Second
 	e2bRenewEvery   = 10 * time.Second
@@ -400,6 +405,11 @@ func (c *E2BController) supervise(ctx context.Context, pool e2bPool, runID int) 
 			if errors.Is(err, errE2BLeaseLost) {
 				return
 			}
+			// An inconclusive create may have succeeded; a later tick reconciles
+			// it rather than risking a duplicate sandbox.
+			if errors.Is(err, errE2BCreateInconclusive) {
+				return
+			}
 			if e2b.Retryable(err) {
 				c.requeue(ctx, run, err)
 				return
@@ -559,23 +569,32 @@ func (c *E2BController) createSandbox(ctx context.Context, client *e2b.Client, p
 	if err := c.requireLease(ctx); err != nil {
 		return "", err
 	}
+	creationID, err := c.creationID(ctx, run.ID)
+	if err != nil {
+		return "", err
+	}
 	createCtx, cancel := context.WithTimeout(ctx, pool.config.StartupTimeout())
 	defer cancel()
 	sb, err := client.Create(createCtx, e2b.CreateRequest{
-		TemplateID: pool.config.TemplateID,
-		Timeout:    remaining(deadline, c.now()),
-		AllowOut:   []string{allowHost},
-		Metadata:   map[string]string{"windshift_run_id": fmt.Sprintf("%d", run.ID)},
+		TemplateID:     pool.config.TemplateID,
+		Timeout:        remaining(deadline, c.now()),
+		AllowOut:       []string{allowHost},
+		Metadata:       map[string]string{"windshift_run_id": fmt.Sprintf("%d", run.ID), "windshift_creation_id": creationID},
+		IdempotencyKey: creationID,
 	})
 	if err != nil {
 		// An ambiguous failure may have created the sandbox anyway; adopt it by
-		// its run metadata before issuing another create, so a lost response
-		// cannot leave two billable sandboxes for one run.
+		// its unique creation id before issuing another create, so a lost
+		// response cannot leave two billable sandboxes for one run. A lookup
+		// that fails is inconclusive, not "not found".
 		if !e2b.Ambiguous(err) {
 			return "", err
 		}
-		adopted := c.findOrphanSandbox(ctx, client, run.ID)
-		if adopted == "" {
+		adopted, found, lookupErr := c.findOrphanSandbox(ctx, client, creationID)
+		if lookupErr != nil {
+			return "", errE2BCreateInconclusive
+		}
+		if !found {
 			return "", err
 		}
 		sb = e2b.Sandbox{ID: adopted}
@@ -595,22 +614,44 @@ func (c *E2BController) createSandbox(ctx context.Context, client *e2b.Client, p
 	return sb.ID, nil
 }
 
-// findOrphanSandbox returns the provider sandbox carrying this run's metadata,
-// if any. It lets an ambiguous create adopt the sandbox it may already have
-// made instead of creating a second one.
-func (c *E2BController) findOrphanSandbox(ctx context.Context, client *e2b.Client, runID int) string {
+// findOrphanSandbox returns the provider sandbox carrying this run's unique
+// creation id, if any. It lets an ambiguous create adopt the sandbox it may
+// already have made instead of creating a second one. found is false only when
+// the lookup succeeded and no such sandbox exists; a lookup error is returned
+// so the caller can treat the outcome as inconclusive.
+func (c *E2BController) findOrphanSandbox(ctx context.Context, client *e2b.Client, creationID string) (sandboxID string, found bool, err error) {
 	sandboxes, err := client.List(ctx)
 	if err != nil {
-		slog.Warn("e2b list sandboxes", "run_id", runID, "error", err)
-		return ""
+		slog.Warn("e2b list sandboxes", "creation_id", creationID, "error", err)
+		return "", false, err
 	}
-	want := strconv.Itoa(runID)
 	for _, sb := range sandboxes {
-		if sb.Metadata["windshift_run_id"] == want {
-			return sb.ID
+		if sb.Metadata["windshift_creation_id"] == creationID {
+			return sb.ID, true, nil
 		}
 	}
-	return ""
+	return "", false, nil
+}
+
+// creationID returns the run's create-attempt id, minting and persisting one on
+// first use so the provider metadata and Idempotency-Key stay stable across
+// retries. A numeric run id is not unique across installations that share an
+// E2B account, so it cannot be used for adoption.
+func (c *E2BController) creationID(ctx context.Context, runID int) (string, error) {
+	if id, ok, err := c.store.CreationID(ctx, runID); err != nil {
+		return "", err
+	} else if ok {
+		return id, nil
+	}
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("e2b creation id: %w", err)
+	}
+	id := hex.EncodeToString(buf)
+	if err := c.store.SetCreationID(ctx, runID, id, c.now()); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // saveRunToken persists the run's broker token, encrypted, so a controller that

@@ -67,6 +67,9 @@ type CreateRequest struct {
 	Timeout    time.Duration
 	AllowOut   []string
 	Metadata   map[string]string
+	// IdempotencyKey is a per-create id the provider dedupes on, so a retried
+	// create cannot open a second sandbox for the same attempt.
+	IdempotencyKey string
 }
 
 // Create opens one sandbox. CPU and memory are left to the template.
@@ -88,7 +91,11 @@ func (c *Client) Create(ctx context.Context, req CreateRequest) (Sandbox, error)
 		body["metadata"] = req.Metadata
 	}
 	var out sandboxResponse
-	if err := c.apiJSON(ctx, http.MethodPost, "/v2/sandboxes", body, &out); err != nil {
+	headers := map[string]string{}
+	if req.IdempotencyKey != "" {
+		headers["Idempotency-Key"] = req.IdempotencyKey
+	}
+	if err := c.apiJSONHeaders(ctx, http.MethodPost, "/v2/sandboxes", body, &out, headers); err != nil {
 		return Sandbox{}, err
 	}
 	if out.SandboxID == "" {
@@ -298,6 +305,10 @@ func asStatus(err error, target **StatusError) bool {
 }
 
 func (c *Client) apiJSON(ctx context.Context, method, path string, body any, dest any) error {
+	return c.apiJSONHeaders(ctx, method, path, body, dest, nil)
+}
+
+func (c *Client) apiJSONHeaders(ctx context.Context, method, path string, body, dest any, headers map[string]string) error {
 	var payload io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -314,6 +325,11 @@ func (c *Client) apiJSON(ctx context.Context, method, path string, body any, des
 	req.Header.Set("X-API-Key", c.APIKey)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for key, value := range headers {
+		if value != "" {
+			req.Header.Set(key, value)
+		}
 	}
 	resp, err := c.httpClient().Do(req)
 	if err != nil {

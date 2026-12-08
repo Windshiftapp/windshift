@@ -381,6 +381,37 @@ func (r *E2BRepository) RunTokenCiphertext(ctx context.Context, runID int) (ciph
 	return cipher.String, true, nil
 }
 
+// SetCreationID records the unique id for a run's create attempt before the
+// provider call, so a retry is idempotent and an ambiguous create can be
+// reconciled across installations (a numeric run id is not unique).
+func (r *E2BRepository) SetCreationID(ctx context.Context, runID int, creationID string, now time.Time) error {
+	_, err := r.db.ExecWriteContext(ctx, `
+		UPDATE e2b_run_state
+		SET creation_id = COALESCE(creation_id, ?), sandbox_created_at = COALESCE(sandbox_created_at, ?)
+		WHERE run_id = ?
+	`, creationID, now, runID)
+	if err != nil {
+		return fmt.Errorf("e2b set creation id: %w", err)
+	}
+	return nil
+}
+
+// CreationID returns the run's create-attempt id, if one was recorded.
+func (r *E2BRepository) CreationID(ctx context.Context, runID int) (creationID string, ok bool, err error) {
+	var id sql.NullString
+	err = r.db.QueryRowContext(ctx, `SELECT creation_id FROM e2b_run_state WHERE run_id = ?`, runID).Scan(&id)
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("e2b creation id: %w", err)
+	}
+	if !id.Valid || id.String == "" {
+		return "", false, nil
+	}
+	return id.String, true, nil
+}
+
 // SetPID records the agent process id once.
 func (r *E2BRepository) SetPID(ctx context.Context, runID, pid int) error {
 	_, err := r.db.ExecWriteContext(ctx, `

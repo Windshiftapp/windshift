@@ -4517,6 +4517,14 @@ END $$;
 		CheckPostgres: pgColumnCheck("e2b_run_state", "run_token_encrypted"),
 		SQLite:        `ALTER TABLE e2b_run_state ADD COLUMN run_token_encrypted TEXT;`,
 		Postgres:      `ALTER TABLE e2b_run_state ADD COLUMN run_token_encrypted TEXT;`,
+	},
+	{
+		Version:       "20261211_e2b_creation_id",
+		Name:          "Persist a unique e2b creation id for idempotent create and orphan adoption",
+		CheckSQLite:   sqliteColumnCheck("e2b_run_state", "creation_id"),
+		CheckPostgres: pgColumnCheck("e2b_run_state", "creation_id"),
+		SQLite:        `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
+		Postgres:      `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
 	}}
 
 const noOrphanedTimeProjects = `SELECT CASE WHEN EXISTS (SELECT 1 FROM time_projects WHERE customer_id IS NULL) THEN 0 ELSE 1 END`

@@ -371,7 +371,8 @@ CREATE TABLE IF NOT EXISTS e2b_run_state (
     pid INTEGER,
     task_sent BOOLEAN NOT NULL DEFAULT false,
     sandbox_created_at TIMESTAMPTZ,
-    run_token_encrypted TEXT
+    run_token_encrypted TEXT,
+    creation_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS e2b_pool_status (
