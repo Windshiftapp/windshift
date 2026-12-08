@@ -260,6 +260,9 @@ func itemRow(item *models.Item) ItemRow {
 		DueDate:     item.DueDate,
 		Completed:   item.CompletedAt,
 	}
+	if item.AssigneeID != nil {
+		row.AssigneeID = *item.AssigneeID
+	}
 	if item.StoryPoints != nil {
 		points := *item.StoryPoints
 		row.StoryPoint = &points

@@ -45,6 +45,7 @@
       query: props.query,
       groupBy: props.group_by,
       groupLinks: props.group_links,
+      rows: chart.source?.rows ?? [],
       entity: chart.entity,
       searchHref: chart.context?.searchHref,
     })

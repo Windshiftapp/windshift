@@ -339,7 +339,7 @@ export function initRouter() {
     const target = anchor.getAttribute('target');
     if (target && target !== '_self') return;
     if (anchor.hasAttribute('download')) return;
-    const url = new URL(href, window.location.href);
+    const url = new URL(href, anchor.baseURI);
     if (url.origin !== window.location.origin) return;
     if (
       url.hash &&

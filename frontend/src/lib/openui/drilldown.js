@@ -1,13 +1,14 @@
 import { DEFAULT_UNKNOWN_LABEL } from './aggregate.js';
+import { fieldValue } from './querySpec.js';
 
 export const SEARCH_PATH = '/search';
 
 const DERIVED_FIELDS = new Map([
-  ['status', 'status'],
-  ['priority', 'priority'],
-  ['type', 'type'],
-  ['assignee', 'assignee'],
-  ['workspace', 'workspace'],
+  ['status', { field: 'status' }],
+  ['priority', { field: 'priority' }],
+  ['type', { field: 'type' }],
+  ['assignee', { field: 'assignee', idField: 'assigneeId', idRow: 'assignee_id' }],
+  ['workspace', { field: 'workspace', idField: 'workspaceId', idRow: 'workspace_id' }],
 ]);
 
 /**
@@ -42,6 +43,31 @@ function findGroupLink(groupLinks, label) {
   return groupLinks.find((link) => link && link.label === label) ?? null;
 }
 
+function rowLabel(row, groupBy) {
+  const value = fieldValue(row, groupBy);
+  return value === undefined || value === null || value === ''
+    ? DEFAULT_UNKNOWN_LABEL
+    : String(value);
+}
+
+/**
+ * Ids behind one display label, so a workspace or person is matched exactly.
+ * @param {Array<object>|undefined} rows
+ * @param {string} groupBy
+ * @param {string} label
+ * @param {string} idRow
+ * @returns {number[]}
+ */
+function identityIds(rows, groupBy, label, idRow) {
+  const ids = new Set();
+  for (const row of rows ?? []) {
+    if (rowLabel(row, groupBy) !== label) continue;
+    const id = Number(fieldValue(row, idRow));
+    if (Number.isInteger(id) && id > 0) ids.add(id);
+  }
+  return [...ids].sort((a, b) => a - b);
+}
+
 /**
  * Resolve the CQL for one group.
  *
@@ -50,17 +76,22 @@ function findGroupLink(groupLinks, label) {
  * @param {string} options.groupBy the component's `group_by`
  * @param {string} options.label the group label as displayed
  * @param {Array<{label: string, query?: string}>} [options.groupLinks] program-supplied filters
+ * @param {Array<object>} [options.rows] the chart's rows, used to resolve ids
  * @returns {string|null} CQL to search for, or null when the group is not drillable
  */
-export function groupFilterCql({ query, groupBy, label, groupLinks }) {
+export function groupFilterCql({ query, groupBy, label, groupLinks, rows }) {
   const explicit = findGroupLink(groupLinks, label);
   if (explicit) return combineCql(query, explicit.query);
 
-  const field = DERIVED_FIELDS.get(String(groupBy ?? '').toLowerCase());
-  if (!field) return null;
+  const derived = DERIVED_FIELDS.get(String(groupBy ?? '').toLowerCase());
+  if (!derived) return null;
 
+  const ids = derived.idField ? identityIds(rows, groupBy, label, derived.idRow) : [];
+  const valueFilter = ids.length
+    ? `${derived.idField} IN (${ids.join(', ')})`
+    : `${derived.field} = ${quoteCql(label)}`;
   const filter =
-    label === DEFAULT_UNKNOWN_LABEL ? `${field} IS NULL` : `${field} = ${quoteCql(label)}`;
+    label === DEFAULT_UNKNOWN_LABEL ? `(${derived.field} IS NULL OR ${valueFilter})` : valueFilter;
   return combineCql(query, filter);
 }
 
@@ -76,18 +107,25 @@ export function groupFilterCql({ query, groupBy, label, groupLinks }) {
  * @param {string} [options.query]
  * @param {string} [options.groupBy]
  * @param {Array<{label: string, query?: string}>} [options.groupLinks]
+ * @param {Array<object>} [options.rows]
  * @param {'item'|'asset'} [options.entity]
  * @param {((cql: string) => string|null) | null | undefined} [options.searchHref]
  * @returns {Array<string|null>}
  */
 export function groupSearchLinks(buckets, options = {}) {
   const groups = buckets ?? [];
-  const { query, groupBy, groupLinks, entity, searchHref: toHref } = options;
+  const { query, groupBy, groupLinks, rows, entity, searchHref: toHref } = options;
   if (entity === 'asset' || typeof toHref !== 'function') {
     return groups.map(() => null);
   }
   return groups.map((bucket) => {
-    const cql = groupFilterCql({ query, groupBy, label: bucket.label, groupLinks });
+    const cql = groupFilterCql({
+      query,
+      groupBy,
+      label: bucket.label,
+      groupLinks,
+      rows,
+    });
     return cql === null ? null : toHref(cql);
   });
 }

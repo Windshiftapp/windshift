@@ -132,13 +132,10 @@ root = Card([
 {"item": {"ql": "assignee IS NULL AND status_completed = false", "limit": 1000}}
 ```
 
-A linked-item group needs the entry because the label is not a row value:
-
-```
-root = Card([
-  BarChart("", "linked_items.creator", "", 1000, "count", "", 10, "item", "fanout", [{ label: "Ada", query: "creator = \"Ada\"" }])
-])
-```
+An entry is only needed when the host cannot derive the filter itself: a
+`group_by` outside those fields (a date or a number) or a label that should
+search a different condition. The label must match the group label exactly as
+the data displays it.
 
 ## Rules
 

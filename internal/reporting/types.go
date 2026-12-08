@@ -117,7 +117,9 @@ type ItemRow struct {
 	Priority  string `json:"priority,omitempty"`
 	Assignee  string `json:"assignee,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
-	// WorkspaceID lets the renderer build a deep link to the item.
+	// AssigneeID and WorkspaceID let the renderer build exact filters and
+	// deep links from a display name.
+	AssigneeID  int        `json:"assignee_id,omitempty"`
 	WorkspaceID int        `json:"workspace_id,omitempty"`
 	CreatedAt   *time.Time `json:"created_at,omitempty"`
 	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
