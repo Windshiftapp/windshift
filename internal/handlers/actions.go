@@ -11,6 +11,7 @@ import (
 	"windshift/internal/repository"
 	"windshift/internal/sanitize"
 	"windshift/internal/services"
+	"windshift/internal/sso"
 	"windshift/internal/utils"
 )
 
@@ -20,6 +21,8 @@ type ActionsHandler struct {
 	credentialRepo *repository.ActionCredentialRepository
 	auditor        *logger.Auditor
 	keyCache       *WorkspaceKeyCache
+	e2bStore       *repository.E2BRepository
+	e2bKeys        *sso.SecretEncryption
 }
 
 func NewActionsHandler(repo *repository.ActionRepository, credentialRepo *repository.ActionCredentialRepository, auditor *logger.Auditor, keyCache *WorkspaceKeyCache) *ActionsHandler {
@@ -145,13 +148,8 @@ func (h *ActionsHandler) validateCapabilityConfig(w http.ResponseWriter, r *http
 			return false
 		}
 	case models.CapabilityRunnerPool:
-		var config models.RunnerPoolConfig
-		if err := json.Unmarshal([]byte(configStr), &config); err != nil {
-			respondValidationError(w, r, fmt.Sprintf("Invalid runner_pool config: %v", err))
-			return false
-		}
-		if config.MaxConcurrentRuns < 0 {
-			respondValidationError(w, r, "max_concurrent_runs cannot be negative (0 = unlimited)")
+		if _, msg := validateRunnerPoolConfig(configStr); msg != "" {
+			respondValidationError(w, r, msg)
 			return false
 		}
 	}
@@ -350,6 +348,11 @@ func (h *ActionsHandler) CreateCapability(w http.ResponseWriter, r *http.Request
 	if !h.validateCapabilityConfig(w, r, req.CapabilityType, req.Config, appliesAll, workspaceIDs) {
 		return
 	}
+	poolCfg, _ := validateRunnerPoolConfig(req.Config)
+	if req.CapabilityType == models.CapabilityRunnerPool && poolCfg.IsE2B() && strings.TrimSpace(req.E2BAPIKey) == "" {
+		respondValidationError(w, r, "e2b_api_key is required")
+		return
+	}
 
 	currentUser, ok := RequireAuth(w, r)
 	if !ok {
@@ -375,6 +378,13 @@ func (h *ActionsHandler) CreateCapability(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
+	}
+	if req.CapabilityType == models.CapabilityRunnerPool && poolCfg.IsE2B() {
+		if err := h.storeE2BAPIKey(r.Context(), id, req.E2BAPIKey); err != nil {
+			_ = h.repo.DeleteCapability(id)
+			respondInternalError(w, r, err)
+			return
+		}
 	}
 
 	created, err := h.repo.GetCapabilityByID(id)
@@ -448,10 +458,38 @@ func (h *ActionsHandler) UpdateCapability(w http.ResponseWriter, r *http.Request
 	}
 	capability.Config = candidateConfig
 	capability.WorkspaceIDs = effectiveWorkspaceIDs
+	if capability.CapabilityType == models.CapabilityRunnerPool {
+		cfg, _ := validateRunnerPoolConfig(candidateConfig)
+		if cfg.IsE2B() {
+			replacement := ""
+			if req.E2BAPIKey != nil {
+				replacement = *req.E2BAPIKey
+			}
+			if strings.TrimSpace(replacement) == "" {
+				configured, err := h.e2bKeyConfigured(r.Context(), capability.ID)
+				if err != nil {
+					respondInternalError(w, r, err)
+					return
+				}
+				if !configured {
+					respondValidationError(w, r, "e2b_api_key is required")
+					return
+				}
+			}
+		}
+	}
 
 	if err := h.repo.UpdateCapabilityWithWorkspaces(capability, effectiveWorkspaceIDs); err != nil {
 		respondInternalError(w, r, err)
 		return
+	}
+	if req.E2BAPIKey != nil && strings.TrimSpace(*req.E2BAPIKey) != "" {
+		if cfg, _ := validateRunnerPoolConfig(capability.Config); cfg.IsE2B() {
+			if err := h.storeE2BAPIKey(r.Context(), capability.ID, *req.E2BAPIKey); err != nil {
+				respondInternalError(w, r, err)
+				return
+			}
+		}
 	}
 
 	updated, err := h.repo.GetCapabilityByID(capability.ID)

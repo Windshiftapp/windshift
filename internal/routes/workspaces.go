@@ -139,6 +139,8 @@ func RegisterWorkspaceRoutes(deps *Deps) {
 		api.HandleH("GET /admin/action-capabilities/{capabilityId}", admin(http.HandlerFunc(deps.Workspaces.Actions.GetCapability)))
 		api.HandleH("PUT /admin/action-capabilities/{capabilityId}", admin(http.HandlerFunc(deps.Workspaces.Actions.UpdateCapability)))
 		api.HandleH("DELETE /admin/action-capabilities/{capabilityId}", admin(http.HandlerFunc(deps.Workspaces.Actions.DeleteCapability)))
+		api.HandleH("GET /admin/action-capabilities/{capabilityId}/e2b-api-key", admin(http.HandlerFunc(deps.Workspaces.Actions.GetE2BAPIKey)))
+		api.HandleH("PUT /admin/action-capabilities/{capabilityId}/e2b-api-key", admin(http.HandlerFunc(deps.Workspaces.Actions.PutE2BAPIKey)))
 
 		// Runner-pool child resources.
 		if deps.Workspaces.RunnerControl != nil {

@@ -101,23 +101,31 @@ func NewRunnerControlHandler(registry *services.RunnerRegistryService, runs *rep
 	}
 }
 
-func (h *RunnerControlHandler) poolMaxConcurrent(poolID int) (int, error) {
+func (h *RunnerControlHandler) loadPoolConfig(poolID int) (models.RunnerPoolConfig, error) {
 	if h.caps == nil {
-		return 0, fmt.Errorf("runner capability repository is not configured")
+		return models.RunnerPoolConfig{}, fmt.Errorf("runner capability repository is not configured")
 	}
 	capRow, err := h.caps.GetCapabilityByID(poolID)
 	if errors.Is(err, repository.ErrNotFound) || capRow == nil {
-		return 0, services.ErrRunnerPoolUnavailable
+		return models.RunnerPoolConfig{}, services.ErrRunnerPoolUnavailable
 	}
 	if err != nil {
-		return 0, fmt.Errorf("load runner pool capability: %w", err)
+		return models.RunnerPoolConfig{}, fmt.Errorf("load runner pool capability: %w", err)
 	}
 	if capRow.CapabilityType != models.CapabilityRunnerPool || !capRow.IsEnabled {
-		return 0, services.ErrRunnerPoolUnavailable
+		return models.RunnerPoolConfig{}, services.ErrRunnerPoolUnavailable
 	}
 	var cfg models.RunnerPoolConfig
 	if err := json.Unmarshal([]byte(capRow.Config), &cfg); err != nil {
-		return 0, fmt.Errorf("decode runner pool capability config: %w", err)
+		return models.RunnerPoolConfig{}, fmt.Errorf("decode runner pool capability config: %w", err)
+	}
+	return cfg, nil
+}
+
+func (h *RunnerControlHandler) poolMaxConcurrent(poolID int) (int, error) {
+	cfg, err := h.loadPoolConfig(poolID)
+	if err != nil {
+		return 0, err
 	}
 	if cfg.MaxConcurrentRuns < 0 {
 		return 0, fmt.Errorf("runner pool capability has negative max_concurrent_runs")
@@ -156,13 +164,22 @@ func (h *RunnerControlHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	maxRuns, err := h.poolMaxConcurrent(inst.PoolCapabilityID)
+	cfg, err := h.loadPoolConfig(inst.PoolCapabilityID)
 	if errors.Is(err, services.ErrRunnerPoolUnavailable) {
 		respondForbidden(w, r)
 		return
 	}
 	if err != nil {
 		respondInternalError(w, r, err)
+		return
+	}
+	if cfg.IsE2B() {
+		respondJSONOK(w, services.ClaimResponse{Job: nil})
+		return
+	}
+	maxRuns := cfg.MaxConcurrentRuns
+	if maxRuns < 0 {
+		respondInternalError(w, r, fmt.Errorf("runner pool capability has negative max_concurrent_runs"))
 		return
 	}
 	if err := h.registry.Heartbeat(r.Context(), inst.ID); err != nil {

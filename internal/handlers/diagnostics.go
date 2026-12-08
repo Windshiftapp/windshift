@@ -47,6 +47,7 @@ type DiagnosticsHandler struct {
 	auditor             *logger.Auditor
 	runnerRepo          *repository.RunnerRepository
 	agentRunRepo        *repository.AgentRunRepository
+	e2bStore            *repository.E2BRepository
 	webhookSender       *webhook.WebhookSender
 	transitionMatrix    *services.TransitionMatrixService
 	bulkOperations      *services.BulkOperationMetrics
@@ -74,6 +75,11 @@ type ProxyTrustConfig struct {
 	// Policy is the running trust policy. The diagnostic uses it to report each
 	// observed peer's effective trust under the active mode.
 	Policy utils.TrustPolicy
+}
+
+// SetE2BStore adds the in-process sandbox controller status to runner-pool diagnostics.
+func (h *DiagnosticsHandler) SetE2BStore(store *repository.E2BRepository) {
+	h.e2bStore = store
 }
 
 // NewDiagnosticsHandler creates a new diagnostics handler.

@@ -618,6 +618,18 @@ func (r *AgentRunRepository) CountRunningForPool(ctx context.Context, poolID int
 	return n, nil
 }
 
+// CancelRequested reports whether an operator asked this run to stop.
+func (r *AgentRunRepository) CancelRequested(ctx context.Context, runID int) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM agent_runs WHERE id = ? AND cancel_requested_at IS NOT NULL
+	`, runID).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("cancel requested: %w", err)
+	}
+	return n == 1, nil
+}
+
 // RequestCancel is a no-op for non-running or already flagged runs.
 func (r *AgentRunRepository) RequestCancel(ctx context.Context, runID int, now time.Time) error {
 	_, err := r.db.ExecWriteContext(ctx, `
@@ -729,6 +741,7 @@ func (r *AgentRunRepository) ReapOverdueRuns(ctx context.Context, startedBefore,
 		WHERE status = ?
 		  AND ((started_at IS NOT NULL AND started_at < ?)
 		    OR (started_at IS NULL AND queued_at < ?))
+		  AND NOT EXISTS (SELECT 1 FROM e2b_run_state s WHERE s.run_id = agent_runs.id)
 	`,
 		models.AgentRunStatusFailed, "run exceeded the maximum allowed duration (reaped by the orchestrator backstop)", now, now,
 		models.AgentRunStatusRunning, startedBefore, startedBefore,

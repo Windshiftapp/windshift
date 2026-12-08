@@ -92,6 +92,9 @@ export const runnerPools = {
     get(`/admin/action-capabilities/${capabilityId}/runner-instances`),
   revokeInstance: (capabilityId, instanceId) =>
     del(`/admin/action-capabilities/${capabilityId}/runner-instances/${instanceId}`),
+  getAPIKey: (capabilityId) => get(`/admin/action-capabilities/${capabilityId}/e2b-api-key`),
+  putAPIKey: (capabilityId, apiKey) =>
+    put(`/admin/action-capabilities/${capabilityId}/e2b-api-key`, { api_key: apiKey }),
   listWorkspaceTokens: (workspaceId, poolId) =>
     get(`/workspaces/${workspaceId}/agent-runner-pools/${poolId}/tokens`),
   mintWorkspaceToken: (workspaceId, poolId, data = {}) =>

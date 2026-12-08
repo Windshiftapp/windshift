@@ -35,7 +35,10 @@
   // Create-pool modal
   let showCreatePool = $state(false);
   let creating = $state(false);
-  let poolForm = $state({ name: '', maxConcurrent: 0, appliesToAll: true, enabled: true });
+  let poolForm = $state(emptyPoolForm());
+  let e2bKeyConfigured = $state(false);
+  let replacementKey = $state('');
+  let savingKey = $state(false);
 
   // Mint-token modal + one-time reveal. mintedToken carries the plaintext
   // token AND the server-generated copy-paste install command (WI-309) —
@@ -45,7 +48,44 @@
   let mintForm = $state({ description: '', ttlHours: 0 });
   let mintedToken = $state(null); // { token, installCommand }
 
-  const canCreate = $derived(poolForm.name.trim().length > 0 && Number(poolForm.maxConcurrent) >= 0);
+  const canCreate = $derived(
+    poolForm.name.trim().length > 0 &&
+      Number(poolForm.maxConcurrent) >= 0 &&
+      (poolForm.driver !== 'e2b' ||
+        (poolForm.apiBase.trim().length > 0 &&
+          poolForm.templateId.trim().length > 0 &&
+          poolForm.apiKey.trim().length > 0 &&
+          Number(poolForm.timeoutHours) > 0 &&
+          Number(poolForm.startupTimeout) >= 0)),
+  );
+  const selectedIsE2B = $derived(selectedPool ? poolDriver(selectedPool) === 'e2b' : false);
+
+  function emptyPoolForm() {
+    return {
+      name: '',
+      maxConcurrent: 0,
+      appliesToAll: true,
+      enabled: true,
+      driver: 'docker',
+      apiBase: '',
+      templateId: '',
+      timeoutHours: 2,
+      startupTimeout: 120,
+      apiKey: '',
+    };
+  }
+
+  function poolConfig(pool) {
+    try {
+      return JSON.parse(pool?.config || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  function poolDriver(pool) {
+    return poolConfig(pool).driver === 'e2b' ? 'e2b' : 'docker';
+  }
   const REGISTRATION_TOKEN_ENV = 'WSRUNNER_REGISTRATION_TOKEN';
 
   onMount(loadPools);
@@ -68,7 +108,24 @@
 
   async function selectPool(pool) {
     selectedPool = pool;
+    replacementKey = '';
+    if (poolDriver(pool) === 'e2b') {
+      tokens = [];
+      instances = [];
+      await loadE2BKey(pool.id);
+      return;
+    }
     await Promise.all([loadTokens(pool.id), loadInstances(pool.id)]);
+  }
+
+  async function loadE2BKey(poolId) {
+    try {
+      const res = await runnerPools.getAPIKey(poolId);
+      e2bKeyConfigured = !!res?.configured;
+    } catch (e) {
+      e2bKeyConfigured = false;
+      errorToast(e?.message || t('settings.adminOperations.runnerPools.apiKeySaveFailed'));
+    }
   }
 
   async function loadTokens(poolId) {
@@ -94,8 +151,20 @@
   }
 
   function openCreate() {
-    poolForm = { name: '', maxConcurrent: 0, appliesToAll: true, enabled: true };
+    poolForm = emptyPoolForm();
     showCreatePool = true;
+  }
+
+  function poolConfigPayload() {
+    const config = { max_concurrent_runs: Number(poolForm.maxConcurrent) || 0 };
+    if (poolForm.driver === 'e2b') {
+      config.driver = 'e2b';
+      config.api_base_url = poolForm.apiBase.trim();
+      config.template_id = poolForm.templateId.trim();
+      config.timeout_secs = Math.round(Number(poolForm.timeoutHours) * 3600);
+      config.startup_timeout_secs = Math.round(Number(poolForm.startupTimeout));
+    }
+    return config;
   }
 
   async function createPool() {
@@ -105,10 +174,11 @@
       await actionCapabilities.create({
         name: poolForm.name.trim(),
         capability_type: 'runner_pool',
-        config: JSON.stringify({ max_concurrent_runs: Number(poolForm.maxConcurrent) || 0 }),
+        config: JSON.stringify(poolConfigPayload()),
         is_enabled: poolForm.enabled,
         applies_to_all_workspaces: poolForm.appliesToAll,
         workspace_ids: [],
+        ...(poolForm.driver === 'e2b' ? { e2b_api_key: poolForm.apiKey } : {}),
       });
       successToast(t('settings.adminOperations.runnerPools.created'));
       showCreatePool = false;
@@ -207,8 +277,24 @@
     return { label: inst.status || t('settings.adminOperations.runnerPools.unknown'), appearance: 'default' };
   }
 
+  async function saveAPIKey() {
+    if (!selectedPool || !replacementKey.trim()) return;
+    savingKey = true;
+    try {
+      await runnerPools.putAPIKey(selectedPool.id, replacementKey.trim());
+      replacementKey = '';
+      e2bKeyConfigured = true;
+      successToast(t('settings.adminOperations.runnerPools.apiKeySaved'));
+    } catch (e) {
+      errorToast(e?.message || t('settings.adminOperations.runnerPools.apiKeySaveFailed'));
+    } finally {
+      savingKey = false;
+    }
+  }
+
   const poolColumns = $derived([
     { key: 'name', label: t('settings.adminOperations.runnerPools.pool'), slot: 'name' },
+    { key: 'driver', label: t('settings.adminOperations.runnerPools.driver'), slot: 'driver' },
     { key: 'status', label: t('common.status'), slot: 'status' },
     { key: 'concurrency', label: t('settings.adminOperations.runnerPools.maxConcurrent'), slot: 'concurrency' },
   ]);
@@ -264,6 +350,11 @@
       {#snippet name(pool)}
         <span class="font-medium" style="color: var(--ds-text);">{pool.name}</span>
       {/snippet}
+      {#snippet driver(pool)}
+        <span class="text-sm" style="color: var(--ds-text-subtle);">
+          {poolDriver(pool) === 'e2b' ? t('settings.adminOperations.runnerPools.driverE2B') : t('settings.adminOperations.runnerPools.driverDocker')}
+        </span>
+      {/snippet}
       {#snippet status(pool)}
         <Lozenge appearance={pool.is_enabled ? 'success' : 'default'} size="sm">
           {pool.is_enabled ? t('common.enabled') : t('common.disabled')}
@@ -275,7 +366,22 @@
     </DataTable>
   {/if}
 
-  {#if selectedPool}
+  {#if selectedPool && selectedIsE2B}
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold" style="color: var(--ds-text);">{selectedPool.name}</h3>
+      <p class="text-sm" style="color: var(--ds-text-subtle);">{t('settings.adminOperations.runnerPools.e2bHelp')}</p>
+      <p class="text-sm" style="color: var(--ds-text);">
+        {e2bKeyConfigured ? t('settings.adminOperations.runnerPools.apiKeyConfigured') : t('settings.adminOperations.runnerPools.apiKeyMissing')}
+      </p>
+      <label class="block max-w-md">
+        <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.replaceAPIKey')}</span>
+        <Input type="password" class="mt-1" size="small" bind:value={replacementKey} autocomplete="new-password" />
+      </label>
+      <Button variant="secondary" size="sm" onclick={saveAPIKey} loading={savingKey} disabled={!replacementKey.trim()}>
+        {t('settings.adminOperations.runnerPools.replaceAPIKey')}
+      </Button>
+    </section>
+  {:else if selectedPool}
     <!-- Registration tokens -->
     <section class="space-y-3">
       <div class="flex items-center justify-between">
@@ -353,6 +459,36 @@
     {#snippet children(submitHint)}
       <ModalHeader title={t('settings.adminOperations.runnerPools.newPoolTitle')} onclose={() => (showCreatePool = false)} />
       <div class="space-y-4 p-4">
+        <label class="block">
+          <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.driver')}</span>
+          <select class="mt-1 w-full rounded-md border px-2 py-1 text-sm" style="border-color: var(--ds-border); background: var(--ds-surface); color: var(--ds-text);" bind:value={poolForm.driver}>
+            <option value="docker">{t('settings.adminOperations.runnerPools.driverDocker')}</option>
+            <option value="e2b">{t('settings.adminOperations.runnerPools.driverE2B')}</option>
+          </select>
+        </label>
+        {#if poolForm.driver === 'e2b'}
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.apiBaseURL')}</span>
+            <Input class="mt-1" size="small" bind:value={poolForm.apiBase} placeholder="https://api.e2b.app" />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.templateID')}</span>
+            <Input class="mt-1" size="small" bind:value={poolForm.templateId} />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.runTimeoutHours')}</span>
+            <Input type="number" min="1" class="mt-1" size="small" bind:value={poolForm.timeoutHours} />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.startupTimeoutSeconds')}</span>
+            <Input type="number" min="0" class="mt-1" size="small" bind:value={poolForm.startupTimeout} />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.apiKey')}</span>
+            <Input type="password" class="mt-1" size="small" bind:value={poolForm.apiKey} autocomplete="new-password" />
+          </label>
+          <p class="text-xs" style="color: var(--ds-text-subtle);">{t('settings.adminOperations.runnerPools.e2bHelp')}</p>
+        {/if}
         <label class="block">
           <span class="text-sm font-medium" style="color: var(--ds-text);">{t('common.name')}</span>
           <Input

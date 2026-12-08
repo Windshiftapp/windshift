@@ -29,11 +29,12 @@
   const columns = [
     { key: 'name', label: 'Pool', render: (p) => p.name || `#${p.id}` },
     { key: 'health', label: 'Health', slot: 'health' },
-    { key: 'runners', label: 'Runners (live / stale / revoked)', render: (p) => `${p.live_runners} / ${p.stale_runners} / ${p.revoked_runners}` },
+    { key: 'runners', label: 'Runners (live / stale / revoked)', render: (p) => p.driver === 'e2b' ? (p.leader ? 'leader held' : 'no leader') : `${p.live_runners} / ${p.stale_runners} / ${p.revoked_runners}` },
     { key: 'last_heartbeat_at', label: 'Last heartbeat', render: (p) => formatRelativeTime(p.last_heartbeat_at, 'never'), textColor: 'var(--ds-text-subtle)' },
     { key: 'queued_runs', label: 'Queued', render: (p) => String(p.queued_runs) },
     { key: 'oldest', label: 'Oldest queued', render: (p) => formatAgeSeconds(p.oldest_queued_seconds), textColor: 'var(--ds-text-subtle)' },
     { key: 'running_runs', label: 'Running', render: (p) => p.max_concurrent_runs > 0 ? `${p.running_runs} / ${p.max_concurrent_runs}` : String(p.running_runs) },
+    { key: 'provider', label: 'Provider', render: (p) => p.driver === 'e2b' ? (p.last_provider_error || (p.sandbox_ids?.length ? p.sandbox_ids.join(', ') : 'e2b')) : 'docker' },
   ];
 </script>
 
@@ -60,8 +61,14 @@
           <div class="flex items-start gap-3 p-3" style="color: var(--ds-accent-red);" data-testid="runner-pools-alert">
             <IconAlertTriangle class="w-4 h-4 mt-0.5 shrink-0" />
             <span class="text-sm">
-              {unhealthy.map((p) => p.name || `#${p.id}`).join(', ')}: queued runs with no live runner —
-              nothing will claim this work until a runner heartbeats again.
+              {unhealthy.filter((p) => p.driver !== 'e2b').map((p) => p.name || `#${p.id}`).join(', ')}
+              {#if unhealthy.some((p) => p.driver !== 'e2b')}
+                : queued runs with no live runner — nothing will claim this work until a runner heartbeats again.
+              {/if}
+              {#if unhealthy.some((p) => p.driver === 'e2b')}
+                {unhealthy.filter((p) => p.driver === 'e2b').map((p) => `${p.name || `#${p.id}`} (${p.leader ? 'leader held' : 'no leader'}${p.last_provider_error ? `: ${p.last_provider_error}` : ''})`).join(', ')}
+                : E2B work is waiting on the in-process controller.
+              {/if}
             </span>
           </div>
         </Card>

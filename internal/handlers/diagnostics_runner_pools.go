@@ -26,6 +26,10 @@ type runnerPoolDiag struct {
 	RunningRuns         int        `json:"running_runs"`
 	OldestQueuedSeconds int        `json:"oldest_queued_seconds,omitempty"`
 	Healthy             bool       `json:"healthy"`
+	Driver              string     `json:"driver,omitempty"`
+	Leader              bool       `json:"leader"`
+	LastProviderError   string     `json:"last_provider_error,omitempty"`
+	SandboxIDs          []string   `json:"sandbox_ids,omitempty"`
 }
 
 // GetRunnerPools returns a per-pool health snapshot for every runner_pool
@@ -114,7 +118,31 @@ func (h *DiagnosticsHandler) GetRunnerPools(w http.ResponseWriter, r *http.Reque
 		if at, ok := oldestQueued[capRow.ID]; ok {
 			diag.OldestQueuedSeconds = int(now.Sub(at).Seconds())
 		}
+		diag.Driver = models.RunnerPoolDriverDocker
 		diag.Healthy = diag.QueuedRuns == 0 || diag.LiveRunners > 0
+		if cfg.IsE2B() {
+			diag.Driver = models.RunnerPoolDriverE2B
+			diag.Healthy = diag.QueuedRuns == 0
+			if h.e2bStore != nil {
+				leader, err := h.e2bStore.LeaseFresh(r.Context(), now)
+				if err != nil {
+					respondInternalError(w, r, err)
+					return
+				}
+				diag.Leader = leader
+				diag.LastProviderError, err = h.e2bStore.PoolError(r.Context(), capRow.ID)
+				if err != nil {
+					respondInternalError(w, r, err)
+					return
+				}
+				diag.SandboxIDs, err = h.e2bStore.SandboxIDs(r.Context(), capRow.ID)
+				if err != nil {
+					respondInternalError(w, r, err)
+					return
+				}
+				diag.Healthy = diag.QueuedRuns == 0 || (leader && diag.LastProviderError == "")
+			}
+		}
 		out = append(out, diag)
 	}
 	respondJSONOK(w, out)

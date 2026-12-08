@@ -150,6 +150,7 @@ type Server struct {
 	todoistSyncScheduler         *scheduler.TodoistSyncScheduler
 	zammadSyncScheduler          *scheduler.ZammadSyncScheduler
 	runnerLeaseReaper            *scheduler.RunnerLeaseReaper
+	e2bController                *services.E2BController
 	globalRankMigrationScheduler *scheduler.GlobalRankMigrationScheduler
 	codingRunService             *services.RunService
 	standardAgentDispatcher      *standardagent.Dispatcher
@@ -830,6 +831,11 @@ func (s *Server) initialize() error {
 		logger.NewAuditor(s.db),
 		workspaceKeyCache,
 	)
+	e2bStore := repository.NewE2BRepository(s.db)
+	actionsHandler.SetE2BSecrets(e2bStore, cfg.Auth.SessionSecret)
+	s.runnerLeaseReaper.SetStallReporter(func(ctx context.Context, poolID int) (string, bool, error) {
+		return services.E2BQueueWarning(ctx, repository.NewActionRepository(s.db), e2bStore, poolID, time.Now().UTC())
+	})
 	actionCredentialService := services.NewActionCredentialService(repository.NewActionCredentialRepository(s.db), cfg.Auth.SessionSecret)
 	actionCredentialsHandler := handlers.NewActionCredentialsHandler(actionCredentialService, permService, workspaceKeyCache, logger.NewAuditor(s.db))
 	// Wire credential resolution into the action runtime so HTTP capabilities
@@ -1062,6 +1068,17 @@ func (s *Server) initialize() error {
 	// CodingAgent.Enabled is off).
 	runnerRegistry := services.NewRunnerRegistryService(repository.NewRunnerRepository(s.db), nil)
 	runnerControlHandler := handlers.NewRunnerControlHandler(runnerRegistry, repository.NewAgentRunRepository(s.db), codingRunSvc, repository.NewActionRepository(s.db), nil, baseURL)
+	if codingRunSvc != nil {
+		s.e2bController = services.NewE2BController(
+			repository.NewAgentRunRepository(s.db),
+			e2bStore,
+			repository.NewActionRepository(s.db),
+			codingRunSvc,
+			cfg.Auth.SessionSecret,
+			baseURL,
+		)
+		s.e2bController.Start()
+	}
 	agentBindingHandler.SetRunnerOnboarding(runnerRegistry, baseURL)
 	// Agent presence for workspace rosters (WI-272): ready binding → pool →
 	// heartbeat-fresh runner count, surfaced as online/offline/local.
@@ -1723,6 +1740,7 @@ func (s *Server) initialize() error {
 			Policy:            trustPolicy,
 		},
 	)
+	diagnosticsHandler.SetE2BStore(e2bStore)
 
 	routeDeps := &routes.Deps{
 		SLA:       slaHandler,
@@ -2623,6 +2641,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.zammadSyncScheduler != nil {
 		slog.Info("stopping Zammad sync scheduler")
 		s.zammadSyncScheduler.Stop()
+	}
+
+	if s.e2bController != nil {
+		slog.Info("stopping e2b controller")
+		s.e2bController.Stop(ctx)
 	}
 
 	if s.runnerLeaseReaper != nil {

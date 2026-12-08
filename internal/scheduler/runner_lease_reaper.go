@@ -26,6 +26,9 @@ type RunnerLeaseReaper struct {
 	queuedStallAfter time.Duration
 	maxRunDuration   time.Duration
 	now              func() time.Time
+	// stall reports a pool-specific queue warning. handled with an empty
+	// message means the pool is expected to claim the run itself.
+	stall func(ctx context.Context, poolID int) (message string, handled bool, err error)
 }
 
 const (
@@ -47,6 +50,13 @@ func NewRunnerLeaseReaper(runs *repository.AgentRunRepository, runners *reposito
 		maxRunDuration:   defaultMaxRunDuration,
 		now:              func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// SetStallReporter replaces the queued-run warning for pools the reporter handles.
+func (s *RunnerLeaseReaper) SetStallReporter(fn func(ctx context.Context, poolID int) (message string, handled bool, err error)) {
+	s.mu.Lock()
+	s.stall = fn
+	s.mu.Unlock()
 }
 
 // Start begins the sweep loop. Idempotent.
@@ -142,14 +152,30 @@ func (s *RunnerLeaseReaper) flagStalledQueuedRuns(ctx context.Context, now, stal
 			liveByPool[run.PoolID] = live
 		}
 		age := now.Sub(run.QueuedAt).Round(time.Second)
+		s.mu.RLock()
+		report := s.stall
+		s.mu.RUnlock()
+		payload := fmt.Sprintf(
+			`{"message":"queued for %s without being claimed — pool %d has %d live runner(s)","live_runners":%d,"target_pool_id":%d}`,
+			age, run.PoolID, live, live, run.PoolID)
+		if report != nil {
+			message, handled, err := report(ctx, run.PoolID)
+			if err != nil {
+				slog.Error("runner lease reaper: pool stall status", "pool_id", run.PoolID, "error", err)
+				continue
+			}
+			if handled && message == "" {
+				continue
+			}
+			if handled {
+				payload = message
+			}
+		}
 		slog.Warn("agent run queued but unclaimed",
 			"run_id", run.RunID, "pool_id", run.PoolID, "queued_for", age.String(), "live_runners", live)
 		if has, err := s.runs.HasEvent(ctx, run.RunID, "warning"); err != nil || has {
 			continue
 		}
-		payload := fmt.Sprintf(
-			`{"message":"queued for %s without being claimed — pool %d has %d live runner(s)","live_runners":%d,"target_pool_id":%d}`,
-			age, run.PoolID, live, live, run.PoolID)
 		if err := s.runs.AppendEvent(ctx, run.RunID, "warning", payload); err != nil {
 			slog.Warn("runner lease reaper: append stall event", "run_id", run.RunID, "error", err)
 		}

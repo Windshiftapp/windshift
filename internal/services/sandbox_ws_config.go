@@ -44,14 +44,12 @@ func sandboxWSURL(env map[string]string) (trustedURL string, configured bool, er
 	return strings.TrimRight(parsed.String(), "/"), true, nil
 }
 
-// writeSandboxWSConfig replaces repository-supplied root configuration after
-// checkout. The environment still pins nested invocations to the same URL.
-func writeSandboxWSConfig(root string, env map[string]string) error {
+// sandboxWSConfigText is the managed ws.toml written into a sandbox checkout.
+func sandboxWSConfigText(env map[string]string) (string, error) {
 	trustedURL, ok, err := sandboxWSURL(env)
 	if err != nil || !ok {
-		return err
+		return "", err
 	}
-
 	var content strings.Builder
 	content.WriteString("# Managed by the Windshift agent sandbox.\n[server]\nurl = ")
 	content.WriteString(strconv.Quote(trustedURL))
@@ -60,6 +58,16 @@ func writeSandboxWSConfig(root string, env map[string]string) error {
 		content.WriteString("\n[defaults]\nworkspace_key = ")
 		content.WriteString(strconv.Quote(workspace))
 		content.WriteByte('\n')
+	}
+	return content.String(), nil
+}
+
+// writeSandboxWSConfig replaces repository-supplied root configuration after
+// checkout. The environment still pins nested invocations to the same URL.
+func writeSandboxWSConfig(root string, env map[string]string) error {
+	content, err := sandboxWSConfigText(env)
+	if err != nil || content == "" {
+		return err
 	}
 
 	tmp, err := os.CreateTemp(root, ".ws.toml-*")
@@ -72,7 +80,7 @@ func writeSandboxWSConfig(root string, env map[string]string) error {
 		_ = tmp.Close()
 		return fmt.Errorf("sandbox ws config: chmod temporary file: %w", err)
 	}
-	if _, err := tmp.WriteString(content.String()); err != nil {
+	if _, err := tmp.WriteString(content); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("sandbox ws config: write temporary file: %w", err)
 	}

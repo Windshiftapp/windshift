@@ -1600,6 +1600,54 @@ type RunnerPoolConfig struct {
 	// persistent-agent / ephemeral-container model (decision #5). Default
 	// false; honored by the agent binary in a later phase.
 	Ephemeral bool `json:"ephemeral,omitempty"`
+	// Driver selects who executes runs. Empty and "docker" keep the
+	// external windshift-runner. "e2b" runs an in-process controller that
+	// opens one sandbox per run.
+	Driver string `json:"driver,omitempty"`
+	// APIBaseURL is the E2B-compatible API origin, including scheme and
+	// host. Required for driver=e2b. The API key is not stored here.
+	APIBaseURL string `json:"api_base_url,omitempty"`
+	// TemplateID is the sandbox template that provides windshift-agent.
+	TemplateID string `json:"template_id,omitempty"`
+	// TimeoutSecs is the run limit and the sandbox refresh target. 0 uses
+	// DefaultE2BRunTimeout.
+	TimeoutSecs int `json:"timeout_secs,omitempty"`
+	// StartupTimeoutSecs bounds sandbox boot through the agent's starting
+	// event. 0 uses DefaultE2BStartupTimeout.
+	StartupTimeoutSecs int `json:"startup_timeout_secs,omitempty"`
+}
+
+const (
+	RunnerPoolDriverDocker = "docker"
+	RunnerPoolDriverE2B    = "e2b"
+
+	// DefaultE2BRunTimeout is the run limit and sandbox refresh target when
+	// a pool leaves timeout_secs unset.
+	DefaultE2BRunTimeout = 2 * time.Hour
+	// DefaultE2BStartupTimeout bounds sandbox boot through the agent's
+	// starting event when startup_timeout_secs is unset.
+	DefaultE2BStartupTimeout = 2 * time.Minute
+)
+
+// IsE2B reports whether this pool is executed by the in-process E2B controller.
+func (c RunnerPoolConfig) IsE2B() bool {
+	return c.Driver == RunnerPoolDriverE2B
+}
+
+// RunTimeout returns the configured run limit, or the two-hour default.
+func (c RunnerPoolConfig) RunTimeout() time.Duration {
+	if c.TimeoutSecs > 0 {
+		return time.Duration(c.TimeoutSecs) * time.Second
+	}
+	return DefaultE2BRunTimeout
+}
+
+// StartupTimeout returns the configured startup limit, or the two-minute default.
+func (c RunnerPoolConfig) StartupTimeout() time.Duration {
+	if c.StartupTimeoutSecs > 0 {
+		return time.Duration(c.StartupTimeoutSecs) * time.Second
+	}
+	return DefaultE2BStartupTimeout
 }
 
 // ResourceLimits defines resource constraints for a Docker container.
@@ -1761,6 +1809,8 @@ type CreateCapabilityRequest struct {
 	IsEnabled              *bool          `json:"is_enabled,omitempty"`
 	AppliesToAllWorkspaces *bool          `json:"applies_to_all_workspaces,omitempty"`
 	WorkspaceIDs           []int          `json:"workspace_ids,omitempty"`
+	// E2BAPIKey is write-only. It is encrypted outside the config JSON.
+	E2BAPIKey string `json:"e2b_api_key,omitempty"`
 }
 
 // UpdateCapabilityRequest represents the API request to update a capability.
@@ -1770,6 +1820,8 @@ type UpdateCapabilityRequest struct {
 	IsEnabled              *bool   `json:"is_enabled,omitempty"`
 	AppliesToAllWorkspaces *bool   `json:"applies_to_all_workspaces,omitempty"`
 	WorkspaceIDs           *[]int  `json:"workspace_ids,omitempty"`
+	// E2BAPIKey replaces the stored key when non-empty. Omitted keeps the current key.
+	E2BAPIKey *string `json:"e2b_api_key,omitempty"`
 }
 
 // API Request/Response types

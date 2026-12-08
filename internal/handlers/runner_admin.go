@@ -47,6 +47,10 @@ func (h *RunnerControlHandler) MintRunnerToken(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
+	if cfg, err := h.loadPoolConfig(poolID); err == nil && cfg.IsE2B() {
+		respondConflict(w, r, "e2b pools do not use registration tokens")
+		return
+	}
 	user, ok := RequireAuth(w, r)
 	if !ok {
 		return
