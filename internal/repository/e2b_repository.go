@@ -217,26 +217,40 @@ func (r *E2BRepository) ClaimQueued(ctx context.Context, poolID int, now time.Ti
 // queue, so a transient provider failure preserves the work for a later tick
 // instead of failing it. The partial sandbox state and container id are cleared
 // and the run re-queues at the tail.
-func (r *E2BRepository) ReleaseClaim(ctx context.Context, runID int, now time.Time) error {
+func (r *E2BRepository) ReleaseClaim(ctx context.Context, owner string, runID int, now time.Time) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("e2b release begin: %w", err)
+		return false, fmt.Errorf("e2b release begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		UPDATE agent_runs
 		SET status = ?, queued_at = ?, started_at = NULL, container_id = NULL, updated_at = ?
 		WHERE id = ? AND status = ?
-	`, models.AgentRunStatusQueued, now, now, runID, models.AgentRunStatusRunning); err != nil {
-		return fmt.Errorf("e2b release update: %w", err)
+		  AND EXISTS (
+			SELECT 1 FROM e2b_controller_lease
+			WHERE id = 1 AND owner = ? AND lease_until IS NOT NULL AND lease_until >= ?
+		  )
+	`, models.AgentRunStatusQueued, now, now, runID, models.AgentRunStatusRunning, owner, now)
+	if err != nil {
+		return false, fmt.Errorf("e2b release update: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("e2b release rows: %w", err)
+	}
+	if n == 0 {
+		// The lease moved on (or the run is no longer running); the current
+		// owner is responsible for the run, so leave it untouched.
+		return false, nil
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM e2b_run_state WHERE run_id = ?`, runID); err != nil {
-		return fmt.Errorf("e2b release state: %w", err)
+		return false, fmt.Errorf("e2b release state: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("e2b release commit: %w", err)
+		return false, fmt.Errorf("e2b release commit: %w", err)
 	}
-	return nil
+	return true, nil
 }
 
 // ListRunning returns running runs for one pool, including sandbox state when present.
@@ -333,6 +347,38 @@ func (r *E2BRepository) SetSandbox(ctx context.Context, runID int, sandboxID str
 		return fmt.Errorf("e2b set sandbox rows: %w", err)
 	}
 	return nil
+}
+
+// SetRunToken persists the encrypted run token so a controller reattaching
+// after a failover can reuse the exact token the running agent holds. The
+// broker accepts only the run's current token, so a fresh mint would lock the
+// agent out of its git and LLM proxies.
+func (r *E2BRepository) SetRunToken(ctx context.Context, runID int, ciphertext string, now time.Time) error {
+	_, err := r.db.ExecWriteContext(ctx, `
+		UPDATE e2b_run_state SET run_token_encrypted = ?, sandbox_created_at = COALESCE(sandbox_created_at, ?) WHERE run_id = ?
+	`, ciphertext, now, runID)
+	if err != nil {
+		return fmt.Errorf("e2b set run token: %w", err)
+	}
+	return nil
+}
+
+// RunTokenCiphertext returns the persisted encrypted run token, if any.
+func (r *E2BRepository) RunTokenCiphertext(ctx context.Context, runID int) (ciphertext string, ok bool, err error) {
+	var cipher sql.NullString
+	err = r.db.QueryRowContext(ctx, `
+		SELECT run_token_encrypted FROM e2b_run_state WHERE run_id = ?
+	`, runID).Scan(&cipher)
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("e2b run token: %w", err)
+	}
+	if !cipher.Valid || cipher.String == "" {
+		return "", false, nil
+	}
+	return cipher.String, true, nil
 }
 
 // SetPID records the agent process id once.

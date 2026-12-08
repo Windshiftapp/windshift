@@ -794,17 +794,19 @@ func (s *RunService) FailRemoteClaim(ctx context.Context, runID int, reason stri
 // no binding (e.g. action_container) is returned with no enrichment. This is
 // the remote counterpart of the local claimNext preamble (WI-195).
 func (s *RunService) PrepareRemoteClaim(ctx context.Context, run *models.AgentRun) (JobSpec, error) {
-	return s.prepareRemoteClaim(ctx, run, true)
+	return s.prepareRemoteClaim(ctx, run, "", true)
 }
 
 // ReattachRemoteClaim resolves a run the controller is reattaching to an
-// existing sandbox. It skips minting: the running agent already holds the run
-// token, and re-minting would replace its broker grants under it.
-func (s *RunService) ReattachRemoteClaim(ctx context.Context, run *models.AgentRun) (JobSpec, error) {
-	return s.prepareRemoteClaim(ctx, run, false)
+// existing sandbox. It reuses the token the running agent already holds instead
+// of minting a new one, which the broker would reject for the agent (only the
+// run's current token is authorized). An empty token reattaches without broker
+// credentials.
+func (s *RunService) ReattachRemoteClaim(ctx context.Context, run *models.AgentRun, token string) (JobSpec, error) {
+	return s.prepareRemoteClaim(ctx, run, token, false)
 }
 
-func (s *RunService) prepareRemoteClaim(ctx context.Context, run *models.AgentRun, mint bool) (JobSpec, error) {
+func (s *RunService) prepareRemoteClaim(ctx context.Context, run *models.AgentRun, reuseToken string, mint bool) (JobSpec, error) {
 	spec := JobSpec{RunID: run.ID, Kind: run.JobKind, Image: run.JobImage, InitialPrompt: s.initialPrompt}
 	if run.IsEphemeral {
 		spec.InitialPrompt = DefaultTestRunPrompt
@@ -828,28 +830,34 @@ func (s *RunService) prepareRemoteClaim(ctx context.Context, run *models.AgentRu
 	if err := pinSandboxWSEnvironment(env); err != nil {
 		return JobSpec{}, fmt.Errorf("remote claim: pin ws destination: %w", err)
 	}
-	if inputs.Token != nil && mint {
-		tokenSpec := *inputs.Token
-		if run.IsEphemeral {
-			// Defense in depth at the final mint boundary: even a custom input
-			// resolver cannot give a private verification run write scopes.
-			tokenSpec.Scopes = append([]string(nil), auth.DefaultCodingAgentPrivateTestScopes...)
+	if inputs.Token != nil {
+		token := reuseToken
+		if mint {
+			tokenSpec := *inputs.Token
+			if run.IsEphemeral {
+				// Defense in depth at the final mint boundary: even a custom input
+				// resolver cannot give a private verification run write scopes.
+				tokenSpec.Scopes = append([]string(nil), auth.DefaultCodingAgentPrivateTestScopes...)
+			}
+			// Per-repo push refs the remote runner will create (WI-449): the fresh
+			// per-run branch for each repo, or the continuation head branch for the
+			// one repo that continues a PR. Each git grant may push only its ref.
+			// Review runs receive no push ref at all.
+			runBranch := fmt.Sprintf("agent-runs/run-%d", run.ID)
+			var refByRepo map[string]string
+			if !run.IsEphemeral && !run.Trigger.IsReview() {
+				refByRepo = remoteRefByRepo(inputs.Grants, inputs, runBranch)
+			}
+			minted, err := s.mintTokenAndGrants(ctx, run.ID, tokenSpec, inputs.Grants, refByRepo)
+			if err != nil {
+				return JobSpec{}, fmt.Errorf("remote claim: mint token run=%d: %w", run.ID, err)
+			}
+			token = minted
 		}
-		// Per-repo push refs the remote runner will create (WI-449): the fresh
-		// per-run branch for each repo, or the continuation head branch for the
-		// one repo that continues a PR. Each git grant may push only its ref.
-		// Review runs receive no push ref at all.
-		runBranch := fmt.Sprintf("agent-runs/run-%d", run.ID)
-		var refByRepo map[string]string
-		if !run.IsEphemeral && !run.Trigger.IsReview() {
-			refByRepo = remoteRefByRepo(inputs.Grants, inputs, runBranch)
+		if token != "" {
+			env["WS_TOKEN"] = token
+			applyLLMProxyEnv(env, inputs.Grants, run.ID, token)
 		}
-		token, err := s.mintTokenAndGrants(ctx, run.ID, tokenSpec, inputs.Grants, refByRepo)
-		if err != nil {
-			return JobSpec{}, fmt.Errorf("remote claim: mint token run=%d: %w", run.ID, err)
-		}
-		env["WS_TOKEN"] = token
-		applyLLMProxyEnv(env, inputs.Grants, run.ID, token)
 	}
 	spec.Env = env
 	// A remote runner prepares its own checkout(s) from these; the host

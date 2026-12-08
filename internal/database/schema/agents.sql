@@ -421,6 +421,7 @@ CREATE TABLE IF NOT EXISTS e2b_run_state (
     pid INTEGER,
     task_sent BOOLEAN NOT NULL DEFAULT 0,
     sandbox_created_at DATETIME,
+    run_token_encrypted TEXT,
     FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE CASCADE
 );
 

@@ -4509,6 +4509,14 @@ END $$;
 			);
 			CREATE INDEX idx_e2b_pending_delete_pool ON e2b_pending_delete(capability_id);
 		`,
+	},
+	{
+		Version:       "20261210_e2b_run_token",
+		Name:          "Persist the e2b run token so a new leader can reattach and push",
+		CheckSQLite:   sqliteColumnCheck("e2b_run_state", "run_token_encrypted"),
+		CheckPostgres: pgColumnCheck("e2b_run_state", "run_token_encrypted"),
+		SQLite:        `ALTER TABLE e2b_run_state ADD COLUMN run_token_encrypted TEXT;`,
+		Postgres:      `ALTER TABLE e2b_run_state ADD COLUMN run_token_encrypted TEXT;`,
 	}}
 
 const noOrphanedTimeProjects = `SELECT CASE WHEN EXISTS (SELECT 1 FROM time_projects WHERE customer_id IS NULL) THEN 0 ELSE 1 END`

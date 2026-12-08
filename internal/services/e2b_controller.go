@@ -34,6 +34,8 @@ const (
 	e2bDeleteTimeout = 15 * time.Second
 	// E2BPoolKeyInfo separates pool API keys from other secrets derived from SSO_SECRET.
 	E2BPoolKeyInfo = "windshift-e2b-pool-key-v1" //nolint:gosec // G101: HKDF domain-separation label, not a credential
+	// E2BRunTokenKeyInfo separates persisted run tokens from pool API keys.
+	E2BRunTokenKeyInfo = "windshift-e2b-run-token-v1" //nolint:gosec // G101: HKDF domain-separation label, not a credential
 )
 
 // E2BController runs every e2b runner pool inside this process.
@@ -43,6 +45,7 @@ type E2BController struct {
 	caps    *repository.ActionRepository
 	runSvc  *RunService
 	keys    *sso.SecretEncryption
+	runKeys *sso.SecretEncryption
 	baseURL string
 	owner   string
 	client  func(apiBase, sandboxBase, apiKey string) *e2b.Client
@@ -68,6 +71,7 @@ func NewE2BController(runs *repository.AgentRunRepository, store *repository.E2B
 		caps:    caps,
 		runSvc:  runSvc,
 		keys:    sso.NewSecretEncryptionWithInfo(sessionSecret, E2BPoolKeyInfo),
+		runKeys: sso.NewSecretEncryptionWithInfo(sessionSecret, E2BRunTokenKeyInfo),
 		baseURL: strings.TrimRight(baseURL, "/"),
 		owner:   e2bOwner(),
 		client: func(apiBase, sandboxBase, apiKey string) *e2b.Client {
@@ -367,13 +371,18 @@ func (c *E2BController) supervise(ctx context.Context, pool e2bPool, runID int) 
 	// without minting keeps the running agent's broker grants intact.
 	var spec JobSpec
 	if reattached {
-		spec, err = c.runSvc.ReattachRemoteClaim(ctx, run)
+		spec, err = c.runSvc.ReattachRemoteClaim(ctx, run, c.loadRunToken(ctx, run.ID))
 	} else {
 		spec, err = c.runSvc.PrepareRemoteClaim(ctx, run)
 	}
 	if err != nil {
 		c.fail(ctx, client, run, sandboxID, err.Error())
 		return
+	}
+	// Persist the minted token so a controller that reattaches after a
+	// failover reuses the exact token the running agent holds.
+	if !reattached && spec.Env["WS_TOKEN"] != "" {
+		c.saveRunToken(ctx, run.ID, spec.Env["WS_TOKEN"])
 	}
 	if spec.Env == nil {
 		spec.Env = map[string]string{}
@@ -386,6 +395,11 @@ func (c *E2BController) supervise(ctx context.Context, pool e2bPool, runID int) 
 	if sandboxID == "" {
 		id, err := c.createSandbox(ctx, client, pool, run, allowHost, deadline)
 		if err != nil {
+			// A lost lease is not a provider failure: the new leader owns the
+			// run, so do not requeue or fail it here.
+			if errors.Is(err, errE2BLeaseLost) {
+				return
+			}
 			if e2b.Retryable(err) {
 				c.requeue(ctx, run, err)
 				return
@@ -508,8 +522,13 @@ func (c *E2BController) requeue(ctx context.Context, run *models.AgentRun, reaso
 		c.finalizeCanceled(ctx, nil, run, "")
 		return
 	}
-	if err := c.store.ReleaseClaim(ctx, run.ID, c.now()); err != nil {
+	released, err := c.store.ReleaseClaim(ctx, c.owner, run.ID, c.now())
+	if err != nil {
 		slog.Warn("e2b requeue", "run_id", run.ID, "error", err)
+		return
+	}
+	if !released {
+		// The lease moved on; the current owner drives the run now.
 		return
 	}
 	if run.TargetPoolID != nil {
@@ -549,7 +568,17 @@ func (c *E2BController) createSandbox(ctx context.Context, client *e2b.Client, p
 		Metadata:   map[string]string{"windshift_run_id": fmt.Sprintf("%d", run.ID)},
 	})
 	if err != nil {
-		return "", err
+		// An ambiguous failure may have created the sandbox anyway; adopt it by
+		// its run metadata before issuing another create, so a lost response
+		// cannot leave two billable sandboxes for one run.
+		if !e2b.Ambiguous(err) {
+			return "", err
+		}
+		adopted := c.findOrphanSandbox(ctx, client, run.ID)
+		if adopted == "" {
+			return "", err
+		}
+		sb = e2b.Sandbox{ID: adopted}
 	}
 	if err := c.runs.SetContainerID(ctx, run.ID, sb.ID); err != nil {
 		if killErr := c.killSandbox(context.Background(), client, pool.capability.ID, run.ID, sb.ID); killErr != nil {
@@ -564,6 +593,53 @@ func (c *E2BController) createSandbox(ctx context.Context, client *e2b.Client, p
 		return "", err
 	}
 	return sb.ID, nil
+}
+
+// findOrphanSandbox returns the provider sandbox carrying this run's metadata,
+// if any. It lets an ambiguous create adopt the sandbox it may already have
+// made instead of creating a second one.
+func (c *E2BController) findOrphanSandbox(ctx context.Context, client *e2b.Client, runID int) string {
+	sandboxes, err := client.List(ctx)
+	if err != nil {
+		slog.Warn("e2b list sandboxes", "run_id", runID, "error", err)
+		return ""
+	}
+	want := strconv.Itoa(runID)
+	for _, sb := range sandboxes {
+		if sb.Metadata["windshift_run_id"] == want {
+			return sb.ID
+		}
+	}
+	return ""
+}
+
+// saveRunToken persists the run's broker token, encrypted, so a controller that
+// reattaches after a failover can hand the push the exact token the running
+// agent holds.
+func (c *E2BController) saveRunToken(ctx context.Context, runID int, token string) {
+	cipher, err := c.runKeys.Encrypt(token)
+	if err != nil {
+		slog.Warn("e2b run token encrypt", "run_id", runID, "error", err)
+		return
+	}
+	if err := c.store.SetRunToken(ctx, runID, cipher, c.now()); err != nil {
+		slog.Warn("e2b run token persist", "run_id", runID, "error", err)
+	}
+}
+
+// loadRunToken returns the run's persisted broker token, or "" when none was
+// recorded (e.g. a run claimed before the token was persisted).
+func (c *E2BController) loadRunToken(ctx context.Context, runID int) string {
+	cipher, ok, err := c.store.RunTokenCiphertext(ctx, runID)
+	if err != nil || !ok {
+		return ""
+	}
+	token, err := c.runKeys.Decrypt(cipher)
+	if err != nil {
+		slog.Warn("e2b run token decrypt", "run_id", runID, "error", err)
+		return ""
+	}
+	return token
 }
 
 func (c *E2BController) connectSandbox(ctx context.Context, client *e2b.Client, sb e2b.Sandbox, deadline time.Time) (e2b.Sandbox, error) {

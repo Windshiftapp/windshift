@@ -245,6 +245,45 @@ func Retryable(err error) bool {
 	return false
 }
 
+// Ambiguous reports whether a failed create may have succeeded anyway: a
+// transport error or a gateway timeout leaves the sandbox's fate unknown, so
+// the caller must reconcile before retrying. A definite 4xx/5xx response means
+// no sandbox was created.
+func Ambiguous(err error) bool {
+	var status *StatusError
+	if !errors.As(err, &status) {
+		return true
+	}
+	switch status.Code {
+	case http.StatusRequestTimeout, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
+
+// SandboxInfo is one sandbox from the provider list.
+type SandboxInfo struct {
+	ID       string
+	Metadata map[string]string
+}
+
+// List returns the provider's sandboxes so a controller can reconcile an
+// ambiguous create by its metadata.
+func (c *Client) List(ctx context.Context) ([]SandboxInfo, error) {
+	var out []struct {
+		SandboxID string            `json:"sandboxID"`
+		Metadata  map[string]string `json:"metadata"`
+	}
+	if err := c.apiJSON(ctx, http.MethodGet, "/v2/sandboxes", nil, &out); err != nil {
+		return nil, err
+	}
+	sandboxes := make([]SandboxInfo, 0, len(out))
+	for _, sb := range out {
+		sandboxes = append(sandboxes, SandboxInfo{ID: sb.SandboxID, Metadata: sb.Metadata})
+	}
+	return sandboxes, nil
+}
+
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("e2b api: status %d: %s", e.Code, e.Body)
 }
