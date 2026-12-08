@@ -320,7 +320,14 @@ func envdBase(sb Sandbox) string {
 		if strings.Contains(domain, "://") {
 			return strings.TrimRight(domain, "/")
 		}
-		return "https://" + domain
+		domain = strings.TrimRight(domain, "/")
+		// The provider returns a base domain, not an origin. E2B's SDK routes
+		// a supported sandbox domain through the shared sandbox host and any
+		// other domain through the per-sandbox host.
+		if supportedSandboxDomain(domain) {
+			return "https://sandbox." + domain
+		}
+		return "https://" + envdPort + "-" + sb.ID + "." + domain
 	}
 	parsed, err := url.Parse(sb.APIBase)
 	if err != nil || parsed.Hostname() == "" {
@@ -331,6 +338,19 @@ func envdBase(sb Sandbox) string {
 		return "https://sandbox.e2b.app"
 	}
 	return strings.TrimRight(sb.APIBase, "/")
+}
+
+// supportedSandboxDomain mirrors the E2B SDK's SUPPORTED_SANDBOX_DOMAINS: a
+// returned domain in this set is served by the shared sandbox host, so the
+// base origin is sandbox.<domain> rather than <domain>.
+func supportedSandboxDomain(domain string) bool {
+	switch domain {
+	case "e2b.app", "e2b.dev", "e2b.pro",
+		"e2b-staging.dev", "e2b-tango.dev", "e2b-juliett.dev",
+		"foxtrot-2.e2b.dev":
+		return true
+	}
+	return false
 }
 
 func (c *Client) openProcessStream(ctx context.Context, sb Sandbox, path string, messages []any) (<-chan ProcEvent, error) {

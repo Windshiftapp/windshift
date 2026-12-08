@@ -158,6 +158,16 @@ func (s *AgentRunReadService) Cancel(ctx context.Context, userID, runID int, for
 		}
 		return AgentRunCancelResult{Canceled: true, Remote: true, Forced: forced}, nil
 	}
+	// A running pool run with no runner id is driven by the in-process e2b
+	// controller, which polls cancel_requested_at, aborts the agent, and
+	// destroys the sandbox. Persist the request and let it finish: marking the
+	// row canceled here (or force-canceling) would leave the sandbox running.
+	if run.TargetPoolID != nil {
+		if err := s.runs.RequestCancel(ctx, runID, now); err != nil {
+			return AgentRunCancelResult{}, err
+		}
+		return AgentRunCancelResult{Canceled: true, Remote: true}, nil
+	}
 	if s.runtime == nil {
 		return AgentRunCancelResult{}, ErrAgentRunUnavailable
 	}
