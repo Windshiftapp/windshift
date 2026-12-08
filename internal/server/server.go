@@ -253,13 +253,9 @@ func New(cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// newConfigSetConformanceService builds the conformance service with the
-// custom-field cleanup scheduler wired, so option-set repairs commit their
-// scrubbing jobs atomically (WI-1529).
+// newConfigSetConformanceService builds the read-only conformance service.
 func newConfigSetConformanceService(db database.Database) *services.ConfigSetConformanceService {
-	svc := services.NewConfigSetConformanceService(db, repository.NewConfigurationSetRepository(db))
-	svc.SetOptionRemovalEnqueuer(scheduler.EnqueueOptionRemovalTx)
-	return svc
+	return services.NewConfigSetConformanceService(db, repository.NewConfigurationSetRepository(db))
 }
 
 func (s *Server) initialize() error {

@@ -547,7 +547,6 @@ const (
 	ActionConfigSetExport               = "config_set.export"
 	ActionConfigSetImport               = "config_set.import"
 	ActionConfigSetConformanceCheck     = "config_set.conformance_check"
-	ActionConfigSetConformanceRepair    = "config_set.conformance_repair"
 	ActionWorkspaceBundleExport         = "workspace.bundle_export"
 	ActionWorkspaceBundleImport         = "workspace.bundle_import"
 	ActionPackApply                     = "pack.apply"

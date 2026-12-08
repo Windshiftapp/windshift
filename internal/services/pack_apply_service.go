@@ -160,7 +160,7 @@ func (s *PackApplyService) Apply(ctx context.Context, req PackApplyRequest) (*Pa
 	return s.applyWorkspaceStages(ctx, req, report)
 }
 
-// ApplyToWorkspace runs the schema, content, and conformance stages against an
+// ApplyToWorkspace runs the schema, content, and conformance check stages against an
 // already-existing workspace. The caller owns workspace creation and plugin
 // verification; this is the shared tail of Apply and create-from-template-pack.
 func (s *PackApplyService) ApplyToWorkspace(ctx context.Context, actor AuditActor, workspaceID int, archive *PackArchive) (*PackApplyReport, error) {

@@ -1,26 +1,72 @@
 package services
 
 import (
+	"context"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
+	"windshift/internal/database"
+	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/repository"
 )
 
+// ConfigSetConformanceService checks a configuration set against a canonical
+// template and reports any drift without mutating configuration or item data.
+type ConfigSetConformanceService struct {
+	db   database.Database
+	repo *repository.ConfigurationSetRepository
+}
+
+func NewConfigSetConformanceService(db database.Database, repo *repository.ConfigurationSetRepository) *ConfigSetConformanceService {
+	return &ConfigSetConformanceService{db: db, repo: repo}
+}
+
+// Check exports the configuration set's live state and diffs it against the
+// canonical template. Read-only.
+func (s *ConfigSetConformanceService) Check(ctx context.Context, configSetID int, canonical *ConfigSetTemplate) (*ConfigSetConformanceReport, error) {
+	live, err := s.exportLive(ctx, configSetID)
+	if err != nil {
+		return nil, err
+	}
+	drifts := DiffConformanceTemplates(canonical, live)
+	report := &ConfigSetConformanceReport{
+		ConfigSetID: configSetID,
+		Conformant:  len(drifts) == 0,
+		DriftCount:  len(drifts),
+		Drifts:      drifts,
+		CheckedAt:   time.Now().UTC(),
+	}
+	return report, nil
+}
+
+func (s *ConfigSetConformanceService) exportLive(ctx context.Context, configSetID int) (*ConfigSetTemplate, error) {
+	exporter := NewConfigSetExportService(s.db, s.repo)
+	return exporter.Export(ctx, configSetID, nil)
+}
+
+// AuditCheck records a conformance check run so reads of configuration
+// state stay visible in the security log .
+func (s *ConfigSetConformanceService) AuditCheck(actor AuditActor, configSetID, driftCount int) {
+	emitServiceAudit(s.db, actor, logger.ActionConfigSetConformanceCheck, logger.ResourceConfigurationSet, &configSetID, "", map[string]any{
+		"drift_count": driftCount,
+	})
+}
+
+
 // Conformance checking answers one question: does the live configuration of
-// a configuration set still match its canonical template? The canonical
+// a configuration set still match its canonical template. The canonical
 // template is the same portable document the import flow consumes; the live
 // side is produced by the export flow, so both sides are compared in one
 // name-based coordinate system.
 //
-// Drift rows name the concrete difference per section. Rows flagged
-// repairable can be restored to the template by Repair; "extra" rows (live
-// entities the template does not declare) are reported but never
-// auto-repaired, because deleting shared registry rows could break item
-// data or other configuration sets.
+// Drift rows name the concrete difference per section. Extra rows (live
+// entities the template does not declare) are reported but never deleted,
+// because deleting shared registry rows could break item data or other
+// configuration sets.
 
 const (
 	ConformanceKindMissing   = "missing"
@@ -29,14 +75,13 @@ const (
 )
 
 // ConfigSetConformanceDrift is one concrete difference. ID is a stable key
-// ("<section>/<kind>/<path>") used to select rows for repair.
+// ("<section>/<kind>/<path>") used to identify a concrete difference.
 type ConfigSetConformanceDrift struct {
 	ID         string `json:"id"`
 	Section    string `json:"section"`
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
 	Detail     string `json:"detail"`
-	Repairable bool   `json:"repairable"`
 }
 
 // ConfigSetConformanceReport summarizes one check run.
@@ -44,38 +89,8 @@ type ConfigSetConformanceReport struct {
 	ConfigSetID     int                         `json:"configuration_set_id"`
 	Conformant      bool                        `json:"conformant"`
 	DriftCount      int                         `json:"drift_count"`
-	RepairableCount int                         `json:"repairable_count"`
 	Drifts          []ConfigSetConformanceDrift `json:"drifts"`
 	CheckedAt       time.Time                   `json:"checked_at"`
-}
-
-// ConfigSetConformanceRepairOutcome records what happened to one selected
-// drift row during repair.
-type ConfigSetConformanceRepairOutcome struct {
-	ID      string `json:"id"`
-	Section string `json:"section"`
-	Name    string `json:"name"`
-	Status  string `json:"status"` // repaired | skipped | failed
-	Detail  string `json:"detail,omitempty"`
-}
-
-// ConfigSetConformanceRepairResult reports one repair run. PostCheck carries
-// the conformance state after the repair transaction committed.
-type ConfigSetConformanceRepairResult struct {
-	ConfigSetID int                                 `json:"configuration_set_id"`
-	Outcomes    []ConfigSetConformanceRepairOutcome `json:"outcomes"`
-	Repaired    int                                 `json:"repaired_count"`
-	Skipped     int                                 `json:"skipped_count"`
-	Failed      int                                 `json:"failed_count"`
-	PostCheck   *ConfigSetConformanceReport         `json:"post_check"`
-}
-
-// ConfigSetConformanceRepairRequest is the repair endpoint body: the
-// canonical template plus the drift IDs to repair. Empty IDs repair every
-// repairable row.
-type ConfigSetConformanceRepairRequest struct {
-	Template ConfigSetTemplate `json:"template"`
-	IDs      []string          `json:"ids,omitempty"`
 }
 
 // driftID builds the stable row key. Path segments are lowercased so IDs
@@ -84,14 +99,13 @@ func driftID(section, kind, path string) string {
 	return section + "/" + kind + "/" + strings.ToLower(path)
 }
 
-func drift(section, kind, name, detail string, repairable bool) ConfigSetConformanceDrift {
+func drift(section, kind, name, detail string) ConfigSetConformanceDrift {
 	return ConfigSetConformanceDrift{
 		ID:         driftID(section, kind, name),
 		Section:    section,
 		Kind:       kind,
 		Name:       name,
 		Detail:     detail,
-		Repairable: repairable,
 	}
 }
 
@@ -126,22 +140,22 @@ func diffStatusSections(canonical, live []ConfigSetTplStatus) []ConfigSetConform
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("statuses", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("status %q is missing", want.Name), true))
+				fmt.Sprintf("status %q is missing", want.Name)))
 			continue
 		}
 		if got.CategoryName != want.CategoryName {
 			drifts = append(drifts, drift("statuses", ConformanceKindDiffering, want.Name+"/category",
-				fmt.Sprintf("status %q is in category %q, template requires %q", want.Name, got.CategoryName, want.CategoryName), true))
+				fmt.Sprintf("status %q is in category %q, template requires %q", want.Name, got.CategoryName, want.CategoryName)))
 		}
 		if got.Description != want.Description {
 			drifts = append(drifts, drift("statuses", ConformanceKindDiffering, want.Name+"/description",
-				fmt.Sprintf("status %q description differs from the template", want.Name), true))
+				fmt.Sprintf("status %q description differs from the template", want.Name)))
 		}
 	}
 	for _, got := range live {
 		if _, ok := statusIndex(canonical)[lowerStr(got.Name)]; !ok {
 			drifts = append(drifts, drift("statuses", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("status %q exists but is not in the template (reported only; statuses may hold item data)", got.Name), false))
+				fmt.Sprintf("status %q exists but is not in the template (reported only; statuses may hold item data)", got.Name)))
 		}
 	}
 	return drifts
@@ -177,12 +191,12 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("workflows", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("workflow %q is missing", want.Name), true))
+				fmt.Sprintf("workflow %q is missing", want.Name)))
 			continue
 		}
 		if got.Description != want.Description {
 			drifts = append(drifts, drift("workflows", ConformanceKindDiffering, want.Name+"/description",
-				fmt.Sprintf("workflow %q description differs from the template", want.Name), true))
+				fmt.Sprintf("workflow %q description differs from the template", want.Name)))
 		}
 		gotTransitions := map[transitionKey]ConfigSetTplWorkflowTransition{}
 		for _, t := range got.Transitions {
@@ -196,19 +210,19 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 			liveT, ok := gotTransitions[key]
 			if !ok {
 				drifts = append(drifts, drift("workflows", ConformanceKindMissing, want.Name+"/transition/"+transitionPath(wt),
-					fmt.Sprintf("workflow %q is missing the %s transition", want.Name, transitionLabel(wt)), true))
+					fmt.Sprintf("workflow %q is missing the %s transition", want.Name, transitionLabel(wt))))
 				continue
 			}
 			if liveT.DisplayOrder != wt.DisplayOrder || liveT.SourceHandle != wt.SourceHandle || liveT.TargetHandle != wt.TargetHandle {
 				drifts = append(drifts, drift("workflows", ConformanceKindDiffering,
 					want.Name+"/transition/"+transitionPath(wt),
-					fmt.Sprintf("workflow %q transition %s differs (order/handles changed)", want.Name, transitionLabel(wt)), true))
+					fmt.Sprintf("workflow %q transition %s differs (order/handles changed)", want.Name, transitionLabel(wt))))
 			}
 		}
 		for key := range gotTransitions {
 			if _, ok := wantTransitions[key]; !ok {
 				drifts = append(drifts, drift("workflows", ConformanceKindExtra, want.Name+"/transition/"+key.to,
-					fmt.Sprintf("workflow %q has an extra transition into %q (reported only; other configuration may reference it)", want.Name, key.to), false))
+					fmt.Sprintf("workflow %q has an extra transition into %q (reported only; other configuration may reference it)", want.Name, key.to)))
 			}
 		}
 	}
@@ -222,7 +236,7 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 		}
 		if !found {
 			drifts = append(drifts, drift("workflows", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("workflow %q exists but is not in the template (reported only; other configuration may reference it)", got.Name), false))
+				fmt.Sprintf("workflow %q exists but is not in the template (reported only; other configuration may reference it)", got.Name)))
 		}
 	}
 	return drifts
@@ -293,7 +307,7 @@ func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTyp
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("screens", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("screen %q is missing", want.Name), true))
+				fmt.Sprintf("screen %q is missing", want.Name)))
 			continue
 		}
 		gotFields := map[screenFieldKey]ConfigSetTplScreenField{}
@@ -308,20 +322,20 @@ func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTyp
 			liveF, ok := gotFields[key]
 			if !ok {
 				drifts = append(drifts, drift("screens", ConformanceKindMissing, want.Name+"/field/"+key.kind+":"+key.key,
-					fmt.Sprintf("screen %q is missing the %s field %q", want.Name, key.kind, key.key), true))
+					fmt.Sprintf("screen %q is missing the %s field %q", want.Name, key.kind, key.key)))
 				continue
 			}
 			if liveF.DisplayOrder != wf.DisplayOrder || liveF.IsRequired != wf.IsRequired || liveF.FieldWidth != wf.FieldWidth ||
 				templatePlacement(liveF.Placement) != templatePlacement(wf.Placement) ||
 				templateScreenFieldHint(liveF, liveCustomTypes) != templateScreenFieldHint(wf, canonicalCustomTypes) {
 				drifts = append(drifts, drift("screens", ConformanceKindDiffering, want.Name+"/field/"+key.kind+":"+key.key,
-					fmt.Sprintf("screen %q field %q differs (order/required/width/placement/hint changed)", want.Name, key.key), true))
+					fmt.Sprintf("screen %q field %q differs (order/required/width/placement/hint changed)", want.Name, key.key)))
 			}
 		}
 		for key := range gotFields {
 			if _, ok := wantFields[key]; !ok {
 				drifts = append(drifts, drift("screens", ConformanceKindExtra, want.Name+"/field/"+key.kind+":"+key.key,
-					fmt.Sprintf("screen %q has an extra field %q", want.Name, key.key), true))
+					fmt.Sprintf("screen %q has an extra field %q", want.Name, key.key)))
 			}
 		}
 		wantSystem := map[string]bool{}
@@ -335,13 +349,13 @@ func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTyp
 		for sf := range wantSystem {
 			if !gotSystem[sf] {
 				drifts = append(drifts, drift("screens", ConformanceKindMissing, want.Name+"/system/"+sf,
-					fmt.Sprintf("screen %q is missing system field %q", want.Name, sf), true))
+					fmt.Sprintf("screen %q is missing system field %q", want.Name, sf)))
 			}
 		}
 		for sf := range gotSystem {
 			if !wantSystem[sf] {
 				drifts = append(drifts, drift("screens", ConformanceKindExtra, want.Name+"/system/"+sf,
-					fmt.Sprintf("screen %q has an extra system field %q", want.Name, sf), true))
+					fmt.Sprintf("screen %q has an extra system field %q", want.Name, sf)))
 			}
 		}
 	}
@@ -355,7 +369,7 @@ func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTyp
 		}
 		if !found {
 			drifts = append(drifts, drift("screens", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("screen %q exists but is not in the template (reported only; other configuration may reference it)", got.Name), false))
+				fmt.Sprintf("screen %q exists but is not in the template (reported only; other configuration may reference it)", got.Name)))
 		}
 	}
 	return drifts
@@ -373,7 +387,7 @@ func diffCustomFieldSections(canonical, live []ConfigSetTplCustomField) []Config
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("custom_fields", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("custom field %q is missing", want.Name), true))
+				fmt.Sprintf("custom field %q is missing", want.Name)))
 			continue
 		}
 		var diffs []string
@@ -397,7 +411,7 @@ func diffCustomFieldSections(canonical, live []ConfigSetTplCustomField) []Config
 		}
 		if len(diffs) > 0 {
 			drifts = append(drifts, drift("custom_fields", ConformanceKindDiffering, want.Name,
-				fmt.Sprintf("custom field %q differs: %s", want.Name, strings.Join(diffs, ", ")), true))
+				fmt.Sprintf("custom field %q differs: %s", want.Name, strings.Join(diffs, ", "))))
 		}
 	}
 	for _, got := range live {
@@ -410,7 +424,7 @@ func diffCustomFieldSections(canonical, live []ConfigSetTplCustomField) []Config
 		}
 		if !inCanonical {
 			drifts = append(drifts, drift("custom_fields", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("custom field %q exists but is not in the template (reported only; items may hold values for it)", got.Name), false))
+				fmt.Sprintf("custom field %q exists but is not in the template (reported only; items may hold values for it)", got.Name)))
 		}
 	}
 	return drifts
@@ -428,7 +442,7 @@ func diffPrioritySections(canonical, live []ConfigSetTplPriority) []ConfigSetCon
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("priorities", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("priority %q is missing", want.Name), true))
+				fmt.Sprintf("priority %q is missing", want.Name)))
 			continue
 		}
 		var diffs []string
@@ -443,13 +457,13 @@ func diffPrioritySections(canonical, live []ConfigSetTplPriority) []ConfigSetCon
 		}
 		if len(diffs) > 0 {
 			drifts = append(drifts, drift("priorities", ConformanceKindDiffering, want.Name,
-				fmt.Sprintf("priority %q differs: %s", want.Name, strings.Join(diffs, ", ")), true))
+				fmt.Sprintf("priority %q differs: %s", want.Name, strings.Join(diffs, ", "))))
 		}
 	}
 	for _, got := range live {
 		if _, ok := liveByName[lowerStr(got.Name)]; !ok {
 			drifts = append(drifts, drift("priorities", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("priority %q exists but is not in the template (reported only; items may use it)", got.Name), false))
+				fmt.Sprintf("priority %q exists but is not in the template (reported only; items may use it)", got.Name)))
 		}
 	}
 	return drifts
@@ -467,7 +481,7 @@ func diffItemTypeSections(canonical, live []ConfigSetTplItemType) []ConfigSetCon
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("item_types", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("item type %q is missing", want.Name), true))
+				fmt.Sprintf("item type %q is missing", want.Name)))
 			continue
 		}
 		var diffs []string
@@ -485,13 +499,13 @@ func diffItemTypeSections(canonical, live []ConfigSetTplItemType) []ConfigSetCon
 		}
 		if len(diffs) > 0 {
 			drifts = append(drifts, drift("item_types", ConformanceKindDiffering, want.Name,
-				fmt.Sprintf("item type %q differs: %s", want.Name, strings.Join(diffs, ", ")), true))
+				fmt.Sprintf("item type %q differs: %s", want.Name, strings.Join(diffs, ", "))))
 		}
 	}
 	for _, got := range live {
 		if _, ok := liveByName[lowerStr(got.Name)]; !ok {
 			drifts = append(drifts, drift("item_types", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("item type %q exists but is not in the template (reported only; items may use it)", got.Name), false))
+				fmt.Sprintf("item type %q exists but is not in the template (reported only; items may use it)", got.Name)))
 		}
 	}
 	return drifts
@@ -542,12 +556,12 @@ func diffConditionSetSections(canonical, live []ConfigSetTplConditionSet) []Conf
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("condition_sets", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("condition set %q is missing", want.Name), true))
+				fmt.Sprintf("condition set %q is missing", want.Name)))
 			continue
 		}
 		if got.WorkflowName != want.WorkflowName {
 			drifts = append(drifts, drift("condition_sets", ConformanceKindDiffering, want.Name+"/workflow",
-				fmt.Sprintf("condition set %q is bound to workflow %q, template requires %q", want.Name, got.WorkflowName, want.WorkflowName), true))
+				fmt.Sprintf("condition set %q is bound to workflow %q, template requires %q", want.Name, got.WorkflowName, want.WorkflowName)))
 		}
 		gotBindings := map[conditionBindingKey]ConfigSetTplTransitionCondition{}
 		for _, tc := range got.TransitionConditions {
@@ -561,25 +575,25 @@ func diffConditionSetSections(canonical, live []ConfigSetTplConditionSet) []Conf
 			liveT, ok := gotBindings[key]
 			if !ok {
 				drifts = append(drifts, drift("condition_sets", ConformanceKindMissing, want.Name+"/binding/"+conditionBindingPath(wt),
-					fmt.Sprintf("condition set %q is missing the %s conditions", want.Name, conditionBindingPath(wt)), true))
+					fmt.Sprintf("condition set %q is missing the %s conditions", want.Name, conditionBindingPath(wt))))
 				continue
 			}
 			if !deepEqualJSON(conditionBindingSignature(wt), conditionBindingSignature(liveT)) {
 				drifts = append(drifts, drift("condition_sets", ConformanceKindDiffering, want.Name+"/binding/"+conditionBindingPath(wt),
-					fmt.Sprintf("condition set %q conditions for %s differ from the template", want.Name, conditionBindingPath(wt)), true))
+					fmt.Sprintf("condition set %q conditions for %s differ from the template", want.Name, conditionBindingPath(wt))))
 			}
 		}
 		for key := range gotBindings {
 			if _, ok := wantBindings[key]; !ok {
 				drifts = append(drifts, drift("condition_sets", ConformanceKindExtra, want.Name+"/binding/"+key.to,
-					fmt.Sprintf("condition set %q has extra conditions for %q (repair removes them)", want.Name, key.to), true))
+					fmt.Sprintf("condition set %q has extra conditions for %q (repair removes them)", want.Name, key.to)))
 			}
 		}
 	}
 	for _, got := range live {
 		if _, ok := liveByName[lowerStr(got.Name)]; !ok {
 			drifts = append(drifts, drift("condition_sets", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("condition set %q exists but is not in the template (reported only; other configuration may reference it)", got.Name), false))
+				fmt.Sprintf("condition set %q exists but is not in the template (reported only; other configuration may reference it)", got.Name)))
 		}
 	}
 	return drifts
@@ -635,12 +649,12 @@ func diffApprovalSetSections(canonical, live []ConfigSetTplApprovalSet) []Config
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("approval_sets", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("approval set %q is missing", want.Name), true))
+				fmt.Sprintf("approval set %q is missing", want.Name)))
 			continue
 		}
 		if got.WorkflowName != want.WorkflowName {
 			drifts = append(drifts, drift("approval_sets", ConformanceKindDiffering, want.Name+"/workflow",
-				fmt.Sprintf("approval set %q is bound to workflow %q, template requires %q", want.Name, got.WorkflowName, want.WorkflowName), true))
+				fmt.Sprintf("approval set %q is bound to workflow %q, template requires %q", want.Name, got.WorkflowName, want.WorkflowName)))
 		}
 		gotByStatus := map[string]ConfigSetTplApprovalSetStatus{}
 		for _, ss := range got.SetStatuses {
@@ -654,25 +668,25 @@ func diffApprovalSetSections(canonical, live []ConfigSetTplApprovalSet) []Config
 			liveSS, ok := gotByStatus[name]
 			if !ok {
 				drifts = append(drifts, drift("approval_sets", ConformanceKindMissing, want.Name+"/status/"+name,
-					fmt.Sprintf("approval set %q is missing the approval configuration for status %q", want.Name, wt.StatusName), true))
+					fmt.Sprintf("approval set %q is missing the approval configuration for status %q", want.Name, wt.StatusName)))
 				continue
 			}
 			if !deepEqualJSON(approvalSetStatusSignature(wt), approvalSetStatusSignature(liveSS)) {
 				drifts = append(drifts, drift("approval_sets", ConformanceKindDiffering, want.Name+"/status/"+name,
-					fmt.Sprintf("approval set %q approval configuration for status %q differs from the template", want.Name, wt.StatusName), true))
+					fmt.Sprintf("approval set %q approval configuration for status %q differs from the template", want.Name, wt.StatusName)))
 			}
 		}
 		for name := range gotByStatus {
 			if _, ok := wantByStatus[name]; !ok {
 				drifts = append(drifts, drift("approval_sets", ConformanceKindExtra, want.Name+"/status/"+name,
-					fmt.Sprintf("approval set %q has an extra approval configuration for status %q (repair removes it unless a live approval request depends on it)", want.Name, name), true))
+					fmt.Sprintf("approval set %q has an extra approval configuration for status %q (repair removes it unless a live approval request depends on it)", want.Name, name)))
 			}
 		}
 	}
 	for _, got := range live {
 		if _, ok := liveByName[lowerStr(got.Name)]; !ok {
 			drifts = append(drifts, drift("approval_sets", ConformanceKindExtra, got.Name,
-				fmt.Sprintf("approval set %q exists but is not in the template (reported only; other configuration may reference it)", got.Name), false))
+				fmt.Sprintf("approval set %q exists but is not in the template (reported only; other configuration may reference it)", got.Name)))
 		}
 	}
 	return drifts
@@ -692,7 +706,7 @@ func diffLinkTypeSections(canonical, live []ConfigSetTplLinkType) []ConfigSetCon
 		got, ok := liveByName[lowerStr(want.Name)]
 		if !ok {
 			drifts = append(drifts, drift("link_types", ConformanceKindMissing, want.Name,
-				fmt.Sprintf("link type %q is missing", want.Name), true))
+				fmt.Sprintf("link type %q is missing", want.Name)))
 			continue
 		}
 		// Live rows carry an empty Active flag in the template coordinate
@@ -718,7 +732,7 @@ func diffLinkTypeSections(canonical, live []ConfigSetTplLinkType) []ConfigSetCon
 		}
 		if len(diffs) > 0 {
 			drifts = append(drifts, drift("link_types", ConformanceKindDiffering, want.Name,
-				fmt.Sprintf("link type %q differs: %s", want.Name, strings.Join(diffs, ", ")), true))
+				fmt.Sprintf("link type %q differs: %s", want.Name, strings.Join(diffs, ", "))))
 		}
 	}
 	return drifts
@@ -731,7 +745,7 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 	compare := func(label, want, got string) {
 		if want != got {
 			drifts = append(drifts, drift("links", ConformanceKindDiffering, label,
-				fmt.Sprintf("%s is %q, template requires %q", label, got, want), true))
+				fmt.Sprintf("%s is %q, template requires %q", label, got, want)))
 		}
 	}
 	compare("workflow", canonical.WorkflowName, live.WorkflowName)
@@ -753,13 +767,13 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 	for p := range wantPriorities {
 		if !gotPriorities[p] {
 			drifts = append(drifts, drift("links", ConformanceKindMissing, "priority/"+p,
-				fmt.Sprintf("priority %q is not assigned to the configuration set", p), true))
+				fmt.Sprintf("priority %q is not assigned to the configuration set", p)))
 		}
 	}
 	for p := range gotPriorities {
 		if !wantPriorities[p] {
 			drifts = append(drifts, drift("links", ConformanceKindExtra, "priority/"+p,
-				fmt.Sprintf("priority %q is assigned but not in the template (repair removes the assignment; items keep their priority values)", p), true))
+				fmt.Sprintf("priority %q is assigned but not in the template (repair removes the assignment; items keep their priority values)", p)))
 		}
 	}
 
@@ -775,7 +789,7 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 		got, ok := liveConfigs[name]
 		if !ok {
 			drifts = append(drifts, drift("links", ConformanceKindMissing, "item_type_config/"+name,
-				fmt.Sprintf("item type %q has no per-type configuration", name), true))
+				fmt.Sprintf("item type %q has no per-type configuration", name)))
 			continue
 		}
 		for _, row := range [][3]string{
@@ -788,14 +802,14 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 		} {
 			if row[1] != row[2] {
 				drifts = append(drifts, drift("links", ConformanceKindDiffering, "item_type_config/"+name+"/"+row[0],
-					fmt.Sprintf("item type %q override %s is %q, template requires %q", name, row[0], row[2], row[1]), true))
+					fmt.Sprintf("item type %q override %s is %q, template requires %q", name, row[0], row[2], row[1])))
 			}
 		}
 	}
 	for name := range liveConfigs {
 		if _, ok := wantConfigs[name]; !ok {
 			drifts = append(drifts, drift("links", ConformanceKindExtra, "item_type_config/"+name,
-				fmt.Sprintf("item type %q has a per-type configuration that is not in the template (repair removes it)", name), true))
+				fmt.Sprintf("item type %q has a per-type configuration that is not in the template (repair removes it)", name)))
 		}
 	}
 	return drifts
