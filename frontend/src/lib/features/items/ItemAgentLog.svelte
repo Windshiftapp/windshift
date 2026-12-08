@@ -233,7 +233,7 @@
           afterId = events[events.length - 1].id;
           scanReviewFlag(events);
           const fresh = events.map(eventText).filter(Boolean);
-          if (fresh.length) lines = [...lines, ...fresh];
+          if (fresh.length) lines.push(...fresh);
         }
         run = await agentRuns.get(runId);
         if (liveToken !== token) return;
@@ -251,7 +251,7 @@
         const tail = await agentRuns.listEventsAfter(runId, afterId, 200).catch(() => []);
         if (liveToken === token && tail?.length) {
           scanReviewFlag(tail);
-          lines = [...lines, ...tail.map(eventText).filter(Boolean)];
+          lines.push(...tail.map(eventText).filter(Boolean));
         }
         loadUsage(runId, token); // final totals once the run is done
         return;
@@ -407,10 +407,10 @@
         </div>
       {/if}
       <pre
-        class="text-xs p-3 rounded overflow-auto whitespace-pre-wrap"
+        class="text-xs p-3 rounded overflow-auto overscroll-contain whitespace-pre-wrap"
         style="background-color: var(--ds-background-input); border: 1px solid var(--ds-border); color: var(--ds-text); max-height: 420px;"
         data-testid="agent-log-transcript"
-      >{lines.length ? lines.join('\n') : t('items.agentLogWaiting')}</pre>
+      >{#each lines as line, i}<span>{i ? '\n' : ''}{line}</span>{:else}{t('items.agentLogWaiting')}{/each}</pre>
       {#if !TERMINAL.includes(selectedRun.status)}
         <div class="flex items-center gap-1.5 text-xs" style="color: var(--ds-text-subtle);">
           <RefreshCw class="w-3 h-3 animate-spin" />

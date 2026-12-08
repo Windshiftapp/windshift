@@ -14,6 +14,7 @@
     submitDisabled = false,
     zIndexClass = 'z-50',
     noBackdrop = false,
+    backdropBlur = 4,
     inline = false,
     closeOnBackdropClick = true,
     onclose = null,
@@ -155,7 +156,7 @@
     {ariaLabel}
     align="top" paddingTop="pt-8" scrollable
     opacity={noBackdrop ? 0 : 0.4}
-    blur={noBackdrop ? 0 : 4}
+    blur={noBackdrop ? 0 : backdropBlur}
     closeOnClick={false} closeOnEscape={false}
     onKeydown={handleKeydown}
     onBackdropClick={handleBackdropClick}
