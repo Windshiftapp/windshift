@@ -198,59 +198,6 @@ func (e *Env) listScopeItems(ctx context.Context, workspaceID, collectionID int,
 	return pageResult(summarizeItems(result.Items), result.Total, offset), nil
 }
 
-// scopeAssetLinksToRunWorkspaces drops asset links that reference items outside
-// a Standard run's workspace. Chat and MCP act with the user's full accessible
-// set and the link service already filters by that identity's permissions.
-func scopeAssetLinksToRunWorkspaces(env *Env, links services.EntityLinks) (services.EntityLinks, error) {
-	if env.Source != SourceStandardAgent {
-		return links, nil
-	}
-	itemIDs := make([]int, 0, len(links.Outgoing)+len(links.Incoming))
-	collect := func(linkType string, id int) {
-		if linkType == "item" {
-			itemIDs = append(itemIDs, id)
-		}
-	}
-	for _, link := range links.Outgoing {
-		collect(link.SourceType, link.SourceID)
-		collect(link.TargetType, link.TargetID)
-	}
-	for _, link := range links.Incoming {
-		collect(link.SourceType, link.SourceID)
-		collect(link.TargetType, link.TargetID)
-	}
-	if len(itemIDs) == 0 {
-		return links, nil
-	}
-	workspaces, err := repository.NewItemRepository(env.DB).GetWorkspaceIDs(itemIDs)
-	if err != nil {
-		return services.EntityLinks{}, err
-	}
-	keep := func(links []models.ItemLink) []models.ItemLink {
-		out := make([]models.ItemLink, 0, len(links))
-		for _, link := range links {
-			foreign := false
-			for _, ref := range []struct {
-				kind string
-				id   int
-			}{{link.SourceType, link.SourceID}, {link.TargetType, link.TargetID}} {
-				if ref.kind != "item" {
-					continue
-				}
-				workspaceID, ok := workspaces[ref.id]
-				if !ok || !env.HasWorkspaceAccess(workspaceID) {
-					foreign = true
-				}
-			}
-			if !foreign {
-				out = append(out, link)
-			}
-		}
-		return out
-	}
-	return services.EntityLinks{Outgoing: keep(links.Outgoing), Incoming: keep(links.Incoming)}, nil
-}
-
 func init() {
 	items := []string{auth.ScopeItemsRead}
 	collections := []string{auth.ScopeCollectionsRead}
@@ -516,11 +463,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			links, err := env.ReadServices.Assets.AssetLinks(env.UserID, a.AssetID)
-			if err != nil {
-				return nil, err
-			}
-			links, err = scopeAssetLinksToRunWorkspaces(env, links)
+			links, err := env.ReadServices.Assets.AssetLinksForWorkspaces(env.UserID, a.AssetID, env.workspaceGrant())
 			if err != nil {
 				return nil, err
 			}
@@ -528,7 +471,7 @@ func init() {
 		})
 	registerScreenRead([]string{ScreenTime}, "get_worklog_totals", "Report visible booked time totals grouped by project, person and civil day over a bounded local date range.", CapabilityTime, timeRead,
 		func(ctx context.Context, env *Env, a worklogTotalsArgs) (any, error) {
-			filter, err := env.worklogReadFilter()
+			filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 			if err != nil {
 				return nil, err
 			}

@@ -197,6 +197,22 @@ func (e *Env) planningContainerVisible(isGlobal bool, workspaceID *int) bool {
 	return e.HasWorkspaceAccess(*workspaceID)
 }
 
+// workspaceGrant is the effective workspace grant for data reads: nil for
+// surfaces that act with the identity's full workspace set (chat, MCP), or the
+// bound workspaces for a workspace-bound Standard run. It is caller context;
+// the owning services decide how the grant maps to rows.
+func (e *Env) workspaceGrant() []int {
+	if e.Source != SourceStandardAgent {
+		return nil
+	}
+	return append([]int{}, e.AccessibleWorkspaceIDs...)
+}
+
+// timeScope is the trusted caller context for time reads.
+func (e *Env) timeScope() services.TimeReaderScope {
+	return services.TimeReaderScope{UserID: e.UserID, WorkspaceIDs: e.workspaceGrant()}
+}
+
 // hasCapability reports whether a Standard run configured the capability
 // group. Reads and comment always apply, matching the mandatory preset. Other
 // surfaces admit tools by scope, so their catalog already answers this.

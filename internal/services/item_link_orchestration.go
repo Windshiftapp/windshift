@@ -444,7 +444,7 @@ func linkedItemIDs(links []CreateItemLinkParams) []int {
 }
 
 func (s *ItemLinkService) ListLinksForEntityWithChecks(userID int, entityType string, entityID int) (outgoing, incoming []models.ItemLink, err error) {
-	if entityType != "item" && entityType != "test_case" && entityType != "page" {
+	if entityType != "item" && entityType != "test_case" && entityType != "page" && entityType != "asset" {
 		return nil, nil, ErrLinkInvalidEntityType
 	}
 	if err := s.CheckEntityPermission(userID, entityType, entityID, models.PermissionItemView, AssetPermissionKeyView); err != nil {
@@ -468,6 +468,71 @@ func (s *ItemLinkService) ListLinksForEntityWithChecks(userID int, entityType st
 type EntityLinks struct {
 	Outgoing []models.ItemLink `json:"outgoing"`
 	Incoming []models.ItemLink `json:"incoming"`
+}
+
+// ListLinksForEntityInWorkspaces is ListLinksForEntityWithChecks restricted to
+// an effective workspace grant. A link is kept only when every workspace-owned
+// endpoint (item, page, or test case) resolves into the grant; asset endpoints
+// do not constrain the result because a set may serve several workspaces.
+func (s *ItemLinkService) ListLinksForEntityInWorkspaces(userID int, entityType string, entityID int, workspaceIDs []int) (outgoing, incoming []models.ItemLink, err error) {
+	outgoing, incoming, err = s.ListLinksForEntityWithChecks(userID, entityType, entityID)
+	if err != nil || workspaceIDs == nil {
+		return outgoing, incoming, err
+	}
+	allowed := make(map[int]bool, len(workspaceIDs))
+	for _, id := range workspaceIDs {
+		allowed[id] = true
+	}
+	scopes, err := s.resolveLinkEndpointScopes(append(append([]models.ItemLink{}, outgoing...), incoming...))
+	if err != nil {
+		return nil, nil, err
+	}
+	keep := func(links []models.ItemLink) []models.ItemLink {
+		out := make([]models.ItemLink, 0, len(links))
+		for _, link := range links {
+			visible := true
+			for _, endpoint := range []scopeKey{{link.SourceType, link.SourceID}, {link.TargetType, link.TargetID}} {
+				if !workspaceOwnedLinkType(endpoint.typ) {
+					continue
+				}
+				if !allowed[scopes[endpoint].wsID] {
+					visible = false
+					break
+				}
+			}
+			if visible {
+				out = append(out, link)
+			}
+		}
+		return out
+	}
+	return keep(outgoing), keep(incoming), nil
+}
+
+func workspaceOwnedLinkType(entityType string) bool {
+	return entityType == "item" || entityType == "page" || entityType == "test_case"
+}
+
+// resolveLinkEndpointScopes resolves the owning scope of every endpoint once.
+func (s *ItemLinkService) resolveLinkEndpointScopes(links []models.ItemLink) (map[scopeKey]endpointScope, error) {
+	scopes := make(map[scopeKey]endpointScope, len(links)*2)
+	for _, link := range links {
+		for _, endpoint := range []scopeKey{{link.SourceType, link.SourceID}, {link.TargetType, link.TargetID}} {
+			if _, seen := scopes[endpoint]; seen {
+				continue
+			}
+			wsID, setID, found, err := s.ResolveEntityScope(endpoint.typ, endpoint.id)
+			if err != nil {
+				return nil, err
+			}
+			if found {
+				scopes[endpoint] = endpointScope{wsID: wsID, setID: setID}
+			} else {
+				scopes[endpoint] = endpointScope{}
+			}
+		}
+	}
+	return scopes, nil
 }
 
 func (s *ItemLinkService) ListLinksForItemsWithChecks(userID int, itemIDs []int) (map[int]EntityLinks, error) {

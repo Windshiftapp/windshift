@@ -1133,6 +1133,13 @@ func (s *AssetApplicationService) AssetSummaries(userID int, ids []int) ([]model
 }
 
 func (s *AssetApplicationService) AssetLinks(userID, assetID int) (EntityLinks, error) {
+	return s.AssetLinksForWorkspaces(userID, assetID, nil)
+}
+
+// AssetLinksForWorkspaces returns the asset's links scoped to an effective
+// workspace grant. A nil grant keeps the acting identity's full access; a
+// non-nil grant drops links whose workspace-owned endpoints lie outside it.
+func (s *AssetApplicationService) AssetLinksForWorkspaces(userID, assetID int, workspaceIDs []int) (EntityLinks, error) {
 	if s.links == nil {
 		return EntityLinks{}, errors.New("asset links are unavailable")
 	}
@@ -1143,7 +1150,7 @@ func (s *AssetApplicationService) AssetLinks(userID, assetID int) (EntityLinks, 
 	if err := s.require(userID, setID, AssetPermissionKeyView); err != nil {
 		return EntityLinks{}, err
 	}
-	outgoing, incoming, err := s.links.ListLinksForEntityWithChecks(userID, "asset", assetID)
+	outgoing, incoming, err := s.links.ListLinksForEntityInWorkspaces(userID, "asset", assetID, workspaceIDs)
 	return EntityLinks{Outgoing: outgoing, Incoming: incoming}, err
 }
 

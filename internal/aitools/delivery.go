@@ -115,29 +115,6 @@ func (dates reportDates) filter(filter *repository.WorklogDetailFilter, location
 	return nil
 }
 
-func (e *Env) worklogReadFilter() (repository.WorklogDetailFilter, error) {
-	permission := e.TimePermService
-	if permission == nil {
-		permission = services.NewTimePermissionService(e.DB, e.PermService)
-	}
-	projects, err := permission.GetAccessibleProjects(e.UserID)
-	if err != nil {
-		return repository.WorklogDetailFilter{}, err
-	}
-	managed, err := permission.GetManagedProjects(e.UserID)
-	if err != nil {
-		return repository.WorklogDetailFilter{}, err
-	}
-	filter := repository.WorklogDetailFilter{AccessibleProjectIDs: projects, ManagedProjectIDs: managed}
-	if e.Source == SourceStandardAgent {
-		filter.WorkspaceIDs = append([]int{}, e.AccessibleWorkspaceIDs...)
-	}
-	if managed != nil {
-		filter.ViewerID = &e.UserID
-	}
-	return filter, nil
-}
-
 type itemWorklogArgs struct {
 	itemPageArgs
 	reportDates
@@ -331,7 +308,7 @@ func deliverySummary(ctx context.Context, env *Env, args deliverySummaryArgs) (a
 			items = append(items, *item)
 		}
 	}
-	filter, err := env.worklogReadFilter()
+	filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +387,7 @@ func deliveryReport(ctx context.Context, env *Env, args deliveryReportArgs) (any
 	if !env.allowsData(CapabilityTime, auth.ScopeTimeRead) {
 		return nil, errors.New("time capability is unavailable")
 	}
-	filter, err := env.worklogReadFilter()
+	filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 	if err != nil {
 		return nil, err
 	}
@@ -548,7 +525,7 @@ func itemWorklogs(ctx context.Context, env *Env, args itemWorklogArgs) (any, err
 	if err != nil {
 		return nil, err
 	}
-	filter, err := env.worklogReadFilter()
+	filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +542,7 @@ func projectWorklogs(_ context.Context, env *Env, args projectWorklogArgs) (any,
 	if args.ProjectID <= 0 || (args.UserID != nil && *args.UserID <= 0) {
 		return nil, errors.New("project_id and any supplied user_id must be positive")
 	}
-	filter, err := env.worklogReadFilter()
+	filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 	if err != nil {
 		return nil, err
 	}
@@ -640,7 +617,7 @@ func itemTimeRollup(ctx context.Context, env *Env, args itemRef) (any, error) {
 			seen[child.ID] = true
 		}
 	}
-	filter, err := env.worklogReadFilter()
+	filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
 	if err != nil {
 		return nil, err
 	}

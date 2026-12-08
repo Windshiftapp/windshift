@@ -16,8 +16,9 @@ import (
 )
 
 var (
-	ErrTimeProjectForbidden = errors.New("time project operation forbidden")
-	ErrTimeProjectConflict  = errors.New("time project conflict")
+	ErrTimeProjectForbidden       = errors.New("time project operation forbidden")
+	ErrTimeProjectConflict        = errors.New("time project conflict")
+	ErrTimeProjectBudgetForbidden = errors.New("time project budget is unavailable")
 )
 
 type TimeProjectValidationError struct{ Message string }
@@ -101,6 +102,46 @@ func (s *TimeProjectApplicationService) ListForWorkspace(userID, workspaceID int
 	return s.projects.ListDetailsFiltered(repository.TimeProjectListFilter{
 		AccessibleIDs: accessible, CategoryIDs: categories, Status: strings.TrimSpace(status),
 	})
+}
+
+// TimeProjectBudget is the whole-project booked, budget, and remaining view.
+type TimeProjectBudget struct {
+	ProjectID      int
+	Name           string
+	BookedHours    *float64
+	BudgetHours    float64
+	RemainingHours *float64
+}
+
+// Budget returns the project-wide budget figures. The decision needs a direct
+// project grant: a workspace grant limits the caller to workspace-scoped
+// worklog rows, and those cannot be subtracted from a project-wide cap to label
+// a "remaining" figure. A workspace-bound reader is therefore denied the
+// whole-project view even when the acting identity manages the project.
+func (s *TimeProjectApplicationService) Budget(scope TimeReaderScope, projectID int) (*TimeProjectBudget, error) {
+	if scope.WorkspaceBound() {
+		return nil, ErrTimeProjectBudgetForbidden
+	}
+	manager, err := s.permissions.IsTimeProjectManager(scope.UserID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if !manager {
+		return nil, ErrTimeProjectBudgetForbidden
+	}
+	project, err := s.Get(scope.UserID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	budget := &TimeProjectBudget{ProjectID: project.ID, Name: project.Name, BookedHours: project.TotalHours}
+	if limit, ok := project.Settings["max_hours"].(float64); ok && limit > 0 {
+		budget.BudgetHours = limit
+		if project.TotalHours != nil {
+			remaining := limit - *project.TotalHours
+			budget.RemainingHours = &remaining
+		}
+	}
+	return budget, nil
 }
 
 func (s *TimeProjectApplicationService) Get(userID, projectID int) (*repository.TimeProjectDetail, error) {

@@ -24,6 +24,7 @@
   import { buildChatContext, timeReportChatContext } from './chatContext.js';
   import { buildConversationOptions } from './conversationOptions.js';
   import { workspacesStore } from '../../stores/workspaces.svelte.js';
+  import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
   import { t } from '../../stores/i18n.svelte.js';
 
   let {
@@ -188,7 +189,10 @@
   // surface-specific hint only on supported object surfaces, so everywhere
   // else the chat stays unaware of the user's location to keep the prompt clean.
   function buildContext() {
-    return buildChatContext($currentRoute, window.location.search, timeReportChatContext.current);
+    return buildChatContext($currentRoute, window.location.search, timeReportChatContext.current, {
+      itemId: itemModalStore.itemId,
+      workspaceId: itemModalStore.workspaceId,
+    });
   }
 
   function send() {

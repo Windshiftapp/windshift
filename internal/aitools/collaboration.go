@@ -194,22 +194,18 @@ func init() {
 		func(_ context.Context, env *Env, a struct {
 			ProjectID int `json:"project_id"`
 		}) (any, error) {
-			manager, err := env.timePermission().IsTimeProjectManager(env.UserID, a.ProjectID)
-			if err != nil {
-				return nil, err
-			}
-			if !manager {
+			budget, err := env.ReadServices.TimeProjects.Budget(env.timeScope(), a.ProjectID)
+			if errors.Is(err, services.ErrTimeProjectBudgetForbidden) {
 				return nil, errors.New("project budget is unavailable")
 			}
-			project, err := env.ReadServices.TimeProjects.Get(env.UserID, a.ProjectID)
 			if err != nil {
 				return nil, err
 			}
-			result := map[string]any{"project_id": project.ID, "name": project.Name, "booked_hours": project.TotalHours}
-			if limit, ok := project.Settings["max_hours"].(float64); ok && limit > 0 {
-				result["budget_hours"] = limit
-				if project.TotalHours != nil {
-					result["remaining_hours"] = limit - *project.TotalHours
+			result := map[string]any{"project_id": budget.ProjectID, "name": budget.Name, "booked_hours": budget.BookedHours}
+			if budget.BudgetHours > 0 {
+				result["budget_hours"] = budget.BudgetHours
+				if budget.RemainingHours != nil {
+					result["remaining_hours"] = *budget.RemainingHours
 				}
 			}
 			return result, nil

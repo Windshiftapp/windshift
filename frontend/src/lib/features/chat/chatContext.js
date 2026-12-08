@@ -25,7 +25,25 @@ function positiveID(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
 
-export function buildChatContext(route, search = '', timeReport = null) {
+/**
+ * Build the context blob for the current screen. A ticket opened from a board,
+ * backlog, or list keeps the underlying planning route, so an open item modal
+ * takes precedence and the route is the fallback once it closes.
+ *
+ * @param {any} route
+ * @param {string} [search]
+ * @param {any} [timeReport]
+ * @param {any} [openItem]
+ * @returns {any}
+ */
+export function buildChatContext(route, search = '', timeReport = null, openItem = null) {
+  const modalItemId = positiveID(openItem?.itemId);
+  if (modalItemId) {
+    const ctx = { view: 'item-detail', item_id: modalItemId };
+    const modalWorkspaceId = positiveID(openItem?.workspaceId);
+    if (modalWorkspaceId) ctx.workspace_id = modalWorkspaceId;
+    return ctx;
+  }
   if (!route) return undefined;
 
   if (route.view === 'workspace-actions') {
