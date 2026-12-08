@@ -18,6 +18,7 @@
   import CopyButton from '../components/CopyButton.svelte';
   import Checkbox from '../components/Checkbox.svelte';
   import Input from '../components/Input.svelte';
+  import Select from '../components/Select.svelte';
   import { successToast, errorToast } from '../stores/toasts.svelte.js';
   import { confirm } from '../composables/useConfirm.js';
   import { formatAuthenticatedDateTime } from '../utils/authenticatedDateFormatter.js';
@@ -461,10 +462,15 @@
       <div class="space-y-4 p-4">
         <label class="block">
           <span class="text-sm font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.runnerPools.driver')}</span>
-          <select class="mt-1 w-full rounded-md border px-2 py-1 text-sm" style="border-color: var(--ds-border); background: var(--ds-surface); color: var(--ds-text);" bind:value={poolForm.driver}>
-            <option value="docker">{t('settings.adminOperations.runnerPools.driverDocker')}</option>
-            <option value="e2b">{t('settings.adminOperations.runnerPools.driverE2B')}</option>
-          </select>
+          <Select
+            class="mt-1"
+            size="small"
+            bind:value={poolForm.driver}
+            options={[
+              { value: 'docker', label: t('settings.adminOperations.runnerPools.driverDocker') },
+              { value: 'e2b', label: t('settings.adminOperations.runnerPools.driverE2B') },
+            ]}
+          />
         </label>
         {#if poolForm.driver === 'e2b'}
           <label class="block">
