@@ -365,8 +365,7 @@ func validateConditionFieldRef(ref models.FieldRef, conditionType string) error 
 }
 
 // validateConditionMap validates a condition whose config was decoded from a
-// template document. Import and conformance repair build configs this way
-// instead of the live CRUD model, so they share the CRUD validator here.
+// template document during import, using the same validator as live edits.
 // Invalid templates are a client error, so surface them as a 400.
 func validateConditionMap(conditionType, mode string, config map[string]any) error {
 	raw, err := json.Marshal(config)

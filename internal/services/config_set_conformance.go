@@ -1,8 +1,8 @@
 package services
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -28,7 +28,7 @@ func NewConfigSetConformanceService(db database.Database, repo *repository.Confi
 // Check exports the configuration set's live state and diffs it against the
 // canonical template. Read-only.
 func (s *ConfigSetConformanceService) Check(ctx context.Context, configSetID int, canonical *ConfigSetTemplate) (*ConfigSetConformanceReport, error) {
-	live, err := s.exportLive(ctx, configSetID)
+	live, err := NewConfigSetExportService(s.db, s.repo).Export(ctx, configSetID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -43,22 +43,16 @@ func (s *ConfigSetConformanceService) Check(ctx context.Context, configSetID int
 	return report, nil
 }
 
-func (s *ConfigSetConformanceService) exportLive(ctx context.Context, configSetID int) (*ConfigSetTemplate, error) {
-	exporter := NewConfigSetExportService(s.db, s.repo)
-	return exporter.Export(ctx, configSetID, nil)
-}
-
 // AuditCheck records a conformance check run so reads of configuration
-// state stay visible in the security log .
+// state stay visible in the security log.
 func (s *ConfigSetConformanceService) AuditCheck(actor AuditActor, configSetID, driftCount int) {
 	emitServiceAudit(s.db, actor, logger.ActionConfigSetConformanceCheck, logger.ResourceConfigurationSet, &configSetID, "", map[string]any{
 		"drift_count": driftCount,
 	})
 }
 
-
 // Conformance checking answers one question: does the live configuration of
-// a configuration set still match its canonical template. The canonical
+// a configuration set still match its canonical template? The canonical
 // template is the same portable document the import flow consumes; the live
 // side is produced by the export flow, so both sides are compared in one
 // name-based coordinate system.
@@ -77,20 +71,20 @@ const (
 // ConfigSetConformanceDrift is one concrete difference. ID is a stable key
 // ("<section>/<kind>/<path>") used to identify a concrete difference.
 type ConfigSetConformanceDrift struct {
-	ID         string `json:"id"`
-	Section    string `json:"section"`
-	Kind       string `json:"kind"`
-	Name       string `json:"name"`
-	Detail     string `json:"detail"`
+	ID      string `json:"id"`
+	Section string `json:"section"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Detail  string `json:"detail"`
 }
 
 // ConfigSetConformanceReport summarizes one check run.
 type ConfigSetConformanceReport struct {
-	ConfigSetID     int                         `json:"configuration_set_id"`
-	Conformant      bool                        `json:"conformant"`
-	DriftCount      int                         `json:"drift_count"`
-	Drifts          []ConfigSetConformanceDrift `json:"drifts"`
-	CheckedAt       time.Time                   `json:"checked_at"`
+	ConfigSetID int                         `json:"configuration_set_id"`
+	Conformant  bool                        `json:"conformant"`
+	DriftCount  int                         `json:"drift_count"`
+	Drifts      []ConfigSetConformanceDrift `json:"drifts"`
+	CheckedAt   time.Time                   `json:"checked_at"`
 }
 
 // driftID builds the stable row key. Path segments are lowercased so IDs
@@ -101,11 +95,11 @@ func driftID(section, kind, path string) string {
 
 func drift(section, kind, name, detail string) ConfigSetConformanceDrift {
 	return ConfigSetConformanceDrift{
-		ID:         driftID(section, kind, name),
-		Section:    section,
-		Kind:       kind,
-		Name:       name,
-		Detail:     detail,
+		ID:      driftID(section, kind, name),
+		Section: section,
+		Kind:    kind,
+		Name:    name,
+		Detail:  detail,
 	}
 }
 
@@ -287,8 +281,7 @@ func templateCustomFieldTypes(fields []ConfigSetTplCustomField) map[string]strin
 }
 
 // templateScreenFieldHint is the hint a template field stores: normalized and
-// cleared for fields that cannot show one. Both conformance sides use it, so a
-// hint on a picker or title never reports as drift the repair cannot clear.
+// cleared for fields that cannot show one.
 func templateScreenFieldHint(f ConfigSetTplScreenField, customTypes map[string]string) string {
 	customFieldType := ""
 	if f.FieldKind == "custom" {
@@ -586,7 +579,7 @@ func diffConditionSetSections(canonical, live []ConfigSetTplConditionSet) []Conf
 		for key := range gotBindings {
 			if _, ok := wantBindings[key]; !ok {
 				drifts = append(drifts, drift("condition_sets", ConformanceKindExtra, want.Name+"/binding/"+key.to,
-					fmt.Sprintf("condition set %q has extra conditions for %q (repair removes them)", want.Name, key.to)))
+					fmt.Sprintf("condition set %q has extra conditions for %q", want.Name, key.to)))
 			}
 		}
 	}
@@ -679,7 +672,7 @@ func diffApprovalSetSections(canonical, live []ConfigSetTplApprovalSet) []Config
 		for name := range gotByStatus {
 			if _, ok := wantByStatus[name]; !ok {
 				drifts = append(drifts, drift("approval_sets", ConformanceKindExtra, want.Name+"/status/"+name,
-					fmt.Sprintf("approval set %q has an extra approval configuration for status %q (repair removes it unless a live approval request depends on it)", want.Name, name)))
+					fmt.Sprintf("approval set %q has an extra approval configuration for status %q", want.Name, name)))
 			}
 		}
 	}
@@ -773,7 +766,7 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 	for p := range gotPriorities {
 		if !wantPriorities[p] {
 			drifts = append(drifts, drift("links", ConformanceKindExtra, "priority/"+p,
-				fmt.Sprintf("priority %q is assigned but not in the template (repair removes the assignment; items keep their priority values)", p)))
+				fmt.Sprintf("priority %q is assigned but not in the template", p)))
 		}
 	}
 
@@ -809,7 +802,7 @@ func diffLinksSections(canonical, live *ConfigSetTplLinks, canonicalDefaultItemT
 	for name := range liveConfigs {
 		if _, ok := wantConfigs[name]; !ok {
 			drifts = append(drifts, drift("links", ConformanceKindExtra, "item_type_config/"+name,
-				fmt.Sprintf("item type %q has a per-type configuration that is not in the template (repair removes it)", name)))
+				fmt.Sprintf("item type %q has a per-type configuration that is not in the template", name)))
 		}
 	}
 	return drifts

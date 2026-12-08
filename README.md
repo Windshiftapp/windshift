@@ -246,6 +246,15 @@ brew install windshiftapp/tap/ws
 
 See the [CLI installation guide](https://windshift.sh/self-hosting/04-cli/01-installation) for configuration.
 
+**Upgrading config-pack automation:** `ws config-set repair` and
+`POST /rest/api/v2/configuration-sets/{id}/conformance/repair` have been removed.
+To inspect drift, run `ws config-set check <id> --template <file>` or POST the
+template document directly to `/rest/api/v2/configuration-sets/{id}/conformance/check`.
+The report lists differences without changing live configuration; it no longer
+includes `repairable` or `repairable_count`. Apply any intended changes through
+the usual configuration settings or APIs. Pack application and template import
+and export remain available.
+
 Want to build from source? See [BUILD.md](BUILD.md). For local development and contribution guidelines, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contributing

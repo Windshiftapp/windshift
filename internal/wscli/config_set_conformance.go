@@ -55,9 +55,7 @@ Examples:
 	},
 }
 
-var (
-	configSetTemplateFile string
-)
+var configSetTemplateFile string
 
 func init() {
 	rootCmd.AddCommand(configSetCmd)

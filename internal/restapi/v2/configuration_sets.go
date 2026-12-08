@@ -157,10 +157,6 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 		return configurationSetMutationResponse{ConfigurationSet: result.Set, Warnings: result.Warnings}, nil
 	})
 
-	// Conformance check: does this configuration set still match the
-	// canonical template? The template document is the request body — the
-	// same payload Import consumes. Read-only; drift rows carry stable IDs
-	// used for operator inspection.
 	b.JSON(http.MethodPost, "/configuration-sets/{configuration_set_id}/conformance/check", http.StatusOK, false, AuthAuthenticated, read, func(r *http.Request, tpl services.ConfigSetTemplate) (*services.ConfigSetConformanceReport, error) {
 		id, err := pathID(r, "configuration_set_id")
 		if err != nil {
