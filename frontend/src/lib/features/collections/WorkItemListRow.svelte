@@ -5,6 +5,7 @@
   import LazyRender from '../../components/LazyRender.svelte';
   import ListCellRenderer from './ListCellRenderer.svelte';
   import { isMenuTriggerEvent } from '../../utils/menuTrigger.js';
+  import { isTextEntryEvent, preventRangeTextSelection } from '../../utils/bulkSelectionEvents.js';
   import { t } from '../../stores/i18n.svelte.js';
 
   let {
@@ -34,23 +35,13 @@
     selectionMode = false,
     selected = false,
     onselect = null,
-    onshiftselect = null,
   } = $props();
 
-  // In selection mode the whole row toggles its selection; otherwise
-  // shift-click extends the view's selection and a plain click is left to the
-  // cell editors. Mirrors BoardItemCard.
   function handleRowClick(event) {
-    // The row owns the click, but a menu trigger inside it does not.
-    if (isMenuTriggerEvent(event)) return;
-    if (selectionMode && onselect) {
+    if (isMenuTriggerEvent(event) || isTextEntryEvent(event)) return;
+    if (onselect && (selectionMode || event.shiftKey)) {
       event.preventDefault();
       onselect(item.id, event);
-      return;
-    }
-    if (event.shiftKey && onshiftselect) {
-      event.preventDefault();
-      onshiftselect(item.id, event);
     }
   }
 
@@ -118,6 +109,9 @@
   data-selected={selected ? 'true' : 'false'}
   data-selection-mode={selectionMode ? 'true' : 'false'}
   onclick={handleRowClick}
+  onmousedown={(event) => {
+    if (onselect && !isMenuTriggerEvent(event)) preventRangeTextSelection(event);
+  }}
 >
   {#if deferred}
     <LazyRender>{@render cells()}</LazyRender>

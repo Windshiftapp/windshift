@@ -1378,10 +1378,12 @@
 
   // Collapse changes navigation without rebuilding the shared partition/order.
   let keyboardNavLanes = $derived(
-    boardColumnModel.lanes.map(({ lane, columns }) => ({
-      lane,
-      columns: columns.filter((entry) => !isColumnCollapsed(entry.column.id)),
-    }))
+    boardColumnModel.lanes
+      .filter(({ lane }) => !boardGroupingActive || isSwimlaneExpanded(lane.id))
+      .map(({ lane, columns }) => ({
+        lane,
+        columns: columns.filter((entry) => !isColumnCollapsed(entry.column.id)),
+      }))
   );
 
   let firstRenderedItemId = $derived.by(() => {
@@ -1448,7 +1450,10 @@
       if (nextId != null) {
         event.preventDefault();
         if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-          selectRangeTo(nextId);
+          selection.selectRangeTo(nextId, {
+            additive: true,
+            keyboardAnchor: { key: itemId, checked: true },
+          });
         }
         focusedItemId = nextId;
       }
@@ -1456,7 +1461,7 @@
     }
     if (event.key === ' ') {
       event.preventDefault();
-      selection.toggleSelected(itemId);
+      selection.handleSelectionClick(itemId, event);
       return;
     }
     if (event.key === 'c' || event.key === 'C') {
@@ -1499,36 +1504,19 @@
   useEventListener(() => window, 'keydown', handleBoardGlobalKeydown);
 
   // --- Multi-select and bulk actions (WI-98) ------------------------------
-  // State and bulk operations live in the shared composable so the list view
-  // behaves identically; the board owns only its column-aware range selection.
   const selection = useItemBulkSelection({
     items: () => items,
+    anchorScope: () => [
+      workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.query, iterationFilterId,
+    ],
+    rangeItems: (itemId) => {
+      const location = locateFocusedCard(itemId);
+      return location?.lane.columns[location.columnIndex].items ?? [];
+    },
     scopeWorkspaceId: () => workspaceId,
     reload: reloadCollection,
     labelNameLookup: () => wdsLabels,
   });
-
-  // Shift selection extends from the anchor within the focused card's column.
-  function selectRangeTo(itemId) {
-    selection.selectionMode = true;
-    const target = locateFocusedCard(itemId);
-    const anchor = selection.selectionAnchorId ?? focusedItemId;
-    const origin = anchor != null ? locateFocusedCard(anchor) : null;
-    if (
-      !target ||
-      !origin ||
-      target.lane.lane.id !== origin.lane.lane.id ||
-      target.columnIndex !== origin.columnIndex
-    ) {
-      selection.toggleSelected(itemId);
-      return;
-    }
-    const columnItems = target.lane.columns[target.columnIndex].items;
-    const from = Math.min(origin.itemIndex, target.itemIndex);
-    const to = Math.max(origin.itemIndex, target.itemIndex);
-    const rangeIds = columnItems.slice(from, to + 1).map((item) => item.id);
-    selection.selectedIds = [...new Set([...selection.selectedIds, ...rangeIds])];
-  }
 
   let bulkMoveTargets = $derived(
     validColumns.map((column) => ({
@@ -2408,8 +2396,7 @@
                                 selectionMode={selection.selectionMode}
                                 visible={visibleBoardItemIds.has(item.id)}
                                 onvisibilitychange={handleCardVisibility}
-                                onselect={selection.toggleSelected}
-                                onshiftselect={selectRangeTo}
+                                onselect={selection.handleSelectionClick}
                                 onopen={openItem}
                                 registerElement={registerBoardCardElement}
                               />

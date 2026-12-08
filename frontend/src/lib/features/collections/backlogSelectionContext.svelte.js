@@ -10,10 +10,10 @@ const BACKLOG_SELECTION_CONTEXT = Symbol('backlog-selection');
  * iteration section. Rows read the same instance the toolbar uses, and it is
  * discarded with the view.
  *
- * @param {{ selection: any, selectRangeTo: (itemId: any) => void }} context
+ * @param {ReturnType<typeof import('../../composables/useItemBulkSelection.svelte.js').useItemBulkSelection>} selection
  */
-export function provideBacklogSelection(context) {
-  setContext(BACKLOG_SELECTION_CONTEXT, context);
+export function provideBacklogSelection(selection) {
+  setContext(BACKLOG_SELECTION_CONTEXT, selection);
 }
 
 export function useBacklogSelection() {

@@ -791,7 +791,6 @@ export default {
     "namePlaceholder": "z. B. Eskalationen",
     "removeBuiltin": "Integrierte Warteschlange entfernen",
     "saveFailed": "Warteschlange konnte nicht gespeichert werden",
-    "selectAll": "Alle Tickets auswählen",
     "showingFirst": "Die ersten {n} Tickets werden angezeigt",
     "title": "Warteschlange",
     "updated": "Warteschlange aktualisiert",

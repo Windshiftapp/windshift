@@ -328,7 +328,6 @@ export default {
     empty: 'لا توجد تذاكر في هذه القائمة',
     emptyDescription: 'تظهر هنا التذاكر المطابقة لهذه القائمة عند وصولها.',
     showingFirst: 'عرض أول {n} تذكرة',
-    selectAll: 'تحديد جميع التذاكر',
     bulkBar: 'تم تحديد {n}',
     bulkAssignMe: 'إسناد إليّ',
     bulkAssignTeam: 'إسناد إلى فريق',

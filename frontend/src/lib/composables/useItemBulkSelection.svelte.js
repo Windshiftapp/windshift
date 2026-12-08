@@ -5,16 +5,19 @@ import { t } from '../stores/i18n.svelte.js';
 import { successToast, surfaceError, warningToast } from '../stores/toasts.svelte.js';
 import { workspacePermissions } from '../stores/workspacePermissions.svelte.js';
 import { runBulkTransitionWithScreenRetry } from '../utils/bulkActions.js';
+import { isMacPlatform } from '../utils/keyboardShortcuts.js';
 
 /**
- * Multi-select state and bulk actions shared by the board and list views.
+ * Multi-select state and bulk actions shared by work item views.
  *
- * Views own the selection chrome (checkboxes, bulk toolbar) and pass their
- * visible items; the composable owns the selection set, edit-permission
- * checks, and the bulk API calls so both views behave identically.
+ * Views supply the visible items and render the selection controls. The
+ * composable owns the selection set, ranges, permissions, and bulk API calls.
+ * A selection key identifies the clicked row when an item appears more than once.
  *
  * @param {{
  *   items: () => any[],
+ *   rangeItems?: (itemId: any) => { id: any, selectionKey?: number | string }[],
+ *   anchorScope?: () => unknown,
  *   scopeWorkspaceId?: () => any,
  *   reload?: () => any,
  *   labelNameLookup?: () => any[],
@@ -22,6 +25,8 @@ import { runBulkTransitionWithScreenRetry } from '../utils/bulkActions.js';
  */
 export function useItemBulkSelection({
   items,
+  rangeItems = items,
+  anchorScope = () => null,
   scopeWorkspaceId = () => null,
   reload = () => {},
   labelNameLookup = () => [],
@@ -30,7 +35,7 @@ export function useItemBulkSelection({
   // Selection mode is explicit: checkboxes and bulk actions only appear once
   // the user opts in, so the view at rest stays free of selection chrome.
   let selectionMode = $state(false);
-  let selectionAnchorId = $state(null);
+  let selectionAnchor = $state(null);
   let bulkBusy = $state(false);
   // Bulk assignee modal. Rosters are loaded per selected workspace and
   // intersected: POST /items/bulk-update validates the assignee against every
@@ -70,9 +75,10 @@ export function useItemBulkSelection({
     if (pruned.length !== selectedIds.length) selectedIds = pruned;
   });
 
-  function enterSelectionMode() {
-    selectionMode = true;
-  }
+  $effect(() => {
+    anchorScope();
+    selectionAnchor = null;
+  });
 
   function exitSelectionMode() {
     selectionMode = false;
@@ -81,20 +87,62 @@ export function useItemBulkSelection({
 
   function toggleSelectionMode() {
     if (selectionMode) exitSelectionMode();
-    else enterSelectionMode();
+    else selectionMode = true;
   }
 
-  function toggleSelected(itemId) {
+  function toggleSelected(itemId, selectionKey = itemId) {
     selectionMode = true;
-    selectedIds = selectedIdSet.has(itemId)
-      ? selectedIds.filter((id) => id !== itemId)
-      : [...selectedIds, itemId];
-    selectionAnchorId = itemId;
+    const checked = !selectedIdSet.has(itemId);
+    selectedIds = checked ? [...selectedIds, itemId] : selectedIds.filter((id) => id !== itemId);
+    selectionAnchor = { key: selectionKey, checked };
+  }
+
+  function selectRangeTo(
+    itemId,
+    { selectionKey = itemId, additive = false, keyboardAnchor = null } = {}
+  ) {
+    if (!selectionAnchor && !keyboardAnchor) {
+      toggleSelected(itemId, selectionKey);
+      return;
+    }
+
+    const orderedItems = rangeItems(itemId);
+    const keys = orderedItems.map((item) => item.selectionKey ?? item.id);
+    const anchor = [selectionAnchor, keyboardAnchor].find(
+      (candidate) => candidate && keys.includes(candidate.key)
+    );
+    const to = keys.indexOf(selectionKey);
+    if (!anchor || to === -1) {
+      toggleSelected(itemId, selectionKey);
+      return;
+    }
+    const from = keys.indexOf(anchor.key);
+
+    selectionMode = true;
+    selectionAnchor = anchor;
+    const rangeIds = new Set(
+      orderedItems.slice(Math.min(from, to), Math.max(from, to) + 1).map((item) => item.id)
+    );
+    selectedIds =
+      additive || anchor.checked
+        ? [...new Set([...selectedIds, ...rangeIds])]
+        : selectedIds.filter((id) => !rangeIds.has(id));
+  }
+
+  function handleSelectionClick(itemId, event, selectionKey = itemId) {
+    if (!event.shiftKey) {
+      toggleSelected(itemId, selectionKey);
+    } else {
+      selectRangeTo(itemId, {
+        selectionKey,
+        additive: isMacPlatform ? event.metaKey : event.ctrlKey,
+      });
+    }
   }
 
   function clearSelection() {
     selectedIds = [];
-    selectionAnchorId = null;
+    selectionAnchor = null;
   }
 
   function itemLabelIds(item) {
@@ -345,32 +393,14 @@ export function useItemBulkSelection({
   }
 
   return {
-    get selectedIds() {
-      return selectedIds;
-    },
-    set selectedIds(value) {
-      selectedIds = value;
-    },
     get selectionMode() {
       return selectionMode;
-    },
-    set selectionMode(value) {
-      selectionMode = value;
-    },
-    get selectionAnchorId() {
-      return selectionAnchorId;
-    },
-    set selectionAnchorId(value) {
-      selectionAnchorId = value;
     },
     get selectedIdSet() {
       return selectedIdSet;
     },
     get selectedCount() {
       return selectedCount;
-    },
-    get selectedItems() {
-      return selectedItems;
     },
     get selectedItemsEditable() {
       return selectedItemsEditable;
@@ -441,10 +471,11 @@ export function useItemBulkSelection({
     get bulkMilestoneWorkspaceId() {
       return bulkMilestoneWorkspaceId;
     },
-    enterSelectionMode,
     exitSelectionMode,
     toggleSelectionMode,
     toggleSelected,
+    selectRangeTo,
+    handleSelectionClick,
     clearSelection,
     bulkMoveToStatus,
     bulkUpdateFields,

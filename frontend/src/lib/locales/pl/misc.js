@@ -976,7 +976,6 @@ export default {
     'repairFilter': 'Napraw filtr',
     emptyDescription: 'Zgłoszenia pasujące do tej kolejki pojawią się tutaj, gdy napłyną.',
     showingFirst: 'Wyświetlanie pierwszych {n} zgłoszeń',
-    selectAll: 'Zaznacz wszystkie zgłoszenia',
     bulkBar: 'Wybrano {n}',
     bulkAssignMe: 'Przypisz do mnie',
     bulkAssignTeam: 'Przypisz do zespołu',

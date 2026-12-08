@@ -962,7 +962,6 @@ export default {
     invalidFilterDescription: 'The saved filter uses an option the current field no longer supports. Edit the queue to repair it.',
     repairFilter: 'Repair filter',
     showingFirst: 'Showing the first {n} tickets',
-    selectAll: 'Select all tickets',
     bulkBar: '{n} selected',
     bulkAssignMe: 'Assign to me',
     bulkAssignTeam: 'Assign to team',

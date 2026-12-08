@@ -8,6 +8,7 @@
   import BacklogItemActions from './BacklogItemActions.svelte';
   import { t } from '../../stores/i18n.svelte.js';
   import { isMenuTriggerEvent } from '../../utils/menuTrigger.js';
+  import { isTextEntryEvent, preventRangeTextSelection } from '../../utils/bulkSelectionEvents.js';
   import { useBacklogSelection } from './backlogSelectionContext.svelte.js';
 
   let {
@@ -19,28 +20,17 @@
     groupId = null, dragKey = undefined, readOnly = false, showDragHandle = !readOnly, growTitle = true, leadingExtra = null, trailingExtra = null,
   } = $props();
   const backlogSelection = useBacklogSelection();
-  const selectionMode = $derived(!readOnly && (backlogSelection?.selection.selectionMode ?? false));
-  const selected = $derived(backlogSelection?.selection.selectedIdSet.has(item.id) ?? false);
-  const onSelect = $derived(backlogSelection?.selection.toggleSelected ?? null);
-  const onShiftSelect = $derived(backlogSelection?.selectRangeTo ?? null);
+  const selectionMode = $derived(!readOnly && (backlogSelection?.selectionMode ?? false));
+  const selected = $derived(backlogSelection?.selectedIdSet.has(item.id) ?? false);
   const visibleFieldSet = $derived(new Set(visibleFields));
   const rowDragState = $derived(dragState.get(dragKey ?? item.id));
   function virtualAttachment(node) { return virtualRow?.attach(node); }
 
-  // In selection mode the whole row toggles its selection; otherwise
-  // shift-click extends the backlog selection and a plain click opens the item.
-  // Mirrors BoardItemCard and WorkItemListRow.
   function handleRowClick(event) {
-    // The row owns the click, but the action menu trigger inside it does not.
-    if (isMenuTriggerEvent(event)) return;
-    if (selectionMode && onSelect) {
+    if (isMenuTriggerEvent(event) || isTextEntryEvent(event)) return;
+    if (backlogSelection && !readOnly && (selectionMode || event.shiftKey)) {
       event.preventDefault();
-      onSelect(item.id, event);
-      return;
-    }
-    if (event.shiftKey && onShiftSelect) {
-      event.preventDefault();
-      onShiftSelect(item.id, event);
+      backlogSelection.handleSelectionClick(item.id, event, dragKey);
       return;
     }
     onOpenItem?.(item.id, event);
@@ -74,7 +64,7 @@
           title={t('collections.toggleSelection')}
           onclick={(event) => {
             event.stopPropagation();
-            onSelect?.(item.id, event);
+            backlogSelection?.handleSelectionClick(item.id, event, dragKey);
           }}
           onkeydown={(event) => event.stopPropagation()}
         >
@@ -102,12 +92,16 @@
   </WorkItemRow>
 {/snippet}
 
+<!-- svelte-ignore a11y_no_static_element_interactions (The inner card handles activation.) -->
 <div use:virtualAttachment use:itemDndAction={item.id} class="relative backlog-item" class:pl-6={groupId != null}
   class:opacity-50={rowDragState?.isDragging === true}
   style={`padding-bottom: ${backlogRowGap}px;`}
   data-testid="backlog-item" data-item-card data-item-id={item.id} data-section-id={sectionId}
   data-selected={selected ? 'true' : 'false'}
   data-selection-mode={selectionMode ? 'true' : 'false'}
+  onmousedown={(event) => {
+    if (backlogSelection && !readOnly && !isMenuTriggerEvent(event)) preventRangeTextSelection(event);
+  }}
 >
   {#if deferred}
     <LazyRender height={36}>{@render content()}</LazyRender>

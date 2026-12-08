@@ -859,7 +859,6 @@ export default {
     "repairFilter": "تعمیر فیلتر",
     "emptyDescription": "بلیط های مطابق با این صف به محض رسیدن اینجا ظاهر می شوند.",
     "showingFirst": "نمایش اولین بلیط های {n}",
-    "selectAll": "همه بلیط ها را انتخاب کنید",
     "bulkBar": "{n} انتخاب شد",
     "bulkAssignMe": "به من اختصاص دهید",
     "bulkAssignTeam": "به تیم اختصاص دهید",

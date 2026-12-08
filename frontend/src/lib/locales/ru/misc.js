@@ -251,7 +251,6 @@ export default {
     'repairFilter': 'Исправить фильтр',
     emptyDescription: 'Заявки, подходящие под условия очереди, появятся здесь по мере поступления.',
     showingFirst: 'Показаны первые {n} заявок',
-    selectAll: 'Выбрать все заявки',
     bulkBar: 'Выбрано: {n}',
     bulkAssignMe: 'Назначить себе',
     bulkAssignTeam: 'Назначить команде',

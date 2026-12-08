@@ -898,7 +898,6 @@ export default {
     empty: 'Nessun ticket in questa coda',
     emptyDescription: 'I ticket corrispondenti a questa coda compariranno qui man mano che arrivano.',
     showingFirst: 'Visualizzati i primi {n} ticket',
-    selectAll: 'Seleziona tutti i ticket',
     bulkBar: '{n} selezionati',
     bulkAssignMe: 'Assegna a me',
     bulkAssignTeam: 'Assegna al team',

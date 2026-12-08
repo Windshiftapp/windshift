@@ -161,6 +161,7 @@
   // and bulk operations, so both views expose identical actions.
   const selection = useItemBulkSelection({
     items: () => filteredItems,
+    anchorScope: () => [workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.query],
     scopeWorkspaceId: () => workspaceId,
     reload: reloadCollection,
     labelNameLookup: () => wdsLabels,
@@ -192,21 +193,6 @@
       ? `calc(${SELECT_TRACK} + ${listGridMinWidth(listColumns)})`
       : listGridMinWidth(listColumns)
   );
-
-  // Shift selection extends across the visible (filtered) rows.
-  function selectRangeTo(itemId) {
-    selection.selectionMode = true;
-    const ids = filteredItems.map((item) => item.id);
-    const from = ids.indexOf(selection.selectionAnchorId);
-    const to = ids.indexOf(itemId);
-    if (from === -1 || to === -1) {
-      selection.toggleSelected(itemId);
-      return;
-    }
-    const start = Math.min(from, to);
-    const end = Math.max(from, to);
-    selection.selectedIds = [...new Set([...selection.selectedIds, ...ids.slice(start, end + 1)])];
-  }
 
   useEventListener(() => window, 'keydown', (event) => {
     const target = event.target;
@@ -454,8 +440,7 @@
                 rowTestid={`workspace-item-row-${item.id}`}
                 selectionMode={selection.selectionMode}
                 selected={selection.selectedIdSet.has(item.id)}
-                onselect={selection.toggleSelected}
-                onshiftselect={selectRangeTo}
+                onselect={selection.handleSelectionClick}
               >
                 {#snippet leading(row)}
                   {#if selection.selectionMode}
@@ -470,7 +455,7 @@
                       title={t('collections.toggleSelection')}
                       onclick={(event) => {
                         event.stopPropagation();
-                        selection.toggleSelected(row.id);
+                        selection.handleSelectionClick(row.id, event);
                       }}
                       onkeydown={(event) => event.stopPropagation()}
                     >
