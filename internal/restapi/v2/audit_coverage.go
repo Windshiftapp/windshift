@@ -201,7 +201,6 @@ var auditSpecRegistry = map[string]AuditKind{
 	"postConditionSets":                                            AuditService,
 	"postConfigurationSets":                                        AuditService,
 	"postConfigurationSetsConfigurationSetIdConformanceCheck":      AuditExempt, // read-only conformance check
-	"postConfigurationSetsConfigurationSetIdConformanceRepair":     AuditService,
 	"postConfigurationSetsImport":                                  AuditService,
 	"postCustomFields":                                             AuditService,
 	"postHierarchyLevels":                                          AuditService,

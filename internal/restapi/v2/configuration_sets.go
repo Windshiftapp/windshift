@@ -157,10 +157,6 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 		return configurationSetMutationResponse{ConfigurationSet: result.Set, Warnings: result.Warnings}, nil
 	})
 
-	// Conformance check: does this configuration set still match the
-	// canonical template? The template document is the request body — the
-	// same payload Import consumes. Read-only; drift rows carry stable IDs
-	// used to select rows for repair.
 	b.JSON(http.MethodPost, "/configuration-sets/{configuration_set_id}/conformance/check", http.StatusOK, false, AuthAuthenticated, read, func(r *http.Request, tpl services.ConfigSetTemplate) (*services.ConfigSetConformanceReport, error) {
 		id, err := pathID(r, "configuration_set_id")
 		if err != nil {
@@ -178,28 +174,6 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 		}
 		deps.ConfigSetConformance.AuditCheck(auditActorFromRequest(r), id, report.DriftCount)
 		return report, nil
-	})
-
-	// Conformance repair restores drifted configuration to the template in
-	// one transaction. Drift row IDs select rows; an empty list repairs all
-	// repairable rows. Item data is never written.
-	b.JSON(http.MethodPost, "/configuration-sets/{configuration_set_id}/conformance/repair", http.StatusOK, false, AuthAuthenticated, write, func(r *http.Request, req services.ConfigSetConformanceRepairRequest) (*services.ConfigSetConformanceRepairResult, error) {
-		id, err := pathID(r, "configuration_set_id")
-		if err != nil {
-			return nil, err
-		}
-		if _, err := requireSystemAdmin(r, deps); err != nil {
-			return nil, err
-		}
-		if err := services.SanitizeConfigSetTemplate(&req.Template); err != nil {
-			return nil, newError(http.StatusBadRequest, "invalid_request", err.Error())
-		}
-		result, err := deps.ConfigSetConformance.Repair(r.Context(), id, &req.Template, req.IDs)
-		if err != nil {
-			return nil, configurationSetMutationError(err)
-		}
-		deps.ConfigSetConformance.AuditRepair(auditActorFromRequest(r), id, result.Repaired, result.Failed, result.Skipped)
-		return result, nil
 	})
 
 	// Export writes the portable template document directly — no v2 data

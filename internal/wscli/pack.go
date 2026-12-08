@@ -76,10 +76,10 @@ var packApplyCmd = &cobra.Command{
 	Use:   "apply [pack.tar.gz]",
 	Short: "Provision a new workspace from a framework pack",
 	Args:  cobra.MaximumNArgs(1),
-	Long: `Provision a new workspace from a framework pack. The pack's schema,
-content, and conformance are applied to the workspace created by
---workspace-name. Framework packs only apply to new workspaces; an existing
-workspace name is refused.
+	Long: `Provision the workspace named by --workspace-name from a framework pack.
+Apply adopts or imports the configuration set, imports the pack's content,
+and checks the resulting configuration for drift. Framework packs only apply
+to new workspaces; an existing workspace name is refused.
 
 Use --builtin <name> to apply a pack that ships with the server; otherwise pass
 an archive path.
