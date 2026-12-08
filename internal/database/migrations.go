@@ -4479,6 +4479,36 @@ END $$;
 				updated_at TIMESTAMPTZ
 			);
 		`,
+	},
+	{
+		Version:       "20261209_e2b_pending_delete",
+		Name:          "Persist E2B sandbox deletions the provider refused",
+		CheckSQLite:   sqliteTableCheck("e2b_pending_delete"),
+		CheckPostgres: pgTableCheck("e2b_pending_delete"),
+		SQLite: `
+			CREATE TABLE e2b_pending_delete (
+				sandbox_id TEXT PRIMARY KEY,
+				capability_id INTEGER NOT NULL,
+				run_id INTEGER NOT NULL,
+				attempts INTEGER NOT NULL DEFAULT 0,
+				last_error TEXT NOT NULL DEFAULT '',
+				created_at DATETIME,
+				updated_at DATETIME
+			);
+			CREATE INDEX idx_e2b_pending_delete_pool ON e2b_pending_delete(capability_id);
+		`,
+		Postgres: `
+			CREATE TABLE e2b_pending_delete (
+				sandbox_id TEXT PRIMARY KEY,
+				capability_id INTEGER NOT NULL,
+				run_id INTEGER NOT NULL,
+				attempts INTEGER NOT NULL DEFAULT 0,
+				last_error TEXT NOT NULL DEFAULT '',
+				created_at TIMESTAMPTZ,
+				updated_at TIMESTAMPTZ
+			);
+			CREATE INDEX idx_e2b_pending_delete_pool ON e2b_pending_delete(capability_id);
+		`,
 	}}
 
 const noOrphanedTimeProjects = `SELECT CASE WHEN EXISTS (SELECT 1 FROM time_projects WHERE customer_id IS NULL) THEN 0 ELSE 1 END`

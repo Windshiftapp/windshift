@@ -378,4 +378,14 @@ CREATE TABLE IF NOT EXISTS e2b_pool_status (
     last_error TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS e2b_pending_delete (
+    sandbox_id TEXT PRIMARY KEY,
+    capability_id INTEGER NOT NULL,
+    run_id INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_e2b_pending_delete_pool ON e2b_pending_delete(capability_id);
 CREATE INDEX IF NOT EXISTS idx_agent_pr_reviews_run ON agent_pr_reviews(agent_run_id);

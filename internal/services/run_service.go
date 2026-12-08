@@ -328,7 +328,9 @@ func (s *RunService) CancelForBinding(ctx context.Context, bindingID int) error 
 			}
 			continue
 		}
-		if run.RunnerID != nil {
+		if run.RunnerID != nil || run.TargetPoolID != nil {
+			// A remote runner or the in-process e2b controller owns the run;
+			// persist the request for whichever watches it.
 			if err := s.repo.RequestCancel(ctx, runID, now); err != nil {
 				return err
 			}
@@ -792,6 +794,17 @@ func (s *RunService) FailRemoteClaim(ctx context.Context, runID int, reason stri
 // no binding (e.g. action_container) is returned with no enrichment. This is
 // the remote counterpart of the local claimNext preamble (WI-195).
 func (s *RunService) PrepareRemoteClaim(ctx context.Context, run *models.AgentRun) (JobSpec, error) {
+	return s.prepareRemoteClaim(ctx, run, true)
+}
+
+// ReattachRemoteClaim resolves a run the controller is reattaching to an
+// existing sandbox. It skips minting: the running agent already holds the run
+// token, and re-minting would replace its broker grants under it.
+func (s *RunService) ReattachRemoteClaim(ctx context.Context, run *models.AgentRun) (JobSpec, error) {
+	return s.prepareRemoteClaim(ctx, run, false)
+}
+
+func (s *RunService) prepareRemoteClaim(ctx context.Context, run *models.AgentRun, mint bool) (JobSpec, error) {
 	spec := JobSpec{RunID: run.ID, Kind: run.JobKind, Image: run.JobImage, InitialPrompt: s.initialPrompt}
 	if run.IsEphemeral {
 		spec.InitialPrompt = DefaultTestRunPrompt
@@ -815,7 +828,7 @@ func (s *RunService) PrepareRemoteClaim(ctx context.Context, run *models.AgentRu
 	if err := pinSandboxWSEnvironment(env); err != nil {
 		return JobSpec{}, fmt.Errorf("remote claim: pin ws destination: %w", err)
 	}
-	if inputs.Token != nil {
+	if inputs.Token != nil && mint {
 		tokenSpec := *inputs.Token
 		if run.IsEphemeral {
 			// Defense in depth at the final mint boundary: even a custom input

@@ -23,11 +23,12 @@ func PlanWorkspace(slugs []string) WorkspaceLayout {
 }
 
 // WorkspaceDirNames maps each slug to a unique on-disk subdir name: the slug's
-// last segment ("owner/core-tests" -> "core-tests"), disambiguated with a
-// numeric suffix when two repos share it.
+// last segment ("owner/core-tests" -> "core-tests"). A name already taken by an
+// earlier repo, including a name another repo's suffix would produce, gets a
+// numeric suffix until it is unique, so no two repos can share a checkout.
 func WorkspaceDirNames(slugs []string) []string {
 	names := make([]string, len(slugs))
-	seen := make(map[string]int, len(slugs))
+	used := make(map[string]bool, len(slugs))
 	for i, slug := range slugs {
 		base := slug
 		if idx := strings.LastIndex(base, "/"); idx >= 0 && idx < len(base)-1 {
@@ -37,10 +38,10 @@ func WorkspaceDirNames(slugs []string) []string {
 			base = fmt.Sprintf("repo%d", i)
 		}
 		name := base
-		if n, ok := seen[base]; ok {
-			name = fmt.Sprintf("%s-%d", base, n+1)
+		for n := 2; used[name]; n++ {
+			name = fmt.Sprintf("%s-%d", base, n)
 		}
-		seen[base]++
+		used[name] = true
 		names[i] = name
 	}
 	return names

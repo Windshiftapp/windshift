@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -225,6 +226,23 @@ type sandboxResponse struct {
 type StatusError struct {
 	Code int
 	Body string
+}
+
+// Retryable reports whether err is a transient provider failure worth retrying
+// rather than a permanent one. A transport error is retryable; a 4xx other than
+// 408/429 is not.
+func Retryable(err error) bool {
+	var status *StatusError
+	if !errors.As(err, &status) {
+		return true
+	}
+	switch status.Code {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests,
+		http.StatusInternalServerError, http.StatusBadGateway,
+		http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }
 
 func (e *StatusError) Error() string {

@@ -213,6 +213,32 @@ func (r *E2BRepository) ClaimQueued(ctx context.Context, poolID int, now time.Ti
 	return &models.AgentRun{ID: id, TargetPoolID: &poolID, Status: models.AgentRunStatusRunning, StartedAt: &now}, nil
 }
 
+// ReleaseClaim returns a claimed run whose sandbox was never created to the
+// queue, so a transient provider failure preserves the work for a later tick
+// instead of failing it. The partial sandbox state and container id are cleared
+// and the run re-queues at the tail.
+func (r *E2BRepository) ReleaseClaim(ctx context.Context, runID int, now time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("e2b release begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE agent_runs
+		SET status = ?, queued_at = ?, started_at = NULL, container_id = NULL, updated_at = ?
+		WHERE id = ? AND status = ?
+	`, models.AgentRunStatusQueued, now, now, runID, models.AgentRunStatusRunning); err != nil {
+		return fmt.Errorf("e2b release update: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM e2b_run_state WHERE run_id = ?`, runID); err != nil {
+		return fmt.Errorf("e2b release state: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("e2b release commit: %w", err)
+	}
+	return nil
+}
+
 // ListRunning returns running runs for one pool, including sandbox state when present.
 func (r *E2BRepository) ListRunning(ctx context.Context, poolID int) ([]E2BRunState, error) {
 	rows, err := r.db.QueryContext(ctx, `
@@ -359,4 +385,76 @@ func (r *E2BRepository) SandboxIDs(ctx context.Context, poolID int) ([]string, e
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// PendingDelete is a sandbox the provider refused to delete. It is retried
+// until the provider confirms deletion, so it survives a restart or a leader
+// change instead of leaking until the sandbox TTL.
+type PendingDelete struct {
+	SandboxID    string
+	CapabilityID int
+	RunID        int
+	Attempts     int
+	LastError    string
+}
+
+// AddPendingDelete records a failed sandbox delete, bumping the attempt count
+// when the sandbox is already pending.
+func (r *E2BRepository) AddPendingDelete(ctx context.Context, sandboxID string, capabilityID, runID int, lastError string, now time.Time) error {
+	_, err := r.db.ExecWriteContext(ctx, `
+		INSERT INTO e2b_pending_delete (sandbox_id, capability_id, run_id, attempts, last_error, created_at, updated_at)
+		VALUES (?, ?, ?, 1, ?, ?, ?)
+		ON CONFLICT(sandbox_id) DO UPDATE SET
+			attempts = e2b_pending_delete.attempts + 1,
+			last_error = excluded.last_error,
+			updated_at = excluded.updated_at
+	`, sandboxID, capabilityID, runID, lastError, now, now)
+	if err != nil {
+		return fmt.Errorf("e2b add pending delete: %w", err)
+	}
+	return nil
+}
+
+// ListPendingDeletes returns sandboxes still awaiting provider deletion.
+func (r *E2BRepository) ListPendingDeletes(ctx context.Context) ([]PendingDelete, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT sandbox_id, capability_id, run_id, attempts, last_error
+		FROM e2b_pending_delete
+		ORDER BY updated_at
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("e2b pending deletes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []PendingDelete
+	for rows.Next() {
+		var p PendingDelete
+		if err := rows.Scan(&p.SandboxID, &p.CapabilityID, &p.RunID, &p.Attempts, &p.LastError); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// RecordPendingDeleteAttempt bumps a pending delete after another failed try.
+func (r *E2BRepository) RecordPendingDeleteAttempt(ctx context.Context, sandboxID, lastError string, now time.Time) error {
+	_, err := r.db.ExecWriteContext(ctx, `
+		UPDATE e2b_pending_delete
+		SET attempts = attempts + 1, last_error = ?, updated_at = ?
+		WHERE sandbox_id = ?
+	`, lastError, now, sandboxID)
+	if err != nil {
+		return fmt.Errorf("e2b pending delete attempt: %w", err)
+	}
+	return nil
+}
+
+// DeletePendingDelete clears a sandbox once the provider confirms deletion.
+func (r *E2BRepository) DeletePendingDelete(ctx context.Context, sandboxID string) error {
+	_, err := r.db.ExecWriteContext(ctx, `DELETE FROM e2b_pending_delete WHERE sandbox_id = ?`, sandboxID)
+	if err != nil {
+		return fmt.Errorf("e2b delete pending delete: %w", err)
+	}
+	return nil
 }
