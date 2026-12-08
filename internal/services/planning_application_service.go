@@ -11,6 +11,7 @@ import (
 
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/repository"
 	"windshift/internal/sanitize"
 	"windshift/internal/utils"
 )
@@ -168,6 +169,94 @@ func (s *PlanningApplicationService) ReorderMilestones(userID int, actor AuditAc
 		return err
 	}
 	return s.planning.ReorderMilestones(scope, ids, actor)
+}
+
+// containerWorkspaces resolves a planning container's effective report
+// workspaces for a reader scope. A direct scope uses the acting identity's
+// accessible workspaces; a workspace grant requires the container to be local
+// to a granted workspace, because global containers aggregate across
+// workspaces.
+func (s *PlanningApplicationService) containerWorkspaces(scope ReaderScope, isGlobal bool, workspaceID *int) ([]int, error) {
+	if !scope.WorkspaceBound() {
+		return s.permission.AccessibleWorkspaceIDs(scope.UserID)
+	}
+	if isGlobal || workspaceID == nil {
+		return nil, repository.ErrNotFound
+	}
+	for _, id := range scope.WorkspaceIDs {
+		if id == *workspaceID {
+			return append([]int{}, scope.WorkspaceIDs...), nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+
+// MilestoneForReader authorizes a milestone under an effective workspace grant
+// and returns the effective workspaces its reports should use.
+func (s *PlanningApplicationService) MilestoneForReader(scope ReaderScope, id int) (*MilestoneResult, []int, error) {
+	result, err := s.planning.GetMilestone(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.requireRead(scope.UserID, result.IsGlobal, result.WorkspaceID); err != nil {
+		return nil, nil, err
+	}
+	workspaceIDs, err := s.containerWorkspaces(scope, result.IsGlobal, result.WorkspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, workspaceIDs, nil
+}
+
+// IterationForReader authorizes an iteration under an effective workspace grant
+// and returns the effective workspaces its reports should use.
+func (s *PlanningApplicationService) IterationForReader(scope ReaderScope, id int) (*IterationResult, []int, error) {
+	result, err := s.GetIteration(scope.UserID, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	workspaceIDs, err := s.containerWorkspaces(scope, result.IsGlobal, result.WorkspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, workspaceIDs, nil
+}
+
+// GetMilestoneProgressForReader reads milestone progress for a reader scope.
+func (s *PlanningApplicationService) GetMilestoneProgressForReader(scope ReaderScope, id int) (*MilestoneProgressReport, error) {
+	_, workspaceIDs, err := s.MilestoneForReader(scope, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.planning.GetMilestoneProgress(id, workspaceIDs)
+}
+
+// GetMilestoneTestStatisticsForReader reads milestone QA statistics for a
+// reader scope.
+func (s *PlanningApplicationService) GetMilestoneTestStatisticsForReader(scope ReaderScope, id int) (*MilestoneTestStats, error) {
+	_, workspaceIDs, err := s.MilestoneForReader(scope, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.planning.GetMilestoneTestStatistics(id, workspaceIDs)
+}
+
+// GetIterationProgressForReader reads iteration progress for a reader scope.
+func (s *PlanningApplicationService) GetIterationProgressForReader(scope ReaderScope, id int) (*IterationProgressReport, error) {
+	_, workspaceIDs, err := s.IterationForReader(scope, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.planning.GetIterationProgress(id, workspaceIDs)
+}
+
+// GetIterationBurndownForReader reads iteration burndown for a reader scope.
+func (s *PlanningApplicationService) GetIterationBurndownForReader(scope ReaderScope, id int) (*IterationBurndownData, error) {
+	_, workspaceIDs, err := s.IterationForReader(scope, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.planning.GetIterationBurndown(id, workspaceIDs)
 }
 
 func (s *PlanningApplicationService) GetMilestoneProgress(userID, id int) (*MilestoneProgressReport, error) {

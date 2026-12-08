@@ -233,14 +233,7 @@ func init() {
 		})
 	registerScreenApplicationRead([]string{ScreenIteration, ScreenPlanning}, "get_iteration_progress", "Read the app's sprint/iteration completion counts, dates, and status breakdown.", CapabilityPlanningActivity, iterations,
 		func(_ context.Context, env *Env, a iterationArgs) (any, error) {
-			iteration, err := env.ReadServices.Planning.GetIteration(env.UserID, a.IterationID)
-			if err != nil {
-				return nil, err
-			}
-			if !env.planningContainerVisible(iteration.IsGlobal, iteration.WorkspaceID) {
-				return nil, repository.ErrNotFound
-			}
-			value, err := env.ReadServices.Planning.GetIterationProgress(env.UserID, a.IterationID)
+			value, err := env.ReadServices.Planning.GetIterationProgressForReader(env.readerScope(), a.IterationID)
 			if err != nil {
 				return nil, err
 			}
@@ -250,14 +243,7 @@ func init() {
 		})
 	registerScreenApplicationRead([]string{ScreenMilestone, ScreenPlanning}, "get_milestone_progress", "Read the app's milestone due date, completion counts and a bounded list of remaining items.", CapabilityPlanningActivity, milestones,
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
-			milestone, err := env.ReadServices.Planning.GetMilestone(env.UserID, a.MilestoneID)
-			if err != nil {
-				return nil, err
-			}
-			if !env.planningContainerVisible(milestone.IsGlobal, milestone.WorkspaceID) {
-				return nil, repository.ErrNotFound
-			}
-			value, err := env.ReadServices.Planning.GetMilestoneProgress(env.UserID, a.MilestoneID)
+			value, err := env.ReadServices.Planning.GetMilestoneProgressForReader(env.readerScope(), a.MilestoneID)
 			if err != nil {
 				return nil, err
 			}
@@ -471,7 +457,7 @@ func init() {
 		})
 	registerScreenRead([]string{ScreenTime}, "get_worklog_totals", "Report visible booked time totals grouped by project, person and civil day over a bounded local date range.", CapabilityTime, timeRead,
 		func(ctx context.Context, env *Env, a worklogTotalsArgs) (any, error) {
-			filter, err := env.timePermission().WorklogDetailFilter(env.timeScope())
+			filter, err := env.timePermission().WorklogDetailFilter(env.readerScope())
 			if err != nil {
 				return nil, err
 			}
@@ -520,15 +506,8 @@ func init() {
 		})
 	registerScreenApplicationRead([]string{ScreenMilestone}, "list_milestone_activity", "Read the milestone activity timeline, including visible member changes.", CapabilityPlanningActivity, milestones,
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
-			milestone, err := env.ReadServices.Planning.GetMilestone(env.UserID, a.MilestoneID)
-			if err != nil {
-				return nil, err
-			}
-			if !env.planningContainerVisible(milestone.IsGlobal, milestone.WorkspaceID) {
-				return nil, repository.ErrNotFound
-			}
 			limit, offset := a.bounds()
-			rows, more, err := env.ReadServices.MilestoneActivity.List(env.UserID, a.MilestoneID, services.MilestoneActivityListParams{Limit: limit, Offset: offset})
+			rows, more, err := env.ReadServices.MilestoneActivity.ListForReader(env.readerScope(), a.MilestoneID, services.MilestoneActivityListParams{Limit: limit, Offset: offset})
 			if err != nil {
 				return nil, err
 			}
@@ -540,25 +519,11 @@ func init() {
 		})
 	registerScreenApplicationRead([]string{ScreenMilestone, ScreenTestReports}, "get_milestone_test_statistics", "Read recorded milestone test statistics.", CapabilityTests, []string{auth.ScopeMilestonesRead, auth.ScopeTestsRead},
 		func(_ context.Context, env *Env, a milestoneArgs) (any, error) {
-			milestone, err := env.ReadServices.Planning.GetMilestone(env.UserID, a.MilestoneID)
-			if err != nil {
-				return nil, err
-			}
-			if !env.planningContainerVisible(milestone.IsGlobal, milestone.WorkspaceID) {
-				return nil, repository.ErrNotFound
-			}
-			return env.ReadServices.Planning.GetMilestoneTestStatistics(env.UserID, a.MilestoneID)
+			return env.ReadServices.Planning.GetMilestoneTestStatisticsForReader(env.readerScope(), a.MilestoneID)
 		})
 	registerScreenApplicationRead([]string{ScreenIteration}, "get_iteration_burndown", "Read how remaining work changed over an iteration.", CapabilityPlanningActivity, iterations,
 		func(_ context.Context, env *Env, a iterationArgs) (any, error) {
-			iteration, err := env.ReadServices.Planning.GetIteration(env.UserID, a.IterationID)
-			if err != nil {
-				return nil, err
-			}
-			if !env.planningContainerVisible(iteration.IsGlobal, iteration.WorkspaceID) {
-				return nil, repository.ErrNotFound
-			}
-			return env.ReadServices.Planning.GetIterationBurndown(env.UserID, a.IterationID)
+			return env.ReadServices.Planning.GetIterationBurndownForReader(env.readerScope(), a.IterationID)
 		})
 	registerScreenRead([]string{ScreenTestReports}, "get_test_reports_summary", "Read workspace QA results and failure trends over a bounded period.", CapabilityTests, []string{auth.ScopeTestsRead},
 		func(_ context.Context, env *Env, a testReportsArgs) (any, error) {

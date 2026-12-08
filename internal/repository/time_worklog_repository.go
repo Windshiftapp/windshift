@@ -99,11 +99,21 @@ func NewTimeWorklogRepository(db database.Database) *TimeWorklogRepository {
 	return &TimeWorklogRepository{db: db}
 }
 
-const worklogDetailSelect = `SELECT w.id, w.project_id, c.id, w.item_id, w.description, w.date, w.start_time,
+// worklogDetailSelectColumns builds the joined worklog select. A
+// workspace-scoped reader omits the project settings and the project-wide hour
+// sum: both aggregate every workspace's bookings and are not authorized by a
+// workspace grant. The scanner already treats the columns as nullable.
+func worklogDetailSelectColumns(includeProjectBudget bool) string {
+	projectBudget := `p.settings,
+       (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id)`
+	if !includeProjectBudget {
+		projectBudget = `NULL,
+       NULL`
+	}
+	return `SELECT w.id, w.project_id, c.id, w.item_id, w.description, w.date, w.start_time,
        w.end_time, w.duration_minutes, w.created_at, w.updated_at,
        c.name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
-       p.settings,
-       (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id),
+       ` + projectBudget + `,
        w.user_id, COALESCE(u.first_name || ' ' || u.last_name, '')
 FROM time_worklogs w
 JOIN time_projects p ON w.project_id = p.id
@@ -111,6 +121,9 @@ JOIN customer_organisations c ON p.customer_id = c.id
 LEFT JOIN items i ON w.item_id = i.id
 LEFT JOIN workspaces ws ON i.workspace_id = ws.id
 LEFT JOIN users u ON w.user_id = u.id`
+}
+
+var worklogDetailSelect = worklogDetailSelectColumns(true)
 
 type worklogDetailScanner interface {
 	Scan(dest ...any) error
@@ -178,7 +191,11 @@ type WorklogDetailFilter struct {
 	// workspaces. A non-nil empty slice matches nothing, so a workspace-bound
 	// caller with no visible workspaces sees no bookings. Unlinked bookings
 	// have no workspace and are excluded too.
-	WorkspaceIDs        []int
+	WorkspaceIDs []int
+	// OmitProjectBudget leaves the project-wide settings and booked-hours sum
+	// out of the result. Workspace-scoped reads set it because that aggregate
+	// covers bookings outside the grant.
+	OmitProjectBudget   bool
 	DateFromUnix        *int64
 	DateToExclusiveUnix *int64
 	ClipToDateRange     bool
@@ -271,7 +288,7 @@ func (r *TimeWorklogRepository) ListDetails(filter WorklogDetailFilter) ([]model
 		return []models.Worklog{}, nil
 	}
 	where, args := worklogDetailWhere(filter)
-	query := worklogDetailSelect + "\n" + where
+	query := worklogDetailSelectColumns(!filter.OmitProjectBudget) + "\n" + where
 	query += " ORDER BY w.start_time DESC, w.id DESC"
 	if filter.Limit > 0 {
 		query += " LIMIT ? OFFSET ?"
@@ -557,7 +574,10 @@ type WorklogListFilter struct {
 	AccessibleProjectIDs []int
 	// WorkspaceIDs restricts rows to bookings linked to items in those
 	// workspaces. A non-nil empty slice matches nothing.
-	WorkspaceIDs        []int
+	WorkspaceIDs []int
+	// OmitProjectBudget leaves the project-wide settings and booked-hours sum
+	// out of the result for workspace-scoped reads.
+	OmitProjectBudget   bool
 	DateFromUnix        *int64
 	DateToExclusiveUnix *int64
 	ProjectID           *int
@@ -573,11 +593,16 @@ func (r *TimeWorklogRepository) ListForUser(f WorklogListFilter) ([]models.Workl
 	if f.AccessibleProjectIDs != nil && len(f.AccessibleProjectIDs) == 0 {
 		return []models.Worklog{}, 0, nil
 	}
+	projectBudget := `p.settings as project_settings,
+	       (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id) as project_total_hours`
+	if f.OmitProjectBudget {
+		projectBudget = `NULL as project_settings,
+	       NULL as project_total_hours`
+	}
 	query := `SELECT w.id, w.project_id, c.id, w.item_id, w.description, w.date, w.start_time,
 	       w.end_time, w.duration_minutes, w.created_at, w.updated_at,
 	       c.name, COALESCE(c.builtin_key, ''), p.name, i.title, ws.id, ws.key, i.workspace_item_number,
-	       p.settings as project_settings,
-	       (SELECT COALESCE(SUM(duration_minutes), 0) / 60.0 FROM time_worklogs WHERE project_id = w.project_id) as project_total_hours
+	       ` + projectBudget + `
 	FROM time_worklogs w
 	JOIN time_projects p ON w.project_id = p.id
 	JOIN customer_organisations c ON p.customer_id = c.id

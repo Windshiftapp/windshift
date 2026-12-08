@@ -256,7 +256,7 @@ func init() {
 			if limit <= 0 || limit > 200 {
 				limit = 50
 			}
-			filter, err := env.timePermission().WorklogListFilter(env.timeScope())
+			filter, err := env.timePermission().WorklogListFilter(env.readerScope())
 			if err != nil {
 				return nil, err
 			}
@@ -282,7 +282,7 @@ func init() {
 			if filter.DateFromUnix != nil && filter.DateToExclusiveUnix != nil && *filter.DateFromUnix >= *filter.DateToExclusiveUnix {
 				return map[string]string{"error": "date_from must be on or before date_to"}, nil
 			}
-			worklogs, total, err := repository.NewTimeWorklogRepository(env.DB).ListForUser(filter)
+			worklogs, total, err := env.timeWorklogService().ListMine(filter)
 			if err != nil {
 				return nil, err
 			}

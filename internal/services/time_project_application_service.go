@@ -118,7 +118,7 @@ type TimeProjectBudget struct {
 // worklog rows, and those cannot be subtracted from a project-wide cap to label
 // a "remaining" figure. A workspace-bound reader is therefore denied the
 // whole-project view even when the acting identity manages the project.
-func (s *TimeProjectApplicationService) Budget(scope TimeReaderScope, projectID int) (*TimeProjectBudget, error) {
+func (s *TimeProjectApplicationService) Budget(scope ReaderScope, projectID int) (*TimeProjectBudget, error) {
 	if scope.WorkspaceBound() {
 		return nil, ErrTimeProjectBudgetForbidden
 	}

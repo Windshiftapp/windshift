@@ -194,7 +194,7 @@ func init() {
 		func(_ context.Context, env *Env, a struct {
 			ProjectID int `json:"project_id"`
 		}) (any, error) {
-			budget, err := env.ReadServices.TimeProjects.Budget(env.timeScope(), a.ProjectID)
+			budget, err := env.ReadServices.TimeProjects.Budget(env.readerScope(), a.ProjectID)
 			if errors.Is(err, services.ErrTimeProjectBudgetForbidden) {
 				return nil, errors.New("project budget is unavailable")
 			}

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"math"
 	"sort"
 	"strconv"
@@ -49,6 +50,16 @@ func NewMilestoneActivityService(store MilestoneActivityStore, access MilestoneR
 	return &MilestoneActivityService{store: store, access: access, workspaces: workspaces, pages: pages}
 }
 
+// MilestoneReaderScoper is optionally implemented by the read authorizer to
+// resolve a milestone under an effective workspace grant.
+type MilestoneReaderScoper interface {
+	MilestoneForReader(scope ReaderScope, milestoneID int) (*MilestoneResult, []int, error)
+}
+
+// ErrMilestoneReaderScopeUnavailable is returned when the configured authorizer
+// cannot resolve a delegated reader scope.
+var ErrMilestoneReaderScopeUnavailable = errors.New("milestone reader scope is unavailable")
+
 // MilestoneActivityListParams selects one page of the feed.
 type MilestoneActivityListParams struct {
 	Limit  int
@@ -63,6 +74,29 @@ func (s *MilestoneActivityService) List(userID, milestoneID int, params Mileston
 	if _, err := s.access.AuthorizeMilestoneRead(userID, milestoneID); err != nil {
 		return nil, false, err
 	}
+	workspaceIDs, err := s.workspaces.AccessibleWorkspaceIDs(userID)
+	if err != nil {
+		return nil, false, err
+	}
+	return s.page(userID, milestoneID, workspaceIDs, params)
+}
+
+// ListForReader returns one page of the feed for a reader scope. The planning
+// authorizer resolves the milestone's container visibility and the effective
+// workspaces in one place, so the tool only passes the trusted scope.
+func (s *MilestoneActivityService) ListForReader(scope ReaderScope, milestoneID int, params MilestoneActivityListParams) ([]models.MilestoneActivity, bool, error) {
+	scoper, ok := s.access.(MilestoneReaderScoper)
+	if !ok {
+		return nil, false, ErrMilestoneReaderScopeUnavailable
+	}
+	_, workspaceIDs, err := scoper.MilestoneForReader(scope, milestoneID)
+	if err != nil {
+		return nil, false, err
+	}
+	return s.page(scope.UserID, milestoneID, workspaceIDs, params)
+}
+
+func (s *MilestoneActivityService) page(userID, milestoneID int, workspaceIDs []int, params MilestoneActivityListParams) ([]models.MilestoneActivity, bool, error) {
 	limit := params.Limit
 	if limit <= 0 {
 		limit = defaultMilestoneActivityLimit
@@ -74,10 +108,6 @@ func (s *MilestoneActivityService) List(userID, milestoneID int, params Mileston
 		window = math.MaxInt32
 	}
 
-	workspaceIDs, err := s.workspaces.AccessibleWorkspaceIDs(userID)
-	if err != nil {
-		return nil, false, err
-	}
 	entries, err := s.store.List(milestoneID, workspaceIDs, window)
 	if err != nil {
 		return nil, false, err

@@ -181,22 +181,6 @@ func (e *Env) HasWorkspaceAccess(workspaceID int) bool {
 	return false
 }
 
-// planningContainerVisible reports whether a planning container (iteration or
-// milestone) is inside this caller's surface. General chat and MCP act with the
-// user's full accessible workspace set, so they only need the container to be
-// readable by that user; Standard runs are bound to their profile workspace, so
-// containers from another workspace — and global containers that aggregate
-// across workspaces — stay out of reach.
-func (e *Env) planningContainerVisible(isGlobal bool, workspaceID *int) bool {
-	if e.Source != SourceStandardAgent {
-		return true
-	}
-	if isGlobal || workspaceID == nil {
-		return false
-	}
-	return e.HasWorkspaceAccess(*workspaceID)
-}
-
 // workspaceGrant is the effective workspace grant for data reads: nil for
 // surfaces that act with the identity's full workspace set (chat, MCP), or the
 // bound workspaces for a workspace-bound Standard run. It is caller context;
@@ -208,9 +192,11 @@ func (e *Env) workspaceGrant() []int {
 	return append([]int{}, e.AccessibleWorkspaceIDs...)
 }
 
-// timeScope is the trusted caller context for time reads.
-func (e *Env) timeScope() services.TimeReaderScope {
-	return services.TimeReaderScope{UserID: e.UserID, WorkspaceIDs: e.workspaceGrant()}
+// readerScope is the trusted caller context for workspace-scoped reads: the
+// acting identity plus the effective workspace grant. Owning services decide
+// how the grant maps to rows, containers, and report scopes.
+func (e *Env) readerScope() services.ReaderScope {
+	return services.ReaderScope{UserID: e.UserID, WorkspaceIDs: e.workspaceGrant()}
 }
 
 // hasCapability reports whether a Standard run configured the capability

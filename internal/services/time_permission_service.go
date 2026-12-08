@@ -607,7 +607,7 @@ func (s *TimePermissionService) RemoveProjectMember(memberID int) error {
 // additionally limits rows to bookings linked to items in those workspaces, and
 // the repository applies the predicate before pagination, counting, and
 // aggregation.
-func (s *TimePermissionService) WorklogDetailFilter(scope TimeReaderScope) (repository.WorklogDetailFilter, error) {
+func (s *TimePermissionService) WorklogDetailFilter(scope ReaderScope) (repository.WorklogDetailFilter, error) {
 	projects, err := s.GetAccessibleProjects(scope.UserID)
 	if err != nil {
 		return repository.WorklogDetailFilter{}, err
@@ -619,6 +619,7 @@ func (s *TimePermissionService) WorklogDetailFilter(scope TimeReaderScope) (repo
 	filter := repository.WorklogDetailFilter{AccessibleProjectIDs: projects, ManagedProjectIDs: managed}
 	if scope.WorkspaceBound() {
 		filter.WorkspaceIDs = append([]int{}, scope.WorkspaceIDs...)
+		filter.OmitProjectBudget = true
 	}
 	if managed != nil {
 		filter.ViewerID = &scope.UserID
@@ -628,7 +629,7 @@ func (s *TimePermissionService) WorklogDetailFilter(scope TimeReaderScope) (repo
 
 // WorklogListFilter derives the caller's own-worklog filter. The workspace
 // grant and project access are applied by the repository query.
-func (s *TimePermissionService) WorklogListFilter(scope TimeReaderScope) (repository.WorklogListFilter, error) {
+func (s *TimePermissionService) WorklogListFilter(scope ReaderScope) (repository.WorklogListFilter, error) {
 	projects, err := s.GetAccessibleProjects(scope.UserID)
 	if err != nil {
 		return repository.WorklogListFilter{}, err
@@ -636,6 +637,7 @@ func (s *TimePermissionService) WorklogListFilter(scope TimeReaderScope) (reposi
 	filter := repository.WorklogListFilter{UserID: scope.UserID, AccessibleProjectIDs: projects}
 	if scope.WorkspaceBound() {
 		filter.WorkspaceIDs = append([]int{}, scope.WorkspaceIDs...)
+		filter.OmitProjectBudget = true
 	}
 	return filter, nil
 }
