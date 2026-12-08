@@ -212,13 +212,7 @@ func (p *Preparer) Prepare(ctx context.Context, spec RepoSpec, runID int) (*Prep
 	if spec.DestDir != "" {
 		dest = spec.DestDir
 	}
-	branch := fmt.Sprintf("agent-runs/run-%d", runID)
-	if continuation {
-		branch = spec.ContinueBranch
-	}
-	if review {
-		branch = fmt.Sprintf("agent-review/run-%d", runID)
-	}
+	branch, _ := CheckoutBranch(runID, review, spec.ContinueBranch)
 
 	if err := os.RemoveAll(dest); err != nil {
 		return nil, fmt.Errorf("clear stale checkout: %w", err)

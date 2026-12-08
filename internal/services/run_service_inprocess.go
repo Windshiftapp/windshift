@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 
 	"windshift/internal/models"
 	"windshift/internal/repoprep"
@@ -47,36 +46,13 @@ func runRepos(req RunRequest) []*repoprep.RepoSpec {
 	return nil
 }
 
-// repoDirNames maps each repo to a unique on-disk subdir name for the multi-repo
-// workspace layout (WI-449): the slug's last segment ("owner/core-tests" ->
-// "core-tests"), disambiguated with a numeric suffix if two repos share a name.
-func repoDirNames(repos []*repoprep.RepoSpec) []string {
+// repoSlugs extracts the slugs for the shared workspace layout planner.
+func repoSlugs(repos []*repoprep.RepoSpec) []string {
 	slugs := make([]string, len(repos))
 	for i, repo := range repos {
 		slugs[i] = repo.RepoSlug
 	}
-	return repoWorkspaceDirNames(slugs)
-}
-
-func repoWorkspaceDirNames(slugs []string) []string {
-	names := make([]string, len(slugs))
-	seen := make(map[string]int, len(slugs))
-	for i, slug := range slugs {
-		base := slug
-		if idx := strings.LastIndex(base, "/"); idx >= 0 && idx < len(base)-1 {
-			base = base[idx+1:]
-		}
-		if base == "" {
-			base = fmt.Sprintf("repo%d", i)
-		}
-		name := base
-		if n, ok := seen[base]; ok {
-			name = fmt.Sprintf("%s-%d", base, n+1)
-		}
-		seen[base]++
-		names[i] = name
-	}
-	return names
+	return slugs
 }
 
 // queueBuffer sizes the in-process job queue. It is generous relative to
@@ -177,15 +153,14 @@ func (s *RunService) prepareClaimRepos(ctx context.Context, job queuedJob, state
 		return nil
 	}
 
-	multi := len(repos) > 1
-	if multi {
+	layout := repoprep.PlanWorkspace(repoSlugs(repos))
+	if layout.Multi {
 		state.workspaceRoot = s.preparer.RunWorkspaceDir(job.runID)
 	}
-	dirNames := repoDirNames(repos)
 	for i, repo := range repos {
 		spec := *repo
-		if multi {
-			spec.DestDir = filepath.Join(state.workspaceRoot, dirNames[i])
+		if layout.Multi {
+			spec.DestDir = filepath.Join(state.workspaceRoot, layout.Subdirs[i])
 		}
 		prepared, err := s.preparer.Prepare(ctx, spec, job.runID)
 		if err != nil {
@@ -218,7 +193,7 @@ func (s *RunService) prepareClaimRepos(ctx context.Context, job queuedJob, state
 	state.branch = primary.Branch
 	state.baseCommit = primary.BaseCommit
 	state.path = primary.Path
-	if multi {
+	if layout.Multi {
 		state.path = state.workspaceRoot
 		if err := writeSandboxWSConfig(state.workspaceRoot, job.req.Env); err != nil {
 			for _, checkout := range state.checkouts {

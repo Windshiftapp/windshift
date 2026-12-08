@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"windshift/internal/repoprep"
 )
 
 const e2bWorkspaceRoot = "/tmp/windshift-workspace"
@@ -40,7 +42,9 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 	if err != nil {
 		return e2bCheckoutPlan{}, err
 	}
-	dirs := repoWorkspaceDirNames(slugsOf(repos))
+	// The workspace layout and branch choice are shared with the in-process
+	// runner so the two cannot drift on where a repo lands or what it pushes.
+	layout := repoprep.PlanWorkspace(slugsOf(repos))
 	var b strings.Builder
 	b.WriteString("set -eu\n")
 	b.WriteString("askpass=/tmp/windshift-git-askpass\n")
@@ -54,8 +58,21 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 	b.WriteString("chmod 700 \"$askpass\"\n")
 	b.WriteString("export GIT_ASKPASS=\"$askpass\"\n")
 	b.WriteString("export GIT_TERMINAL_PROMPT=0\n")
+	// write_config replaces whatever sits at <dir>/ws.toml — including a file
+	// or symlink the repository shipped — via a temp file and rename. It runs
+	// only after a checkout, so a repo-authored ws.toml can never win over the
+	// managed one and redirect the agent.
+	b.WriteString("write_config() {\n")
+	b.WriteString("  dir=$1\n")
+	b.WriteString("  tmp=\"$dir/.windshift-ws.toml\"\n")
+	b.WriteString("  rm -f \"$tmp\"\n")
+	b.WriteString("  cat > \"$tmp\" << 'WINDSHIFT_WS_CONFIG'\n")
+	b.WriteString(config)
+	b.WriteString("WINDSHIFT_WS_CONFIG\n")
+	b.WriteString("  chmod 644 \"$tmp\"\n")
+	b.WriteString("  mv -f \"$tmp\" \"$dir/ws.toml\"\n")
+	b.WriteString("}\n")
 	fmt.Fprintf(&b, "mkdir -p %s\n", strconv.Quote(e2bWorkspaceRoot))
-	fmt.Fprintf(&b, "cat > %s << 'EOF'\n%sEOF\n", strconv.Quote(e2bWorkspaceRoot+"/ws.toml"), config)
 	for i, repo := range repos {
 		owner, name, ok := splitSlug(repo.Slug)
 		if !ok {
@@ -66,17 +83,11 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 			return e2bCheckoutPlan{}, err
 		}
 		dest := e2bWorkspaceRoot
-		if len(repos) > 1 {
-			dest = e2bWorkspaceRoot + "/" + dirs[i]
+		if layout.Multi {
+			dest = e2bWorkspaceRoot + "/" + layout.Subdirs[i]
 		}
-		branch := fmt.Sprintf("agent-runs/run-%d", runID)
-		push := !repo.ReadOnly
-		if repo.ReadOnly {
-			branch = ""
-		}
-		if repo.ContinueBranch != "" && !repo.ReadOnly {
-			branch = repo.ContinueBranch
-		}
+		review := repo.ReadOnly || repo.ReviewHeadSHA != ""
+		branch, push := repoprep.CheckoutBranch(runID, review, repo.ContinueBranch)
 		baseRef := repo.BaseRef
 		if baseRef == "" {
 			baseRef = "main"
@@ -93,20 +104,27 @@ func planE2BCheckout(apiBase string, runID int, spec JobSpec, env map[string]str
 		if repo.ContinueBranch != "" {
 			fmt.Fprintf(&b, "  git -C %s fetch origin %s\n", strconv.Quote(dest), strconv.Quote(repo.ContinueBranch))
 		}
-		if repo.ReviewHeadSHA != "" {
-			fmt.Fprintf(&b, "  git -C %s checkout --detach %s\n", strconv.Quote(dest), strconv.Quote(repo.ReviewHeadSHA))
-		} else if repo.ContinueBranch != "" {
-			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", strconv.Quote(dest), strconv.Quote(repo.ContinueBranch), strconv.Quote("origin/"+repo.ContinueBranch))
-		} else if !repo.ReadOnly {
+		switch {
+		case repo.ReviewHeadSHA != "":
+			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", strconv.Quote(dest), strconv.Quote(branch), strconv.Quote(repo.ReviewHeadSHA))
+		case repo.ContinueBranch != "":
+			fmt.Fprintf(&b, "  git -C %s checkout -B %s %s\n", strconv.Quote(dest), strconv.Quote(branch), strconv.Quote("origin/"+repo.ContinueBranch))
+		default:
 			fmt.Fprintf(&b, "  git -C %s checkout -B %s\n", strconv.Quote(dest), strconv.Quote(branch))
 		}
 		fmt.Fprintf(&b, "  git -C %s rev-parse HEAD > %s\n", strconv.Quote(dest), strconv.Quote(dest+"/.windshift-base"))
 		b.WriteString("fi\n")
-		fmt.Fprintf(&b, "cat > %s << 'EOF'\n%sEOF\n", strconv.Quote(dest+"/ws.toml"), config)
+		// After the checkout, so a repository-provided ws.toml cannot win.
+		fmt.Fprintf(&b, "write_config %s\n", strconv.Quote(dest))
 		fmt.Fprintf(&b, "base=$(cat %s)\n", strconv.Quote(dest+"/.windshift-base"))
 		fmt.Fprintf(&b, "printf '{\"slug\":%%s,\"path\":%%s,\"branch\":%%s,\"base_commit\":\"%%s\",\"push\":%t}\\n' %s %s %s \"$base\"\n",
 			push, shellSingleJSON(repo.Slug), shellSingleJSON(dest), shellSingleJSON(branch))
 		plan.Repos = append(plan.Repos, e2bCheckoutRepo{Slug: repo.Slug, Path: dest, Branch: branch, Push: push, BaseRef: baseRef})
+	}
+	if layout.Multi {
+		// The agent's cwd is the workspace root; pin its config after every
+		// checkout so nothing a repo ships can shadow it.
+		fmt.Fprintf(&b, "write_config %s\n", strconv.Quote(e2bWorkspaceRoot))
 	}
 	plan.Script = b.String()
 	return plan, nil

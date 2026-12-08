@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"windshift/internal/models"
+	"windshift/internal/repoprep"
 )
 
 // TriageRunner wraps remote execution with checkout preparation and delivery.
@@ -181,7 +182,7 @@ func triageDirNames(repos []JobRepo) []string {
 	for i, repo := range repos {
 		slugs[i] = repo.Slug
 	}
-	return repoWorkspaceDirNames(slugs)
+	return repoprep.WorkspaceDirNames(slugs)
 }
 
 func (t *TriageRunner) repoRunToken(input RunInput) (string, error) {
