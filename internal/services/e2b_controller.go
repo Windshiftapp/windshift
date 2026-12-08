@@ -50,9 +50,20 @@ type E2BController struct {
 	mu           sync.Mutex
 	active       map[int]struct{}
 	opened       map[int]string
+	pending      map[string]pendingDelete
 	leaderCtx    context.Context
 	leaderCancel context.CancelFunc
 	shuttingDown atomic.Bool
+}
+
+// pendingDelete is a sandbox the controller could not destroy. It is retried
+// on every leader tick so a transient delete failure cannot leave a billable
+// sandbox alive until its TTL and unlisted in diagnostics.
+type pendingDelete struct {
+	client   *e2b.Client
+	runID    int
+	lastErr  string
+	attempts int
 }
 
 // NewE2BController builds the in-process sandbox controller. baseURL is the
@@ -69,10 +80,11 @@ func NewE2BController(runs *repository.AgentRunRepository, store *repository.E2B
 		client: func(apiBase, sandboxBase, apiKey string) *e2b.Client {
 			return &e2b.Client{APIBase: apiBase, SandboxBase: sandboxBase, APIKey: apiKey}
 		},
-		now:    func() time.Time { return time.Now().UTC() },
-		stopCh: make(chan struct{}),
-		active: map[int]struct{}{},
-		opened: map[int]string{},
+		now:     func() time.Time { return time.Now().UTC() },
+		stopCh:  make(chan struct{}),
+		active:  map[int]struct{}{},
+		opened:  map[int]string{},
+		pending: map[string]pendingDelete{},
 	}
 }
 
@@ -148,6 +160,7 @@ func (c *E2BController) Stop(ctx context.Context) {
 	case <-ctx.Done():
 		slog.Warn("e2b controller stop timed out", "error", ctx.Err())
 	}
+	c.retryPendingDeletes(context.Background())
 	if err := c.store.ReleaseLease(context.Background(), c.owner); err != nil {
 		slog.Warn("e2b controller release lease", "error", err)
 	}
@@ -195,6 +208,7 @@ func (c *E2BController) tick() {
 	for _, pool := range pools {
 		c.reconcilePool(leaderCtx, pool)
 	}
+	c.retryPendingDeletes(leaderCtx)
 }
 
 func (c *E2BController) holdLeadership() context.Context {
@@ -400,13 +414,16 @@ func (c *E2BController) supervise(ctx context.Context, pool e2bPool, runID int) 
 		}
 		result.Repos = pushed
 	}
-	_ = client.Kill(context.Background(), sandboxID)
+	if err := c.killSandbox(context.Background(), client, run.ID, sandboxID); err != nil {
+		slog.Warn("e2b sandbox delete failed; retained for retry", "run_id", run.ID, "sandbox_id", sandboxID, "error", err)
+	} else {
+		_ = c.store.SetPoolError(ctx, pool.capability.ID, "", c.now())
+	}
 	c.forgetOpened(run.ID)
 	branch, base := primaryRemoteRefs(result.Repos)
 	if err := c.runSvc.FinalizeRemote(ctx, run.ID, result, branch, base); err != nil {
 		slog.Warn("e2b finalize", "run_id", run.ID, "error", err)
 	}
-	_ = c.store.SetPoolError(ctx, pool.capability.ID, "", c.now())
 }
 
 func (c *E2BController) stopRun(ctx context.Context, client *e2b.Client, run *models.AgentRun, sandboxID string, createdHere bool, err error) {
@@ -424,15 +441,17 @@ func (c *E2BController) onCancel(ctx context.Context, client *e2b.Client, run *m
 	}
 	reason := "controller shutting down"
 	if createdHere || c.openedSandbox(run.ID) != "" {
-		_ = client.Kill(context.Background(), sandboxID)
+		if err := c.killSandbox(context.Background(), client, run.ID, sandboxID); err != nil {
+			slog.Warn("e2b sandbox delete failed; retained for retry", "run_id", run.ID, "sandbox_id", sandboxID, "error", err)
+		}
 		c.forgetOpened(run.ID)
 	}
 	c.runSvc.FailRemoteClaim(context.Background(), run.ID, reason)
 }
 
 func (c *E2BController) fail(ctx context.Context, client *e2b.Client, run *models.AgentRun, sandboxID, reason string) {
-	if sandboxID != "" {
-		_ = client.Kill(context.Background(), sandboxID)
+	if err := c.killSandbox(context.Background(), client, run.ID, sandboxID); err != nil {
+		slog.Warn("e2b sandbox delete failed; retained for retry", "run_id", run.ID, "sandbox_id", sandboxID, "error", err)
 	}
 	c.forgetOpened(run.ID)
 	c.runSvc.FailRemoteClaim(ctx, run.ID, reason)
@@ -475,11 +494,15 @@ func (c *E2BController) createSandbox(ctx context.Context, client *e2b.Client, p
 		return "", err
 	}
 	if err := c.runs.SetContainerID(ctx, run.ID, sb.ID); err != nil {
-		_ = client.Kill(context.Background(), sb.ID)
+		if killErr := c.killSandbox(context.Background(), client, run.ID, sb.ID); killErr != nil {
+			slog.Warn("e2b sandbox delete failed; retained for retry", "run_id", run.ID, "sandbox_id", sb.ID, "error", killErr)
+		}
 		return "", err
 	}
 	if err := c.store.SetSandbox(ctx, run.ID, sb.ID, c.now()); err != nil {
-		_ = client.Kill(context.Background(), sb.ID)
+		if killErr := c.killSandbox(context.Background(), client, run.ID, sb.ID); killErr != nil {
+			slog.Warn("e2b sandbox delete failed; retained for retry", "run_id", run.ID, "sandbox_id", sb.ID, "error", killErr)
+		}
 		return "", err
 	}
 	return sb.ID, nil
@@ -758,6 +781,60 @@ func (c *E2BController) openedSandbox(runID int) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.opened[runID]
+}
+
+// killSandbox destroys a sandbox and retains it for retry when the delete
+// fails. Retaining, rather than forgetting, is what keeps a transient failure
+// from leaving a billable sandbox alive until its TTL and out of diagnostics.
+func (c *E2BController) killSandbox(ctx context.Context, client *e2b.Client, runID int, sandboxID string) error {
+	if sandboxID == "" {
+		return nil
+	}
+	err := client.Kill(ctx, sandboxID)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil {
+		c.pending[sandboxID] = pendingDelete{
+			client:   client,
+			runID:    runID,
+			lastErr:  err.Error(),
+			attempts: c.pending[sandboxID].attempts + 1,
+		}
+		return err
+	}
+	delete(c.pending, sandboxID)
+	return nil
+}
+
+// retryPendingDeletes re-attempts every retained sandbox delete on the leader
+// tick. A success clears the pool error the failed delete recorded.
+func (c *E2BController) retryPendingDeletes(ctx context.Context) {
+	c.mu.Lock()
+	ids := make([]string, 0, len(c.pending))
+	entries := make([]pendingDelete, 0, len(c.pending))
+	for id, p := range c.pending {
+		ids = append(ids, id)
+		entries = append(entries, p)
+	}
+	c.mu.Unlock()
+
+	for i, p := range entries {
+		id := ids[i]
+		if err := p.client.Kill(ctx, id); err != nil {
+			c.mu.Lock()
+			cur := c.pending[id]
+			cur.attempts++
+			cur.lastErr = err.Error()
+			c.pending[id] = cur
+			c.mu.Unlock()
+			slog.Warn("e2b sandbox delete retry failed", "sandbox_id", id, "run_id", p.runID, "attempts", p.attempts+1, "error", err)
+			continue
+		}
+		c.mu.Lock()
+		delete(c.pending, id)
+		c.mu.Unlock()
+		slog.Info("e2b sandbox deleted after retry", "sandbox_id", id, "run_id", p.runID)
+	}
 }
 
 func collectProc(events <-chan e2b.ProcEvent) (stdout, stderr string, exitCode int, err error) {
