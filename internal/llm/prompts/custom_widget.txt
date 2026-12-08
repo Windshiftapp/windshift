@@ -110,12 +110,11 @@ Clicking a bar, pie slice, or progress row opens Search filtered to that group:
 the chart's query AND a filter for the clicked label. For the plain row fields
 `status`, `priority`, `type`, `assignee`, and `workspace` the host derives that
 filter itself, for example `priority = "High"`. Add `group_links` only when it
-cannot: `linked_items.<field>` groups, multi-valued fields, labels that differ
-from the CQL value, or groups that should search the whole chart query. Each
-entry is `{ label: "…", query: "…" }` with the label exactly as the data
-displays it, and `query` is ANDed with the chart query. Omit `query` to search
-the whole chart query. An aggregated group (the "Other" slice) is not
-clickable.
+cannot: a `group_by` outside those fields, or a label that should search a
+different condition. Each entry is `{ label: "…", query: "…" }` with the label
+exactly as the data displays it, and `query` is ANDed with the chart query.
+Omit `query` to search the whole chart query. An aggregated group (the "Other"
+slice) is not clickable.
 
 Because arguments are positional, reaching `group_links` means passing every
 earlier argument. This pie groups unassigned work by priority and lets a click

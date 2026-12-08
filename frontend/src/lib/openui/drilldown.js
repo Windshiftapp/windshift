@@ -50,6 +50,15 @@ function rowLabel(row, groupBy) {
     : String(value);
 }
 
+function hasCaseVariant(rows, groupBy, label) {
+  const lower = label.toLowerCase();
+  for (const row of rows ?? []) {
+    const other = rowLabel(row, groupBy);
+    if (other !== label && other.toLowerCase() === lower) return true;
+  }
+  return false;
+}
+
 /**
  * Ids behind one display label, so a workspace or person is matched exactly.
  * @param {Array<object>|undefined} rows
@@ -86,13 +95,20 @@ export function groupFilterCql({ query, groupBy, label, groupLinks, rows }) {
   const derived = DERIVED_FIELDS.get(String(groupBy ?? '').toLowerCase());
   if (!derived) return null;
 
+  const nameFilter = `${derived.field} = ${quoteCql(label)}`;
   const ids = derived.idField ? identityIds(rows, groupBy, label, derived.idRow) : [];
-  const valueFilter = ids.length
-    ? `${derived.idField} IN (${ids.join(', ')})`
-    : `${derived.field} = ${quoteCql(label)}`;
-  const filter =
-    label === DEFAULT_UNKNOWN_LABEL ? `(${derived.field} IS NULL OR ${valueFilter})` : valueFilter;
-  return combineCql(query, filter);
+  const idFilter = ids.length ? `${derived.idField} IN (${ids.join(', ')})` : null;
+  const valueFilter = idFilter ?? nameFilter;
+
+  if (label === DEFAULT_UNKNOWN_LABEL) {
+    const extra = idFilter ?? (derived.idField ? null : nameFilter);
+    const filter = extra ? `(${derived.field} IS NULL OR ${extra})` : `${derived.field} IS NULL`;
+    return combineCql(query, filter);
+  }
+
+  if (!derived.idField && hasCaseVariant(rows, groupBy, label)) return null;
+
+  return combineCql(query, valueFilter);
 }
 
 /**

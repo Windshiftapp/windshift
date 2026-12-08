@@ -81,7 +81,7 @@ const groupLinks = z
   .max(50)
   .optional()
   .describe(
-    'Search filters for group clicks. The host derives the filter from group_by when an entry is missing; add entries when it cannot, such as linked_items groups or labels that differ from the CQL value.'
+    'Search filters for item group clicks. The host derives the filter from group_by when an entry is missing; add entries when it cannot, such as a date or a label that maps to a different condition.'
   );
 
 const TitleDef = defineComponent({
