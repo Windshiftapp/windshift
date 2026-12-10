@@ -34,6 +34,11 @@
   } = $props();
 
   const totalSteps = 5;
+  // Form steps where Enter in a text field submits the step, like a native
+  // form: 2 = admin account, 5 = workspace. Step 4 stays out: Enter in its
+  // GitHub organization and repository search fields must not skip ahead.
+  const ENTER_SUBMIT_STEPS = new Set([2, 5]);
+  const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'file', 'radio', 'reset', 'submit']);
 
   let currentStep = $state(continuation ? Math.min(totalSteps, Math.max(4, resumeStep || 4)) : 1);
   let submitting = $state(false);
@@ -233,11 +238,16 @@
         'button, a, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]'
       )
     );
+    const isTextField = target?.tagName === 'INPUT' && !NON_TEXT_INPUT_TYPES.has(target.type);
 
     if (event.key === 'Enter') {
-      // Let focused buttons and links handle their own activation. The
-      // shortcut is for the wizard background only.
-      if (isTyping || isInteractive || event.defaultPrevented) return;
+      // Ignore Enter that confirms an IME composition.
+      if (event.defaultPrevented || event.isComposing) return;
+      // Let focused buttons and links handle their own activation. Text
+      // fields submit only on ENTER_SUBMIT_STEPS; elsewhere the shortcut is
+      // for the wizard background only.
+      const submitsFromField = isTextField && ENTER_SUBMIT_STEPS.has(currentStep);
+      if (!submitsFromField && (isTyping || isInteractive)) return;
       if (submitting || githubBusy || workspaceBusy) return;
       event.preventDefault();
       if (currentStep < totalSteps) handleNext();
