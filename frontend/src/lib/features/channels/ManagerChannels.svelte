@@ -7,11 +7,13 @@
   const loadPublicBoards = () => import('../../settings/PublicBoards.svelte');
   let chosenSection = $state(null);
   let panelElement = $state(null);
-  const activeSection = $derived(chosenSection || ($permissionStore.managesChannels ? 'channels' : 'public-boards'));
   const managementTabs = $derived([
     ...($permissionStore.managesChannels ? [{ id: 'channels', label: 'Channels' }] : []),
     { id: 'public-boards', label: 'Public boards' },
   ]);
+  const activeSection = $derived(
+    managementTabs.some((tab) => tab.id === chosenSection) ? chosenSection : managementTabs[0].id
+  );
   import IconLifebuoy from '@tabler/icons-svelte-runes/icons/lifebuoy';
   import { channels as channelsApi } from '../../api/channels.js';
   import Button from '../../components/Button.svelte';

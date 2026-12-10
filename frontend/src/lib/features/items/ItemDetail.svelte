@@ -497,7 +497,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     // detail needs to mirror the active tab into the URL.
     if (isModal) return;
     const url = `/workspaces/${workspaceId}/items/${itemId}${tab !== 'comments' ? `?tab=${tab}` : ''}`;
-    navigate(url);
+    navigate(url, { replace: detail.replace === true });
   }
   
   function handleCreateSubIssue() {

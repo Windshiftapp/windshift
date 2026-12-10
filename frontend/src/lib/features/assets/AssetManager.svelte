@@ -60,7 +60,12 @@
   let canManageGlobal = $derived($permissionStore.userPermissionKeys?.has('asset.manage') || $isSystemAdmin);
 
   // State for tabs
-  let activeTab = $state('types'); // 'types', 'categories', 'permissions'
+  let activeTab = $state('types');
+  $effect(() => {
+    if (!isSetAdmin && (activeTab === 'permissions' || activeTab === 'automations')) {
+      activeTab = 'types';
+    }
+  });
 
   // Asset Types state
   let assetTypes = $state([]);

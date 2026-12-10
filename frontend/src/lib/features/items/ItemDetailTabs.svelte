@@ -65,19 +65,36 @@
 
   let commentCount = $state(0);
 
-  // Agent log tab (WI-260): only rendered when the item has at least one
-  // agent run — one cheap limit=1 probe per item; a 404/permission failure
-  // simply hides the tab.
-  let hasAgentRuns = $state(false);
+  // A positive verdict is sticky for this item so refreshes cannot hide the
+  // agent log while it is open. Empty responses only resolve an unknown probe,
+  // which also prevents an older request from overwriting a newer positive one.
+  let agentRunProbe = $state('unknown');
+  let probedItemId = null;
   $effect(() => {
     const id = item?.id;
-    hasAgentRuns = false;
-    if (!id) return;
-    agentRuns
-      .listForItem(id, { limit: 1 })
-      .then((runs) => { if (item?.id === id) hasAgentRuns = (runs?.length ?? 0) > 0; })
-      .catch(() => {});
+    if (!id) {
+      probedItemId = null;
+      agentRunProbe = 'unknown';
+      return;
+    }
+    if (id !== probedItemId) {
+      probedItemId = id;
+      agentRunProbe = 'unknown';
+    }
+    agentRuns.listForItem(id, { limit: 1 })
+      .then((runs) => {
+        if (id !== probedItemId) return;
+        if (runs?.length) agentRunProbe = 'yes';
+        else if (agentRunProbe === 'unknown') agentRunProbe = 'no';
+      })
+      .catch(() => {
+        if (id === probedItemId && agentRunProbe === 'unknown') agentRunProbe = 'no';
+      });
   });
+
+  const hasAgentRuns = $derived(
+    agentRunProbe === 'yes' || (agentRunProbe === 'unknown' && tab === 'agent-log')
+  );
 
   let tabs = $derived([
     { id: 'comments', label: t('items.comments'), icon: MessageSquare, count: commentCount },
@@ -90,6 +107,14 @@
       ? [{ id: 'agent-log', label: t('items.agentLog'), icon: Bot, testid: 'item-detail-agent-log-tab' }]
       : []),
   ]);
+  const effectiveTab = $derived(
+    tabs.some((candidate) => candidate.id === tab && !candidate.disabled)
+      ? tab
+      : tabs.find((candidate) => !candidate.disabled)?.id ?? 'comments'
+  );
+  $effect(() => {
+    if (effectiveTab !== tab) onswitchtab?.({ tab: effectiveTab, replace: true });
+  });
 
   // Sum logged worklog minutes for the time tab header. When the
   // "Include child items" toggle is on, swap to the server-side rollup totals
@@ -130,7 +155,7 @@
 
   $effect(() => {
     const id = item?.id;
-    const shouldLoad = tab === 'details' && Boolean(id);
+    const shouldLoad = effectiveTab === 'details' && Boolean(id);
     const requestVersion = statusDurationsRetry;
     if (!shouldLoad) return;
 
@@ -260,6 +285,7 @@
   }
 
   function switchTab(newTab) {
+    if (newTab === 'agent-log') agentRunProbe = 'yes';
     onswitchtab?.({ tab: newTab });
   }
   
@@ -343,17 +369,17 @@
 <div class="mt-6">
   <div>
     <!-- Tab Navigation -->
-    <TabStrip {tabs} activeTab={tab} onTabChange={switchTab} panelElement={tabPanelElement} />
+    <TabStrip {tabs} activeTab={effectiveTab} onTabChange={switchTab} panelElement={tabPanelElement} />
 
     <!-- Tab Content -->
     <div class="pt-6" bind:this={tabPanelElement}>
-      {#if tab === 'comments'}
+      {#if effectiveTab === 'comments'}
         <Comments itemId={item.id} workspaceId={item.workspace_id} isPersonalWorkspace={workspace?.is_personal} isPortalRequest={!!item.request_type_id} isExternalRequest={isExternalRequest(item)} enableInternalComments={workspace?.internal_comments_enabled} onCommentsLoaded={handleCommentsLoaded}>
           {#snippet headerLeft()}
             <ItemAgentRunIndicator itemId={item.id} onOpenLog={() => switchTab('agent-log')} />
           {/snippet}
         </Comments>
-      {:else if tab === 'details'}
+      {:else if effectiveTab === 'details'}
         <div class="grid gap-8" data-testid="item-details-overview">
           <section class="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-raised)]" aria-label={t('items.healthOverview')}>
             <div class="grid min-[761px]:grid-cols-2">
@@ -487,7 +513,7 @@
             </section>
           </div>
         </div>
-      {:else if tab === 'time' && moduleSettings.time_tracking_enabled}
+      {:else if effectiveTab === 'time' && moduleSettings.time_tracking_enabled}
         <!-- Time Entries List -->
         {#if timeWorklogs && timeWorklogs.length > 0}
           <div class="space-y-3">
@@ -666,9 +692,9 @@
             {/snippet}
           </EmptyState>
         {/if}
-      {:else if tab === 'history'}
+      {:else if effectiveTab === 'history'}
         <ItemHistory itemId={item.id} />
-      {:else if tab === 'agent-log'}
+      {:else if effectiveTab === 'agent-log'}
         <ItemAgentLog itemId={item.id} workspaceId={item.workspace_id} />
       {/if}
     </div>

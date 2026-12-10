@@ -27,6 +27,12 @@
       testid: `channel-tab-${tab.id}`,
     })),
   );
+  const displayedTab = $derived(
+    stripTabs.some((tab) => tab.id === activeTab) ? activeTab : stripTabs[0]?.id ?? ''
+  );
+  $effect(() => {
+    if (displayedTab !== activeTab) activeTab = displayedTab;
+  });
 </script>
 
 {#if loading}
@@ -61,11 +67,11 @@
         {/if}
       </div>
 
-      <TabStrip tabs={stripTabs} bind:activeTab panelElement={tabPanelElement} />
+      <TabStrip tabs={stripTabs} activeTab={displayedTab} onTabChange={(id) => activeTab = id} panelElement={tabPanelElement} />
     </div>
 
     <div class="flex-1 overflow-y-auto" bind:this={tabPanelElement}>
-      {@render children?.(activeTab)}
+      {@render children?.(displayedTab)}
     </div>
   </div>
 

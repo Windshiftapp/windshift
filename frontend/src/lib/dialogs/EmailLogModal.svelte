@@ -96,6 +96,7 @@
   }
 
   function handleTabChange(id) {
+    activeTab = id;
     if (id === 'outbox' && !outboxData) {
       untrack(() => loadOutbox());
     }
@@ -301,6 +302,12 @@
         ]
       : [{ id: 'outbox', label: t('channel.emailLog.tabOutbox'), testid: 'email-log-tab-outbox' }]
   );
+  const displayedTab = $derived(
+    modalTabs.some((tab) => tab.id === activeTab) ? activeTab : modalTabs[0].id
+  );
+  $effect(() => {
+    if (displayedTab !== activeTab) activeTab = displayedTab;
+  });
 </script>
 
 <Modal
@@ -319,13 +326,13 @@
   <div class="p-6">
     <TabStrip
       tabs={modalTabs}
-      bind:activeTab
+      activeTab={displayedTab}
       onTabChange={handleTabChange}
       ariaLabel="Sections"
       class="mb-4"
     >
 
-    {#if activeTab === 'inbound'}
+    {#if displayedTab === 'inbound'}
     <div class="pt-4">
       {#if loading && !data}
         <StateDisplay type="loading" />
