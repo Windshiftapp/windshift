@@ -22,7 +22,9 @@ const WORKSPACE_NO_DOTS = { source: 'workspace', dotGrid: false };
 /** @type {PaneAppearance} */
 const WORKSPACE_PLAIN = { source: 'workspace', dotGrid: false, contextVars: false };
 /** @type {PaneAppearance} */
-const DASHBOARD = { source: 'dashboard' };
+// Dashboard backgrounds are user-selected paint; never add the shared workspace
+// dot grid on top of them (the grid makes image presets look unchanged).
+const DASHBOARD = { source: 'dashboard', dotGrid: false };
 
 /** @type {Record<string, PaneAppearance>} */
 const VIEW_APPEARANCE = {
