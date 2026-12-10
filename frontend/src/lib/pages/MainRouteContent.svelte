@@ -46,12 +46,6 @@
       personalWorkspaceId: $workspacesStore.personalWorkspace?.id,
     })
   );
-  // Views whose appearance the shell paints on the stationary pane behind this
-  // route (viewAppearance.js). Their wrapper must stay transparent: an opaque
-  // surface of its own would cover the saved gradient/image and the default dot
-  // grid, so changing the homepage background looked like it did nothing
-  // (WI-2615). Read the route view the same way MainApp resolves the pane
-  // appearance, so both agree on which view owns the paint.
   const panePaintsBehind = $derived(paneAppearanceForView(route?.view ?? view) !== null);
 
   $effect(() => {

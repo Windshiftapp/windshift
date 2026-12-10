@@ -22,8 +22,6 @@ const WORKSPACE_NO_DOTS = { source: 'workspace', dotGrid: false };
 /** @type {PaneAppearance} */
 const WORKSPACE_PLAIN = { source: 'workspace', dotGrid: false, contextVars: false };
 /** @type {PaneAppearance} */
-// Keep the homepage on the standard dot-grid behavior. MainApp removes it
-// reactively when the dashboard has a custom background selected.
 const DASHBOARD = { source: 'dashboard' };
 
 /** @type {Record<string, PaneAppearance>} */
