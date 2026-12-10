@@ -49,6 +49,9 @@ func (h *JiraImportHandler) importJiraGroupsAndRoles(ctx context.Context, im *ji
 
 	// Ensure the referenced users first so memberships and role actors resolve.
 	h.ensureGroupRoleUsers(ctx, im, groups, roles)
+	if h.mappingFailure(im.jobID) != nil {
+		return
+	}
 	groupMap := h.ensureJiraGroups(groups, im.userMap)
 	h.ensureJiraProjectRoles(projectKey, im.workspaceID, roles, im.userMap, groupMap)
 }
@@ -93,7 +96,8 @@ func (h *JiraImportHandler) ensureGroupRoleUsers(ctx context.Context, im *jiraIm
 	if len(internalUsers) > 0 {
 		newMappings, newUsernames, err := h.ensureUsers(ctx, im.jobID, internalUsers, im.client)
 		if err != nil {
-			slog.Warn("Failed to ensure users referenced by Jira groups/roles", slog.String("component", "jira"), slog.Any("error", err))
+			_ = h.rememberMappingFailure(im.jobID, err)
+			return
 		}
 		for key, value := range newMappings {
 			im.userMap[key] = value
