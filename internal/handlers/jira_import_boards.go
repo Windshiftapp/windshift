@@ -194,6 +194,7 @@ func (h *JiraImportHandler) importJiraBoards(ctx context.Context, jobID, project
 			slog.String("component", "jira"),
 			slog.String("project", projectKey),
 			slog.Any("error", err))
+		h.recordJiraAgileUnavailable(jobID, projectKey, workspaceID, err)
 		return
 	}
 	if boards == nil {

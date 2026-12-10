@@ -95,6 +95,9 @@ func jiraErrorFromResponse(resp *http.Response) error {
 
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
+		if strings.Contains(strings.ToLower(string(body)), "scope does not match") {
+			return fmt.Errorf("%w (jira said: %s)", ErrInsufficientScope, snippet)
+		}
 		return fmt.Errorf("%w (jira said: %s)", ErrInvalidCredentials, snippet)
 	case http.StatusForbidden:
 		if strings.Contains(string(body), "rate limit") {

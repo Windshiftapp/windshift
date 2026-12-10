@@ -57,6 +57,7 @@ func main() {
 				for _, comment := range group.List {
 					text := comment.Text
 					if strings.HasPrefix(text, "//go:") || strings.HasPrefix(text, "//nolint:") ||
+						strings.HasPrefix(text, "// codeql[") || strings.HasPrefix(text, "//codeql[") ||
 						strings.HasPrefix(text, "// #nosec ") || strings.HasPrefix(text, "//line ") {
 						continue
 					}

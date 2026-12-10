@@ -2404,6 +2404,7 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 	result := make(map[string]int)
 	boards, err := client.ListBoards(ctx, projectKey)
 	if err != nil {
+		h.recordJiraAgileUnavailable(jobID, projectKey, workspaceID, err)
 		return result, err
 	}
 	if boards == nil || len(boards.Values) == 0 {
@@ -2427,6 +2428,7 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 				slog.String("project", projectKey),
 				slog.Int("boardID", board.ID),
 				slog.Any("error", err))
+			h.recordJiraBoardSprintsUnavailable(jobID, projectKey, board.ID, workspaceID, err)
 			continue
 		}
 		if sprints == nil {
@@ -2483,6 +2485,45 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 
 func jiraBoardSupportsSprints(board jira.JiraBoard) bool {
 	return strings.EqualFold(strings.TrimSpace(board.Type), "scrum")
+}
+
+// jiraAgileFailureReason turns an Agile API failure into the import finding an
+// operator can act on. A scope mismatch is the common scoped-token failure:
+// the platform API accepts the token while boards and sprints return 401.
+func jiraAgileFailureReason(err error) string {
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		return "Jira rejected the Agile API request because the token's scopes do not match. Boards and sprints require Jira Software board and sprint scopes; add those granular scopes to a scoped API token, or use an unscoped Jira Cloud API token. Sprints on the affected boards were not imported, so those work items have no iteration assignment."
+	}
+	return "Jira boards and sprints could not be read (" + err.Error() + "), so sprints on the affected boards were not imported and those work items have no iteration assignment."
+}
+
+func (h *JiraImportHandler) recordJiraAgileUnavailable(jobID, projectKey string, workspaceID int, err error) {
+	code := "jira_agile_unavailable"
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_scope_missing"
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile:%s:ws%d", projectKey, workspaceID), jiraAgileFailureReason(err), 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"workspace_id":     workspaceID,
+	})
+}
+
+func (h *JiraImportHandler) recordJiraBoardSprintsUnavailable(jobID, projectKey string, boardID, workspaceID int, err error) {
+	code := "jira_agile_sprint_unavailable"
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_scope_missing"
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-sprint:%d:ws%d", boardID, workspaceID), jiraAgileFailureReason(err), 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"jira_board_id":    boardID,
+		"workspace_id":     workspaceID,
+	})
 }
 
 func (h *JiraImportHandler) ensureIterationType(name, color, description string) (int, error) {

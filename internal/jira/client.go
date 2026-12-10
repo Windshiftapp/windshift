@@ -125,11 +125,10 @@ type cloudClient struct {
 // NewClient creates a new Jira API client.
 // Returns a Cloud or Data Center client based on cfg.DeploymentType.
 //
-// For Cloud, NewClient runs a one-time auto-probe against the operator's
-// instance URL to detect whether the supplied API token is a **scoped**
-// Atlassian token or a **legacy unscoped** one, and picks the appropriate
-// base URL. See cloudRoutingProbe for the algorithm and Atlassian's
-// rationale.
+// For Cloud, NewClient probes which base URL authenticates the supplied API
+// token: the operator's site URL or the api.atlassian.com gateway. The two
+// token families are not distinguishable by their string prefix. See
+// cloudRoutingProbe for the algorithm.
 func NewClient(cfg Config) (Client, error) {
 	baseURL := strings.TrimSuffix(cfg.InstanceURL, "/")
 	if baseURL == "" {
@@ -244,11 +243,15 @@ type cloudRouting struct {
 	viaGateway      bool   // chosen routing, for logging only
 }
 
-// cloudRoutingProbe selects the gateway for scoped tokens and the site URL for
-// legacy tokens. Scoped tokens sent to a site URL appear anonymous, so it probes
-// gateway /myself after discovering the cloud ID. A missing cloud ID falls back
-// to the site URL; an inconclusive probe keeps gateway routing rather than
-// silently downgrading an authenticated scoped token.
+// cloudRoutingProbe selects the base URL that authenticates the supplied
+// credentials. Scoped Atlassian tokens are rejected by the site URL and must
+// use the gateway; unscoped tokens authenticate at both. The site URL is probed
+// first so unscoped tokens keep the canonical direct route and the log reports
+// the observed route instead of inferring a token type.
+//
+// The gateway needs the cloud ID, so a failed tenant_info lookup falls back to
+// the site URL. When the site probe is inconclusive the gateway is still
+// tried; if both probes are inconclusive the site URL is kept.
 func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) cloudRouting {
 	return cloudRoutingProbeWithGateway(siteURL, authHeader, httpClient, defaultCloudGatewayBase)
 }
@@ -256,34 +259,47 @@ func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) clou
 // cloudRoutingProbeWithGateway is cloudRoutingProbe with the gateway prefix
 // injected so tests can point the probe at a local server.
 func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.Client, gatewayPrefix string) cloudRouting {
-	cloudID, err := discoverCloudID(siteURL, httpClient)
-	if err != nil || cloudID == "" {
+	siteOutcome := cloudAuthProbe(siteURL, authHeader, httpClient)
+	if siteOutcome == authProbeAuthenticated {
+		slog.Info("Jira cloud routing: credentials authenticated at the site URL",
+			slog.String("component", "jira"),
+			slog.String("site_url", siteURL),
+		)
+		return resolveSiteRouting(siteURL, authHeader, httpClient)
+	}
+
+	cloudID, cloudIDErr := discoverCloudID(siteURL, httpClient)
+	if cloudIDErr != nil || cloudID == "" {
 		slog.Debug("Jira cloud routing: tenant_info lookup failed, using site URL",
 			slog.String("component", "jira"),
 			slog.String("site_url", siteURL),
-			slog.Any("error", err),
+			slog.Any("error", cloudIDErr),
 		)
 		return resolveSiteRouting(siteURL, authHeader, httpClient)
 	}
 
 	gatewayBase := gatewayPrefix + cloudID
-	switch gatewayAuthProbe(gatewayBase, authHeader, httpClient) {
-	case gatewayProbeUnauthenticated:
-		slog.Info("Jira cloud routing: gateway declined the credentials, using site URL",
+	switch cloudAuthProbe(gatewayBase, authHeader, httpClient) {
+	case authProbeAuthenticated:
+		slog.Info("Jira cloud routing: site URL declined the credentials; using api.atlassian.com gateway",
+			slog.String("component", "jira"),
+			slog.String("cloud_id", cloudID),
+		)
+	case authProbeUnauthenticated:
+		slog.Info("Jira cloud routing: both the site URL and gateway declined the credentials; using site URL",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
 		return resolveSiteRouting(siteURL, authHeader, httpClient)
-	case gatewayProbeTransient:
-		// The probe could not classify the token (network error, 429 or 5xx).
-		// Keep gateway routing: falling back here could move a scoped token to
-		// a site URL that rejects it entirely.
-		slog.Warn("Jira cloud routing: gateway probe inconclusive, keeping gateway routing",
-			slog.String("component", "jira"),
-			slog.String("cloud_id", cloudID),
-		)
 	default:
-		slog.Info("Jira cloud routing: using api.atlassian.com gateway (scoped token detected)",
+		if siteOutcome != authProbeUnauthenticated {
+			slog.Warn("Jira cloud routing: both probes were inconclusive; using site URL",
+				slog.String("component", "jira"),
+				slog.String("cloud_id", cloudID),
+			)
+			return resolveSiteRouting(siteURL, authHeader, httpClient)
+		}
+		slog.Warn("Jira cloud routing: site URL declined the credentials and the gateway probe was inconclusive; keeping gateway routing",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
@@ -404,49 +420,54 @@ func discoverCloudID(siteURL string, httpClient *http.Client) (string, error) {
 	return body.CloudID, nil
 }
 
-// gatewayProbeOutcome classifies the gateway /myself probe.
-type gatewayProbeOutcome int
+// authProbeOutcome classifies an authenticated-endpoint probe.
+type authProbeOutcome int
 
 const (
-	// gatewayProbeAuthenticated means the gateway accepted the credential.
+	// authProbeAuthenticated means the base accepted the credential.
 	// /myself needs its own scope, so a valid scoped token can still receive
 	// 403 here while issue reads succeed. Both 200 and 403 count as
 	// authenticated evidence.
-	gatewayProbeAuthenticated gatewayProbeOutcome = iota
-	// gatewayProbeUnauthenticated means the gateway rejected the credential
-	// outright (401); this is a legacy token or invalid credentials.
-	gatewayProbeUnauthenticated
-	// gatewayProbeTransient means the probe could not classify the token
-	// (network error, 429 or 5xx). Callers must not downgrade routing on it.
-	gatewayProbeTransient
+	authProbeAuthenticated authProbeOutcome = iota
+	// authProbeUnauthenticated means the base rejected the credential outright
+	// (401); this is an unscoped token on the gateway or invalid credentials.
+	authProbeUnauthenticated
+	// authProbeTransient means the probe could not classify the credential
+	// (network error, 429 or 5xx). Callers must not downgrade an authenticated
+	// scoped token on it.
+	authProbeTransient
 )
 
-// gatewayAuthProbe asks "does this token authenticate against the gateway?" by
-// hitting /rest/api/3/myself. A 200 or 403 means the gateway accepted the
+// cloudAuthProbe asks "does this credential authenticate against this base?"
+// by hitting /rest/api/3/myself. A 200 or 403 means the base accepted the
 // credential; a 401 means it did not. Other statuses and transport failures are
 // transient. /myself is used because it requires an authenticated identity,
-// unlike /serverInfo which answers anonymously.
-func gatewayAuthProbe(gatewayBase, authHeader string, httpClient *http.Client) gatewayProbeOutcome {
+// unlike /serverInfo which answers anonymously. The base URL is the
+// operator-configured Jira site or the gateway derived from its cloud ID; the
+// caller's HTTP client dials through the shared SSRF-safe transport, which
+// refuses private, loopback, and metadata addresses.
+func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authProbeOutcome {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", gatewayBase+"/rest/api/3/myself", http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, "GET", baseURL+"/rest/api/3/myself", http.NoBody)
 	if err != nil {
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req) //nolint:gosec // gatewayBase derived from discovered cloudId
+	// codeql[go/ssrf]
+	resp, err := httpClient.Do(req) //nolint:gosec // baseURL is the operator site URL or a cloud ID derived gateway
 	if err != nil {
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK, http.StatusForbidden:
-		return gatewayProbeAuthenticated
+		return authProbeAuthenticated
 	case http.StatusUnauthorized:
-		return gatewayProbeUnauthenticated
+		return authProbeUnauthenticated
 	default:
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 }
 

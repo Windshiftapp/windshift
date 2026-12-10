@@ -162,7 +162,10 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 	}
 
 	hasSprints := false
-	if boards, err := client.ListBoards(ctx, projectKey); err == nil && boards != nil && len(boards.Values) > 0 {
+	var boardErr error
+	if boards, err := client.ListBoards(ctx, projectKey); err != nil {
+		boardErr = err
+	} else if boards != nil && len(boards.Values) > 0 {
 		hasSprints = true
 	}
 
@@ -180,6 +183,15 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 	}
 
 	pr.Findings = buildFindings(tally, fields, hasSprints)
+	if boardErr != nil {
+		pr.Findings = append(pr.Findings, jira.Finding{
+			Entity:     "Sprints / iterations",
+			Category:   "iteration",
+			Severity:   jira.SeverityBlocked,
+			Reason:     jiraAgileFailureReason(boardErr),
+			UsageCount: tally.sprintIssues,
+		})
+	}
 	if sampleErr != nil {
 		pr.Findings = append(pr.Findings, jira.Finding{
 			Entity:     "Issue sample completeness",
