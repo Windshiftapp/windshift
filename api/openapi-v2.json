@@ -58647,9 +58647,12 @@
             "type": "string"
           },
           "options": {
+            "additionalProperties": {
+              "description": "Arbitrary JSON extension value."
+            },
             "description": "The options value.",
             "nullable": true,
-            "type": "string"
+            "type": "object"
           },
           "required": {
             "description": "The required value.",
@@ -58703,8 +58706,11 @@
                     "type": "string"
                   },
                   "options": {
+                    "additionalProperties": {
+                      "description": "Arbitrary JSON extension value."
+                    },
                     "description": "The options value.",
-                    "type": "string"
+                    "type": "object"
                   },
                   "required": {
                     "description": "The required value.",
@@ -76608,8 +76614,11 @@
             "type": "string"
           },
           "options": {
+            "additionalProperties": {
+              "description": "Arbitrary JSON extension value."
+            },
             "description": "The options value.",
-            "type": "string"
+            "type": "object"
           },
           "required": {
             "description": "The required value.",
@@ -76672,8 +76681,11 @@
                     "type": "string"
                   },
                   "options": {
+                    "additionalProperties": {
+                      "description": "Arbitrary JSON extension value."
+                    },
                     "description": "The options value.",
-                    "type": "string"
+                    "type": "object"
                   },
                   "required": {
                     "description": "The required value.",
