@@ -410,8 +410,9 @@ type ProjectSummary struct {
 // ============================================
 
 // CustomField is the canonical v2 custom-field payload returned by
-// /rest/api/v2/custom-fields. Options is a JSON string for select /
-// multiselect fields.
+// /rest/api/v2/custom-fields. Options is the parsed options object
+// ({"next_id": N, "items": [{"id", "label"}]} for select / multiselect
+// fields) returned by both reads and mutations (issue #442).
 type CustomField struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
