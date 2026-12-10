@@ -497,9 +497,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     // detail needs to mirror the active tab into the URL.
     if (isModal) return;
     const url = `/workspaces/${workspaceId}/items/${itemId}${tab !== 'comments' ? `?tab=${tab}` : ''}`;
-    // A tab this view corrected on the user's behalf (a tab that became
-    // unavailable, or a ?tab link the item cannot back) replaces the current
-    // history entry: pushing it would let Back re-request the same dead tab.
     navigate(url, { replace: detail.replace === true });
   }
   
