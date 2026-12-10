@@ -130,4 +130,7 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           pattern: "frontend/dist/**/*.{js,css,html}"
           build-script: "build"
+          # The base revision may pin a different runtime than this job uses.
+          # Strict engine enforcement still applies to the normal CI install.
+          install-script: "npm ci --engine-strict=false"
           cwd: "./frontend"
