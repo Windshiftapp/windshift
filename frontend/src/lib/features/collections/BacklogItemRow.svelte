@@ -9,6 +9,7 @@
   import { t } from '../../stores/i18n.svelte.js';
   import { isMenuTriggerEvent } from '../../utils/menuTrigger.js';
   import { isTextEntryEvent, preventRangeTextSelection } from '../../utils/bulkSelectionEvents.js';
+  import { isMacPlatform } from '../../utils/keyboardShortcuts.js';
   import { useBacklogSelection } from './backlogSelectionContext.svelte.js';
 
   let {
@@ -67,6 +68,9 @@
             backlogSelection?.handleSelectionClick(item.id, event, dragKey);
           }}
           onkeydown={(event) => event.stopPropagation()}
+          oncontextmenu={(event) => {
+            if (isMacPlatform && event.ctrlKey) event.preventDefault();
+          }}
         >
           {#if selected}
             <CheckSquare class="h-4 w-4" />
