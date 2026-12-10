@@ -23,6 +23,7 @@ export const SUPPORTED_LOCALES = [
   { code: 'pl', name: 'Polski', direction: 'ltr' },
   { code: 'nl', name: 'Nederlands', direction: 'ltr' },
   { code: 'uk', name: 'Українська', direction: 'ltr' },
+  { code: 'ja', name: '日本語', direction: 'ltr' },
 ];
 
 // Reactive locale state.
