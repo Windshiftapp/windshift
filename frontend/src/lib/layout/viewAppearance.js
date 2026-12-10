@@ -22,9 +22,9 @@ const WORKSPACE_NO_DOTS = { source: 'workspace', dotGrid: false };
 /** @type {PaneAppearance} */
 const WORKSPACE_PLAIN = { source: 'workspace', dotGrid: false, contextVars: false };
 /** @type {PaneAppearance} */
-// Dashboard backgrounds are user-selected paint; never add the shared workspace
-// dot grid on top of them (the grid makes image presets look unchanged).
-const DASHBOARD = { source: 'dashboard', dotGrid: false };
+// Keep the homepage on the standard dot-grid behavior. MainApp removes it
+// reactively when the dashboard has a custom background selected.
+const DASHBOARD = { source: 'dashboard' };
 
 /** @type {Record<string, PaneAppearance>} */
 const VIEW_APPEARANCE = {
