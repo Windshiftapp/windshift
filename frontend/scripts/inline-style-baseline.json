@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 7500,
+  "total": 7494,
   "files": [
     {
       "file": "src/App.svelte",
@@ -1400,7 +1400,7 @@
     },
     {
       "file": "src/lib/pages/MainRouteContent.svelte",
-      "count": 7
+      "count": 1
     },
     {
       "file": "src/lib/pages/MigrationAssistant.svelte",
