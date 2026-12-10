@@ -28,6 +28,17 @@ const (
 	maxChainDepth        = 8
 	defaultRunTimeout    = 5 * time.Minute
 	defaultMaxIterations = 10
+
+	// terminalWriteTimeout bounds a status write once the model call is over so
+	// an expiring run deadline cannot drop the terminal transition.
+	terminalWriteTimeout = 15 * time.Second
+	// reconcileInterval is how often abandoned runs and lost wake-ups are swept.
+	reconcileInterval = 30 * time.Second
+	reconcileTimeout  = 30 * time.Second
+	// staleRunGrace is the slack on top of the run timeout before a running row
+	// counts as abandoned. The model call cannot outlive its own deadline, so the
+	// bound only has to cover the final comment and its side effects.
+	staleRunGrace = 5 * time.Minute
 )
 
 var (
@@ -88,10 +99,11 @@ type Dispatcher struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
-	mu         sync.Mutex
-	workers    map[repository.StandardQueueKey]bool
-	runCancels map[int]context.CancelFunc
-	closed     bool
+	mu               sync.Mutex
+	workers          map[repository.StandardQueueKey]bool
+	runCancels       map[int]context.CancelFunc
+	reconcileStarted bool
+	closed           bool
 }
 
 func New(opts Options) (*Dispatcher, error) {
@@ -140,7 +152,65 @@ func (d *Dispatcher) Resume(ctx context.Context) error {
 	for _, key := range keys {
 		d.kick(key)
 	}
+	d.startReconciler()
 	return nil
+}
+
+// startReconciler launches the periodic sweep that recovers abandoned running
+// rows and queue wake-ups lost to a crashed or interrupted drain.
+func (d *Dispatcher) startReconciler() {
+	d.mu.Lock()
+	if d.reconcileStarted || d.closed {
+		d.mu.Unlock()
+		return
+	}
+	d.reconcileStarted = true
+	d.wg.Add(1)
+	d.mu.Unlock()
+	go d.reconcileLoop()
+}
+
+func (d *Dispatcher) reconcileLoop() {
+	defer d.wg.Done()
+	ticker := time.NewTicker(reconcileInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-d.ctx.Done():
+			return
+		case <-ticker.C:
+			ctx, cancel := context.WithTimeout(d.ctx, reconcileTimeout)
+			d.reconcile(ctx)
+			cancel()
+		}
+	}
+}
+
+func (d *Dispatcher) reconcile(ctx context.Context) {
+	d.reapStaleRuns(ctx)
+	keys, err := d.opts.Runs.ListQueuedStandardKeys(ctx)
+	if err != nil {
+		slog.Error("failed to list queued Standard runs for reconciliation", "error", err)
+		return
+	}
+	for _, key := range keys {
+		d.kick(key)
+	}
+}
+
+func (d *Dispatcher) reapStaleRuns(ctx context.Context) {
+	runs, err := d.opts.Runs.ListStaleStandardRuns(ctx, time.Now().UTC().Add(-(d.opts.RunTimeout + staleRunGrace)))
+	if err != nil {
+		slog.Error("failed to list stale Standard runs", "error", err)
+		return
+	}
+	for _, run := range runs {
+		slog.Warn("failing abandoned Standard run", "run_id", run.ID, "started_at", run.StartedAt)
+		// Stop a locally tracked worker before taking the terminal transition.
+		// FinalizeRunning remains the cross-thread CAS that decides the outcome.
+		d.cancelActiveRun(run.ID)
+		d.fail(run, newRunCauseError("The Standard agent run was interrupted and did not finish; the queue it was holding has been released."))
+	}
 }
 
 func (d *Dispatcher) StartItemRun(ctx context.Context, binding *models.WorkspaceAgentBinding, workspaceID, itemID, triggeredByUserID int, trigger *models.RunTrigger) error {
@@ -369,22 +439,26 @@ func (d *Dispatcher) kick(key repository.StandardQueueKey) {
 	go d.drain(key)
 }
 
+// drain serializes one binding+item queue. It re-kicks only when queued work is
+// left without a running owner: a claim under a live owner cannot succeed, and
+// re-kicking it would spin until the reconciler releases the key.
 func (d *Dispatcher) drain(key repository.StandardQueueKey) {
+	requeue := true
 	defer d.wg.Done()
 	defer func() {
 		d.mu.Lock()
 		delete(d.workers, key)
 		closed := d.closed
 		d.mu.Unlock()
-		if closed {
+		if closed || !requeue {
 			return
 		}
-		queued, err := d.opts.Runs.HasQueuedStandardRun(d.ctx, key.BindingID, key.ItemID)
+		queued, running, err := d.opts.Runs.StandardQueueState(d.ctx, key.BindingID, key.ItemID)
 		if err != nil {
 			slog.Error("failed to recheck Standard queue", "binding_id", key.BindingID, "item_id", key.ItemID, "error", err)
 			return
 		}
-		if queued {
+		if queued && !running {
 			d.kick(key)
 		}
 	}()
@@ -396,6 +470,7 @@ func (d *Dispatcher) drain(key repository.StandardQueueKey) {
 		run, err := d.opts.Runs.ClaimNextStandard(d.ctx, key.BindingID, key.ItemID, time.Now().UTC())
 		if err != nil {
 			slog.Error("failed to claim Standard run", "binding_id", key.BindingID, "item_id", key.ItemID, "error", err)
+			requeue = false
 			return
 		}
 		if run == nil {
@@ -505,6 +580,8 @@ func (d *Dispatcher) execute(run *models.AgentRun) {
 		d.fail(run, err)
 		return
 	}
+	writeCtx, cancelWrites := terminalContext(ctx)
+	defer cancelWrites()
 	toolFailed := false
 	for _, call := range result.ToolCalls {
 		status := "succeeded"
@@ -513,7 +590,7 @@ func (d *Dispatcher) execute(run *models.AgentRun) {
 			status = "failed"
 			toolFailed = true
 		}
-		_ = d.opts.Runs.AppendEvent(ctx, run.ID, "tool", marshalSafe(map[string]any{
+		_ = d.opts.Runs.AppendEvent(writeCtx, run.ID, "tool", marshalSafe(map[string]any{
 			"name":   call.Name,
 			"status": status,
 		}))
@@ -541,12 +618,7 @@ func (d *Dispatcher) execute(run *models.AgentRun) {
 		d.fail(run, fmt.Errorf("post final comment: %w", err))
 		return
 	}
-	now := time.Now().UTC()
-	if _, err := d.opts.Runs.FinalizeRunning(ctx, run.ID, models.AgentRunStatusSucceeded, "", now); err != nil {
-		slog.Error("failed to finalize Standard run", "run_id", run.ID, "error", err)
-		return
-	}
-	_ = d.opts.Runs.AppendEvent(ctx, run.ID, "succeeded", marshalSafe(map[string]any{
+	d.succeed(run.ID, writeCtx, marshalSafe(map[string]any{
 		"comment_id":         comment.CommentID,
 		"iterations":         result.Iterations,
 		"prompt_tokens":      result.Usage.PromptTokens,
@@ -564,6 +636,21 @@ func (d *Dispatcher) maxOutputTokens(connectionID int) int {
 	return llm.FallbackMaxOutputTokens
 }
 
+// succeed emits a success event only when this caller won the running-to-
+// terminal transition. A reconciler or administrator may have finalized the
+// row while the worker was posting its final comment.
+func (d *Dispatcher) succeed(runID int, writeCtx context.Context, eventPayload string) {
+	transitioned, err := d.finalizeRun(runID, models.AgentRunStatusSucceeded, "")
+	if err != nil {
+		slog.Error("failed to finalize Standard run", "run_id", runID, "error", err)
+		return
+	}
+	if !transitioned {
+		return
+	}
+	_ = d.opts.Runs.AppendEvent(writeCtx, runID, models.AgentRunStatusSucceeded, eventPayload)
+}
+
 func (d *Dispatcher) fail(run *models.AgentRun, cause error) {
 	if cause != nil {
 		slog.Warn("Standard agent run failed", "run_id", run.ID, "error", cause.Error())
@@ -573,8 +660,7 @@ func (d *Dispatcher) fail(run *models.AgentRun, cause error) {
 		status = models.AgentRunStatusCanceled
 	}
 	message := runFailureMessage(cause)
-	now := time.Now().UTC()
-	transitioned, err := d.opts.Runs.FinalizeRunning(context.Background(), run.ID, status, message, now)
+	transitioned, err := d.finalizeRun(run.ID, status, message)
 	if err != nil {
 		slog.Error("failed to persist Standard run failure", "run_id", run.ID, "error", err)
 		return
@@ -582,10 +668,49 @@ func (d *Dispatcher) fail(run *models.AgentRun, cause error) {
 	if !transitioned {
 		return
 	}
-	_ = d.opts.Runs.AppendEvent(context.Background(), run.ID, status, marshalSafe(map[string]any{"message": message}))
+	writeCtx, cancelWrites := terminalContext(context.Background())
+	defer cancelWrites()
+	_ = d.opts.Runs.AppendEvent(writeCtx, run.ID, status, marshalSafe(map[string]any{"message": message}))
 	if status == models.AgentRunStatusFailed && run.RootInitiatorUserID != nil && run.ItemID != nil && run.ActingUserID != nil {
 		d.notifyFailure(*run.RootInitiatorUserID, run.WorkspaceID, *run.ItemID, *run.ActingUserID,
 			"Agent run failed", message)
+	}
+}
+
+// finalizeRun persists a terminal verdict outside the run deadline and retries
+// one transient failure, because a verdict that never lands leaves the row
+// running and serializes its queue behind a worker that has exited.
+func (d *Dispatcher) finalizeRun(runID int, status, message string) (transitioned bool, err error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Second)
+		}
+		ctx, cancel := terminalContext(context.Background())
+		transitioned, err = d.opts.Runs.FinalizeRunning(ctx, runID, status, message, time.Now().UTC())
+		cancel()
+		if err == nil {
+			return transitioned, nil
+		}
+	}
+	return false, err
+}
+
+// terminalContext detaches a terminal status write from the run deadline:
+// work that finished near the timeout must still persist its verdict, or the
+// row stays running and serializes its queue behind a worker that has exited.
+func terminalContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), terminalWriteTimeout)
+}
+
+// cancelActiveRun interrupts a locally executing worker, if present. The
+// cancel function is invoked outside the mutex because worker cleanup also
+// takes d.mu.
+func (d *Dispatcher) cancelActiveRun(runID int) {
+	d.mu.Lock()
+	cancel := d.runCancels[runID]
+	d.mu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
 }
 
@@ -700,12 +825,7 @@ func (d *Dispatcher) CancelForBinding(ctx context.Context, bindingID int) error 
 		if err := d.opts.Runs.RequestCancel(ctx, id, now); err != nil {
 			return err
 		}
-		d.mu.Lock()
-		cancel := d.runCancels[id]
-		d.mu.Unlock()
-		if cancel != nil {
-			cancel()
-		}
+		d.cancelActiveRun(id)
 	}
 	return nil
 }
