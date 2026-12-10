@@ -68,16 +68,47 @@
   // Agent log tab (WI-260): only rendered when the item has at least one
   // agent run — one cheap limit=1 probe per item; a 404/permission failure
   // simply hides the tab.
-  let hasAgentRuns = $state(false);
+  //
+  // The verdict must survive same-item refreshes. Live updates replace the item
+  // object without changing its id — the SSE stream, and the agent-run bus while
+  // a run is being tailed, both re-render this component repeatedly — so a
+  // re-run must not blank the verdict. Dropping the agent-log tab for even one
+  // frame makes TabStrip fall back to Comments while the user is reading a run,
+  // and the strip then disagrees with the panel still rendered here (WI-2616).
+  // A refresh may only reveal the tab (a run was just created); it never hides
+  // one, so the tab stays while it is being read.
+  let agentRunProbe = $state('unknown'); // 'unknown' | 'yes' | 'no'
+  // Item the current verdict describes. A plain variable on purpose: a $state
+  // here would make the effect depend on its own update.
+  let probedItemId = null;
   $effect(() => {
     const id = item?.id;
-    hasAgentRuns = false;
-    if (!id) return;
+    if (!id) {
+      probedItemId = null;
+      agentRunProbe = 'unknown';
+      return;
+    }
+    const switched = id !== probedItemId;
+    if (switched) {
+      probedItemId = id;
+      agentRunProbe = 'unknown';
+    }
     agentRuns
       .listForItem(id, { limit: 1 })
-      .then((runs) => { if (item?.id === id) hasAgentRuns = (runs?.length ?? 0) > 0; })
+      .then((runs) => {
+        if (probedItemId !== id) return;
+        const any = (runs?.length ?? 0) > 0;
+        if (any || switched) agentRunProbe = any ? 'yes' : 'no';
+      })
       .catch(() => {});
   });
+
+  // Keep a requested agent-log tab listed until the first probe answers: a
+  // ?tab=agent-log deep link must not be dropped (and its URL rewritten) before
+  // the run list it depends on has loaded.
+  const hasAgentRuns = $derived(
+    agentRunProbe === 'yes' || (agentRunProbe === 'unknown' && tab === 'agent-log')
+  );
 
   let tabs = $derived([
     { id: 'comments', label: t('items.comments'), icon: MessageSquare, count: commentCount },
@@ -259,8 +290,8 @@
     }
   }
 
-  function switchTab(newTab) {
-    onswitchtab?.({ tab: newTab });
+  function switchTab(newTab, options) {
+    onswitchtab?.({ tab: newTab, replace: options?.auto === true });
   }
   
   function getDefaultProjectForTimeLogging() {

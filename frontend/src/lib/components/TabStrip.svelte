@@ -30,7 +30,9 @@
     *     disabled?: boolean,
    *   }>,
    *   activeTab?: string,
-   *   onTabChange?: ((tab: string) => void) | null,
+   *   // `options.auto` marks a selection the strip made because the active tab
+   *   // became unavailable, not a user click.
+   *   onTabChange?: ((tab: string, options?: { auto?: boolean }) => void) | null,
    *   ariaLabel?: string,
    *   class?: string,
    *   fill?: boolean,
@@ -55,7 +57,19 @@
   const instanceId = $props.id();
   const contentId = $derived(panelId ?? (children || panelElement ? `${instanceId}-panel` : undefined));
   const selectedId = $derived(tabs.some(tab => tab.id === activeTab && !tab.disabled) ? activeTab : tabs.find(tab => !tab.disabled)?.id);
-  $effect(() => { if (selectedId && activeTab !== selectedId) activeTab = selectedId; });
+  // A tab can disappear while it is selected (availability probes and
+  // permission flags: the item detail's agent-log tab, the asset manager's
+  // admin-only tabs). Fall back to the first enabled tab, and tell the owner:
+  // rewriting only our local copy leaves the owner rendering a panel this bar
+  // no longer selects, so clicking the visually selected tab is then a no-op
+  // because `select` sees no change (WI-2616). Picking a default for an empty
+  // initial value is not a correction and stays silent.
+  $effect(() => {
+    if (!selectedId || activeTab === selectedId) return;
+    const corrected = activeTab !== '';
+    activeTab = selectedId;
+    if (corrected) onTabChange?.(selectedId, { auto: true });
+  });
   // External panels keep their layout/retained state; this bar owns only their
   // accessible relationship. Prefer the children snippet for new widgets.
   $effect(() => {
