@@ -28,15 +28,40 @@ type UserMapping struct {
 	Username string
 }
 
-func (s *Service) UserMapping(jobID, accountID string) (UserMapping, bool) {
+// ResolveUserMapping prefers the current job and otherwise reuses a single user
+// mapped by earlier jobs on the same connection. The boolean identifies a
+// mapping that is already recorded for the current job.
+func (s *Service) ResolveUserMapping(jobID, accountID string) (UserMapping, bool, error) {
 	var mapping UserMapping
+	var priority, matches int
 	err := s.db.QueryRow(`
-		SELECT u.id, u.username
-		FROM jira_import_user_mappings m
-		JOIN users u ON u.id = m.windshift_user_id
-		WHERE m.job_id = ? AND m.jira_account_id = ?
-	`, jobID, accountID).Scan(&mapping.UserID, &mapping.Username)
-	return mapping, err == nil
+		WITH candidates AS (
+			SELECT u.id, u.username,
+			       MIN(CASE WHEN mapped_job.id = current_job.id THEN 0 ELSE 1 END) AS priority
+			FROM jira_import_user_mappings m
+			JOIN users u ON u.id = m.windshift_user_id
+			JOIN jira_import_jobs mapped_job ON mapped_job.id = m.job_id
+			JOIN jira_import_jobs current_job ON current_job.id = ?
+			WHERE mapped_job.connection_id = current_job.connection_id
+			  AND mapped_job.status <> 'data_deleted'
+			  AND m.jira_account_id = ?
+			GROUP BY u.id, u.username
+		)
+		SELECT id, username, priority, COUNT(*) OVER (PARTITION BY priority)
+		FROM candidates
+		ORDER BY priority, id
+		LIMIT 1
+	`, jobID, accountID).Scan(&mapping.UserID, &mapping.Username, &priority, &matches)
+	if errors.Is(err, sql.ErrNoRows) {
+		return UserMapping{}, false, repository.ErrNotFound
+	}
+	if err != nil {
+		return UserMapping{}, false, err
+	}
+	if matches > 1 {
+		return UserMapping{}, false, fmt.Errorf("account %q maps to %d Windshift users in previous imports", accountID, matches)
+	}
+	return mapping, priority == 0, nil
 }
 
 func (s *Service) RecordUserMapping(

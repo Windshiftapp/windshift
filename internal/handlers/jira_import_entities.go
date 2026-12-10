@@ -73,11 +73,19 @@ func (h *JiraImportHandler) ensureUsers(ctx context.Context, jobID string, users
 			u.Email = syntheticEmailForAccount(u.AccountID)
 		}
 
-		// Check if we already have a mapping for this user in this job.
-		if existing, ok := h.imports.UserMapping(jobID, u.AccountID); ok {
+		existing, currentJob, err := h.imports.ResolveUserMapping(jobID, u.AccountID)
+		if err == nil {
+			if !currentJob {
+				if err := h.recordUserMapping(jobID, u, existing.UserID, false); err != nil {
+					return nil, nil, err
+				}
+			}
 			result[u.AccountID] = existing.UserID
 			usernames[u.AccountID] = existing.Username
 			continue
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return nil, nil, fmt.Errorf("resolve Jira user mapping for %q: %w", u.AccountID, err)
 		}
 
 		// Try to find existing Windshift user by email
@@ -87,7 +95,9 @@ func (h *JiraImportHandler) ensureUsers(ctx context.Context, jobID string, users
 				// Found existing user
 				result[u.AccountID] = existing.UserID
 				usernames[u.AccountID] = existing.Username
-				h.recordUserMapping(jobID, u, existing.UserID, false)
+				if err := h.recordUserMapping(jobID, u, existing.UserID, false); err != nil {
+					return nil, nil, err
+				}
 				continue
 			}
 			if !errors.Is(err, repository.ErrNotFound) {
@@ -117,7 +127,9 @@ func (h *JiraImportHandler) ensureUsers(ctx context.Context, jobID string, users
 
 		result[u.AccountID] = newUserID
 		usernames[u.AccountID] = username
-		h.recordUserMapping(jobID, u, newUserID, true)
+		if err := h.recordUserMapping(jobID, u, newUserID, true); err != nil {
+			return nil, nil, err
+		}
 
 		slog.Debug("Created user", slog.String("component", "jira"), slog.String("displayName", u.DisplayName), slog.String("email", u.Email), slog.Int("userID", newUserID))
 	}
@@ -126,11 +138,11 @@ func (h *JiraImportHandler) ensureUsers(ctx context.Context, jobID string, users
 }
 
 // recordUserMapping stores a Jira user to Windshift user mapping
-func (h *JiraImportHandler) recordUserMapping(jobID string, user JiraUserSummary, windshiftUserID int, wasCreated bool) {
-	err := h.imports.RecordUserMapping(jobID, user.AccountID, user.Email, user.DisplayName, windshiftUserID, wasCreated)
-	if err != nil {
-		slog.Error("Failed to record user mapping", slog.String("component", "jira"), slog.Any("error", err))
+func (h *JiraImportHandler) recordUserMapping(jobID string, user JiraUserSummary, windshiftUserID int, wasCreated bool) error {
+	if err := h.imports.RecordUserMapping(jobID, user.AccountID, user.Email, user.DisplayName, windshiftUserID, wasCreated); err != nil {
+		return fmt.Errorf("record mapping for Jira account %q: %w", user.AccountID, err)
 	}
+	return nil
 }
 
 // ensureLabel returns the global label ID for name, creating it when needed.
