@@ -1,3 +1,11 @@
+import { darkenColor, getTextColorForBackground } from './colorUtils.js';
+
+const INTERACTIVE_FOREGROUND_TOKENS = [
+  '--ds-text-on-interactive',
+  '--ds-text-on-interactive-hovered',
+  '--ds-text-on-interactive-pressed',
+];
+
 const BUTTON_TOKENS = [
   '--ds-interactive',
   '--ds-interactive-hovered',
@@ -11,6 +19,7 @@ const BUTTON_TOKENS = [
   '--color-primary-600',
   '--color-primary-700',
   '--color-primary-800',
+  ...INTERACTIVE_FOREGROUND_TOKENS,
 ];
 
 /**
@@ -23,8 +32,12 @@ export function applyButtonColor(color) {
     for (const token of BUTTON_TOKENS) root.style.removeProperty(token);
     return;
   }
-  const hovered = `color-mix(in srgb, ${color} 88%, #000)`;
-  const pressed = `color-mix(in srgb, ${color} 82%, #000)`;
+  if (/^#[\da-f]{3}$/i.test(color)) {
+    color = `#${[...color.slice(1)].map((char) => char + char).join('')}`;
+  }
+  const isHexColor = /^#[\da-f]{6}$/i.test(color);
+  const hovered = isHexColor ? darkenColor(color, 0.12) : `color-mix(in srgb, ${color} 88%, #000)`;
+  const pressed = isHexColor ? darkenColor(color, 0.18) : `color-mix(in srgb, ${color} 82%, #000)`;
   const subtle = `color-mix(in srgb, ${color} 12%, transparent)`;
   root.style.setProperty('--ds-interactive', color);
   root.style.setProperty('--ds-interactive-hovered', hovered);
@@ -38,6 +51,13 @@ export function applyButtonColor(color) {
   root.style.setProperty('--color-primary-600', color);
   root.style.setProperty('--color-primary-700', hovered);
   root.style.setProperty('--color-primary-800', pressed);
+  if (isHexColor) {
+    root.style.setProperty('--ds-text-on-interactive', getTextColorForBackground(color));
+    root.style.setProperty('--ds-text-on-interactive-hovered', getTextColorForBackground(hovered));
+    root.style.setProperty('--ds-text-on-interactive-pressed', getTextColorForBackground(pressed));
+  } else {
+    for (const token of INTERACTIVE_FOREGROUND_TOKENS) root.style.removeProperty(token);
+  }
 }
 
 let originalIcons = null;
@@ -84,5 +104,5 @@ export function applyFavicon(url) {
 export function applyBrandTheme(snapshot, isDark) {
   if (!snapshot) return;
   applyButtonColor(isDark ? snapshot.buttonColorDark : snapshot.buttonColorLight);
-  applyFavicon(snapshot.faviconURL || snapshot.logoURL || '');
+  applyFavicon(snapshot.faviconURL || (isDark && snapshot.logoURLDark) || snapshot.logoURL || '');
 }
