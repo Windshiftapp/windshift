@@ -1,4 +1,24 @@
 .view-dot-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+/*
+ * Keep the default pattern on its own layer. A background-image declaration on
+ * the same element can otherwise compete with a saved image/gradient shorthand
+ * while the homepage appearance is being hydrated.
+ */
+.view-dot-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background-image: radial-gradient(circle, var(--ds-icon-subtle) 0.5px, transparent 0.5px);
   background-size: 20px 20px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.view-dot-grid > * {
+  position: relative;
+  z-index: 1;
 }
