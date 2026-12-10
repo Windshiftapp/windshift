@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,20 @@ const (
 	runnerControlBurst             = 100
 	runnerLimiterEntryTTL          = 10 * time.Minute
 )
+
+// advertisedPollInterval returns the claim cadence the caller reports for
+// itself, in milliseconds, or zero when it reports none (older runners).
+func advertisedPollInterval(r *http.Request) time.Duration {
+	raw := strings.TrimSpace(r.Header.Get(services.RunnerPollIntervalHeader))
+	if raw == "" {
+		return 0
+	}
+	ms, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || ms <= 0 {
+		return 0
+	}
+	return time.Duration(ms) * time.Millisecond
+}
 
 type runnerRateLimitEntry struct {
 	limiter  *rate.Limiter
@@ -198,7 +213,10 @@ func (h *RunnerControlHandler) Claim(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	next, err := h.registry.NextRunner(r.Context(), inst.PoolCapabilityID)
+	if interval := advertisedPollInterval(r); interval > 0 {
+		h.registry.AdvertisePollInterval(inst.PoolCapabilityID, inst.ID, interval)
+	}
+	turn, err := h.registry.TurnFor(r.Context(), inst.PoolCapabilityID, inst.ID)
 	if err != nil {
 		if errors.Is(err, services.ErrNoLiveRunner) {
 			respondJSONOK(w, services.ClaimResponse{Job: nil})
@@ -208,11 +226,14 @@ func (h *RunnerControlHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var run *models.AgentRun
-	if next.ID == inst.ID {
+	if turn {
 		run, err = h.runs.ClaimQueuedForRunner(r.Context(), inst.PoolCapabilityID, inst.ID, h.now())
 		if err != nil {
 			respondInternalError(w, r, err)
 			return
+		}
+		if run != nil {
+			h.registry.TurnHeld(inst.PoolCapabilityID, inst.ID)
 		}
 	}
 	if run == nil {
@@ -371,6 +392,9 @@ func (h *RunnerControlHandler) Heartbeat(w http.ResponseWriter, r *http.Request)
 	if err := h.registry.Heartbeat(r.Context(), inst.ID); err != nil {
 		respondInternalError(w, r, err)
 		return
+	}
+	if interval := advertisedPollInterval(r); interval > 0 {
+		h.registry.AdvertisePollInterval(inst.PoolCapabilityID, inst.ID, interval)
 	}
 	abort, err := h.runs.ListAbortableRuns(r.Context(), inst.ID)
 	if err != nil {

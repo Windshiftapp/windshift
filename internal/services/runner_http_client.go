@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -133,6 +134,17 @@ func RegisterRunner(ctx context.Context, baseURL, registrationToken, name string
 	return &out, nil
 }
 
+// RunnerPollIntervalHeader advertises a runner's configured claim cadence, in
+// milliseconds, so the orchestrator can scale the round-robin turn grace to it.
+const RunnerPollIntervalHeader = "X-Runner-Poll-Interval-Ms"
+
+// pollHeaders advertises the effective cadence on every claim and heartbeat.
+func (c *HTTPOrchestratorClient) pollHeaders() http.Header {
+	header := http.Header{}
+	header.Set(RunnerPollIntervalHeader, strconv.FormatInt(c.pollInterval().Milliseconds(), 10))
+	return header
+}
+
 // Claim polls until work is available or ctx is canceled.
 func (c *HTTPOrchestratorClient) Claim(ctx context.Context) (*ClaimedJob, error) {
 	interval := c.pollInterval()
@@ -143,7 +155,7 @@ func (c *HTTPOrchestratorClient) Claim(ctx context.Context) (*ClaimedJob, error)
 		default:
 		}
 		var out ClaimResponse
-		if err := doJSON(ctx, c.hc, c.baseURL+"/runner/claim", c.credential, nil, &out); err != nil {
+		if err := doJSONHeaders(ctx, c.hc, c.baseURL+"/runner/claim", c.credential, c.pollHeaders(), nil, &out); err != nil {
 			if c.Logger != nil && ctx.Err() == nil {
 				c.Logger.Printf("runner: claim: %v", err)
 			}
@@ -236,7 +248,7 @@ func (c *HTTPOrchestratorClient) register(runID int, cancel context.CancelFunc) 
 // Heartbeat renews the runner lease and cancels runs flagged by the orchestrator.
 func (c *HTTPOrchestratorClient) Heartbeat(ctx context.Context, _ int) error {
 	var resp HeartbeatResponse
-	if err := doJSON(ctx, c.hc, c.baseURL+"/runner/heartbeat", c.credential, nil, &resp); err != nil {
+	if err := doJSONHeaders(ctx, c.hc, c.baseURL+"/runner/heartbeat", c.credential, c.pollHeaders(), nil, &resp); err != nil {
 		return err
 	}
 	for _, id := range resp.Abort {
@@ -254,6 +266,10 @@ func (c *HTTPOrchestratorClient) Heartbeat(ctx context.Context, _ int) error {
 }
 
 func doJSON(ctx context.Context, hc *http.Client, url, bearer string, body, out any) error {
+	return doJSONHeaders(ctx, hc, url, bearer, nil, body, out)
+}
+
+func doJSONHeaders(ctx context.Context, hc *http.Client, url, bearer string, header http.Header, body, out any) error {
 	var rdr io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -271,6 +287,11 @@ func doJSON(ctx context.Context, hc *http.Client, url, bearer string, body, out 
 	}
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for name, values := range header {
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

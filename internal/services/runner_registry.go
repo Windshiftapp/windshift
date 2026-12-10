@@ -21,16 +21,42 @@ type RunnerRegistryService struct {
 	repo *repository.RunnerRepository
 	now  func() time.Time
 
-	nextRunnerMu sync.Mutex
-	nextRunner   map[int]int
+	turnMu sync.Mutex
+	turns  map[int]*poolTurn
+}
+
+// poolTurn is the per-pool claim rotation. lastClaimerID anchors the turn to the
+// stable oldest-first runner order, lastPoll records when each live runner last
+// asked for work, and advertised holds each runner's self-reported poll
+// cadence, which the turn grace follows.
+type poolTurn struct {
+	lastClaimerID int
+	lastPoll      map[int]time.Time
+	advertised    map[int]time.Duration
 }
 
 func NewRunnerRegistryService(repo *repository.RunnerRepository, now func() time.Time) *RunnerRegistryService {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
-	return &RunnerRegistryService{repo: repo, now: now, nextRunner: map[int]int{}}
+	return &RunnerRegistryService{repo: repo, now: now, turns: map[int]*poolTurn{}}
 }
+
+const (
+	// runnerTurnGrace is the minimum silence before the designated runner is
+	// treated as gone and the turn is opened to its peers.
+	runnerTurnGrace = 30 * time.Second
+	// runnerTurnGracePolls scales that silence to the designated runner's own
+	// poll cadence: WSRUNNER_POLL_INTERVAL may exceed runnerTurnGrace, and a
+	// slow-but-healthy runner must not have its turn taken between polls.
+	runnerTurnGracePolls = 2
+	// runnerTurnGraceMax caps the scaled grace so an extreme cadence cannot
+	// park a pool for long.
+	runnerTurnGraceMax = 5 * time.Minute
+	// runnerPollIntervalBounds reject nonsense advertised cadences.
+	runnerPollIntervalMin = time.Second
+	runnerPollIntervalMax = time.Hour
+)
 
 const (
 	runnerRegistrationTokenPrefix = "wsrt_"
@@ -188,23 +214,113 @@ func hashRunnerToken(full string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// NextRunner rotates through the pool's currently live runners.
-func (s *RunnerRegistryService) NextRunner(ctx context.Context, poolID int) (*models.RunnerInstance, error) {
+// TurnFor reports whether instanceID may claim the pool's next run. The turn
+// belongs to the live runner after the last successful claimer; other callers
+// may claim once that runner has stayed silent beyond the grace its own
+// advertised poll cadence allows, so a wedged runner cannot strand the queue
+// while a slow one keeps its turn. A caller that claims a run reports it
+// through TurnHeld, which moves the turn on.
+func (s *RunnerRegistryService) TurnFor(ctx context.Context, poolID, instanceID int) (bool, error) {
 	freshSince := s.now().Add(-models.RunnerLivenessWindow)
 	live, err := s.repo.ListLiveInstancesForPool(ctx, poolID, freshSince)
 	if err != nil {
-		return nil, fmt.Errorf("next runner: list live: %w", err)
+		return false, fmt.Errorf("runner turn: list live: %w", err)
 	}
 	if len(live) == 0 {
-		return nil, ErrNoLiveRunner
+		return false, ErrNoLiveRunner
 	}
-	s.nextRunnerMu.Lock()
-	offset := s.nextRunner[poolID] % len(live)
-	s.nextRunner[poolID] = offset + 1
-	s.nextRunnerMu.Unlock()
-	return live[offset], nil
+	now := s.now()
+	s.turnMu.Lock()
+	turn := s.turnLocked(poolID)
+	prunePolls(turn, live)
+	designated := designatedRunner(live, turn.lastClaimerID)
+	allowed := turnAllowed(designated, instanceID, turn.lastPoll, turnGrace(turn.advertised[designated.ID]), now)
+	turn.lastPoll[instanceID] = now
+	s.turnMu.Unlock()
+	return allowed, nil
 }
 
-// ErrNoLiveRunner is returned by NextRunner when no live runner is
-// registered for the pool (none with a heartbeat within the liveness window).
+// AdvertisePollInterval records the claim cadence an instance reports for
+// itself. A reconfigured runner overwrites its previous value, so the grace
+// follows its new configuration instead of caching the fastest cadence ever
+// seen.
+func (s *RunnerRegistryService) AdvertisePollInterval(poolID, instanceID int, interval time.Duration) {
+	if interval < runnerPollIntervalMin {
+		interval = runnerPollIntervalMin
+	}
+	if interval > runnerPollIntervalMax {
+		interval = runnerPollIntervalMax
+	}
+	s.turnMu.Lock()
+	s.turnLocked(poolID).advertised[instanceID] = interval
+	s.turnMu.Unlock()
+}
+
+func (s *RunnerRegistryService) turnLocked(poolID int) *poolTurn {
+	turn := s.turns[poolID]
+	if turn == nil {
+		turn = &poolTurn{lastPoll: map[int]time.Time{}, advertised: map[int]time.Duration{}}
+		s.turns[poolID] = turn
+	}
+	return turn
+}
+
+// turnGrace is the silence that marks the designated runner as gone. It is at
+// least runnerTurnGrace and otherwise follows the runner's own poll cadence.
+func turnGrace(pollInterval time.Duration) time.Duration {
+	grace := runnerTurnGrace
+	if scaled := runnerTurnGracePolls * pollInterval; scaled > grace {
+		grace = scaled
+	}
+	if grace > runnerTurnGraceMax {
+		grace = runnerTurnGraceMax
+	}
+	return grace
+}
+
+// turnAllowed lets the designated runner claim, or any runner once the
+// designated one has been silent for its grace period.
+func turnAllowed(designated *models.RunnerInstance, callerID int, lastPoll map[int]time.Time, grace time.Duration, now time.Time) bool {
+	return designated.ID == callerID || now.Sub(lastPoll[designated.ID]) >= grace
+}
+
+// TurnHeld records that instanceID claimed a run for the pool, moving the turn
+// to the next live runner.
+func (s *RunnerRegistryService) TurnHeld(poolID, instanceID int) {
+	s.turnMu.Lock()
+	s.turnLocked(poolID).lastClaimerID = instanceID
+	s.turnMu.Unlock()
+}
+
+// designatedRunner returns the live runner after lastClaimerID, or the oldest
+// live runner when the last claimer is no longer live.
+func designatedRunner(live []*models.RunnerInstance, lastClaimerID int) *models.RunnerInstance {
+	for i, inst := range live {
+		if inst.ID == lastClaimerID {
+			return live[(i+1)%len(live)]
+		}
+	}
+	return live[0]
+}
+
+// prunePolls drops poll state for runners that are no longer live so the turn
+// tracks only the current pool membership.
+func prunePolls(turn *poolTurn, live []*models.RunnerInstance) {
+	if len(turn.lastPoll) <= len(live) {
+		return
+	}
+	alive := make(map[int]struct{}, len(live))
+	for _, inst := range live {
+		alive[inst.ID] = struct{}{}
+	}
+	for id := range turn.lastPoll {
+		if _, ok := alive[id]; !ok {
+			delete(turn.lastPoll, id)
+			delete(turn.advertised, id)
+		}
+	}
+}
+
+// ErrNoLiveRunner is returned by TurnFor when no live runner is registered for
+// the pool (none with a heartbeat within the liveness window).
 var ErrNoLiveRunner = errors.New("runner registry: no live runner for pool")
