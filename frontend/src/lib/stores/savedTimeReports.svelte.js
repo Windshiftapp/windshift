@@ -27,6 +27,8 @@ class SavedTimeReportsStore {
   reports = $state([]);
   loading = $state(false);
   loaded = $state(false);
+  /** @type {{ id: number | null, nonce: number }} */
+  runRequest = $state({ id: null, nonce: 0 });
 
   #generation = 0;
   #loadPromise = null;
@@ -78,7 +80,7 @@ class SavedTimeReportsStore {
     const report = await time.savedReports.create(input);
     if (report) {
       this.reports = [report, ...this.reports.filter((entry) => entry.id !== report.id)];
-      this.loaded = true;
+      if (!this.loaded) await this.ensureLoaded();
     }
     return report;
   }
@@ -93,6 +95,11 @@ class SavedTimeReportsStore {
     this.reports = this.reports.filter((report) => report.id !== id);
   }
 
+  /** @param {number} id */
+  requestRun(id) {
+    this.runRequest = { id, nonce: this.runRequest.nonce + 1 };
+  }
+
   /** @returns {void} */
   reset() {
     this.#generation += 1;
@@ -100,6 +107,7 @@ class SavedTimeReportsStore {
     this.reports = [];
     this.loading = false;
     this.loaded = false;
+    this.runRequest = { id: null, nonce: 0 };
     this.#userId = null;
   }
 }

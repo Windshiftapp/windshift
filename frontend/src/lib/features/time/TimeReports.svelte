@@ -84,6 +84,7 @@
   let saveError = $state('');
   let savingReport = $state(false);
   let appliedReportQuery = $state(null);
+  let handledRunRequest = $state(0);
 
   $effect(() => {
     const context = mode === 'project'
@@ -181,16 +182,21 @@
     void savedTimeReports.ensureLoaded();
     await Promise.all([loadCustomers(), loadProjects()]);
 
-    // Set default date range to current month in the reporting timezone
-    const { from, to } = monthBoundsInZone(reportTimezone);
+    if ($currentRoute.query?.report) {
+      await savedTimeReports.ensureLoaded();
+      if (savedTimeReports.loaded) return;
+    }
+    loadDefaultReport();
+  });
 
+  function loadDefaultReport() {
+    const { from, to } = monthBoundsInZone(reportTimezone);
     filters.date_from = from;
     filters.date_to = to;
     projectDateFrom = from;
     projectDateTo = to;
-
-    await loadReports();
-  });
+    void loadReports();
+  }
 
   async function loadCustomers() {
     try {
@@ -214,6 +220,7 @@
     if (!filters.date_from || !filters.date_to) {
       return;
     }
+    const queryKey = personalQueryKey();
     loading = true;
     try {
       const query = { ...filters, timezone: reportTimezone };
@@ -224,7 +231,7 @@
       summary = buildSummary(aggregate?.totals, { dateFrom: filters.date_from, dateTo: filters.date_to });
       worklogs = page?.data || [];
       entryTotal = page?.pagination?.total ?? worklogs.length;
-      lastPersonalQueryKey = personalQueryKey();
+      lastPersonalQueryKey = queryKey;
     } catch (error) {
       console.error('Failed to load reports:', error);
     } finally {
@@ -280,6 +287,7 @@
     if (!projectDateFrom || !projectDateTo) {
       return;
     }
+    const queryKey = projectQueryKey();
     projectLoading = true;
     try {
       const dateFilters = {
@@ -290,7 +298,7 @@
       };
       const aggregate = await time.worklogs.aggregate(dateFilters);
       projectAggregate = aggregate || { daily: [], totals: [] };
-      lastProjectQueryKey = projectQueryKey();
+      lastProjectQueryKey = queryKey;
     } catch (error) {
       console.error('Failed to load project worklogs:', error);
     } finally {
@@ -363,8 +371,21 @@
     }
     if (raw === appliedReportQuery) return;
     const report = savedTimeReports.reports.find((entry) => String(entry.id) === String(raw));
-    if (!report) return;
+    if (!report) {
+      if (!filters.date_from && mode === 'personal') loadDefaultReport();
+      return;
+    }
     appliedReportQuery = raw;
+    void applySavedReport(report);
+  });
+
+  $effect(() => {
+    const request = savedTimeReports.runRequest;
+    if (!request?.id || request.nonce === handledRunRequest) return;
+    if (!savedTimeReports.loaded) return;
+    const report = savedTimeReports.reports.find((entry) => String(entry.id) === String(request.id));
+    if (!report) return;
+    handledRunRequest = request.nonce;
     void applySavedReport(report);
   });
 

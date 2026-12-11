@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"windshift/internal/models"
 	"windshift/internal/repository"
@@ -52,7 +53,7 @@ func (s *SavedTimeReportService) Create(userID int, input SavedTimeReportInput) 
 		ProjectName:       strings.TrimSpace(input.ProjectName),
 		DateFrom:          strings.TrimSpace(input.DateFrom),
 		DateTo:            strings.TrimSpace(input.DateTo),
-		DescriptionFilter: strings.TrimSpace(input.DescriptionFilter),
+		DescriptionFilter: input.DescriptionFilter,
 	}
 	if err := validateSavedTimeReport(report); err != nil {
 		return nil, err
@@ -69,7 +70,7 @@ func validateSavedTimeReport(report *models.SavedTimeReport) error {
 	if report.Name == "" {
 		return fmt.Errorf("%w: name is required", ErrSavedTimeReportInvalid)
 	}
-	if len(report.Name) > 120 {
+	if utf8.RuneCountInString(report.Name) > 120 {
 		return fmt.Errorf("%w: name must be at most 120 characters", ErrSavedTimeReportInvalid)
 	}
 	switch report.Mode {
@@ -87,10 +88,10 @@ func validateSavedTimeReport(report *models.SavedTimeReport) error {
 	if report.ProjectID != nil && *report.ProjectID <= 0 {
 		return fmt.Errorf("%w: project is invalid", ErrSavedTimeReportInvalid)
 	}
-	if len(report.CustomerName) > 200 || len(report.ProjectName) > 200 {
+	if utf8.RuneCountInString(report.CustomerName) > 200 || utf8.RuneCountInString(report.ProjectName) > 200 {
 		return fmt.Errorf("%w: filter labels are too long", ErrSavedTimeReportInvalid)
 	}
-	if len(report.DescriptionFilter) > 500 {
+	if utf8.RuneCountInString(report.DescriptionFilter) > 500 {
 		return fmt.Errorf("%w: description filter must be at most 500 characters", ErrSavedTimeReportInvalid)
 	}
 	from, err := time.Parse(time.DateOnly, report.DateFrom)

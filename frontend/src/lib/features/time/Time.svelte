@@ -99,6 +99,12 @@
     );
   }
 
+  function openSavedReport(report) {
+    const sameReportOpen = isSavedReportActive(report);
+    navigate(`/time/worklogs?report=${report.id}`);
+    if (sameReportOpen) savedTimeReports.requestRun(report.id);
+  }
+
   onMount(() => {
     void savedTimeReports.ensureLoaded();
   });
@@ -132,7 +138,7 @@
           {#each visibleSavedReports as report (report.id)}
             {@const isSavedReportSelected = isSavedReportActive(report)}
             <button
-              onclick={() => navigate(`/time/worklogs?report=${report.id}`)}
+              onclick={() => openSavedReport(report)}
               class="nav-tab w-full group flex items-center px-3 py-2 text-sm rounded-lg transition-all cursor-pointer"
               class:active={isSavedReportSelected}
               aria-current={isSavedReportSelected ? 'page' : undefined}
@@ -142,16 +148,14 @@
               <span class="truncate">{report.name}</span>
             </button>
           {/each}
-          {#if savedTimeReports.reports.length > SAVED_REPORT_NAV_LIMIT}
-            <button
-              onclick={() => navigate('/time/worklogs?reports=all')}
-              class="nav-tab w-full group flex items-center px-3 py-2 text-sm rounded-lg transition-all cursor-pointer"
-              data-testid="time-saved-reports-show-more"
-            >
-              <Ellipsis class="flex-shrink-0 -ml-1 mr-3 w-5 h-5" />
-              {t('time.reports.showAllReports')}
-            </button>
-          {/if}
+          <button
+            onclick={() => navigate('/time/worklogs?reports=all')}
+            class="nav-tab w-full group flex items-center px-3 py-2 text-sm rounded-lg transition-all cursor-pointer"
+            data-testid="time-saved-reports-show-more"
+          >
+            <Ellipsis class="flex-shrink-0 -ml-1 mr-3 w-5 h-5" />
+            {t('time.reports.showAllReports')}
+          </button>
         </nav>
       </div>
     {/if}
