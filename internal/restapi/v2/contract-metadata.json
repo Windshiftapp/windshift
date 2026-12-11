@@ -11901,6 +11901,67 @@
         ]
       }
     },
+    "/time/reports": {
+      "get": {
+        "description": "List saved time reports. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "parameters": [],
+        "responses": {
+          "401": {},
+          "403": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List saved time reports",
+        "tags": [
+          "Time tracking"
+        ]
+      },
+      "post": {
+        "description": "Create saved time report. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create saved time report",
+        "tags": [
+          "Time tracking"
+        ]
+      }
+    },
+    "/time/reports/{report_id}": {
+      "delete": {
+        "description": "Delete saved time report. The server verifies resource ownership and deletion preconditions before removing the resource.",
+        "parameters": [
+          {
+            "Name": "report_id",
+            "In": "path",
+            "Description": "The saved time report identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Delete saved time report",
+        "tags": [
+          "Time tracking"
+        ]
+      }
+    },
     "/time/timers": {
       "post": {
         "description": "Start timer. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",

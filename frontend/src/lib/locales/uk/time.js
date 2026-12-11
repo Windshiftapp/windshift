@@ -179,6 +179,22 @@ export default {
       printUnavailable:
         'Цей звіт про час більше недоступний. Поверніться до звітів і експортуйте його ще раз.',
       backToReports: 'Назад до звітів',
+      saveReport: 'Зберегти звіт',
+      saveReportHint: 'Збережіть ці фільтри, щоб пізніше знову запустити звіт.',
+      reportName: 'Назва звіту',
+      reportNamePlaceholder: 'напр., години клієнтів за грудень',
+      reportNameRequired: 'Введіть назву звіту.',
+      failedToSaveReport: 'Не вдалося зберегти звіт',
+      savedReportCreated: 'Звіт збережено',
+      savedReports: 'Мої звіти',
+      savedReportsSubtitle: 'Запускайте або видаляйте збережені звіти про час',
+      showAllReports: 'Показати всі звіти',
+      noSavedReports: 'Збережених звітів ще немає',
+      noSavedReportsHint: 'Застосуйте фільтри та збережіть звіт, щоб пізніше запустити його знову.',
+      runReport: 'Запустити звіт',
+      deleteSavedReport: 'Видалити збережений звіт',
+      confirmDeleteSavedReport: 'Видалити «{name}»? Цю дію не можна скасувати.',
+      savedReportDeleted: 'Звіт видалено'
     },
 
     // Timer

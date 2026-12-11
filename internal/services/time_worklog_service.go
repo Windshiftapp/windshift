@@ -14,6 +14,11 @@ import (
 	"windshift/internal/sanitize"
 )
 
+// MaxWorklogReportRangeDays bounds one worklog report span. The aggregate
+// endpoint and saved-report validation share it so a saved report can always
+// run.
+const MaxWorklogReportRangeDays = 366
+
 var (
 	ErrWorklogProjectNotFound = errors.New("worklog project not found")
 	ErrWorklogProjectInactive = errors.New("worklog project is not active")

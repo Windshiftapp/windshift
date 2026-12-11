@@ -180,6 +180,22 @@ export default {
       printUnavailable:
         'Ten raport czasu nie jest już dostępny. Wróć do raportów i wyeksportuj go ponownie.',
       backToReports: 'Powrót do raportów',
+      saveReport: 'Zapisz raport',
+      saveReportHint: 'Zapisz te filtry, aby później ponownie uruchomić raport.',
+      reportName: 'Nazwa raportu',
+      reportNamePlaceholder: 'np. godziny klientów w grudniu',
+      reportNameRequired: 'Wpisz nazwę raportu.',
+      failedToSaveReport: 'Nie udało się zapisać raportu',
+      savedReportCreated: 'Raport zapisany',
+      savedReports: 'Moje raporty',
+      savedReportsSubtitle: 'Uruchamiaj lub usuwaj zapisane raporty czasu',
+      showAllReports: 'Pokaż wszystkie raporty',
+      noSavedReports: 'Brak zapisanych raportów',
+      noSavedReportsHint: 'Zastosuj filtry i zapisz raport, aby uruchomić go później ponownie.',
+      runReport: 'Uruchom raport',
+      deleteSavedReport: 'Usuń zapisany raport',
+      confirmDeleteSavedReport: 'Usunąć „{name}”? Tej operacji nie można cofnąć.',
+      savedReportDeleted: 'Raport usunięty'
     },
 
     // Licznik
