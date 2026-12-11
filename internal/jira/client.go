@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -233,6 +234,11 @@ func jiraSiteURLFromBase(baseURL string) string {
 // cloud ID is appended to form the per-tenant gateway base.
 const defaultCloudGatewayBase = "https://api.atlassian.com/ex/jira/"
 
+// jiraBaseURLPattern validates a configured Jira base URL before any probe or
+// discovery request. It accepts Cloud site URLs and Data Center context paths
+// while rejecting values that cannot be a request URL.
+var jiraBaseURLPattern = regexp.MustCompile(`^https?://\S+$`)
+
 // cloudRouting holds the resolved base URLs for a Cloud client. All three
 // already include their respective REST path prefix so the caller can
 // concatenate sub-paths directly.
@@ -365,6 +371,9 @@ func resolveAssetsBase(gatewayBase, siteURL, authHeader string, httpClient *http
 // discoverAssetsWorkspaceID resolves the Assets workspace identifier. Jira
 // Service Management exposes it through a read-only discovery endpoint.
 func discoverAssetsWorkspaceID(discoveryBase, authHeader string, httpClient *http.Client) (string, error) {
+	if !jiraBaseURLPattern.MatchString(discoveryBase) {
+		return "", ErrInvalidURL
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -380,8 +389,7 @@ func discoverAssetsWorkspaceID(discoveryBase, authHeader string, httpClient *htt
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
 
-	// codeql[go/request-forgery]
-	resp, err := httpClient.Do(req) //nolint:gosec // the operator site URL or a cloud ID derived gateway
+	resp, err := httpClient.Do(req) //nolint:gosec // lgtm[go/request-forgery] the operator site URL or a cloud ID derived gateway
 	if err != nil {
 		return "", err
 	}
@@ -470,6 +478,9 @@ const (
 // derived from its cloud ID; the caller's HTTP client dials through the shared
 // SSRF-safe transport, which refuses private, loopback, and metadata addresses.
 func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authProbeOutcome {
+	if !jiraBaseURLPattern.MatchString(baseURL) {
+		return authProbeTransient
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", baseURL+"/rest/api/3/myself", http.NoBody)
@@ -478,8 +489,7 @@ func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authPro
 	}
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
-	// codeql[go/request-forgery]
-	resp, err := httpClient.Do(req) //nolint:gosec // baseURL is the operator site URL or a cloud ID derived gateway
+	resp, err := httpClient.Do(req) //nolint:gosec // lgtm[go/request-forgery] baseURL is the operator site URL or a cloud ID derived gateway
 	if err != nil {
 		return authProbeTransient
 	}
