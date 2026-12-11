@@ -8,7 +8,6 @@ export function normalizeBacklogIterationIds(iterationIds) {
   ].sort((left, right) => left - right);
 }
 
-// Keep unassigned items while excluding items in closed iterations.
 export function excludeClosedBacklogIterations(baseQL, hideClosed) {
   return hideClosed
     ? combineQL(
