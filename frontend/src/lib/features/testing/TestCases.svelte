@@ -602,7 +602,7 @@
     }
 
     if (stepsShortcutMode) {
-      const key = event.key.toUpperCase();
+      const key = typeof event.key === 'string' ? event.key.toUpperCase() : '';
       if (key.length !== 1 || !STEPS_SHORTCUT_ALPHABET.includes(key)) {
         exitStepsShortcutMode();
         return;
