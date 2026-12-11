@@ -105,5 +105,8 @@ func validateSavedTimeReport(report *models.SavedTimeReport) error {
 	if to.Before(from) {
 		return fmt.Errorf("%w: date_to must not be before date_from", ErrSavedTimeReportInvalid)
 	}
+	if to.Sub(from) > time.Duration(MaxWorklogReportRangeDays)*24*time.Hour {
+		return fmt.Errorf("%w: date range must be at most %d days", ErrSavedTimeReportInvalid, MaxWorklogReportRangeDays)
+	}
 	return nil
 }
