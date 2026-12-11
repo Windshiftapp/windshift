@@ -522,7 +522,7 @@
   }
 
   :global(.admin-nav-item.active) {
-    background: var(--ds-surface-selected);
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
     color: var(--ds-text);
   }
 

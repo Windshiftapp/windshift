@@ -290,7 +290,7 @@
     background: var(--ds-surface-hovered);
   }
   .op-row--active {
-    background: var(--ds-surface-selected);
+    background: color-mix(in srgb, var(--ds-interactive) 12%, transparent);
   }
   .op-path {
     display: block;

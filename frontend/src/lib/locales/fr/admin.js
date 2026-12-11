@@ -23,6 +23,10 @@ export default {
     darkMode: 'Mode sombre',
     systemDefault: 'Paramètre système par défaut',
     themeManager: {
+      favicon: 'Favicon',
+      faviconHelp:
+        'Icône carrée affichée dans l’onglet du navigateur. Revient au symbole de la barre latérale si vide.',
+      buttonColor: 'Couleur des boutons',
       background: 'Arrière-plan', text: 'Texte',
       brandLayout: 'Marque de la barre latérale',
       brandLayoutMarkText: 'Symbole + texte',

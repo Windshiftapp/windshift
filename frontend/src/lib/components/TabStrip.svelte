@@ -3,7 +3,8 @@
   import { moveTabFocus } from '../utils/tabKeyboard.js';
 
   /**
-   * TabStrip - Underline tab bar for local (non-URL) tab state.
+   * TabStrip - Controlled underline tab bar. The owner supplies a valid active
+   * tab and handles any fallback when availability changes.
    *
    * Use TabNav when the active tab lives in the URL query, Tabs for a full
    * bordered panel, and TabStrip for a bare inline tab bar.
@@ -54,13 +55,11 @@
   } = $props();
   const instanceId = $props.id();
   const contentId = $derived(panelId ?? (children || panelElement ? `${instanceId}-panel` : undefined));
-  const selectedId = $derived(tabs.some(tab => tab.id === activeTab && !tab.disabled) ? activeTab : tabs.find(tab => !tab.disabled)?.id);
-  $effect(() => { if (selectedId && activeTab !== selectedId) activeTab = selectedId; });
   // External panels keep their layout/retained state; this bar owns only their
   // accessible relationship. Prefer the children snippet for new widgets.
   $effect(() => {
     if (!panelElement) return;
-    const attributes = { id: contentId, role: 'tabpanel', 'aria-labelledby': `${instanceId}-tab-${selectedId}`, tabindex: '0' };
+    const attributes = { id: contentId, role: 'tabpanel', 'aria-labelledby': `${instanceId}-tab-${activeTab}`, tabindex: '0' };
     const original = Object.fromEntries(Object.keys(attributes).map(name => [name, panelElement.getAttribute(name)]));
     const panel = panelElement;
     for (const [name, value] of Object.entries(attributes)) panel.setAttribute(name, value);
@@ -88,7 +87,7 @@
         id={`${instanceId}-tab-${tab.id}`}
         data-tab-id={tab.id}
         aria-controls={contentId}
-        tabindex={selectedId === tab.id ? 0 : -1}
+        tabindex={activeTab === tab.id ? 0 : -1}
         disabled={tab.disabled}
         data-testid={tab.testid}
         aria-selected={activeTab === tab.id}
@@ -118,7 +117,7 @@
   {/if}
 </div>
 {#if children}
-  <div id={contentId} role="tabpanel" aria-labelledby={`${instanceId}-tab-${selectedId}`} tabindex="0">
+  <div id={contentId} role="tabpanel" aria-labelledby={`${instanceId}-tab-${activeTab}`} tabindex="0">
     {@render children()}
   </div>
 {/if}

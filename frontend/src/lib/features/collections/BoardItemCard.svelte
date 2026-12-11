@@ -8,6 +8,7 @@
   import DropdownMenu from '../../layout/DropdownMenu.svelte';
   import { formatDateOnly } from '../../utils/dateFormatter.js';
   import { isMenuTriggerEvent } from '../../utils/menuTrigger.js';
+  import { preventRangeTextSelection } from '../../utils/bulkSelectionEvents.js';
   import ItemTypeIcon from '../../components/ItemTypeIcon.svelte';
   import ItemKey from '../../components/ItemKey.svelte';
   import { t } from '../../stores/i18n.svelte.js';
@@ -51,7 +52,6 @@
     onvisibilitychange = null,
     registerElement = null,
     onselect = null,
-    onshiftselect = null,
     onopen = null,
   } = $props();
 
@@ -211,22 +211,20 @@
     onopen?.(item.id, event);
   }
 
-  // In selection mode the whole card toggles its selection; otherwise
-  // shift-click extends the board selection and a plain click opens the card.
   function handleCardClick(event) {
     // The card owns the click, but a menu trigger inside it does not.
     if (isMenuTriggerEvent(event)) return;
-    if (selectionMode && onselect) {
+    if (onselect && (selectionMode || event.shiftKey)) {
       event.preventDefault();
-      onselect(item.id, event);
-      return;
-    }
-    if (event.shiftKey && onshiftselect) {
-      event.preventDefault();
-      onshiftselect(item.id, event);
+      focusCardAndSelect(event);
       return;
     }
     open(event);
+  }
+
+  function focusCardAndSelect(event) {
+    if (event.shiftKey) rootElement?.focus({ preventScroll: true });
+    onselect(item.id, event);
   }
 
   function handleKeydown(event) {
@@ -237,7 +235,7 @@
 
   function handleSelectClick(event) {
     event.stopPropagation();
-    onselect?.(item.id, event);
+    if (onselect) focusCardAndSelect(event);
   }
 </script>
 
@@ -256,6 +254,9 @@
   role="button"
   tabindex={focused ? 0 : -1}
   onclick={handleCardClick}
+  onmousedown={(event) => {
+    if (onselect && !isMenuTriggerEvent(event)) preventRangeTextSelection(event);
+  }}
   onkeydown={handleKeydown}
 >
   {#if closestEdge}

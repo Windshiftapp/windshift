@@ -796,7 +796,6 @@ export default {
     "namePlaceholder": "例如：升级",
     "removeBuiltin": "移除内置队列",
     "saveFailed": "保存队列失败",
-    "selectAll": "选择所有工单",
     "showingFirst": "显示前 {n} 个工单",
     "title": "队列",
     "updated": "队列已更新",

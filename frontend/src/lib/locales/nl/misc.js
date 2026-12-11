@@ -962,7 +962,6 @@ export default {
     'repairFilter': 'Filter herstellen',
     emptyDescription: 'Tickets die bij deze wachtrij passen verschijnen hier zodra ze binnenkomen.',
     showingFirst: 'Eerste {n} tickets worden weergegeven',
-    selectAll: 'Alle tickets selecteren',
     bulkBar: '{n} geselecteerd',
     bulkAssignMe: 'Aan mij toewijzen',
     bulkAssignTeam: 'Aan team toewijzen',

@@ -19,6 +19,7 @@ function getPlatform() {
 }
 
 const currentPlatform = getPlatform();
+export const isMacPlatform = currentPlatform === 'mac';
 
 // Keyboard shortcuts configuration by context
 const shortcuts = {

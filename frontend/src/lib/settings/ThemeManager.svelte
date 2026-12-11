@@ -54,7 +54,10 @@
     logo_url_dark: '',
     logo_full_url: '',
     logo_full_url_dark: '',
-    brand_layout: 'mark_text'
+    brand_layout: 'mark_text',
+    favicon_url: '',
+    button_color_light: '',
+    button_color_dark: ''
   });
   let uploadingLogo = $state(false);
 
@@ -103,7 +106,10 @@
         logo_url_dark: '',
         logo_full_url: '',
         logo_full_url_dark: '',
-        brand_layout: 'mark_text'
+        brand_layout: 'mark_text',
+        favicon_url: '',
+        button_color_light: '',
+        button_color_dark: ''
       };
       showCreateForm = false;
     } catch (err) {
@@ -148,6 +154,7 @@
       if (updated.is_active) {
         activeTheme = updated;
       }
+      await brandStore.reload();
     } catch (err) {
       error = t('settings.themeManager.failedToUpdate');
       console.error('Error updating theme:', err);
@@ -186,6 +193,7 @@
       
       // Apply theme immediately
       applyTheme(activeTheme);
+      await brandStore.reload();
     } catch (err) {
       error = t('settings.themeManager.failedToActivate');
       surfaceError(err, { context: 'activateTheme' });
@@ -215,7 +223,10 @@
       ...theme,
       logo_full_url: theme.logo_full_url || '',
       logo_full_url_dark: theme.logo_full_url_dark || '',
-      brand_layout: theme.brand_layout || 'mark_text'
+      brand_layout: theme.brand_layout || 'mark_text',
+      favicon_url: theme.favicon_url || '',
+      button_color_light: theme.button_color_light || '',
+      button_color_dark: theme.button_color_dark || ''
     };
   }
 
@@ -243,6 +254,9 @@
       logo_full_url: editingTheme.logo_full_url || '',
       logo_full_url_dark: editingTheme.logo_full_url_dark || '',
       brand_layout: editingTheme.brand_layout || 'mark_text',
+      favicon_url: editingTheme.favicon_url || '',
+      button_color_light: editingTheme.button_color_light || '',
+      button_color_dark: editingTheme.button_color_dark || '',
       is_active: editingTheme.is_active
     });
     await translationEditor?.save();
@@ -357,6 +371,19 @@
       </div>
 
       <div class="mb-4">
+        <LogoUploader
+          currentLogoUrl={newTheme.favicon_url || null}
+          accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
+          onUpload={(files) => uploadThemeLogo(files, newTheme, 'favicon_url')}
+          onRemove={() => (newTheme.favicon_url = '')}
+          uploading={uploadingLogo}
+          maxHeight="32px"
+          label={t('settings.themeManager.favicon', 'Favicon')}
+          helpText={t('settings.themeManager.faviconHelp', 'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.')}
+        />
+      </div>
+
+      <div class="mb-4">
         <ThemeLockupPreview
           siteTitle={brandStore.siteTitle}
           brandLayout={newTheme.brand_layout}
@@ -387,6 +414,11 @@
             <span class="text-xs" style="color: var(--ds-text);">{t('settings.themeManager.text')}</span>
             <IconSelector bind:selectedColor={newTheme.nav_text_color_light} colorOnly compact />
           </div>
+
+          <div>
+            <span class="text-xs font-medium text-ds-text">{t('settings.themeManager.buttonColor')}</span>
+            <IconSelector bind:selectedColor={newTheme.button_color_light} colorOnly compact />
+          </div>
         </div>
       </div>
 
@@ -405,6 +437,11 @@
           <div>
             <span class="text-xs" style="color: var(--ds-text);">{t('settings.themeManager.text')}</span>
             <IconSelector bind:selectedColor={newTheme.nav_text_color_dark} colorOnly compact />
+          </div>
+
+          <div>
+            <span class="text-xs font-medium text-ds-text">{t('settings.themeManager.buttonColor')}</span>
+            <IconSelector bind:selectedColor={newTheme.button_color_dark} colorOnly compact />
           </div>
         </div>
       </div>
@@ -519,6 +556,19 @@
                 </div>
 
                 <div class="mb-3">
+                  <LogoUploader
+                    currentLogoUrl={editingTheme.favicon_url || null}
+                    accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
+                    onUpload={(files) => uploadThemeLogo(files, editingTheme, 'favicon_url')}
+                    onRemove={() => (editingTheme.favicon_url = '')}
+                    uploading={uploadingLogo}
+                    maxHeight="32px"
+                    label={t('settings.themeManager.favicon', 'Favicon')}
+                    helpText={t('settings.themeManager.faviconHelp', 'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.')}
+                  />
+                </div>
+
+                <div class="mb-3">
                   <ThemeLockupPreview
                     siteTitle={brandStore.siteTitle}
                     brandLayout={editingTheme.brand_layout}
@@ -548,6 +598,10 @@
                       <span class="block text-xs mb-1" style="color: var(--ds-text-subtle);">{t('settings.themeManager.text')}</span>
                       <IconSelector bind:selectedColor={editingTheme.nav_text_color_light} colorOnly compact />
                     </div>
+                    <div>
+                      <span class="block text-xs mb-1 text-ds-text-subtle">{t('settings.themeManager.buttonColor')}</span>
+                      <IconSelector bind:selectedColor={editingTheme.button_color_light} colorOnly compact />
+                    </div>
                   </div>
                 </div>
 
@@ -565,6 +619,10 @@
                     <div>
                       <span class="block text-xs mb-1" style="color: var(--ds-text-subtle);">{t('settings.themeManager.text')}</span>
                       <IconSelector bind:selectedColor={editingTheme.nav_text_color_dark} colorOnly compact />
+                    </div>
+                    <div>
+                      <span class="block text-xs mb-1 text-ds-text-subtle">{t('settings.themeManager.buttonColor')}</span>
+                      <IconSelector bind:selectedColor={editingTheme.button_color_dark} colorOnly compact />
                     </div>
                   </div>
                 </div>

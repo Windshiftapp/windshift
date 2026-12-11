@@ -15,7 +15,8 @@
   import Button from '../components/Button.svelte';
   import Seagulls from '../components/Seagulls.svelte';
   import Checkbox from '../components/Checkbox.svelte';
-  import { brandStore } from '../stores/brand.svelte.js';
+  import { brandStore, resolveBrandMark } from '../stores/brand.svelte.js';
+  import { themeStore } from '../stores/theme.svelte.js';
   import Toggle from '../components/Toggle.svelte';
   import Progress from '../components/Progress.svelte';
   import { i18n, SUPPORTED_LOCALES, t } from '../stores/i18n.svelte.js';
@@ -33,6 +34,10 @@
   } = $props();
 
   const totalSteps = 5;
+  const ADMIN_ACCOUNT_STEP = 2;
+  const WORKSPACE_STEP = 5;
+  const ENTER_SUBMIT_STEPS = new Set([ADMIN_ACCOUNT_STEP, WORKSPACE_STEP]);
+  const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'file', 'radio', 'reset', 'submit']);
 
   let currentStep = $state(continuation ? Math.min(totalSteps, Math.max(4, resumeStep || 4)) : 1);
   let submitting = $state(false);
@@ -40,6 +45,7 @@
   /** @type {Record<string, string>} */
   let fieldErrors = $state({});
   let selectedLanguage = $state(i18n.locale);
+  const markSrc = $derived(resolveBrandMark(themeStore.isDarkMode));
   const languageOptions = SUPPORTED_LOCALES.map(locale => ({
     value: locale.code,
     label: locale.name,
@@ -231,11 +237,12 @@
         'button, a, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]'
       )
     );
+    const isTextField = target?.tagName === 'INPUT' && !NON_TEXT_INPUT_TYPES.has(target.type);
 
     if (event.key === 'Enter') {
-      // Let focused buttons and links handle their own activation. The
-      // shortcut is for the wizard background only.
-      if (isTyping || isInteractive || event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      const submitsFromField = isTextField && ENTER_SUBMIT_STEPS.has(currentStep);
+      if (!submitsFromField && (isTyping || isInteractive)) return;
       if (submitting || githubBusy || workspaceBusy) return;
       event.preventDefault();
       if (currentStep < totalSteps) handleNext();
@@ -602,7 +609,7 @@
         <!-- Header -->
         <div class="text-center mb-6">
           <div class="flex justify-center mb-3">
-            <img src="windshift-3.svg" alt={brandStore.siteTitle} class="w-14 h-14" />
+            <img src={markSrc} alt={brandStore.siteTitle} class="w-14 h-14" />
           </div>
           <h1 class="text-2xl sm:text-3xl font-semibold mb-2 text-ds-text" >{t('setup.welcomeTo', { appName: brandStore.siteTitle })}</h1>
           <p class="text-base sm:text-lg text-ds-text-subtle" >{t('setup.setupMessage')}</p>

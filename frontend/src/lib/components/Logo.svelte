@@ -1,4 +1,7 @@
 <script>
+  import { brandStore, resolveBrandMark } from '../stores/brand.svelte.js';
+  import { themeStore } from '../stores/theme.svelte.js';
+
   let { size = 'medium' } = $props();
 
   const sizes = {
@@ -6,11 +9,13 @@
     medium: 'w-8 h-8',
     large: 'w-12 h-12',
   };
+
+  const src = $derived(resolveBrandMark(themeStore.isDarkMode));
 </script>
 
 <img
-  src="windshift-3.svg"
-  alt="Windshift"
+  src={src}
+  alt={brandStore.siteTitle}
   width={size === 'small' ? 24 : size === 'large' ? 48 : 32}
   height={size === 'small' ? 24 : size === 'large' ? 48 : 32}
   decoding="async"

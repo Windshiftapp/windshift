@@ -13,6 +13,7 @@
   import { confirm } from '../../composables/useConfirm.js';
   import { useCollectionEventStream } from '../../composables/useCollectionEventStream.svelte.js';
   import { useCollectionEditorOptionsPrime } from '../../composables/useCollectionEditorOptionsPrime.svelte.js';
+  import { useItemBulkSelection } from '../../composables/useItemBulkSelection.svelte.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -30,6 +31,7 @@
   import DialogFooter from '../../dialogs/DialogFooter.svelte';
   import { createDeleteItemHandler, createItemActionsBuilder } from '../../utils/workItemTableHelpers.js';
   import { runBulkTransitionWithScreenRetry } from '../../utils/bulkActions.js';
+  import { preventRangeTextSelection } from '../../utils/bulkSelectionEvents.js';
   import {
     buildListColumnConfiguration,
     DEFAULT_LIST_COLUMNS,
@@ -76,7 +78,12 @@
   let itemsPerPage = $state(QUEUE_PAGE_SIZE);
 
   // Bulk selection state.
-  let selectedIds = $state(new Set());
+  const selection = useItemBulkSelection({
+    items: () => items,
+    anchorScope: () => [workspaceId, collectionId, activeRef, searchQuery],
+  });
+  const { clearSelection } = selection;
+  const selectedIds = $derived(selection.selectedIdSet);
   let bulkRunning = $state(false);
   let bulkTeamId = $state(null);
   let bulkStatusId = $state('');
@@ -117,7 +124,6 @@
   let statusOptions = $derived(
     statuses.map((status) => ({ value: String(status.id), label: objectDisplayName(status, 'status') }))
   );
-  let allSelected = $derived(items.length > 0 && items.every((item) => selectedIds.has(item.id)));
   let currentUser = $derived(authStore.currentUser);
   let canEdit = $derived(workspacePermissions.canEdit(workspaceId));
   let canConfigureColumns = $derived(workspacePermissions.canAdminWorkspace(workspaceId));
@@ -317,9 +323,6 @@
       itemsPagination = pagination ? { ...pagination, limit: pagination.page_size } : null;
       currentPage = pagination?.page ?? page;
       itemsPerPage = pagination?.page_size ?? limit;
-      selectedIds = new Set(
-        [...selectedIds].filter((id) => items.some((item) => item.id === id))
-      );
     } catch (error) {
       if (loadId !== itemsLoadId) return;
       items = [];
@@ -355,7 +358,7 @@
   function selectQueue(ref) {
     if (ref === activeRef) return;
     activeRef = ref;
-    selectedIds = new Set();
+    clearSelection();
     if (searchTimer) {
       clearTimeout(searchTimer);
       searchTimer = null;
@@ -366,24 +369,6 @@
     url.searchParams.set('queue', ref);
     window.history.replaceState(null, '', `${url.pathname}${url.search}`);
     void loadItems({ page: 1 });
-  }
-
-  function toggleItem(id) {
-    const next = new Set(selectedIds);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    selectedIds = next;
-  }
-
-  function toggleAll() {
-    selectedIds = allSelected ? new Set() : new Set(items.map((item) => item.id));
-  }
-
-  function clearSelection() {
-    selectedIds = new Set();
   }
 
   async function runBulkUpdate(fields) {
@@ -956,9 +941,13 @@
                   <input
                     type="checkbox"
                     checked={selectedIds.has(row.id)}
-                    aria-label={t('supportQueue.selectAll')}
+                    aria-label={t('collections.toggleSelection')}
                     data-testid={`support-queue-item-checkbox-${row.id}`}
-                    onchange={() => toggleItem(row.id)}
+                    onmousedown={preventRangeTextSelection}
+                    onclick={(event) => {
+                      selection.handleSelectionClick(row.id, event);
+                      event.currentTarget.checked = selection.selectedIdSet.has(row.id);
+                    }}
                   />
                 {/snippet}
               </WorkItemListRow>

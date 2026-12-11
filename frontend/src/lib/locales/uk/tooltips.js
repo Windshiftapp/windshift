@@ -24,7 +24,7 @@ export default {
     "toolbarActions": 'Дії зі сторінкою'
   },
   "testing": {
-    "testCaseActions": 'Дії з тестовим випадком'
+    "testCaseActions": 'Дії з тест-кейсом'
   },
   "time": {
     "calendarActions": 'Дії з календарем'

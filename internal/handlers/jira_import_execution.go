@@ -680,6 +680,9 @@ func (h *JiraImportHandler) setupJiraProject(
 	// Import Jira groups and project roles so workflow guards that reference
 	// them resolve to real Windshift principals before workflows are built.
 	h.importJiraGroupsAndRoles(ctx, im, projectKey)
+	if h.mappingFailure(jobID) != nil {
+		return nil, false
+	}
 
 	// Create workflows and configuration set for this project
 	if err := h.ensureWorkflowsAndConfigSet(ctx, jobID, projectKey, workspaceID, global.statusMap, global.itemTypeMap, client); err != nil {
@@ -836,6 +839,9 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		h.completeJiraBatchSubresources(ctx, im, projectKey, fetchResult.Issues, xrayPlan)
 		usersToProcess := h.collectJiraBatchUsers(im, projectKey, fetchResult.Issues, xrayPlan)
 		h.ensureJiraBatchUsers(ctx, im, usersToProcess)
+		if h.failOnMappingFailure(im.jobID, im.progress) {
+			return false, true
+		}
 
 		if h.importJiraBatchIssues(ctx, im, projectKey, fetchResult.Issues, xrayPlan, xrayDefinitions, xrayDefinitionErrors) {
 			return false, true
@@ -977,7 +983,8 @@ func (h *JiraImportHandler) ensureJiraBatchUsers(ctx context.Context, im *jiraIm
 	if len(internalUsers) > 0 {
 		newUserMappings, newUsernameMappings, err := h.ensureUsers(ctx, im.jobID, internalUsers, im.client)
 		if err != nil {
-			slog.Error("Failed to ensure users", slog.String("component", "jira"), slog.Any("error", err))
+			_ = h.rememberMappingFailure(im.jobID, err)
+			return
 		}
 		// Merge new mappings into userMap and usernameMap
 		for k, v := range newUserMappings {

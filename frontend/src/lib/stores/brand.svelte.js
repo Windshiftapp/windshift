@@ -13,9 +13,13 @@ let logoURL = $state('');
 let logoURLDark = $state('');
 let logoFullURL = $state('');
 let logoFullURLDark = $state('');
+let faviconURL = $state('');
+let buttonColorLight = $state('');
+let buttonColorDark = $state('');
 let loaded = $state(false);
 let loading = $state(false);
 let loadPromise = null;
+let loadGeneration = 0;
 
 function hydrate(value) {
   if (!value) return;
@@ -26,33 +30,42 @@ function hydrate(value) {
   logoURLDark = value.logo_url_dark || '';
   logoFullURL = value.logo_full_url || '';
   logoFullURLDark = value.logo_full_url_dark || '';
+  faviconURL = value.favicon_url || '';
+  buttonColorLight = value.button_color_light || '';
+  buttonColorDark = value.button_color_dark || '';
   loaded = true;
   loading = false;
 }
 
 async function load(options = {}) {
   if (loaded || loading) return loadPromise;
+  return startLoad(options);
+}
+
+function startLoad(options) {
   loading = true;
-  loadPromise = loadBranding(options);
+  const generation = ++loadGeneration;
+  loadPromise = loadBranding(options, generation);
   return loadPromise;
 }
 
-async function loadBranding(options) {
+async function loadBranding(options, generation) {
   try {
-    hydrate(await brandingApi.get(options));
+    const value = await brandingApi.get(options);
+    if (generation === loadGeneration) hydrate(value);
   } catch (error) {
     surfaceError(error, { silent: true, context: 'loadBranding' });
     // Keep the built-in defaults so the shell still renders.
-    loaded = true;
+    if (generation === loadGeneration) loaded = true;
   } finally {
-    loading = false;
+    if (generation === loadGeneration) loading = false;
   }
 }
 
 async function reload(options = {}) {
   loaded = false;
   loading = false;
-  await load(options);
+  return startLoad(options);
 }
 
 /**
@@ -81,6 +94,14 @@ export function resolveBrandLockup(
   return { src: mark, variant: 'mark', showText: true, text };
 }
 
+/**
+ * @param {boolean} [isDark]
+ * @returns {string}
+ */
+export function resolveBrandMark(isDark = false) {
+  return (isDark && logoURLDark) || logoURL || 'windshift-3.svg';
+}
+
 export const brandStore = {
   get siteTitle() {
     return siteTitle;
@@ -103,6 +124,16 @@ export const brandStore = {
   get logoFullURLDark() {
     return logoFullURLDark;
   },
+  get faviconURL() {
+    return faviconURL;
+  },
+  get buttonColorLight() {
+    return buttonColorLight;
+  },
+  get buttonColorDark() {
+    return buttonColorDark;
+  },
+
   get loaded() {
     return loaded;
   },
@@ -110,7 +141,17 @@ export const brandStore = {
     return loading;
   },
   get snapshot() {
-    return { siteTitle, brandLayout, logoURL, logoURLDark, logoFullURL, logoFullURLDark };
+    return {
+      siteTitle,
+      brandLayout,
+      logoURL,
+      logoURLDark,
+      logoFullURL,
+      logoFullURLDark,
+      faviconURL,
+      buttonColorLight,
+      buttonColorDark,
+    };
   },
   hydrate,
   load,

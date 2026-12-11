@@ -98,6 +98,19 @@
   // selection set and bulk operations so every view exposes identical actions.
   const selection = useItemBulkSelection({
     items: () => backlogItems,
+    anchorScope: () => [
+      workspaceId, collectionId, collectionStore.effectiveBacklogSubFilterQL, search.query,
+    ],
+    rangeItems: () => virtualBacklogRows.flatMap((row) => {
+      if (row.kind === 'item') return [row.item];
+      if (row.kind === 'group' && backlogItemsById.has(row.group.parent.id)) {
+        return [{
+          id: row.group.parent.id,
+          selectionKey: groupHeaderDragKey(row.sectionId, row.group.parent.id),
+        }];
+      }
+      return [];
+    }),
     scopeWorkspaceId: () => workspaceId,
     reload: reloadCollection,
     labelNameLookup: () => wdsLabels,
@@ -542,29 +555,9 @@
     };
   }
 
-  // Shift selection extends across the rendered item rows, matching the order
-  // the user sees rather than the flat store order.
-  function selectRangeTo(itemId) {
-    selection.selectionMode = true;
-    const ids = virtualBacklogRows.flatMap((row) => {
-      if (row.kind === 'item') return [row.item.id];
-      if (row.kind === 'group' && row.group.headerInSection) return [row.group.parent.id];
-      return [];
-    });
-    const from = ids.indexOf(selection.selectionAnchorId);
-    const to = ids.indexOf(itemId);
-    if (from === -1 || to === -1) {
-      selection.toggleSelected(itemId);
-      return;
-    }
-    const start = Math.min(from, to);
-    const end = Math.max(from, to);
-    selection.selectedIds = [...new Set([...selection.selectedIds, ...ids.slice(start, end + 1)])];
-  }
-
   // Rows read this mounted instance directly instead of forwarding selection
   // mode, ids, and callbacks through iteration sections and render paths.
-  provideBacklogSelection({ selection, selectRangeTo });
+  provideBacklogSelection(selection);
 
   useEventListener(() => window, 'keydown', (event) => {
     const target = event.target;

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"unicode/utf8"
 
@@ -18,6 +19,8 @@ import (
 type AgentRunRepository struct {
 	db database.Database
 }
+
+const claimRevertTimeout = 5 * time.Second
 
 type AgentPROwnership struct {
 	ItemID            int
@@ -385,7 +388,12 @@ func (r *AgentRunRepository) ClaimNextStandard(ctx context.Context, bindingID, i
 			return nil, fmt.Errorf("claim Standard run rows affected: %w", err)
 		}
 		if n > 0 {
-			return r.Get(ctx, id)
+			run, err := r.Get(ctx, id)
+			if err != nil {
+				r.revertClaim(ctx, id, now)
+				return nil, fmt.Errorf("load claimed Standard run: %w", err)
+			}
+			return run, nil
 		}
 		var running int
 		if err := r.db.QueryRowContext(ctx, `
@@ -399,6 +407,21 @@ func (r *AgentRunRepository) ClaimNextStandard(ctx context.Context, bindingID, i
 		}
 	}
 	return nil, errors.New("claim Standard run: contention limit reached")
+}
+
+// revertClaim returns a claimed row to the queue when the claim could not be
+// read back. The transition already committed, so leaving it running would
+// serialize the key behind a worker that never executes it.
+func (r *AgentRunRepository) revertClaim(ctx context.Context, id int, now time.Time) {
+	revertCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimRevertTimeout)
+	defer cancel()
+	if _, err := r.db.ExecWriteContext(revertCtx, `
+		UPDATE agent_runs
+		SET status = ?, started_at = NULL, updated_at = ?
+		WHERE id = ? AND status = ?
+	`, models.AgentRunStatusQueued, now, id, models.AgentRunStatusRunning); err != nil {
+		slog.Error("failed to revert Standard claim", "run_id", id, "error", err)
+	}
 }
 
 // ListQueuedStandardKeys returns queues that should be resumed after startup.
@@ -424,18 +447,22 @@ func (r *AgentRunRepository) ListQueuedStandardKeys(ctx context.Context) ([]Stan
 	return out, rows.Err()
 }
 
-// HasQueuedStandardRun checks a single key without enumerating all queues.
-func (r *AgentRunRepository) HasQueuedStandardRun(ctx context.Context, bindingID, itemID int) (bool, error) {
-	var exists bool
+// StandardQueueState reports the queued and running population of one key.
+// A queued successor under a running owner cannot be claimed yet, so callers
+// use both flags to tell a lost wake-up apart from a blocked queue.
+func (r *AgentRunRepository) StandardQueueState(ctx context.Context, bindingID, itemID int) (queued, running bool, err error) {
+	var queuedCount, runningCount int
 	if err := r.db.QueryRowContext(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM agent_runs
-			WHERE job_kind = ? AND status = ? AND binding_id = ? AND item_id = ?
-		)
-	`, models.JobKindStandardAgent, models.AgentRunStatusQueued, bindingID, itemID).Scan(&exists); err != nil {
-		return false, fmt.Errorf("check queued Standard run: %w", err)
+		SELECT
+			COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0)
+		FROM agent_runs
+		WHERE job_kind = ? AND binding_id = ? AND item_id = ?
+	`, models.AgentRunStatusQueued, models.AgentRunStatusRunning,
+		models.JobKindStandardAgent, bindingID, itemID).Scan(&queuedCount, &runningCount); err != nil {
+		return false, false, fmt.Errorf("check Standard queue state: %w", err)
 	}
-	return exists, nil
+	return queuedCount > 0, runningCount > 0, nil
 }
 
 // FailOrphanedStandardRuns fails interrupted calls without dropping queued successors.
@@ -474,6 +501,37 @@ func (r *AgentRunRepository) ListRunningStandard(ctx context.Context) ([]*models
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	return r.runsByID(ctx, ids)
+}
+
+// ListStaleStandardRuns returns in-process Standard runs still marked running
+// past their execution budget. Their worker is gone, so nothing else will ever
+// finalize them and they would serialize their queue forever.
+func (r *AgentRunRepository) ListStaleStandardRuns(ctx context.Context, startedBefore time.Time) ([]*models.AgentRun, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id FROM agent_runs
+		WHERE job_kind = ? AND status = ? AND started_at IS NOT NULL AND started_at < ?
+		ORDER BY id
+	`, models.JobKindStandardAgent, models.AgentRunStatusRunning, startedBefore)
+	if err != nil {
+		return nil, fmt.Errorf("list stale Standard runs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return r.runsByID(ctx, ids)
+}
+
+func (r *AgentRunRepository) runsByID(ctx context.Context, ids []int) ([]*models.AgentRun, error) {
 	out := make([]*models.AgentRun, 0, len(ids))
 	for _, id := range ids {
 		run, err := r.Get(ctx, id)

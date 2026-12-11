@@ -274,6 +274,12 @@
     }
   });
 
+  $effect(() => {
+    const formsUnavailable = activeTab === 'forms' && channel?.type !== 'form';
+    const managersUnavailable = activeTab === 'managers' && (!$isSystemAdmin || isPluginOwned(channel));
+    if (formsUnavailable || managersUnavailable) activeTab = 'configuration';
+  });
+
   async function loadWorkspaces() {
     try {
       workspaces = ((await workspacesStore.load()) || []).filter(w => !w.is_personal);

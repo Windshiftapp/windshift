@@ -766,7 +766,6 @@ export default {
     "namePlaceholder": "ex. Escalades",
     "removeBuiltin": "Supprimer la file d'attente intégrée",
     "saveFailed": "Échec de l'enregistrement de la file d'attente",
-    "selectAll": "Sélectionner tous les tickets",
     "showingFirst": "Affichage des {n} premiers tickets",
     "title": "File d'attente",
     "updated": "File d'attente mise à jour",

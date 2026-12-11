@@ -23,6 +23,10 @@ export default {
     darkMode: 'Темна тема',
     systemDefault: 'Як у системі',
     themeManager: {
+      favicon: 'Фавікон',
+      faviconHelp:
+        'Квадратний значок на вкладці браузера. Якщо порожньо — використовується знак із бічної панелі.',
+      buttonColor: 'Колір кнопок',
       background: 'Фон', text: 'Текст',
       brandLayout: 'Брендинг бічної панелі',
       brandLayoutMarkText: 'Емблема + текст',
@@ -821,7 +825,7 @@ export default {
       descriptionPlaceholder: 'Необов’язковий опис цього типу зв’язку',
       empty: 'Типів зв’язків не знайдено. Створіть перший тип зв’язку, щоб увімкнути зв’язки між елементами.',
       defaults: {
-        tests: { name: 'Тестує', description: 'Тестовий випадок тестує робочий елемент' },
+        tests: { name: 'Тестує', description: 'Тест-кейс тестує робочий елемент' },
         implements: { name: 'Реалізує', description: 'Робочий елемент реалізує інший робочий елемент' },
         dependsOn: { name: 'Залежить від', description: 'Робочий елемент залежить від іншого робочого елемента' },
         relatesTo: { name: 'Пов’язано з', description: 'Загальний двобічний зв’язок' },

@@ -1,9 +1,11 @@
 <script>
-  import { brandStore } from '../stores/brand.svelte.js';
+  import { brandStore, resolveBrandMark } from '../stores/brand.svelte.js';
+  import { themeStore } from '../stores/theme.svelte.js';
   let { label = '', detail = '', fullViewport = true } = $props();
   // This component is also rendered while locale bundles are still loading.
   // Keep its fallback independent from i18n so a translation key never flashes.
   let displayLabel = $derived(label || 'Loading…');
+  const markSrc = $derived(resolveBrandMark(themeStore.isDarkMode));
 </script>
 
 <div
@@ -14,7 +16,7 @@
 >
   <div class="text-center">
     <img
-      src="windshift-3.svg"
+      src={markSrc}
       alt={brandStore.siteTitle}
       class="mx-auto mb-4 h-16 w-16 motion-safe:animate-pulse"
       width="64"

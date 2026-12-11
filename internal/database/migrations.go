@@ -4576,7 +4576,24 @@ END $$;
 			);
 			CREATE INDEX IF NOT EXISTS idx_saved_time_reports_user ON saved_time_reports(user_id, created_at);
 		`,
-	}}
+	},
+	{
+		Version:       "20261213_theme_colors_favicon",
+		Name:          "Add site favicon and button color columns to themes",
+		CheckSQLite:   sqliteColumnCheck("themes", "favicon_url"),
+		CheckPostgres: pgColumnCheck("themes", "favicon_url"),
+		SQLite: `
+			ALTER TABLE themes ADD COLUMN favicon_url TEXT;
+			ALTER TABLE themes ADD COLUMN button_color_light TEXT NOT NULL DEFAULT '';
+			ALTER TABLE themes ADD COLUMN button_color_dark TEXT NOT NULL DEFAULT '';
+		`,
+		Postgres: `
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS favicon_url TEXT;
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS button_color_light TEXT NOT NULL DEFAULT '';
+			ALTER TABLE themes ADD COLUMN IF NOT EXISTS button_color_dark TEXT NOT NULL DEFAULT '';
+		`,
+	},
+}
 
 const generalChatDraftsMigration = `
 	ALTER TABLE agent_sessions ADD COLUMN draft_text TEXT NOT NULL DEFAULT '';

@@ -97,6 +97,9 @@ func (h *JiraImportHandler) importJiraAssets(ctx context.Context, jobID string, 
 				importedType.Attributes,
 				importedType.AttributeFieldIDs,
 			)...)
+			if h.mappingFailure(jobID) != nil {
+				return
+			}
 		}
 	}
 	h.resolveJiraAssetReferences(jobID, pendingReferences)
@@ -518,6 +521,9 @@ func (h *JiraImportHandler) importJiraAssetObjectsForType(
 				attributeFields,
 				object,
 			)...)
+			if h.mappingFailure(jobID) != nil {
+				return pending
+			}
 		}
 		if result.IsLast {
 			return pending
@@ -596,9 +602,12 @@ func (h *JiraImportHandler) importJiraAssetObject(
 		return nil
 	}
 
+	userMap := h.ensureJiraAssetAttributeUsers(ctx, jobID, client, object)
+	if h.mappingFailure(jobID) != nil {
+		return nil
+	}
 	customValues := make(map[string]any)
 	statusID := h.ensureJiraAssetDefaultStatus(setID)
-	userMap := h.ensureJiraAssetAttributeUsers(ctx, jobID, client, object)
 	var pendingAttributes []jiraPendingAssetReference
 	for _, attr := range object.Attributes {
 		fieldID := attributeFields[string(attr.ObjectTypeAttributeID)]
@@ -755,10 +764,7 @@ func (h *JiraImportHandler) ensureJiraAssetAttributeUsers(
 	}
 	userMap, _, err := h.ensureUsers(ctx, jobID, users, client)
 	if err != nil {
-		slog.Warn("Failed to ensure Jira Assets user attributes",
-			slog.String("component", "jira"),
-			slog.String("objectID", string(object.ID)),
-			slog.Any("error", err))
+		_ = h.rememberMappingFailure(jobID, fmt.Errorf("resolve user attributes of Jira asset %q: %w", string(object.ID), err))
 		return nil
 	}
 	return userMap

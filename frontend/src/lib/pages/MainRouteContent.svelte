@@ -3,6 +3,7 @@
   import DelayedMount from '../components/DelayedMount.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Footer from '../layout/Footer.svelte';
+  import { paneAppearanceForView } from '../layout/viewAppearance.js';
   import PermissionGuard from '../layout/PermissionGuard.svelte';
   import { authStore } from '../stores/auth.svelte.js';
   import { workspacesStore } from '../stores/workspaces.svelte.js';
@@ -45,6 +46,7 @@
       personalWorkspaceId: $workspacesStore.personalWorkspace?.id,
     })
   );
+  const panePaintsBehind = $derived(paneAppearanceForView(route?.view ?? view) !== null);
 
   $effect(() => {
     void lazyComponents.load(routeEntry.key || 'workspaces');
@@ -119,7 +121,10 @@
   </div>
 {:else if routeEntry.config}
   {#if wrapper === 'surface-full'}
-    <div class="h-full min-h-0 overflow-y-auto" style="background-color: var(--ds-surface);">
+    <div
+      class="h-full min-h-0 overflow-y-auto"
+      class:bg-ds-surface={!panePaintsBehind}
+    >
       {#if footerLayout}
         <div class="flex min-h-full flex-col">
           {@render lazyLoadedComponent(view, routeProps)}
@@ -132,18 +137,21 @@
   {:else if wrapper === 'surface-padded'}
     {#if footerLayout}
       <div class="flex min-h-full flex-col">
-        <div class="p-6" style="background-color: var(--ds-surface);">
+        <div class="p-6" class:bg-ds-surface={!panePaintsBehind}>
           {@render lazyLoadedComponent(view, routeProps)}
         </div>
         {@render routeFooter()}
       </div>
     {:else}
-      <div class="p-6" style="background-color: var(--ds-surface);">
+      <div class="p-6" class:bg-ds-surface={!panePaintsBehind}>
         {@render lazyLoadedComponent(view, routeProps)}
       </div>
     {/if}
   {:else if wrapper === 'surface-admin'}
-    <div class="h-full min-h-0 overflow-y-auto px-16 py-12" style="background-color: var(--ds-surface);">
+    <div
+      class="h-full min-h-0 overflow-y-auto px-16 py-12"
+      class:bg-ds-surface={!panePaintsBehind}
+    >
       {#if footerLayout}
         <div class="flex min-h-full flex-col">
           {@render lazyLoadedComponent(view, routeProps)}
@@ -156,13 +164,13 @@
   {:else if wrapper === 'surface'}
     {#if footerLayout}
       <div class="flex min-h-full flex-col">
-        <div style="background-color: var(--ds-surface);">
+        <div class:bg-ds-surface={!panePaintsBehind}>
           {@render lazyLoadedComponent(view, routeProps)}
         </div>
         {@render routeFooter()}
       </div>
     {:else}
-      <div style="background-color: var(--ds-surface);">
+      <div class:bg-ds-surface={!panePaintsBehind}>
         {@render lazyLoadedComponent(view, routeProps)}
       </div>
     {/if}
