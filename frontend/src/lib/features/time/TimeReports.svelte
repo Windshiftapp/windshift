@@ -85,7 +85,8 @@
   let savingReport = $state(false);
   let appliedReportQuery = $state(null);
   let handledRunRequest = $state(savedTimeReports.runRequest.nonce);
-  let reportLoadGeneration = 0;
+  let personalLoadGeneration = 0;
+  let projectLoadGeneration = 0;
   let projectsLoaded = $state(false);
 
   $effect(() => {
@@ -250,7 +251,7 @@
       return;
     }
     const queryKey = personalQueryKey();
-    const generation = ++reportLoadGeneration;
+    const generation = ++personalLoadGeneration;
     loading = true;
     try {
       const query = { ...filters, timezone: reportTimezone };
@@ -258,7 +259,7 @@
         time.worklogs.aggregate(query),
         time.worklogs.getPage({ ...query, page_size: ENTRY_PAGE_SIZE, page: 1 }),
       ]);
-      if (generation !== reportLoadGeneration) return;
+      if (generation !== personalLoadGeneration) return;
       summary = buildSummary(aggregate?.totals, { dateFrom: query.date_from, dateTo: query.date_to });
       worklogs = page?.data || [];
       entryTotal = page?.pagination?.total ?? worklogs.length;
@@ -266,20 +267,20 @@
     } catch (error) {
       console.error('Failed to load reports:', error);
     } finally {
-      if (generation === reportLoadGeneration) loading = false;
+      if (generation === personalLoadGeneration) loading = false;
     }
   }
 
   async function loadMoreEntries() {
     if (loadingMoreEntries) return;
-    const generation = reportLoadGeneration;
+    const generation = personalLoadGeneration;
     const nextPage = Math.floor(worklogs.length / ENTRY_PAGE_SIZE) + 1;
     loadingMoreEntries = true;
     try {
       const page = await time.worklogs.getPage(
         { ...filters, timezone: reportTimezone, page_size: ENTRY_PAGE_SIZE, page: nextPage }
       );
-      if (generation !== reportLoadGeneration) return;
+      if (generation !== personalLoadGeneration) return;
       worklogs = [...worklogs, ...(page?.data || [])];
       entryTotal = page?.pagination?.total ?? entryTotal;
     } catch (error) {
@@ -321,7 +322,7 @@
       return;
     }
     const queryKey = projectQueryKey();
-    const generation = ++reportLoadGeneration;
+    const generation = ++projectLoadGeneration;
     projectLoading = true;
     try {
       const dateFilters = {
@@ -331,13 +332,13 @@
         date_to: projectDateTo,
       };
       const aggregate = await time.worklogs.aggregate(dateFilters);
-      if (generation !== reportLoadGeneration) return;
+      if (generation !== projectLoadGeneration) return;
       projectAggregate = aggregate || { daily: [], totals: [] };
       lastProjectQueryKey = queryKey;
     } catch (error) {
       console.error('Failed to load project worklogs:', error);
     } finally {
-      if (generation === reportLoadGeneration) projectLoading = false;
+      if (generation === projectLoadGeneration) projectLoading = false;
     }
   }
 
