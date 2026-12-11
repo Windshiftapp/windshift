@@ -756,13 +756,13 @@
   );
 
   const showAllReports = $derived($currentRoute.query?.reports === 'all');
-  const querySubmitted = $derived(
-    mode === 'personal'
-      ? submittedPersonalQueryKey !== null &&
-        submittedPersonalQueryKey === personalQueryKey()
-      : submittedProjectQueryKey !== null &&
-        submittedProjectQueryKey === projectQueryKey()
-  );
+  const querySubmitted = $derived.by(() => {
+    const currentKey = mode === 'personal' ? personalQueryKey() : projectQueryKey();
+    const submittedKey =
+      mode === 'personal' ? submittedPersonalQueryKey : submittedProjectQueryKey;
+    const loadedKey = mode === 'personal' ? lastPersonalQueryKey : lastProjectQueryKey;
+    return submittedKey !== null && submittedKey === currentKey && loadedKey === currentKey;
+  });
   const canSaveReport = $derived(!showAllReports && querySubmitted);
   const headerTitle = $derived(
     showAllReports ? t('time.reports.savedReports') : t('time.reports.title')
