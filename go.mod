@@ -1,6 +1,6 @@
 module windshift
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.0
@@ -51,9 +51,9 @@ require (
 	github.com/teambition/rrule-go v1.8.2
 	github.com/yuin/goldmark v1.8.6
 	github.com/zitadel/oidc/v3 v3.45.3
-	golang.org/x/crypto v0.58.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.36.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
