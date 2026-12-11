@@ -253,8 +253,8 @@ type cloudRouting struct {
 // The cloud ID is always resolved because Assets reads go through the
 // api.atlassian.com gateway regardless of the platform route. A failed
 // tenant_info lookup falls back to the site URL. When the site probe is
-// inconclusive the gateway is still tried; if both probes are inconclusive the
-// site URL is kept.
+// inconclusive the gateway is still tried, and a transient gateway probe keeps
+// the gateway because it is the one base that accepts both token families.
 func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) cloudRouting {
 	return cloudRoutingProbeWithGateway(siteURL, authHeader, httpClient, defaultCloudGatewayBase)
 }
@@ -296,14 +296,7 @@ func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.C
 		)
 		return resolveSiteRouting(siteURL, gatewayBase, authHeader, httpClient)
 	default:
-		if siteOutcome != authProbeUnauthenticated {
-			slog.Warn("Jira cloud routing: both probes were inconclusive; using site URL",
-				slog.String("component", "jira"),
-				slog.String("cloud_id", cloudID),
-			)
-			return resolveSiteRouting(siteURL, gatewayBase, authHeader, httpClient)
-		}
-		slog.Warn("Jira cloud routing: site URL declined the credentials and the gateway probe was inconclusive; keeping gateway routing",
+		slog.Warn("Jira cloud routing: gateway probe was inconclusive; keeping gateway routing",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)

@@ -2509,6 +2509,25 @@ func jiraAgileFailureReason(err error) string {
 	return "Jira boards and sprints could not be read (" + err.Error() + "), so sprints on the affected boards were not imported and those work items have no iteration assignment."
 }
 
+// recordJiraBoardsUnavailable reports board views that were not imported. It
+// deliberately does not claim lost iterations: sprint discovery runs separately
+// and can still succeed.
+func (h *JiraImportHandler) recordJiraBoardsUnavailable(jobID, projectKey string, workspaceID int, err error) {
+	code := "jira_agile_boards_unavailable"
+	reason := "Jira boards could not be listed (" + err.Error() + "), so board views for " + projectKey + " were not imported. Sprint discovery runs separately; see the iteration findings for sprint coverage."
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_boards_scope_missing"
+		reason = "Jira rejected the board-list request because the token's scopes do not match. Board views for " + projectKey + " were not imported; add the Jira Software board scopes to a scoped API token, or use an unscoped Jira Cloud API token. Sprint discovery runs separately; see the iteration findings for sprint coverage."
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-boards:%s:ws%d", projectKey, workspaceID), reason, 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"workspace_id":     workspaceID,
+	})
+}
+
 func (h *JiraImportHandler) recordJiraAgileUnavailable(jobID, projectKey string, workspaceID int, err error) {
 	code := "jira_agile_unavailable"
 	if errors.Is(err, jira.ErrInsufficientScope) {

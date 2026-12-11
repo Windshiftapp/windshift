@@ -171,13 +171,9 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 		hasSprints = len(boards) > 0
 	}
 
-	var sprintErr error
+	var sprints sprintProbe
 	if hasSprints {
-		if board, ok := firstSprintBoard(boards); ok {
-			if _, sprintErr = client.GetBoardSprints(ctx, board.ID); sprintErr != nil {
-				hasSprints = false
-			}
-		}
+		sprints = probeSprintAccess(ctx, client, boards)
 	}
 
 	issues, sampleErr := h.sampleIssues(ctx, client, projectKey, openOnly, sampleSize)
@@ -193,12 +189,22 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 		pr.AssessmentError = sampleErr.Error()
 	}
 
-	pr.Findings = buildFindings(tally, fields, hasSprints)
+	pr.Findings = buildFindings(tally, fields, hasSprints && (sprints.scrumBoards == 0 || sprints.readableBoards > 0))
 	if boardErr != nil {
 		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
 	}
-	if sprintErr != nil {
-		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(sprintErr, tally.sprintIssues))
+	switch {
+	case sprints.firstErr == nil:
+	case sprints.readableBoards == 0:
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(sprints.firstErr, tally.sprintIssues))
+	default:
+		pr.Findings = append(pr.Findings, jira.Finding{
+			Entity:   "Sprints / iterations on some boards",
+			Category: "iteration",
+			Severity: jira.SeverityLossy,
+			Reason: "Sprints could not be read on " + strconv.Itoa(sprints.scrumBoards-sprints.readableBoards) + " of " + strconv.Itoa(sprints.scrumBoards) +
+				" Scrum boards (" + sprints.firstErr.Error() + "), so issues tracked only on those boards keep no iteration assignment while readable boards import normally.",
+		})
 	}
 	if sampleErr != nil {
 		pr.Findings = append(pr.Findings, jira.Finding{
@@ -530,16 +536,34 @@ func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]
 	}
 }
 
-// firstSprintBoard returns the first Scrum board. Only Scrum boards serve
-// sprints, so a Kanban-only project needs no sprint probe. Probing one board
-// establishes sprint permission before readiness reports sprints as clean.
-func firstSprintBoard(boards []jira.JiraBoard) (jira.JiraBoard, bool) {
+// sprintProbe sums sprint reads across a project's Scrum boards, matching the
+// importer's iteration discovery so readiness reports what will actually import.
+type sprintProbe struct {
+	scrumBoards    int
+	readableBoards int
+	firstErr       error
+}
+
+// probeSprintAccess reads every Scrum board's sprints. Only Scrum boards serve
+// sprints, so a Kanban-only project needs no probe. A token without sprint
+// scope fails every board, which readiness then reports as blocked instead of
+// clean.
+func probeSprintAccess(ctx context.Context, client jira.Client, boards []jira.JiraBoard) sprintProbe {
+	probe := sprintProbe{}
 	for _, board := range boards {
-		if jiraBoardSupportsSprints(board) {
-			return board, true
+		if !jiraBoardSupportsSprints(board) {
+			continue
 		}
+		probe.scrumBoards++
+		if _, err := client.GetBoardSprints(ctx, board.ID); err != nil {
+			if probe.firstErr == nil {
+				probe.firstErr = err
+			}
+			continue
+		}
+		probe.readableBoards++
 	}
-	return jira.JiraBoard{}, false
+	return probe
 }
 
 // buildFindings converts a completed tally into the per-project finding list.
