@@ -243,6 +243,7 @@ func fetchProjectCounts(ctx context.Context, client jira.Client, keys []string, 
 // surface to the user rather than silently swallow.
 func isJiraUpstreamError(err error) bool {
 	return errors.Is(err, jira.ErrInvalidCredentials) ||
+		errors.Is(err, jira.ErrInsufficientScope) ||
 		errors.Is(err, jira.ErrForbidden) ||
 		errors.Is(err, jira.ErrRateLimited)
 }

@@ -34,6 +34,14 @@ func (s *Service) EnsureIterationType(name, color, description string) (int, err
 	return created.GetID(), nil
 }
 
+// SprintHasUsableDates reports whether iteration discovery can turn a Jira
+// sprint into a Windshift iteration. Readiness uses it to tell readable sprints
+// apart from importable ones.
+func SprintHasUsableDates(sprint jira.JiraSprint) bool {
+	_, _, ok := sprintDates(sprint)
+	return ok
+}
+
 func (s *Service) EnsureSprintIteration(workspaceID, typeID int, sprint jira.JiraSprint) (iterationID int, created, ok bool) {
 	start, end, ok := sprintDates(sprint)
 	if !ok {

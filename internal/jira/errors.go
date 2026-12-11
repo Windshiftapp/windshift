@@ -5,6 +5,8 @@ import "errors"
 // Common Jira API errors
 var (
 	ErrInvalidCredentials                   = errors.New("invalid Jira credentials")
+	ErrBoardDoesNotSupportSprints           = errors.New("jira board does not support sprints")
+	ErrInsufficientScope                    = errors.New("jira token does not grant the scope required for this API")
 	ErrNotAuthenticated                     = errors.New("not authenticated to Jira")
 	ErrRateLimited                          = errors.New("jira API rate limit exceeded")
 	ErrNotFound                             = errors.New("jira resource not found")

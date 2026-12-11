@@ -3,6 +3,7 @@ package jira
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -95,12 +96,20 @@ func jiraErrorFromResponse(resp *http.Response) error {
 
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
+		if isJiraScopeMismatch(body) {
+			return fmt.Errorf("%w (jira said: %s)", ErrInsufficientScope, snippet)
+		}
 		return fmt.Errorf("%w (jira said: %s)", ErrInvalidCredentials, snippet)
 	case http.StatusForbidden:
 		if strings.Contains(string(body), "rate limit") {
 			return ErrRateLimited
 		}
 		return fmt.Errorf("%w (jira said: %s)", ErrForbidden, snippet)
+	case http.StatusBadRequest:
+		if strings.Contains(strings.ToLower(string(body)), "does not support sprints") {
+			return ErrBoardDoesNotSupportSprints
+		}
+		return fmt.Errorf("%w: status %d - %s", ErrAPIError, resp.StatusCode, snippet)
 	case http.StatusNotFound:
 		return fmt.Errorf("%w (jira said: %s)", ErrNotFound, snippet)
 	case http.StatusTooManyRequests:
@@ -108,6 +117,13 @@ func jiraErrorFromResponse(resp *http.Response) error {
 	default:
 		return fmt.Errorf("%w: status %d - %s", ErrAPIError, resp.StatusCode, snippet)
 	}
+}
+
+// isJiraScopeMismatch reports whether a 401 body says the credential is valid
+// but lacks the scope this endpoint requires. Scoped Atlassian tokens answer
+// that way instead of with the generic authentication failure.
+func isJiraScopeMismatch(body []byte) bool {
+	return strings.Contains(strings.ToLower(string(body)), "scope does not match")
 }
 
 // jiraRequestJSON executes one request, maps non-200 responses through the
@@ -391,6 +407,9 @@ func jiraListBoardSprints(ctx context.Context, t jiraTransport, agileURL string,
 	agg, err := jiraAccumulateStartAtValues[JiraSprint](ctx, t, jiraAgilePageSize, func(startAt int) string {
 		return jiraStartAtPageURL(fmt.Sprintf("%s/board/%d/sprint", agileURL, boardID), startAt, jiraAgilePageSize, nil)
 	})
+	if errors.Is(err, ErrBoardDoesNotSupportSprints) {
+		return &SprintListResult{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

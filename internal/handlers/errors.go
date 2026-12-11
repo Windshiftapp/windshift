@@ -137,6 +137,9 @@ func respondJiraUpstreamError(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, jira.ErrInvalidCredentials):
 		code = "JIRA_AUTH_FAILED"
 		message = "Jira authentication failed — the saved token may be expired or revoked. Reconnect this Jira connection to continue."
+	case errors.Is(err, jira.ErrInsufficientScope):
+		code = "JIRA_INSUFFICIENT_SCOPE"
+		message = "Jira rejected the request because the token's scopes do not cover this API. Add the required scopes to the scoped API token, or use an unscoped Jira Cloud API token."
 	case errors.Is(err, jira.ErrForbidden):
 		code = "JIRA_FORBIDDEN"
 		message = "Jira denied the request. Check that the user the token belongs to has access to these projects."

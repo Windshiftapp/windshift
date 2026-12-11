@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -125,11 +127,10 @@ type cloudClient struct {
 // NewClient creates a new Jira API client.
 // Returns a Cloud or Data Center client based on cfg.DeploymentType.
 //
-// For Cloud, NewClient runs a one-time auto-probe against the operator's
-// instance URL to detect whether the supplied API token is a **scoped**
-// Atlassian token or a **legacy unscoped** one, and picks the appropriate
-// base URL. See cloudRoutingProbe for the algorithm and Atlassian's
-// rationale.
+// For Cloud, NewClient probes which base URL authenticates the supplied API
+// token: the operator's site URL or the api.atlassian.com gateway. The two
+// token families are not distinguishable by their string prefix. See
+// cloudRoutingProbe for the algorithm.
 func NewClient(cfg Config) (Client, error) {
 	baseURL := strings.TrimSuffix(cfg.InstanceURL, "/")
 	if baseURL == "" {
@@ -233,6 +234,11 @@ func jiraSiteURLFromBase(baseURL string) string {
 // cloud ID is appended to form the per-tenant gateway base.
 const defaultCloudGatewayBase = "https://api.atlassian.com/ex/jira/"
 
+// jiraBaseURLPattern validates a configured Jira base URL before any probe or
+// discovery request. It accepts Cloud site URLs and Data Center context paths
+// while rejecting values that cannot be a request URL.
+var jiraBaseURLPattern = regexp.MustCompile(`^https?://\S+$`)
+
 // cloudRouting holds the resolved base URLs for a Cloud client. All three
 // already include their respective REST path prefix so the caller can
 // concatenate sub-paths directly.
@@ -244,11 +250,19 @@ type cloudRouting struct {
 	viaGateway      bool   // chosen routing, for logging only
 }
 
-// cloudRoutingProbe selects the gateway for scoped tokens and the site URL for
-// legacy tokens. Scoped tokens sent to a site URL appear anonymous, so it probes
-// gateway /myself after discovering the cloud ID. A missing cloud ID falls back
-// to the site URL; an inconclusive probe keeps gateway routing rather than
-// silently downgrading an authenticated scoped token.
+// cloudRoutingProbe selects the base URL that authenticates the supplied
+// credentials. Scoped Atlassian tokens are rejected by the site URL and must
+// use the gateway; unscoped tokens authenticate at both. The site URL is probed
+// first so unscoped tokens keep the canonical direct route and the log reports
+// the observed route instead of inferring a token type.
+//
+// Only a 200 from site /myself selects the site directly: a 403 or a scope
+// mismatch can come from an access policy or scope rule that also denies API
+// reads, so those outcomes confirm with the gateway. The cloud ID is always
+// resolved because Assets reads go through the api.atlassian.com gateway
+// regardless of the platform route. A failed tenant_info lookup falls back to
+// the site URL. A transient gateway probe keeps the gateway because it is the
+// one base that accepts both token families.
 func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) cloudRouting {
 	return cloudRoutingProbeWithGateway(siteURL, authHeader, httpClient, defaultCloudGatewayBase)
 }
@@ -256,88 +270,117 @@ func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) clou
 // cloudRoutingProbeWithGateway is cloudRoutingProbe with the gateway prefix
 // injected so tests can point the probe at a local server.
 func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.Client, gatewayPrefix string) cloudRouting {
-	cloudID, err := discoverCloudID(siteURL, httpClient)
-	if err != nil || cloudID == "" {
+	siteOutcome := cloudAuthProbe(siteURL, authHeader, httpClient)
+
+	cloudID, cloudIDErr := discoverCloudID(siteURL, httpClient)
+	if cloudIDErr != nil || cloudID == "" {
 		slog.Debug("Jira cloud routing: tenant_info lookup failed, using site URL",
 			slog.String("component", "jira"),
 			slog.String("site_url", siteURL),
-			slog.Any("error", err),
+			slog.Any("error", cloudIDErr),
 		)
-		return resolveSiteRouting(siteURL, authHeader, httpClient)
+		return resolveSiteRouting(siteURL, "", authHeader, httpClient)
+	}
+	gatewayBase := gatewayPrefix + cloudID
+
+	if siteOutcome == authProbeAccepted {
+		slog.Info("Jira cloud routing: credentials authenticated at the site URL",
+			slog.String("component", "jira"),
+			slog.String("site_url", siteURL),
+		)
+		return resolveSiteRouting(siteURL, gatewayBase, authHeader, httpClient)
 	}
 
-	gatewayBase := gatewayPrefix + cloudID
-	switch gatewayAuthProbe(gatewayBase, authHeader, httpClient) {
-	case gatewayProbeUnauthenticated:
-		slog.Info("Jira cloud routing: gateway declined the credentials, using site URL",
+	switch cloudAuthProbe(gatewayBase, authHeader, httpClient) {
+	case authProbeUnauthenticated:
+		slog.Info("Jira cloud routing: both the site URL and gateway declined the credentials; using site URL",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
-		return resolveSiteRouting(siteURL, authHeader, httpClient)
-	case gatewayProbeTransient:
-		// The probe could not classify the token (network error, 429 or 5xx).
-		// Keep gateway routing: falling back here could move a scoped token to
-		// a site URL that rejects it entirely.
-		slog.Warn("Jira cloud routing: gateway probe inconclusive, keeping gateway routing",
+		return resolveSiteRouting(siteURL, gatewayBase, authHeader, httpClient)
+	case authProbeTransient:
+		slog.Warn("Jira cloud routing: gateway probe was inconclusive; keeping gateway routing",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
 	default:
-		slog.Info("Jira cloud routing: using api.atlassian.com gateway (scoped token detected)",
+		slog.Info("Jira cloud routing: site URL did not accept /myself; using api.atlassian.com gateway",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
 	}
 
-	assetsBase, assetsErr := discoverAssetsWorkspaceBase(gatewayBase, authHeader, httpClient)
-	if assetsErr != nil {
-		slog.Info("Jira cloud routing: Assets workspace is unavailable",
-			slog.String("component", "jira"),
-			slog.Any("error", assetsErr),
-		)
-	}
-	return cloudRouting{
-		platformBase:    gatewayBase + "/rest/api/3",
-		agileBase:       gatewayBase + "/rest/agile/1.0",
-		assetsBase:      assetsBase,
-		serviceDeskBase: gatewayBase + "/rest/servicedeskapi",
-		viaGateway:      true,
-	}
+	return resolveGatewayRouting(gatewayBase, authHeader, httpClient)
 }
 
-// resolveSiteRouting builds the site-URL routing and resolves the supported
-// Assets workspace API. The legacy /rest/assets/1.0 navlist API is deprecated,
-// so an unresolved workspace reports Assets as unavailable (empty assetsBase)
-// instead of falling back to it.
-func resolveSiteRouting(siteURL, authHeader string, httpClient *http.Client) cloudRouting {
-	assetsBase, assetsErr := discoverAssetsWorkspaceBase(siteURL, authHeader, httpClient)
-	if assetsErr != nil {
-		slog.Info("Jira cloud routing: Assets workspace is unavailable",
-			slog.String("component", "jira"),
-			slog.String("base_url", siteURL),
-			slog.Any("error", assetsErr),
-		)
-	}
+// resolveSiteRouting builds the site-URL platform routing. Assets reads prefer
+// the api.atlassian.com gateway even then, falling back to the site host for
+// credentials the gateway rejects.
+func resolveSiteRouting(siteURL, assetsGatewayBase, authHeader string, httpClient *http.Client) cloudRouting {
 	return cloudRouting{
 		platformBase:    siteURL + "/rest/api/3",
 		agileBase:       siteURL + "/rest/agile/1.0",
-		assetsBase:      assetsBase,
+		assetsBase:      resolveAssetsBase(assetsGatewayBase, siteURL, authHeader, httpClient),
 		serviceDeskBase: siteURL + "/rest/servicedeskapi",
 		viaGateway:      false,
 	}
 }
 
-// discoverAssetsWorkspaceBase resolves the site-scoped Assets API base used by
-// scoped Cloud tokens. Jira Service Management exposes the workspace identifier
-// through a read-only discovery endpoint before the Assets API can be called.
-func discoverAssetsWorkspaceBase(gatewayBase, authHeader string, httpClient *http.Client) (string, error) {
+// resolveGatewayRouting builds the api.atlassian.com platform routing and
+// resolves the Assets workspace API through the same gateway.
+func resolveGatewayRouting(gatewayBase, authHeader string, httpClient *http.Client) cloudRouting {
+	return cloudRouting{
+		platformBase:    gatewayBase + "/rest/api/3",
+		agileBase:       gatewayBase + "/rest/agile/1.0",
+		assetsBase:      resolveAssetsBase(gatewayBase, "", authHeader, httpClient),
+		serviceDeskBase: gatewayBase + "/rest/servicedeskapi",
+		viaGateway:      true,
+	}
+}
+
+// resolveAssetsBase resolves the Assets read base. The workspace identifier is
+// discovered on the gateway first and the site host second, but reads always use
+// the api.atlassian.com gateway when the cloud ID is known. A failed discovery
+// reports Assets unavailable (empty base) so the deprecated /rest/assets/1.0
+// navlist API is never used.
+func resolveAssetsBase(gatewayBase, siteURL, authHeader string, httpClient *http.Client) string {
+	discoveryBases := make([]string, 0, 2)
+	for _, base := range []string{gatewayBase, siteURL} {
+		if base != "" {
+			discoveryBases = append(discoveryBases, base)
+		}
+	}
+	readBase := gatewayBase
+	if readBase == "" {
+		readBase = siteURL
+	}
+	for _, base := range discoveryBases {
+		workspaceID, err := discoverAssetsWorkspaceID(base, authHeader, httpClient)
+		if err == nil {
+			return readBase + "/jsm/assets/workspace/" + url.PathEscape(workspaceID) + "/v1"
+		}
+		slog.Info("Jira cloud routing: Assets workspace is unavailable",
+			slog.String("component", "jira"),
+			slog.String("base_url", base),
+			slog.Any("error", err),
+		)
+	}
+	return ""
+}
+
+// discoverAssetsWorkspaceID resolves the Assets workspace identifier. Jira
+// Service Management exposes it through a read-only discovery endpoint.
+func discoverAssetsWorkspaceID(discoveryBase, authHeader string, httpClient *http.Client) (string, error) {
+	if !jiraBaseURLPattern.MatchString(discoveryBase) {
+		return "", ErrInvalidURL
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		gatewayBase+"/rest/servicedeskapi/assets/workspace?start=0&limit=100",
+		discoveryBase+"/rest/servicedeskapi/assets/workspace?start=0&limit=100",
 		http.NoBody,
 	)
 	if err != nil {
@@ -346,7 +389,7 @@ func discoverAssetsWorkspaceBase(gatewayBase, authHeader string, httpClient *htt
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := httpClient.Do(req) //nolint:gosec // gatewayBase is derived from Atlassian's cloud ID
+	resp, err := httpClient.Do(req) //nolint:gosec // lgtm[go/request-forgery] the operator site URL or a cloud ID derived gateway
 	if err != nil {
 		return "", err
 	}
@@ -374,7 +417,7 @@ func discoverAssetsWorkspaceBase(gatewayBase, authHeader string, httpClient *htt
 	if workspaceID == "" {
 		return "", fmt.Errorf("%w: workspace response has no identifier", ErrAssetsNotAvailable)
 	}
-	return gatewayBase + "/jsm/assets/workspace/" + url.PathEscape(workspaceID) + "/v1", nil
+	return workspaceID, nil
 }
 
 // discoverCloudID calls the public /_edge/tenant_info well-known endpoint,
@@ -404,49 +447,66 @@ func discoverCloudID(siteURL string, httpClient *http.Client) (string, error) {
 	return body.CloudID, nil
 }
 
-// gatewayProbeOutcome classifies the gateway /myself probe.
-type gatewayProbeOutcome int
+// authProbeOutcome classifies an authenticated-endpoint probe.
+type authProbeOutcome int
 
 const (
-	// gatewayProbeAuthenticated means the gateway accepted the credential.
-	// /myself needs its own scope, so a valid scoped token can still receive
-	// 403 here while issue reads succeed. Both 200 and 403 count as
-	// authenticated evidence.
-	gatewayProbeAuthenticated gatewayProbeOutcome = iota
-	// gatewayProbeUnauthenticated means the gateway rejected the credential
-	// outright (401); this is a legacy token or invalid credentials.
-	gatewayProbeUnauthenticated
-	// gatewayProbeTransient means the probe could not classify the token
-	// (network error, 429 or 5xx). Callers must not downgrade routing on it.
-	gatewayProbeTransient
+	// authProbeAccepted means the base answered /myself with 200, proving the
+	// credential and this endpoint's scope at that base.
+	authProbeAccepted authProbeOutcome = iota
+	// authProbeDenied means the credential authenticated but the endpoint needs
+	// a scope it lacks: 403, or a 401 whose body reports a scope mismatch. The
+	// base serves the token, but a site that denies /myself can still deny API
+	// reads, so routing confirms with the gateway before choosing it.
+	authProbeDenied
+	// authProbeUnauthenticated means the base rejected the credential with a
+	// bare 401; this is an unscoped token on the gateway or invalid credentials.
+	authProbeUnauthenticated
+	// authProbeTransient means the probe could not classify the credential
+	// (network error, 429 or 5xx). Callers must not downgrade an authenticated
+	// scoped token on it.
+	authProbeTransient
 )
 
-// gatewayAuthProbe asks "does this token authenticate against the gateway?" by
-// hitting /rest/api/3/myself. A 200 or 403 means the gateway accepted the
-// credential; a 401 means it did not. Other statuses and transport failures are
-// transient. /myself is used because it requires an authenticated identity,
-// unlike /serverInfo which answers anonymously.
-func gatewayAuthProbe(gatewayBase, authHeader string, httpClient *http.Client) gatewayProbeOutcome {
+// cloudAuthProbe asks "does this credential authenticate against this base?"
+// by hitting /rest/api/3/myself. A 200 is accepted; a 403 or a 401 whose body
+// reports a scope mismatch is denied, meaning the credential authenticated but
+// lacks this endpoint's scope; a bare 401 means it did not authenticate. Other
+// statuses and transport failures are transient. /myself is used because it
+// requires an authenticated identity, unlike /serverInfo which answers
+// anonymously. The base URL is the operator-configured Jira site or the gateway
+// derived from its cloud ID; the caller's HTTP client dials through the shared
+// SSRF-safe transport, which refuses private, loopback, and metadata addresses.
+func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authProbeOutcome {
+	if !jiraBaseURLPattern.MatchString(baseURL) {
+		return authProbeTransient
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", gatewayBase+"/rest/api/3/myself", http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, "GET", baseURL+"/rest/api/3/myself", http.NoBody)
 	if err != nil {
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req) //nolint:gosec // gatewayBase derived from discovered cloudId
+	resp, err := httpClient.Do(req) //nolint:gosec // lgtm[go/request-forgery] baseURL is the operator site URL or a cloud ID derived gateway
 	if err != nil {
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
-	case http.StatusOK, http.StatusForbidden:
-		return gatewayProbeAuthenticated
+	case http.StatusOK:
+		return authProbeAccepted
+	case http.StatusForbidden:
+		return authProbeDenied
 	case http.StatusUnauthorized:
-		return gatewayProbeUnauthenticated
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxJiraErrorBodyBytes))
+		if readErr == nil && isJiraScopeMismatch(body) {
+			return authProbeDenied
+		}
+		return authProbeUnauthenticated
 	default:
-		return gatewayProbeTransient
+		return authProbeTransient
 	}
 }
 
@@ -745,9 +805,10 @@ func isAssetsWorkspaceAQLPath(path string) bool {
 // /myself is the authentication proof: /serverInfo is anonymously accessible,
 // so a 200 there says nothing about the token. A 200 or 403 on /myself is
 // authenticated evidence — Atlassian's scoped tokens can grant project and
-// issue reads without read:me, in which case /myself returns 403. Only a 401
-// means the credentials were rejected. /myself also enriches the human-readable
-// connection label when the token can read the account.
+// issue reads without read:me, in which case /myself returns 403, or a 401
+// whose body reports a scope mismatch. Only a bare 401 means the credentials
+// were rejected. /myself also enriches the human-readable connection label
+// when the token can read the account.
 func (c *cloudClient) TestConnection(ctx context.Context) (*JiraInstanceInfo, error) {
 	userResp, err := c.do(ctx, "GET", c.baseURL+"/myself", nil)
 	if err != nil {
@@ -766,7 +827,9 @@ func (c *cloudClient) TestConnection(ctx context.Context) (*JiraInstanceInfo, er
 	default:
 		responseErr := jiraErrorFromResponse(userResp)
 		_ = userResp.Body.Close()
-		return nil, responseErr
+		if !errors.Is(responseErr, ErrInsufficientScope) {
+			return nil, responseErr
+		}
 	}
 	_ = userResp.Body.Close()
 

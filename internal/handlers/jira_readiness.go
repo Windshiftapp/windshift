@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
 
 	"windshift/internal/jira"
+	"windshift/internal/jiraimport"
 )
 
 const (
@@ -169,14 +171,25 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 	}
 
 	hasSprints := false
-	if boards, err := client.ListBoards(ctx, projectKey); err == nil && boards != nil && len(boards.Values) > 0 {
-		hasSprints = true
+	var boards []jira.JiraBoard
+	var boardErr error
+	if listed, err := client.ListBoards(ctx, projectKey); err != nil {
+		boardErr = err
+	} else if listed != nil {
+		boards = listed.Values
+		hasSprints = len(boards) > 0
+	}
+
+	var sprints sprintProbe
+	if hasSprints {
+		sprints = probeSprintAccess(ctx, client, boards)
 	}
 
 	issues, sampleErr := h.sampleIssues(ctx, client, projectKey, openOnly, sampleSize)
+	sprintFieldIDs := readinessSprintFieldIDs(fields)
 	tally := newProjectScanTally()
 	for i := range issues {
-		h.tallyIssue(&issues[i], fields, tally)
+		h.tallyIssue(&issues[i], fields, sprintFieldIDs, tally)
 	}
 	pr.SampledIssues = tally.sampled
 	pr.AssessmentComplete = sampleErr == nil
@@ -186,7 +199,36 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 		pr.AssessmentError = sampleErr.Error()
 	}
 
-	pr.Findings = buildFindings(tally, fields, hasSprints)
+	sprintErr := sprints.primaryErr()
+	uncoveredSprintIssues := sprints.uncoveredSprintIssues(issues, sprintFieldIDs)
+	cleanSprints := boardErr == nil && hasSprints && uncoveredSprintIssues == 0 &&
+		(sprints.scrumBoards == 0 || sprints.readableBoards == sprints.scrumBoards)
+	pr.Findings = buildFindings(tally, fields, cleanSprints)
+	switch {
+	case boardErr != nil:
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
+	case sprintErr == nil:
+		if uncoveredSprintIssues > 0 {
+			pr.Findings = append(pr.Findings, jira.Finding{
+				Entity:     "Sprints / iterations",
+				Category:   "iteration",
+				Severity:   jira.SeverityLossy,
+				UsageCount: uncoveredSprintIssues,
+				Reason:     strconv.Itoa(uncoveredSprintIssues) + " sampled issues are assigned only to sprints that iteration discovery does not import (no usable start or end date, or not returned by this project's boards), so the affected items keep no iteration assignment.",
+			})
+		}
+	case sprints.readableBoards == 0:
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(sprintErr, tally.sprintIssues))
+	default:
+		pr.Findings = append(pr.Findings, jira.Finding{
+			Entity:     "Sprints / iterations on some boards",
+			Category:   "iteration",
+			Severity:   jira.SeverityLossy,
+			UsageCount: uncoveredSprintIssues,
+			Reason: "Sprints could not be read on " + strconv.Itoa(sprints.scrumBoards-sprints.readableBoards) + " of " + strconv.Itoa(sprints.scrumBoards) +
+				" Scrum boards (" + sprintErr.Error() + "), so sprints listed only on those boards may be missing and issues tracked only there may have no iteration assignment.",
+		})
+	}
 	if sampleErr != nil {
 		pr.Findings = append(pr.Findings, jira.Finding{
 			Entity:     "Issue sample completeness",
@@ -448,7 +490,7 @@ func (h *JiraImportHandler) sampleIssues(ctx context.Context, client jira.Client
 }
 
 // tallyIssue folds one sampled issue's fidelity signals into the running tally.
-func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]jira.FieldMappingSuggestion, t *projectScanTally) {
+func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]jira.FieldMappingSuggestion, sprintFieldIDs []string, t *projectScanTally) {
 	t.sampled++
 	f := &issue.Fields
 
@@ -487,7 +529,7 @@ func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]
 	if issue.Changelog != nil && issue.Changelog.Total > 0 {
 		t.changelogs++
 	}
-	if f.Sprint != nil {
+	if f.Sprint != nil || len(jiraSprintReferenceIDs(f, sprintFieldIDs)) > 0 {
 		t.sprintIssues++
 	}
 
@@ -515,6 +557,121 @@ func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]
 			t.unmappedFieldUse++
 		}
 	}
+}
+
+// sprintProbe sums sprint reads across a project's Scrum boards, matching the
+// importer's iteration discovery so readiness reports what will actually import.
+type sprintProbe struct {
+	scrumBoards     int
+	readableBoards  int
+	readableSprints map[string]struct{}
+	errors          map[int]error
+}
+
+// probeSprintAccess reads every Scrum board's sprints. Only Scrum boards serve
+// sprints, so a Kanban-only project needs no probe. A token without sprint
+// scope fails every board, which readiness then reports as blocked instead of
+// clean. Only sprints with usable dates count as importable, because iteration
+// discovery skips the rest.
+func probeSprintAccess(ctx context.Context, client jira.Client, boards []jira.JiraBoard) sprintProbe {
+	probe := sprintProbe{
+		readableSprints: make(map[string]struct{}),
+		errors:          make(map[int]error),
+	}
+	for _, board := range boards {
+		if !jiraBoardSupportsSprints(board) {
+			continue
+		}
+		probe.scrumBoards++
+		sprints, err := client.GetBoardSprints(ctx, board.ID)
+		if err != nil {
+			probe.errors[board.ID] = err
+			continue
+		}
+		probe.readableBoards++
+		if sprints != nil {
+			for _, sprint := range sprints.Values {
+				if jiraimport.SprintHasUsableDates(sprint) {
+					probe.readableSprints[strconv.Itoa(sprint.ID)] = struct{}{}
+				}
+			}
+		}
+	}
+	return probe
+}
+
+// primaryErr picks one failure for the aggregate finding independently of board
+// order: a scope mismatch wins because it needs a different operator action,
+// otherwise the lowest board ID does.
+func (p sprintProbe) primaryErr() error {
+	var chosen error
+	chosenBoard := 0
+	for boardID, err := range p.errors {
+		if chosen == nil {
+			chosen, chosenBoard = err, boardID
+			continue
+		}
+		scope := errors.Is(err, jira.ErrInsufficientScope)
+		chosenScope := errors.Is(chosen, jira.ErrInsufficientScope)
+		if (scope && !chosenScope) || (scope == chosenScope && boardID < chosenBoard) {
+			chosen, chosenBoard = err, boardID
+		}
+	}
+	return chosen
+}
+
+// uncoveredSprintIssues counts sampled issues whose sprint references no
+// importable sprint serves, reading the same system and custom fields the
+// importer resolves. Weighing the partial finding by them keeps the score honest
+// without attributing lost assignments to issues that import.
+func (p sprintProbe) uncoveredSprintIssues(issues []jira.JiraIssue, sprintFieldIDs []string) int {
+	uncovered := 0
+	for i := range issues {
+		ids := jiraSprintReferenceIDs(&issues[i].Fields, sprintFieldIDs)
+		if len(ids) == 0 {
+			continue
+		}
+		covered := false
+		for _, id := range ids {
+			if _, ok := p.readableSprints[id]; ok {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			uncovered++
+		}
+	}
+	return uncovered
+}
+
+// jiraSprintReferenceIDs returns the sprint IDs an issue references, reading the
+// system sprint field and every custom field mapped to iterations. The importer
+// resolves the same sources when it assigns an iteration.
+func jiraSprintReferenceIDs(fields *jira.JiraIssueFields, sprintFieldIDs []string) []string {
+	if fields == nil {
+		return nil
+	}
+	ids := sprintIDsFromValue(fields.Sprint)
+	if fields.CustomFields != nil {
+		for _, fieldID := range sprintFieldIDs {
+			ids = append(ids, sprintIDsFromValue(fields.CustomFields[fieldID])...)
+		}
+	}
+	return ids
+}
+
+// readinessSprintFieldIDs lists the custom fields whose suggested mapping is an
+// iteration.
+func readinessSprintFieldIDs(fields map[string]jira.FieldMappingSuggestion) []string {
+	ids := make([]string, 0, 2)
+	for fieldID, suggestion := range fields {
+		if suggestion.WindshiftFieldType == jira.FieldTypeIteration {
+			ids = append(ids, fieldID)
+		}
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // buildFindings converts a completed tally into the per-project finding list.
