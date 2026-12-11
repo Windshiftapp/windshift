@@ -179,6 +179,22 @@ export default {
       printUnavailable:
         'This time report is no longer available. Return to reports and export it again.',
       backToReports: 'Back to reports',
+      saveReport: 'Save report',
+      saveReportHint: 'Save these filters so you can run the report again later.',
+      reportName: 'Report name',
+      reportNamePlaceholder: 'e.g. December customer hours',
+      reportNameRequired: 'Enter a report name.',
+      failedToSaveReport: 'Failed to save report',
+      savedReportCreated: 'Report saved',
+      savedReports: 'My reports',
+      savedReportsSubtitle: 'Run or delete your saved time reports',
+      showAllReports: 'Show all reports',
+      noSavedReports: 'No saved reports yet',
+      noSavedReportsHint: 'Apply filters and save a report to run it again later.',
+      runReport: 'Run report',
+      deleteSavedReport: 'Delete saved report',
+      confirmDeleteSavedReport: 'Delete "{name}"? This cannot be undone.',
+      savedReportDeleted: 'Report deleted'
     },
 
     // Timer

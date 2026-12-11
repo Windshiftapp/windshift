@@ -183,3 +183,25 @@ CREATE TABLE IF NOT EXISTS time_worklog_bookings (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_time_worklog_bookings_user_key ON time_worklog_bookings(user_id, idempotency_key);
+
+-- Saved time report definitions are private per-user shortcuts for the
+-- reports screen. Filter labels are display snapshots so the saved list still
+-- reads correctly after a customer or project is renamed or removed.
+CREATE TABLE IF NOT EXISTS saved_time_reports (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	mode TEXT NOT NULL CHECK (mode IN ('personal', 'project')),
+	customer_id INTEGER,
+	customer_name TEXT NOT NULL DEFAULT '',
+	project_id INTEGER,
+	project_name TEXT NOT NULL DEFAULT '',
+	date_from TEXT NOT NULL,
+	date_to TEXT NOT NULL,
+	description_filter TEXT NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_saved_time_reports_user ON saved_time_reports(user_id, created_at);

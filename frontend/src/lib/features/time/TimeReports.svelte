@@ -6,11 +6,16 @@
   import Card from '../../components/Card.svelte';
   import DataTable from '../../components/DataTable.svelte';
   import Input from '../../components/Input.svelte';
+  import TextField from '../../components/TextField.svelte';
   import BasePicker from '../../pickers/BasePicker.svelte';
   import PageHeader from '../../layout/PageHeader.svelte';
+  import Modal from '../../dialogs/Modal.svelte';
+  import ModalHeader from '../../dialogs/ModalHeader.svelte';
   import Filter from '@lucide/svelte/icons/filter';
   import Download from '@lucide/svelte/icons/download';
   import FileText from '@lucide/svelte/icons/file-text';
+  import Save from '@lucide/svelte/icons/save';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Clock from '@lucide/svelte/icons/clock';
   import Hash from '@lucide/svelte/icons/hash';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -21,7 +26,9 @@
   import { formatDurationMinutes } from '../../utils/timeUtils.js';
   import Chart from '../../widgets/Chart.svelte';
   import { t } from '../../stores/i18n.svelte.js';
-  import { surfaceError } from '../../stores/toasts.svelte.js';
+  import { surfaceError, successToast } from '../../stores/toasts.svelte.js';
+  import { savedTimeReports } from '../../stores/savedTimeReports.svelte.js';
+  import { currentRoute, navigate } from '../../router.js';
   import { customerDisplayName, customerOrganisationName } from '../../utils/customerLabel.js';
   import { formatDateOnly, getUserTimezone } from '../../utils/dateFormatter.js';
   import { formatAuthenticatedInstant } from '../../utils/authenticatedDateFormatter.js';
@@ -30,6 +37,8 @@
   import { openMarkdownPrintView } from '../print/markdownPrintWindow.js';
   import { buildTimeReportMarkdown } from './timeReportMarkdown.js';
   import { buildSummary, buildMemberBreakdown, buildDailyChartData } from './timeReportAggregates.js';
+  import { defaultSavedReportName, savedReportFilterDescription } from './savedTimeReportFilters.js';
+  import SavedReportsPanel from './SavedReportsPanel.svelte';
   import { timeReportChatContext } from '../chat/chatContext.js';
 
   // Reports group and label worklogs by civil date in the reporting timezone,
@@ -67,6 +76,14 @@
   let projectDateTo = $state('');
   let projectAggregate = $state({ daily: [], totals: [] });
   let projectLoading = $state(false);
+
+  let lastPersonalQueryKey = $state(null);
+  let lastProjectQueryKey = $state(null);
+  let saveModalOpen = $state(false);
+  let saveName = $state('');
+  let saveError = $state('');
+  let savingReport = $state(false);
+  let appliedReportQuery = $state(null);
 
   $effect(() => {
     const context = mode === 'project'
@@ -161,6 +178,7 @@
   ]);
 
   onMount(async () => {
+    void savedTimeReports.ensureLoaded();
     await Promise.all([loadCustomers(), loadProjects()]);
 
     // Set default date range to current month in the reporting timezone
@@ -206,6 +224,7 @@
       summary = buildSummary(aggregate?.totals, { dateFrom: filters.date_from, dateTo: filters.date_to });
       worklogs = page?.data || [];
       entryTotal = page?.pagination?.total ?? worklogs.length;
+      lastPersonalQueryKey = personalQueryKey();
     } catch (error) {
       console.error('Failed to load reports:', error);
     } finally {
@@ -271,6 +290,7 @@
       };
       const aggregate = await time.worklogs.aggregate(dateFilters);
       projectAggregate = aggregate || { daily: [], totals: [] };
+      lastProjectQueryKey = projectQueryKey();
     } catch (error) {
       console.error('Failed to load project worklogs:', error);
     } finally {
@@ -294,6 +314,131 @@
       page += 1;
     }
     return rows;
+  }
+
+  /** @returns {string} */
+  function personalQueryKey() {
+    return JSON.stringify({
+      customer_id: filters.customer_id ?? '',
+      project_id: filters.project_id ?? '',
+      date_from: filters.date_from,
+      date_to: filters.date_to,
+    });
+  }
+
+  function projectQueryKey() {
+    return JSON.stringify({
+      project_id: selectedProjectId ?? '',
+      date_from: projectDateFrom,
+      date_to: projectDateTo,
+    });
+  }
+
+  async function applySavedReport(report) {
+    if (report.mode === 'project') {
+      mode = 'project';
+      selectedProjectId = report.project_id ?? '';
+      projectDateFrom = report.date_from;
+      projectDateTo = report.date_to;
+      await loadProjectWorklogs();
+      return;
+    }
+    mode = 'personal';
+    filters = {
+      customer_id: report.customer_id ?? '',
+      project_id: report.project_id ?? '',
+      date_from: report.date_from,
+      date_to: report.date_to,
+      description_filter: report.description_filter ?? '',
+    };
+    await loadReports();
+  }
+
+  $effect(() => {
+    if (!savedTimeReports.loaded) return;
+    const raw = $currentRoute.query?.report;
+    if (!raw) {
+      appliedReportQuery = null;
+      return;
+    }
+    if (raw === appliedReportQuery) return;
+    const report = savedTimeReports.reports.find((entry) => String(entry.id) === String(raw));
+    if (!report) return;
+    appliedReportQuery = raw;
+    void applySavedReport(report);
+  });
+
+  /**
+   * @returns {null | {
+   *   mode: 'personal' | 'project',
+   *   customer_id: number | null,
+   *   customer_name: string,
+   *   project_id: number | null,
+   *   project_name: string,
+   *   date_from: string,
+   *   date_to: string,
+   *   description_filter: string,
+   * }}
+   */
+  function currentReportDefinition() {
+    if (mode === 'project') {
+      if (!selectedProjectId || !projectDateFrom || !projectDateTo) return null;
+      return {
+        mode: 'project',
+        customer_id: null,
+        customer_name: '',
+        project_id: Number(selectedProjectId),
+        project_name: selectedProject?.name ?? '',
+        date_from: projectDateFrom,
+        date_to: projectDateTo,
+        description_filter: '',
+      };
+    }
+    if (!filters.date_from || !filters.date_to) return null;
+    const customer = customers.find(
+      (entry) => String(entry.id) === String(filters.customer_id)
+    );
+    const project = projects.find((entry) => String(entry.id) === String(filters.project_id));
+    return {
+      mode: 'personal',
+      customer_id: filters.customer_id ? Number(filters.customer_id) : null,
+      customer_name: customer ? customerOrganisationName(customer, t) : '',
+      project_id: filters.project_id ? Number(filters.project_id) : null,
+      project_name: project?.name ?? '',
+      date_from: filters.date_from,
+      date_to: filters.date_to,
+      description_filter: filters.description_filter ?? '',
+    };
+  }
+
+  function openSaveDialog() {
+    const definition = currentReportDefinition();
+    if (!definition) return;
+    saveName = defaultSavedReportName(definition, t);
+    saveError = '';
+    saveModalOpen = true;
+  }
+
+  async function saveReport() {
+    const name = saveName.trim();
+    if (!name) {
+      saveError = t('time.reports.reportNameRequired');
+      return;
+    }
+    const definition = currentReportDefinition();
+    if (!definition) return;
+
+    savingReport = true;
+    saveError = '';
+    try {
+      await savedTimeReports.create({ ...definition, name });
+      saveModalOpen = false;
+      successToast(t('time.reports.savedReportCreated'));
+    } catch (error) {
+      saveError = error.message || t('time.reports.failedToSaveReport');
+    } finally {
+      savingReport = false;
+    }
   }
 
   async function applyFilters() {
@@ -530,41 +675,84 @@
   const currentExportDisabled = $derived(
     mode === 'personal' ? entryTotal === 0 : projectAggregate.totals.length === 0
   );
+
+  const showAllReports = $derived($currentRoute.query?.reports === 'all');
+  const queryHasRun = $derived(
+    mode === 'personal'
+      ? lastPersonalQueryKey !== null && lastPersonalQueryKey === personalQueryKey()
+      : lastProjectQueryKey !== null && lastProjectQueryKey === projectQueryKey()
+  );
+  const canSaveReport = $derived(!showAllReports && queryHasRun);
+  const headerTitle = $derived(
+    showAllReports ? t('time.reports.savedReports') : t('time.reports.title')
+  );
+  const headerSubtitle = $derived(
+    showAllReports
+      ? t('time.reports.savedReportsSubtitle')
+      : mode === 'project'
+        ? t('time.reports.projectReports')
+        : t('time.reports.subtitle')
+  );
 </script>
 
 <!-- Header -->
 <PageHeader
-  title={t('time.reports.title')}
-  subtitle={mode === 'project' ? t('time.reports.projectReports') : t('time.reports.subtitle')}
+  title={headerTitle}
+  subtitle={headerSubtitle}
 >
   {#snippet actions()}
     <div class="flex gap-3">
-      <Button
-        variant="default"
-        onclick={exportToCSV}
-        disabled={exportLoading || currentExportDisabled}
-        loading={exportLoading}
-        icon={Download}
-        size="medium"
-        dataTestid="time-report-export-csv"
-      >
-        {t('time.reports.exportCSV')}
-      </Button>
-      <Button
-        variant="default"
-        onclick={exportToPDF}
-        disabled={exportLoading || currentExportDisabled}
-        loading={exportLoading}
-        icon={FileText}
-        size="medium"
-        dataTestid="time-report-export-pdf"
-      >
-        {t('time.reports.exportPDF')}
-      </Button>
+      {#if showAllReports}
+        <Button
+          variant="default"
+          onclick={() => navigate('/time/worklogs')}
+          icon={ArrowLeft}
+          size="medium"
+          dataTestid="time-saved-reports-back"
+        >
+          {t('time.reports.backToReports')}
+        </Button>
+      {:else}
+        <Button
+          variant="default"
+          onclick={openSaveDialog}
+          disabled={!canSaveReport || savingReport}
+          icon={Save}
+          size="medium"
+          dataTestid="time-report-save"
+        >
+          {t('time.reports.saveReport')}
+        </Button>
+        <Button
+          variant="default"
+          onclick={exportToCSV}
+          disabled={exportLoading || currentExportDisabled}
+          loading={exportLoading}
+          icon={Download}
+          size="medium"
+          dataTestid="time-report-export-csv"
+        >
+          {t('time.reports.exportCSV')}
+        </Button>
+        <Button
+          variant="default"
+          onclick={exportToPDF}
+          disabled={exportLoading || currentExportDisabled}
+          loading={exportLoading}
+          icon={FileText}
+          size="medium"
+          dataTestid="time-report-export-pdf"
+        >
+          {t('time.reports.exportPDF')}
+        </Button>
+      {/if}
     </div>
   {/snippet}
 </PageHeader>
 
+{#if showAllReports}
+  <SavedReportsPanel />
+{:else}
 <!-- Mode Toggle -->
 {#if hasManagerAccess}
   <div class="mb-6">
@@ -833,6 +1021,48 @@
     </Card>
   {/if}
 {/if}
+{/if}
+
+<Modal
+  isOpen={saveModalOpen}
+  maxWidth="max-w-md"
+  onclose={() => (saveModalOpen = false)}
+  onSubmit={saveReport}
+  submitDisabled={savingReport}
+>
+  <ModalHeader
+    title={t('time.reports.saveReport')}
+    subtitle={t('time.reports.saveReportHint')}
+    onClose={() => (saveModalOpen = false)}
+  />
+  <div class="px-6 py-4">
+    <TextField
+      label={t('time.reports.reportName')}
+      bind:value={saveName}
+      maxlength={120}
+      required
+      placeholder={t('time.reports.reportNamePlaceholder')}
+      error={saveError}
+      dataTestid="time-report-name"
+    />
+    {#if currentReportDefinition()}
+      <p class="mt-3 text-xs text-ds-text-subtle">
+        {savedReportFilterDescription(currentReportDefinition(), t)}
+      </p>
+    {/if}
+  </div>
+  <div class="flex justify-end gap-3 border-t border-ds-border px-6 py-3">
+    <Button variant="ghost" onclick={() => (saveModalOpen = false)}>{t('common.cancel')}</Button>
+    <Button
+      variant="primary"
+      loading={savingReport}
+      onclick={saveReport}
+      dataTestid="time-report-save-confirm"
+    >
+      {t('common.save')}
+    </Button>
+  </div>
+</Modal>
 
 <style>
   .mode-active {

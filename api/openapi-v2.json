@@ -32736,6 +32736,86 @@
         ],
         "type": "object"
       },
+      "GetTimeReportsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "description": "The created at value.",
+                  "type": "integer"
+                },
+                "customer_id": {
+                  "description": "The customer id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "customer_name": {
+                  "description": "The customer name value.",
+                  "type": "string"
+                },
+                "date_from": {
+                  "description": "The date from value.",
+                  "type": "string"
+                },
+                "date_to": {
+                  "description": "The date to value.",
+                  "type": "string"
+                },
+                "description_filter": {
+                  "description": "The description filter value.",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "mode": {
+                  "description": "The mode value.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The name value.",
+                  "type": "string"
+                },
+                "project_id": {
+                  "description": "The project id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "project_name": {
+                  "description": "The project name value.",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "description": "The updated at value.",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "created_at",
+                "customer_name",
+                "date_from",
+                "date_to",
+                "description_filter",
+                "id",
+                "mode",
+                "name",
+                "project_name",
+                "updated_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetTimeTimersActiveResult": {
         "additionalProperties": false,
         "properties": {
@@ -93394,6 +93474,136 @@
         ],
         "type": "object"
       },
+      "PostTimeReportsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_id": {
+            "description": "The customer id value.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "customer_name": {
+            "description": "The customer name value.",
+            "type": "string"
+          },
+          "date_from": {
+            "description": "The date from value.",
+            "type": "string"
+          },
+          "date_to": {
+            "description": "The date to value.",
+            "type": "string"
+          },
+          "description_filter": {
+            "description": "The description filter value.",
+            "type": "string"
+          },
+          "mode": {
+            "description": "The mode value.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "The project id value.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "project_name": {
+            "description": "The project name value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_name",
+          "date_from",
+          "date_to",
+          "description_filter",
+          "mode",
+          "name",
+          "project_name"
+        ],
+        "type": "object"
+      },
+      "PostTimeReportsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "type": "integer"
+              },
+              "customer_id": {
+                "description": "The customer id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "customer_name": {
+                "description": "The customer name value.",
+                "type": "string"
+              },
+              "date_from": {
+                "description": "The date from value.",
+                "type": "string"
+              },
+              "date_to": {
+                "description": "The date to value.",
+                "type": "string"
+              },
+              "description_filter": {
+                "description": "The description filter value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "mode": {
+                "description": "The mode value.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "project_id": {
+                "description": "The project id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "project_name": {
+                "description": "The project name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "created_at",
+              "customer_name",
+              "date_from",
+              "date_to",
+              "description_filter",
+              "id",
+              "mode",
+              "name",
+              "project_name",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostTimeTimersActiveStopPayload": {
         "additionalProperties": false,
         "properties": {
@@ -127335,6 +127545,159 @@
         ],
         "x-required-scopes": [
           "time:read"
+        ]
+      }
+    },
+    "/time/reports": {
+      "get": {
+        "description": "List saved time reports. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "operationId": "getTimeReports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTimeReportsResult"
+                }
+              }
+            },
+            "description": "List saved time reports response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List saved time reports",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:read"
+        ]
+      },
+      "post": {
+        "description": "Create saved time report. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "postTimeReports",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTimeReportsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostTimeReportsResult"
+                }
+              }
+            },
+            "description": "Create saved time report response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create saved time report",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:write"
+        ]
+      }
+    },
+    "/time/reports/{report_id}": {
+      "delete": {
+        "description": "Delete saved time report. The server verifies resource ownership and deletion preconditions before removing the resource.",
+        "operationId": "deleteTimeReportsReportId",
+        "parameters": [
+          {
+            "description": "The saved time report identifier.",
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request completed successfully with no response body."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete saved time report",
+        "tags": [
+          "Time tracking"
+        ],
+        "x-required-scopes": [
+          "time:write"
         ]
       }
     },

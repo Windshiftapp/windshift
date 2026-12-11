@@ -4533,6 +4533,49 @@ END $$;
 		CheckPostgres: pgColumnCheck("e2b_run_state", "creation_id"),
 		SQLite:        `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
 		Postgres:      `ALTER TABLE e2b_run_state ADD COLUMN creation_id TEXT;`,
+	},
+	{
+		Version:       "20270101_saved_time_reports",
+		Name:          "Persist private saved time report definitions",
+		CheckSQLite:   sqliteTableCheck("saved_time_reports"),
+		CheckPostgres: pgTableCheck("saved_time_reports"),
+		SQLite: `
+			CREATE TABLE IF NOT EXISTS saved_time_reports (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id INTEGER NOT NULL,
+				name TEXT NOT NULL,
+				mode TEXT NOT NULL CHECK (mode IN ('personal', 'project')),
+				customer_id INTEGER,
+				customer_name TEXT NOT NULL DEFAULT '',
+				project_id INTEGER,
+				project_name TEXT NOT NULL DEFAULT '',
+				date_from TEXT NOT NULL,
+				date_to TEXT NOT NULL,
+				description_filter TEXT NOT NULL DEFAULT '',
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);
+			CREATE INDEX IF NOT EXISTS idx_saved_time_reports_user ON saved_time_reports(user_id, created_at);
+		`,
+		Postgres: `
+			CREATE TABLE IF NOT EXISTS saved_time_reports (
+				id SERIAL PRIMARY KEY,
+				user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+				name TEXT NOT NULL,
+				mode TEXT NOT NULL CHECK (mode IN ('personal', 'project')),
+				customer_id INTEGER,
+				customer_name TEXT NOT NULL DEFAULT '',
+				project_id INTEGER,
+				project_name TEXT NOT NULL DEFAULT '',
+				date_from TEXT NOT NULL,
+				date_to TEXT NOT NULL,
+				description_filter TEXT NOT NULL DEFAULT '',
+				created_at BIGINT NOT NULL,
+				updated_at BIGINT NOT NULL
+			);
+			CREATE INDEX IF NOT EXISTS idx_saved_time_reports_user ON saved_time_reports(user_id, created_at);
+		`,
 	}}
 
 const generalChatDraftsMigration = `

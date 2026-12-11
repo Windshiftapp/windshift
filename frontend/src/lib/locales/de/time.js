@@ -161,6 +161,22 @@ export default {
       printUnavailable:
         'Dieser Zeitbericht ist nicht mehr verfügbar. Kehren Sie zu den Berichten zurück und exportieren Sie ihn erneut.',
       backToReports: 'Zurück zu den Berichten',
+      saveReport: 'Bericht speichern',
+      saveReportHint: 'Speichere diese Filter, um den Bericht später erneut auszuführen.',
+      reportName: 'Berichtsname',
+      reportNamePlaceholder: 'z. B. Kundenstunden im Dezember',
+      reportNameRequired: 'Gib einen Berichtsnamen ein.',
+      failedToSaveReport: 'Bericht konnte nicht gespeichert werden',
+      savedReportCreated: 'Bericht gespeichert',
+      savedReports: 'Meine Berichte',
+      savedReportsSubtitle: 'Führe deine gespeicherten Zeitberichte aus oder lösche sie',
+      showAllReports: 'Alle Berichte anzeigen',
+      noSavedReports: 'Noch keine gespeicherten Berichte',
+      noSavedReportsHint: 'Wende Filter an und speichere einen Bericht, um ihn später erneut auszuführen.',
+      runReport: 'Bericht ausführen',
+      deleteSavedReport: 'Gespeicherten Bericht löschen',
+      confirmDeleteSavedReport: '"{name}" löschen? Dies kann nicht rückgängig gemacht werden.',
+      savedReportDeleted: 'Bericht gelöscht'
     },
     timer: {
       goToWorkItem: 'Zum Vorgang gehen: {title}',

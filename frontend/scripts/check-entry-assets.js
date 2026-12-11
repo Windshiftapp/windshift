@@ -69,11 +69,19 @@ export function collectStaticClosure(entryAssets, readAsset) {
 }
 
 export function findForbiddenClosureAssets(assets) {
-  return assets.flatMap((asset) =>
-    optionalLibraryAssets
-      .filter(({ pattern }) => pattern.test(asset))
-      .map(({ name }) => ({ name, asset }))
-  );
+  return assets.flatMap((asset) => {
+    const logicalName = unhashedAssetName(asset);
+    return optionalLibraryAssets
+      .filter(({ pattern }) => pattern.test(logicalName))
+      .map(({ name }) => ({ name, asset }));
+  });
+}
+
+/** Strip Vite's content hash so optional-library names are matched on their module name. */
+function unhashedAssetName(asset) {
+  const basename = path.posix.basename(asset);
+  const match = basename.match(/^(.*)-([A-Za-z0-9_-]{8,})(\.[^.]+)$/);
+  return match ? `${match[1]}${match[3]}` : basename;
 }
 
 /**
@@ -94,8 +102,10 @@ export function findForbiddenEntryAssets(html) {
 
   const violations = [];
   for (const asset of assets) {
+    const logicalName = unhashedAssetName(asset);
     for (const forbidden of forbiddenEntryAssets) {
-      if (forbidden.pattern.test(asset)) {
+      const target = optionalLibraryAssets.includes(forbidden) ? logicalName : asset;
+      if (forbidden.pattern.test(target)) {
         violations.push({ name: forbidden.name, asset });
       }
     }

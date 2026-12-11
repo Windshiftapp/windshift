@@ -784,6 +784,7 @@ func (s *Server) initialize() error {
 	timeCustomerHandler := handlers.NewTimeCustomerHandler(repository.NewCustomerOrganisationRepository(s.db), logger.NewAuditor(s.db), timePermissionService, customerOrgPermissionService)
 	timeProjectHandler := handlers.NewTimeProjectHandler(s.db, timePermissionService, customerOrgPermissionService)
 	timeWorklogService := services.NewTimeWorklogService(s.db)
+	savedTimeReportService := services.NewSavedTimeReportService(repository.NewSavedTimeReportRepository(s.db))
 	activeTimerRepo := repository.NewActiveTimerRepository(s.db)
 	draftRepo := repository.NewTimeWorklogDraftRepository(s.db)
 	timerService := services.NewTimerService(activeTimerRepo, draftRepo, repository.NewItemRepository(s.db), timeWorklogService, timePermissionService, permService)
@@ -2131,6 +2132,7 @@ func (s *Server) initialize() error {
 		CannedResponses:              cannedResponseService,
 		PagePublication:              knowledgePublication,
 		Worklogs:                     timeWorklogService,
+		SavedTimeReports:             savedTimeReportService,
 		TimeAccess:                   timePermissionService,
 		TimeProjects:                 timeProjectApplication,
 		Timers:                       timerService,

@@ -91,6 +91,8 @@ export const time = {
       fetchAllV2Pages(`/items/${itemId}/worklogs`, requestOptions),
   },
 
+  savedReports: createCrudClient('/time/reports', { v2: true }),
+
   // Draft worklogs: incomplete, user-owned entries produced when a timer stops
   // without booking information. Booked entries leave this list.
   worklogDrafts: {

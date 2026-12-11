@@ -473,6 +473,12 @@ type worklogApplication interface {
 	Aggregate(ctx context.Context, filter repository.WorklogDetailFilter, timezone string) (*services.WorklogAggregate, error)
 }
 
+type savedTimeReportApplication interface {
+	List(userID int) ([]models.SavedTimeReport, error)
+	Create(userID int, input services.SavedTimeReportInput) (*models.SavedTimeReport, error)
+	Delete(userID, id int) error
+}
+
 type timeAccess interface {
 	CanBookTimeOnProject(int, int) (bool, error)
 	CanEditWorklog(int, int) (bool, error)
@@ -693,6 +699,7 @@ type Deps struct {
 	CannedResponses              cannedResponseApplication
 	PagePublication              *services.KnowledgePublicationService
 	Worklogs                     worklogApplication
+	SavedTimeReports             savedTimeReportApplication
 	TimeAccess                   timeAccess
 	TimeProjects                 timeProjectApplication
 	Timers                       timerApplication
@@ -834,6 +841,9 @@ func RegisterRoutes(deps Deps) error {
 	}
 	if deps.Worklogs == nil {
 		return errors.New("v2: Worklogs is required")
+	}
+	if deps.SavedTimeReports == nil {
+		return errors.New("v2: SavedTimeReports is required")
 	}
 	if deps.TimeAccess == nil {
 		return errors.New("v2: TimeAccess is required")
@@ -990,6 +1000,7 @@ func buildRoutes(deps Deps) []route {
 	registerPageLabelRoutes(&builder, deps)
 	registerCannedResponseRoutes(&builder, deps)
 	registerWorklogRoutes(&builder, deps)
+	registerSavedTimeReportRoutes(&builder, deps.SavedTimeReports)
 	registerTimeRoutes(&builder, deps)
 	registerAdminRoutes(&builder, deps)
 	registerOperatorControlsRoutes(&builder, deps)

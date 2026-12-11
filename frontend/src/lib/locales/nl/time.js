@@ -180,6 +180,22 @@ export default {
       printUnavailable:
         'Dit tijdrapport is niet meer beschikbaar. Ga terug naar rapporten en exporteer het opnieuw.',
       backToReports: 'Terug naar rapporten',
+      saveReport: 'Rapport opslaan',
+      saveReportHint: 'Sla deze filters op om het rapport later opnieuw uit te voeren.',
+      reportName: 'Rapportnaam',
+      reportNamePlaceholder: 'bijv. klanturen in december',
+      reportNameRequired: 'Voer een rapportnaam in.',
+      failedToSaveReport: 'Rapport opslaan mislukt',
+      savedReportCreated: 'Rapport opgeslagen',
+      savedReports: 'Mijn rapporten',
+      savedReportsSubtitle: 'Voer je opgeslagen tijdrapporten uit of verwijder ze',
+      showAllReports: 'Alle rapporten tonen',
+      noSavedReports: 'Nog geen opgeslagen rapporten',
+      noSavedReportsHint: 'Pas filters toe en sla een rapport op om het later opnieuw uit te voeren.',
+      runReport: 'Rapport uitvoeren',
+      deleteSavedReport: 'Opgeslagen rapport verwijderen',
+      confirmDeleteSavedReport: '"{name}" verwijderen? Dit kan niet ongedaan worden gemaakt.',
+      savedReportDeleted: 'Rapport verwijderd'
     },
 
     // Timer

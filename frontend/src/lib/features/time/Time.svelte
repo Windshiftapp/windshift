@@ -1,12 +1,16 @@
 <script>
+  import { onMount } from 'svelte';
   import User from '@tabler/icons-svelte-runes/icons/user';
   import Briefcase from '@tabler/icons-svelte-runes/icons/briefcase';
   import Clock from '@tabler/icons-svelte-runes/icons/clock';
   import CalendarDays from '@tabler/icons-svelte-runes/icons/calendar-event';
   import BarChart3 from '@tabler/icons-svelte-runes/icons/chart-bar';
+  import Bookmark from '@lucide/svelte/icons/bookmark';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { currentRoute, navigate } from '../../router.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { permissionStore, isSystemAdmin } from '../../stores/permissions.svelte.js';
+  import { savedTimeReports, SAVED_REPORT_NAV_LIMIT } from '../../stores/savedTimeReports.svelte.js';
   import NavigationSidebar from '../../layout/NavigationSidebar.svelte';
   import Spinner from '../../components/Spinner.svelte';
   import Button from '../../components/Button.svelte';
@@ -83,6 +87,21 @@
   function handleTabClick(tab) {
     navigate(tab.route);
   }
+
+  const visibleSavedReports = $derived(
+    savedTimeReports.reports.slice(0, SAVED_REPORT_NAV_LIMIT)
+  );
+
+  function isSavedReportActive(report) {
+    return (
+      $currentRoute.path === '/time/worklogs' &&
+      $currentRoute.query?.report === String(report.id)
+    );
+  }
+
+  onMount(() => {
+    void savedTimeReports.ensureLoaded();
+  });
 </script>
 
 <!-- Main container with sidebar layout -->
@@ -103,6 +122,39 @@
         </button>
       {/each}
     </nav>
+
+    {#if savedTimeReports.reports.length > 0}
+      <div class="mt-6 border-t border-ds-border pt-4">
+        <p class="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-ds-text-subtlest">
+          {t('time.reports.savedReports')}
+        </p>
+        <nav class="space-y-1">
+          {#each visibleSavedReports as report (report.id)}
+            {@const isSavedReportSelected = isSavedReportActive(report)}
+            <button
+              onclick={() => navigate(`/time/worklogs?report=${report.id}`)}
+              class="nav-tab w-full group flex items-center px-3 py-2 text-sm rounded-lg transition-all cursor-pointer"
+              class:active={isSavedReportSelected}
+              aria-current={isSavedReportSelected ? 'page' : undefined}
+              data-testid="time-saved-report-{report.id}"
+            >
+              <Bookmark class="flex-shrink-0 -ml-1 mr-3 w-5 h-5" />
+              <span class="truncate">{report.name}</span>
+            </button>
+          {/each}
+          {#if savedTimeReports.reports.length > SAVED_REPORT_NAV_LIMIT}
+            <button
+              onclick={() => navigate('/time/worklogs?reports=all')}
+              class="nav-tab w-full group flex items-center px-3 py-2 text-sm rounded-lg transition-all cursor-pointer"
+              data-testid="time-saved-reports-show-more"
+            >
+              <Ellipsis class="flex-shrink-0 -ml-1 mr-3 w-5 h-5" />
+              {t('time.reports.showAllReports')}
+            </button>
+          {/if}
+        </nav>
+      </div>
+    {/if}
   </NavigationSidebar>
 
   <!-- Main Content -->

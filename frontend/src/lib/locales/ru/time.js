@@ -175,6 +175,22 @@ export default {
       printUnavailable:
         'Этот отчёт больше недоступен. Вернитесь к отчётам и экспортируйте его снова.',
       backToReports: 'Вернуться к отчётам',
+      saveReport: 'Сохранить отчёт',
+      saveReportHint: 'Сохраните эти фильтры, чтобы позже снова запустить отчёт.',
+      reportName: 'Название отчёта',
+      reportNamePlaceholder: 'например, часы по клиентам за декабрь',
+      reportNameRequired: 'Введите название отчёта.',
+      failedToSaveReport: 'Не удалось сохранить отчёт',
+      savedReportCreated: 'Отчёт сохранён',
+      savedReports: 'Мои отчёты',
+      savedReportsSubtitle: 'Запускайте или удаляйте сохранённые отчёты по времени',
+      showAllReports: 'Показать все отчёты',
+      noSavedReports: 'Сохранённых отчётов пока нет',
+      noSavedReportsHint: 'Примените фильтры и сохраните отчёт, чтобы позже запустить его снова.',
+      runReport: 'Запустить отчёт',
+      deleteSavedReport: 'Удалить сохранённый отчёт',
+      confirmDeleteSavedReport: 'Удалить «{name}»? Это действие нельзя отменить.',
+      savedReportDeleted: 'Отчёт удалён'
     },
 
     timer: {

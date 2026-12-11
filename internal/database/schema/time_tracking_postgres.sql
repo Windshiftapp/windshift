@@ -84,3 +84,23 @@ CREATE TABLE IF NOT EXISTS customer_organisation_members (
 
 CREATE INDEX IF NOT EXISTS idx_customer_organisation_managers_org ON customer_organisation_managers(customer_organisation_id);
 CREATE INDEX IF NOT EXISTS idx_customer_organisation_members_org ON customer_organisation_members(customer_organisation_id);
+-- Saved time report definitions are private per-user shortcuts for the
+-- reports screen. Filter labels are display snapshots so the saved list still
+-- reads correctly after a customer or project is renamed or removed.
+CREATE TABLE IF NOT EXISTS saved_time_reports (
+	id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name TEXT NOT NULL,
+	mode TEXT NOT NULL CHECK (mode IN ('personal', 'project')),
+	customer_id INTEGER,
+	customer_name TEXT NOT NULL DEFAULT '',
+	project_id INTEGER,
+	project_name TEXT NOT NULL DEFAULT '',
+	date_from TEXT NOT NULL,
+	date_to TEXT NOT NULL,
+	description_filter TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL,
+	updated_at BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_saved_time_reports_user ON saved_time_reports(user_id, created_at);
