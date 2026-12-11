@@ -376,6 +376,7 @@ func discoverAssetsWorkspaceBase(discoveryBase, authHeader string, httpClient *h
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
 
+	// codeql[go/request-forgery]
 	resp, err := httpClient.Do(req) //nolint:gosec // the operator site URL or a cloud ID derived gateway
 	if err != nil {
 		return "", err
@@ -473,8 +474,8 @@ func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authPro
 	}
 	req.Header.Set("Authorization", authHeader)
 	req.Header.Set("Accept", "application/json")
-	//nolint:gosec // baseURL is the operator site URL or a cloud ID derived gateway
-	resp, err := httpClient.Do(req) // codeql[go/request-forgery]
+	// codeql[go/request-forgery]
+	resp, err := httpClient.Do(req) //nolint:gosec // baseURL is the operator site URL or a cloud ID derived gateway
 	if err != nil {
 		return authProbeTransient
 	}
