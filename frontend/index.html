@@ -139,6 +139,8 @@
             : 'light';
         document.documentElement.dataset.colorMode = colorMode;
 
+        // Mirrors SUPPORTED_LOCALES in src/lib/stores/i18n.svelte.js so the boot
+        // screen speaks the selected locale instead of always showing English.
         const bootTranslations = {
           en: {
             starting: 'Starting Windshift…',
@@ -160,6 +162,11 @@
             slow: 'يستغرق هذا وقتًا أطول من المتوقع. تحقق من اتصالك أو الخادم.',
             retry: 'إعادة المحاولة'
           },
+          fa: {
+            starting: 'در حال راه‌اندازی Windshift…',
+            slow: 'این بیشتر از حد انتظار طول می‌کشد. اتصال یا سرور را بررسی کنید.',
+            retry: 'دوباره امتحان کنید'
+          },
           'pt-BR': {
             starting: 'Iniciando o Windshift…',
             slow: 'Isso está demorando mais do que o esperado. Verifique sua conexão ou o servidor.',
@@ -170,6 +177,36 @@
             slow: 'Это занимает больше времени, чем ожидалось. Проверьте подключение или сервер.',
             retry: 'Повторить'
           },
+          'zh-CN': {
+            starting: '正在启动 Windshift…',
+            slow: '所需时间超出预期。请检查网络连接或服务器。',
+            retry: '重试'
+          },
+          fr: {
+            starting: 'Démarrage de Windshift…',
+            slow: 'Cela prend plus de temps que prévu. Vérifiez votre connexion ou le serveur.',
+            retry: 'Réessayer'
+          },
+          ko: {
+            starting: 'Windshift를 시작하는 중…',
+            slow: '예상보다 오래 걸리고 있습니다. 연결 또는 서버를 확인하세요.',
+            retry: '다시 시도'
+          },
+          it: {
+            starting: 'Avvio di Windshift…',
+            slow: 'Sta richiedendo più tempo del previsto. Controlla la connessione o il server.',
+            retry: 'Riprova'
+          },
+          pl: {
+            starting: 'Uruchamianie Windshift…',
+            slow: 'To trwa dłużej niż oczekiwano. Sprawdź połączenie lub serwer.',
+            retry: 'Ponów'
+          },
+          nl: {
+            starting: 'Windshift wordt gestart…',
+            slow: 'Dit duurt langer dan verwacht. Controleer je verbinding of de server.',
+            retry: 'Opnieuw proberen'
+          },
           uk: {
             starting: 'Запуск Windshift…',
             slow: 'Це триває довше, ніж очікувалося. Перевірте з’єднання або сервер.',
@@ -179,11 +216,6 @@
             starting: 'Windshift を起動しています…',
             slow: '想定より時間がかかっています。接続またはサーバーを確認してください。',
             retry: '再試行'
-          },
-          'zh-CN': {
-            starting: '正在启动 Windshift…',
-            slow: '所需时间超出预期。请检查网络连接或服务器。',
-            retry: '重试'
           }
         };
         const supportedLocales = Object.keys(bootTranslations);
@@ -197,7 +229,7 @@
           'en';
         const messages = bootTranslations[locale];
         document.documentElement.lang = locale;
-        document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+        document.documentElement.dir = locale === 'ar' || locale === 'fa' ? 'rtl' : 'ltr';
 
         window.addEventListener('DOMContentLoaded', () => {
           const boot = document.getElementById('windshift-boot');
