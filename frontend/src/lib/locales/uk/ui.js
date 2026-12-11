@@ -216,7 +216,7 @@ export default {
     selectScreen: 'Виберіть екран',
 
     // Test Case Picker
-    searchTestCases: 'Шукати тестові випадки...',
+    searchTestCases: 'Шукати тест-кейси...',
 
     // Workflow Picker
     selectWorkflow: 'Виберіть робочий процес',
@@ -372,7 +372,7 @@ export default {
       failedToUpdateRole: 'Не вдалося оновити роль для всіх: {error}',
       failedToLoadFields: 'Не вдалося завантажити поля: {error}',
       failedToSaveFields: 'Не вдалося зберегти призначення полів: {error}',
-      errorAddingTestCase: 'Помилка додавання тестового випадку: {error}',
+      errorAddingTestCase: 'Помилка додавання тест-кейсу: {error}',
       failedToCreateLabel: 'Не вдалося створити мітку: {error}',
       failedToSaveLayout: 'Не вдалося зберегти зміни макета',
       statusInUseByTransitions:
@@ -619,7 +619,7 @@ export default {
       requirements_one: '{count} вимога',
       requirements_few: '{count} вимоги',
       requirements_many: '{count} вимог',
-      linkedCases: 'мають пов’язані тестові випадки',
+      linkedCases: 'мають пов’язані тест-кейси',
     },
   },
 
