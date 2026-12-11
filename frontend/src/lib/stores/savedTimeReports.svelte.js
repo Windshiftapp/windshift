@@ -79,8 +79,8 @@ class SavedTimeReportsStore {
   async create(input) {
     const report = await time.savedReports.create(input);
     if (report) {
-      this.reports = [report, ...this.reports.filter((entry) => entry.id !== report.id)];
       if (!this.loaded) await this.ensureLoaded();
+      this.reports = [report, ...this.reports.filter((entry) => entry.id !== report.id)];
     }
     return report;
   }
