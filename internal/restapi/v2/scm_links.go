@@ -10,6 +10,7 @@ import (
 	"windshift/internal/repository"
 	"windshift/internal/scm"
 	"windshift/internal/services"
+	"windshift/internal/utils"
 )
 
 // scmItemLinkApplication is the read-only application surface for item SCM
@@ -183,6 +184,7 @@ func createItemSCMBranch(workflow scmItemWorkflowApplication) jsonOperation[crea
 			CreatePR:              request.CreatePR,
 			PRTitle:               request.PRTitle,
 			PRBody:                request.PRBody,
+			ItemURL:               func(workspaceID, itemID int) string { return utils.PublicItemURL(r, workspaceID, itemID) },
 		})
 		if err != nil {
 			return itemSCMBranchDTO{}, itemSCMWorkflowError(err)
@@ -212,6 +214,7 @@ func createItemSCMPullRequest(workflow scmItemWorkflowApplication) jsonOperation
 			PRTitle:    request.PRTitle,
 			PRBody:     request.PRBody,
 			BaseBranch: request.BaseBranch,
+			ItemURL:    func(workspaceID, itemID int) string { return utils.PublicItemURL(r, workspaceID, itemID) },
 		})
 		if err != nil {
 			return itemSCMPullRequestDTO{}, itemSCMWorkflowError(err)
@@ -258,6 +261,8 @@ func itemSCMWorkflowError(err error) error {
 		return newError(http.StatusBadRequest, "invalid_request", "Only branch links can create a pull request")
 	case errors.Is(err, scm.ErrUserSCMNotConnected):
 		return newError(http.StatusForbidden, "scm_not_connected", "Connect your SCM account before creating branches or pull requests")
+	case errors.Is(err, scm.ErrItemSCMBranchExists):
+		return newError(http.StatusConflict, "conflict", "A branch with this name already exists")
 	case errors.Is(err, scm.ErrAlreadyExists):
 		return newError(http.StatusConflict, "conflict", "A pull request already exists for this branch")
 	default:

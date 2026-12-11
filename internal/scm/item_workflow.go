@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"windshift/internal/models"
@@ -43,6 +42,8 @@ var (
 	// ErrItemSCMNotBranchLink marks a pull-request request against a link that
 	// does not record a branch.
 	ErrItemSCMNotBranchLink = errors.New("can only create a pull request from a branch link")
+	// ErrItemSCMBranchExists marks a branch name the provider already has.
+	ErrItemSCMBranchExists = errors.New("branch already exists")
 )
 
 // itemSCMProviderTimeout bounds the provider round trips of one branch or
@@ -56,25 +57,21 @@ const itemSCMProviderTimeout = 60 * time.Second
 // requires item view or edit permission in its workspace; missing and hidden
 // items are indistinguishable.
 type ItemSCMWorkflow struct {
-	items   itemSCMStore
-	perms   itemSCMPermissions
-	links   *repository.SCMWorkspaceRepository
-	sync    *SyncService
-	baseURL string
+	items itemSCMStore
+	perms itemSCMPermissions
+	links *repository.SCMWorkspaceRepository
+	sync  *SyncService
 }
 
-// NewItemSCMWorkflow builds the workflow. baseURL is the deployment's public
-// base used for item links in default pull-request bodies; it may be empty, in
-// which case the default body links the item key without a URL.
-func NewItemSCMWorkflow(items itemSCMStore, perms itemSCMPermissions, links *repository.SCMWorkspaceRepository, sync *SyncService, baseURL string) *ItemSCMWorkflow {
-	return &ItemSCMWorkflow{
-		items:   items,
-		perms:   perms,
-		links:   links,
-		sync:    sync,
-		baseURL: strings.TrimRight(baseURL, "/"),
-	}
+// NewItemSCMWorkflow builds the workflow.
+func NewItemSCMWorkflow(items itemSCMStore, perms itemSCMPermissions, links *repository.SCMWorkspaceRepository, sync *SyncService) *ItemSCMWorkflow {
+	return &ItemSCMWorkflow{items: items, perms: perms, links: links, sync: sync}
 }
+
+// ItemURLBuilder returns the browser-visible link to an item for default
+// pull-request bodies. Each surface supplies the request-derived link so the
+// default body opens the item on the surface that created the pull request.
+type ItemURLBuilder func(workspaceID, itemID int) string
 
 // ItemBranchRequest describes a branch, and optional draft pull request, for
 // an item. Empty PR fields fall back to the item key and title.
@@ -85,6 +82,7 @@ type ItemBranchRequest struct {
 	CreatePR              bool
 	PRTitle               string
 	PRBody                string
+	ItemURL               ItemURLBuilder
 }
 
 // ItemBranchResult reports what the provider accepted. Warnings describe the
@@ -105,6 +103,7 @@ type ItemPullRequestRequest struct {
 	PRTitle    string
 	PRBody     string
 	BaseBranch string
+	ItemURL    ItemURLBuilder
 }
 
 // ItemPullRequestResult reports the provider's pull request and the link that
@@ -163,7 +162,7 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 	if err != nil {
 		return nil, err
 	}
-	repoWorkspaceID, err := w.links.GetRepositoryWorkspaceID(request.WorkspaceRepositoryID)
+	repoWorkspaceID, err := w.links.GetActiveRepositoryWorkspaceID(request.WorkspaceRepositoryID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, ErrItemSCMRepositoryNotFound
@@ -179,6 +178,9 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 
 	branchURL, err := w.sync.CreateBranchForRepository(providerCtx, request.WorkspaceRepositoryID, request.BranchName, request.BaseBranch, userID)
 	if err != nil {
+		if errors.Is(err, ErrAlreadyExists) {
+			return nil, ErrItemSCMBranchExists
+		}
 		return nil, err
 	}
 
@@ -198,7 +200,7 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 		}
 		body := request.PRBody
 		if body == "" {
-			body = w.defaultPRBody(item)
+			body = defaultPRBody(item, request.ItemURL)
 		}
 		pullRequest, prURL, err := w.sync.CreatePullRequestForRepository(providerCtx, request.WorkspaceRepositoryID, CreatePROptions{
 			Title:      title,
@@ -254,7 +256,7 @@ func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID 
 	if err != nil {
 		return nil, err
 	}
-	repoWorkspaceID, err := w.links.GetRepositoryWorkspaceID(link.WorkspaceRepositoryID)
+	repoWorkspaceID, err := w.links.GetActiveRepositoryWorkspaceID(link.WorkspaceRepositoryID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, ErrItemSCMRepositoryNotFound
@@ -278,7 +280,7 @@ func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID 
 	}
 	body := request.PRBody
 	if body == "" {
-		body = w.defaultPRBody(item)
+		body = defaultPRBody(item, request.ItemURL)
 	}
 
 	providerCtx, cancel := context.WithTimeout(ctx, itemSCMProviderTimeout)
@@ -360,12 +362,16 @@ func (w *ItemSCMWorkflow) defaultPRTitle(item *models.Item) string {
 	return itemSCMItemKey(item) + ": " + item.Title
 }
 
-func (w *ItemSCMWorkflow) defaultPRBody(item *models.Item) string {
+func defaultPRBody(item *models.Item, itemURL ItemURLBuilder) string {
 	key := itemSCMItemKey(item)
-	if w.baseURL == "" {
+	if itemURL == nil {
 		return "Linked to " + key
 	}
-	return fmt.Sprintf("Linked to [%s](%s/workspaces/%d/items/%d)", key, w.baseURL, item.WorkspaceID, item.ID)
+	url := itemURL(item.WorkspaceID, item.ID)
+	if url == "" {
+		return "Linked to " + key
+	}
+	return fmt.Sprintf("Linked to [%s](%s)", key, url)
 }
 
 func itemSCMItemKey(item *models.Item) string {

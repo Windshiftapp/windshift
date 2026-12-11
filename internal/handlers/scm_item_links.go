@@ -105,7 +105,6 @@ func NewSCMItemLinksHandler(db database.Database, encryption *sso.SecretEncrypti
 			permissionService,
 			repository.NewSCMWorkspaceRepository(db),
 			syncService,
-			baseURL,
 		)
 	}
 	return &SCMItemLinksHandler{
@@ -605,6 +604,7 @@ func (h *SCMItemLinksHandler) CreateBranchForItem(w http.ResponseWriter, r *http
 		CreatePR:              req.CreatePR,
 		PRTitle:               req.PRTitle,
 		PRBody:                req.PRBody,
+		ItemURL:               func(workspaceID, itemID int) string { return utils.PublicItemURL(r, workspaceID, itemID) },
 	})
 	if err != nil {
 		h.respondWorkflowError(w, r, err)
@@ -669,6 +669,7 @@ func (h *SCMItemLinksHandler) CreatePRFromBranch(w http.ResponseWriter, r *http.
 		PRTitle:    req.PRTitle,
 		PRBody:     req.PRBody,
 		BaseBranch: req.BaseBranch,
+		ItemURL:    func(workspaceID, itemID int) string { return utils.PublicItemURL(r, workspaceID, itemID) },
 	})
 	if err != nil {
 		h.respondWorkflowError(w, r, err)
@@ -703,6 +704,8 @@ func (h *SCMItemLinksHandler) respondWorkflowError(w http.ResponseWriter, r *htt
 		respondValidationError(w, r, "Repository does not belong to the item's workspace")
 	case errors.Is(err, scm.ErrItemSCMNotBranchLink):
 		respondValidationError(w, r, "Can only create a PR from a branch link")
+	case errors.Is(err, scm.ErrItemSCMBranchExists):
+		respondConflict(w, r, "A branch with this name already exists")
 	case errors.Is(err, scm.ErrAlreadyExists):
 		respondConflict(w, r, "A pull request already exists for this branch")
 	default:

@@ -168,7 +168,7 @@ func (r *SCMWorkspaceRepository) ListItemRepositories(ctx context.Context, works
 	rows, err := r.db.QueryReadContext(ctx, `
 		SELECT
 			wr.id, sp.provider_type, sp.name, wr.repository_name,
-			wr.repository_url, wr.default_branch
+			wr.repository_url, COALESCE(wr.default_branch, '')
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
@@ -699,6 +699,23 @@ func (r *SCMWorkspaceRepository) GetRepositoryWorkspaceID(repoID int) (int, erro
 		SELECT wsc.workspace_id FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		WHERE wr.id = ?
+	`, repoID).Scan(&workspaceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return workspaceID, err
+}
+
+// GetActiveRepositoryWorkspaceID resolves the workspace of a repository that is
+// still actionable: active, on an enabled workspace connection. Missing,
+// inactive, and disabled-connection repositories all return ErrNotFound so
+// callers refuse to start provider work on them.
+func (r *SCMWorkspaceRepository) GetActiveRepositoryWorkspaceID(repoID int) (int, error) {
+	var workspaceID int
+	err := r.db.QueryRow(`
+		SELECT wsc.workspace_id FROM workspace_repositories wr
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		WHERE wr.id = ? AND wr.is_active = true AND wsc.enabled = true
 	`, repoID).Scan(&workspaceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
