@@ -12,6 +12,7 @@ var dateFormats = map[string]dateFormat{
 	"fa":    {Date: "2006/1/2", DateTime: "2006/1/2، 15:04", Time: "15:04"},
 	"fr":    {Date: "02/01/2006", DateTime: "02/01/2006 15:04", Time: "15:04"},
 	"it":    {Date: "02/01/2006", DateTime: "02/01/2006, 15:04", Time: "15:04"},
+	"ja":    {Date: "2006/1/2", DateTime: "2006/1/2 15:04", Time: "15:04"},
 	"ko":    {Date: "2006. 1. 2.", DateTime: "2006. 1. 2. 15:04", Time: "15:04"},
 	"nl":    {Date: "02-01-2006", DateTime: "02-01-2006, 15:04", Time: "15:04"},
 	"pl":    {Date: "02.01.2006", DateTime: "02.01.2006, 15:04", Time: "15:04"},

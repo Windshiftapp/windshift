@@ -1,0 +1,201 @@
+export default {
+  dashboard: {
+    salutation: {
+      withName: '{salutation}、{name}さん！',
+      withoutName: '{salutation}！',
+    },
+    sections: {
+      yourDay: {
+        title: '今日のあなた',
+        subtitle: '注目すべき項目をひと目で確認できます',
+      },
+      work: {
+        title: '作業',
+        subtitle: '個人用リストと、あなたに割り当てられたアイテム',
+      },
+      workspaces: {
+        title: 'ワークスペース',
+        subtitle: '作業を再開しましょう',
+      },
+    },
+    widgetCatalog: {
+      customWidget: {
+        name: 'カスタムウィジェット',
+        description: 'AI で、または OpenUI プログラムを書いて作成するウィジェット',
+      },
+      dailyBriefing: {
+        name: 'デイリーブリーフィング',
+        description: '今日あなたにとって重要なことを AI がまとめます',
+      },
+      yourActivity: {
+        name: 'あなたのアクティビティ',
+        description: '最近表示・編集・コメントしたアイテム',
+      },
+      whatsNew: {
+        name: '新着情報',
+        description: '最新の通知と未読の更新',
+      },
+      personalTasks: {
+        name: '個人タスク',
+        description: '個人用 ToDo リストのアイテム',
+      },
+      savedSearch: {
+        name: '保存済み検索',
+        description: '保存したコレクションのワークアイテムを表示します',
+      },
+      assignedToMe: {
+        name: '自分に割り当て',
+        description: 'すべてのワークスペースで自分に割り当てられた未完了のアイテム',
+      },
+      createdByMe: {
+        name: '自分が作成',
+        description: 'すべてのワークスペースで自分が作成した未完了のアイテム',
+      },
+      watchedItems: {
+        name: 'ウォッチ中のアイテム',
+        description: 'フォロー中のアイテム',
+      },
+      upcomingMilestones: {
+        name: '今後のマイルストーン',
+        description: '目標日が近づいているマイルストーン',
+      },
+      recentWorkspaces: {
+        name: '最近のワークスペース',
+        description: '最近訪れたワークスペース',
+      },
+      quickAccess: {
+        name: 'クイックアクセス',
+        description: 'アクセスできるワークスペースへのクイックリンク',
+      },
+      supportOverview: {
+        name: 'サポート概要',
+        description: 'カスタマーチケットのバックログ、初回応答、解決、SLA 遵守状況',
+      },
+    },
+    customization: {
+      widgets: 'ウィジェット',
+      activity: {
+        name: 'アクティビティ',
+        description: 'ブリーフィング、アクティビティストリーム、通知',
+      },
+      work: {
+        name: '作業',
+        description: 'アイテム、マイルストーン、あなたに割り当てられたもの',
+      },
+      support: {
+        name: 'サポート',
+        description: 'カスタマーキューのヘルプデスク指標',
+      },
+      navigation: {
+        name: 'ナビゲーション',
+        description: 'ワークスペースへのクイックアクセス',
+      },
+      custom: {
+        name: 'カスタム',
+        description: '説明からオリジナルのウィジェットを作成します',
+      },
+      background: {
+        name: '背景',
+        description: 'ダッシュボード用のグラデーションとプリセット画像',
+      },
+      tipLabel: 'ヒント',
+      tip: 'ここからウィジェットをダッシュボードの任意のセクションにドラッグしてください。',
+    },
+    widgetBuilder: {
+      createTitle: 'ウィジェットを作成',
+      editTitle: 'ウィジェットを編集',
+      subtitle: '説明を入力するか、OpenUI プログラムを自分で書いてください',
+      nameLabel: '名前',
+      namePlaceholder: '自分の未完了の作業',
+      promptLabel: '何を表示しますか？',
+      promptPlaceholder: '期限を過ぎた自分のアイテムを担当者別に表示',
+      chartTypesHint:
+        '棒グラフ、折れ線グラフ、円グラフ、ドーナツチャート、進捗チャートを使用できます',
+      generate: '生成',
+      generating: '生成中...',
+      itemQueryLabel: 'アイテムクエリ（CQL）',
+      assetQueryLabel: 'アセットクエリ（CQL）',
+      assetSetLabel: 'アセットセット',
+      assetSetNone: 'なし',
+      previewLabel: 'プレビュー',
+      previewEmpty: 'プレビューできる内容がまだありません',
+      loading: '読み込み中...',
+      aiUnavailable: 'AI 生成は利用できないため、新しいウィジェットを作成できません。',
+      aiUnavailableEditing: 'AI 生成は利用できません。名前とクエリは引き続き変更できます。',
+      generateFailed: '生成に失敗しました',
+      saveFailed: '保存に失敗しました',
+      loadFailed: 'このウィジェットを読み込めませんでした',
+      saving: '保存中...',
+    },
+    customWidgets: {
+      sourceError: 'このウィジェットのデータを読み込めませんでした',
+      truncated: '{total}行中{shown}行に基づく',
+      renderError: 'このウィジェットを表示できませんでした',
+      unavailable: 'このウィジェットは利用できなくなりました',
+      notConfigured: 'このウィジェットはまだ設定されていません',
+      noLinks: 'これらのアイテムとアセットの間にリンクはありません',
+      canvasUnavailable: 'このグラフには canvas が必要ですが、ここでは利用できません',
+      renderedNodes: '{total}個中{shown}個のノードを描画しています',
+    },
+    editor: {
+      newSection: '新しいセクション',
+      deleteSectionConfirm:
+        'このセクションを削除しますか？ セクション内のすべてのウィジェットが削除されます。',
+      doneEditing: '編集を完了',
+      customize: 'ウィジェットを追加',
+      editModeDescription:
+        '編集モード：セクションとウィジェットの追加、名前変更、並べ替え、削除ができます',
+      addSection: 'セクションを追加',
+      sectionLabel: 'ダッシュボードのセクション',
+      sectionTitlePlaceholder: 'セクションのタイトル',
+      sectionSubtitlePlaceholder: 'サブタイトル（任意）',
+      renameSection: 'セクション名を変更',
+      deleteSection: 'セクションを削除',
+      unknownWidgetType: '不明なウィジェットの種類：{type}',
+      noWidgets: 'このセクションにはまだウィジェットがありません',
+      addWidgetsHint:
+        '「ウィジェットを追加」を使ってこのセクションにウィジェットを追加してください',
+      noSections: 'セクションが設定されていません',
+      addSectionsHint: '「編集」を選択してダッシュボードにセクションを追加してください',
+    },
+    states: {
+      assignedLoadError: '割り当てられたアイテムを読み込めませんでした',
+      assignedEmpty: '現在、あなたに割り当てられたものはありません',
+      createdLoadError: '作成したアイテムを読み込めませんでした',
+      createdEmpty: '作成した未完了のアイテムはありません',
+      storyPointsLoadError: 'ストーリーポイントの概要を読み込めませんでした',
+      storyPointsEmpty: '割り当てられた未完了のストーリーポイントはまだありません',
+      personalTasksLoadError: '個人タスクを読み込めませんでした',
+      personalTasksEmpty: '個人用 ToDo リストは空です',
+      supportMetricsLoadError: 'サポート指標を読み込めませんでした',
+      supportMetricsEmpty: 'この範囲にはまだカスタマーチケットがありません',
+      supportOverviewSetupTitle: 'レポート対象のワークスペースを選択',
+      supportOverviewSetupSubtitle:
+        'このウィジェットは、選択したワークスペースのヘルプデスク指標のみを表示します。',
+      supportSourcesUnavailable: '設定済みのワークスペースのうち{count}件は利用できなくなりました',
+      supportBacklog: 'バックログ',
+      supportUnassigned: '未割り当て',
+      supportCreated: '作成',
+      supportResolved: '解決',
+      supportSlaCompliance: 'SLA 達成',
+      supportSlaNone: '—',
+      supportFirstResponseP50: '初回応答 p50',
+      supportExportCSV: 'CSV をエクスポート',
+      supportLiveDelayed: 'ライブ更新を一時停止中',
+      dailyBriefingUnavailable:
+        '現在、デイリーブリーフィングは利用できません。この機能には AI 連携が必要です。設定したばかりの場合は、しばらくしてからもう一度ご確認ください。',
+      updatedAt: '更新：{time}',
+      priorityLabel: '優先度：{priority}',
+      noWorkspaces: 'ワークスペースはまだありません',
+      createWorkspace: '作成する',
+      workspaceAvatarAlt: '{name}のアバター',
+      visited: '{time}に訪問',
+      noUpcomingMilestones: '今後のマイルストーンはありません',
+      milestoneProgress: '{total}件中{done}件完了',
+      daysOverdue: '{days}日超過',
+      daysLeft: '残り{days}日',
+      watchedItemsEmpty: 'ウォッチしているアイテムはありません',
+      workspaceWithId: 'ワークスペース {id}',
+    },
+  },
+};
