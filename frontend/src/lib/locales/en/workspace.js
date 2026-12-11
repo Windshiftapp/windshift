@@ -957,6 +957,11 @@ export default {
     noWorkItemsFound: 'No work items found',
     tryAdjustingFilters: 'Try adjusting your filters or search terms.',
     showingWorkItems: 'Showing {count} work items',
+    groupBy: 'Group by',
+    noGrouping: 'No grouping',
+    noFieldValue: 'No value',
+    grandTotal: 'Total',
+    totalsScopeNote: 'Groups and totals cover the work items currently shown.',
 
     // Confirmations
     confirmDeleteCollection:

@@ -24,7 +24,11 @@
   import { collectionFieldLinks } from '../../stores/collectionFieldLinks.svelte.js';
   import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
   import { workspaceDataStore } from '../../stores/workspaceDataStore.svelte.js';
+  import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
+  import { getAppLocale } from '../../stores/appLocale.svelte.js';
   import { objectDisplayName } from '../../utils/systemLabels.js';
+  import { durationToString } from '../../utils/timeUtils.js';
+  import { formatMoney } from '../../utils/money.js';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
@@ -41,9 +45,19 @@
   import WorkItemListRow from './WorkItemListRow.svelte';
   import WorkItemListFooter from './WorkItemListFooter.svelte';
   import ColumnSelector from './ColumnSelector.svelte';
+  import ListGroupSelector from './ListGroupSelector.svelte';
+  import ListGroupRow from './ListGroupRow.svelte';
   import BulkActionToolbar from './BulkActionToolbar.svelte';
   import SubFilterBar from './SubFilterBar.svelte';
   import { useListColumnConfig } from './listColumnConfig.svelte.js';
+  import {
+    aggregateListItems,
+    buildListGroups,
+    listAggregateColumns,
+    listGroupOptions,
+    parseListGroupField,
+    serializeListGroupField,
+  } from './listGrouping.js';
   import { buildDisplayColumns } from './boardColumns.js';
   import VirtualRows from '../../components/VirtualRows.svelte';
   import { collectionItemRowKey } from './collectionVirtualRows';
@@ -82,6 +96,10 @@
   let sortDirection = $state(null); // 'asc' | 'desc' | null
 
   let sortableFields = $derived(new Set(collectionStore.sortableFields));
+
+  let groupBy = $state('');
+  let collapsedGroups = $state(new Set());
+  let restoredGroupingScope = null;
 
   function toggleSort(fieldIdentifier) {
     if (!sortableFields.has(fieldIdentifier)) return;
@@ -156,6 +174,140 @@
     () => `${workspaceId ?? ''}|${collectionId ?? ''}|${collectionStore.effectiveSubFilterQL}`
   );
   let filteredItems = $derived(search.items);
+
+  $effect(() => {
+    const scope = `${collectionId ?? ''}|${workspaceId ?? ''}`;
+    if (restoredGroupingScope === scope || !collectionPreferences.loaded) return;
+    restoredGroupingScope = scope;
+    const storedGroup = collectionPreferences.viewStateValue(workspaceId, collectionId, 'list', 'group_by');
+    groupBy = typeof storedGroup === 'string' ? storedGroup : '';
+    const storedCollapsed = collectionPreferences.viewStateValue(
+      workspaceId,
+      collectionId,
+      'list',
+      'collapsed_groups',
+    );
+    collapsedGroups = new Set(Array.isArray(storedCollapsed) ? storedCollapsed : []);
+  });
+
+  let groupOptions = $derived(listGroupOptions(customFieldDefinitions));
+  let groupField = $derived.by(() => {
+    if (!parseListGroupField(groupBy)) return null;
+    return groupOptions.find((option) => option.value === groupBy)?.field ?? null;
+  });
+
+  let groupContext = $derived({
+    statuses,
+    priorities,
+    users,
+    milestones,
+    iterations,
+    projects,
+    itemTypes,
+    customFieldDefinitions,
+    labels: {
+      noValue: t('collections.noFieldValue'),
+      yes: t('common.yes'),
+      no: t('common.no'),
+    },
+  });
+
+  function groupCollapseKey(group) {
+    if (!groupField) return group.key;
+    return `${groupField.field_type}:${groupField.field_identifier}:${group.key}`;
+  }
+
+  let groupedItems = $derived(
+    groupField ? buildListGroups(filteredItems, groupField, groupContext) : []
+  );
+
+  let listRows = $derived.by(() => {
+    if (!groupField) {
+      return filteredItems.map((item) => ({
+        kind: 'item',
+        key: collectionItemRowKey(item),
+        item,
+      }));
+    }
+
+    return groupedItems.flatMap((group) => {
+      const groupKey = groupCollapseKey(group);
+      const header = { kind: 'group', key: `group:${groupKey}`, group, groupKey };
+      if (collapsedGroups.has(groupKey)) return [header];
+      return [
+        header,
+        ...group.items.map((item) => ({
+          kind: 'item',
+          key: collectionItemRowKey(item),
+          item,
+        })),
+      ];
+    });
+  });
+
+  function setGroupField(field) {
+    groupBy = serializeListGroupField(field);
+    collapsedGroups = new Set();
+    persistListGrouping();
+  }
+
+  function toggleGroup(groupKey) {
+    const next = new Set(collapsedGroups);
+    if (next.has(groupKey)) next.delete(groupKey);
+    else next.add(groupKey);
+    collapsedGroups = next;
+    persistListGrouping();
+  }
+
+  function persistListGrouping() {
+    collectionPreferences.patchViewState(workspaceId, collectionId, 'list', {
+      group_by: groupBy || null,
+      collapsed_groups: [...collapsedGroups],
+    });
+  }
+
+  let sumColumns = $derived(listAggregateColumns(listColumns, customFieldDefinitions));
+  let totalAggregates = $derived(aggregateListItems(filteredItems, sumColumns));
+  let groupAggregates = $derived.by(() => {
+    const aggregates = new Map();
+    if (!groupField) return aggregates;
+    for (const group of groupedItems) {
+      aggregates.set(groupCollapseKey(group), aggregateListItems(group.items, sumColumns));
+    }
+    return aggregates;
+  });
+
+  let numberFormatter = $derived.by(
+    () => new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 2 })
+  );
+
+  function aggregateText(aggregate) {
+    if (!aggregate || aggregate.count === 0) return '-';
+    if (aggregate.kind === 'duration') {
+      return durationToString(aggregate.sum, { withDays: true });
+    }
+    if (aggregate.kind === 'money') {
+      return [...aggregate.byCurrency.entries()]
+        .map(([currency, amount]) => formatMoney(amount, currency))
+        .join(' + ');
+    }
+    return numberFormatter.format(aggregate.sum);
+  }
+
+  function aggregateCells(aggregates) {
+    return sumColumns.map((entry) => ({
+      column: entry.column,
+      index: entry.index,
+      text: aggregateText(aggregates?.get(entry.fieldIdentifier)),
+      empty: !aggregates?.get(entry.fieldIdentifier)?.count,
+    }));
+  }
+
+  let displayedTotalsPartial = $derived(
+    search.active
+      ? search.hasMore
+      : Boolean(itemsPagination && itemsPagination.total_pages > itemsPagination.page)
+  );
 
   // Multi-select mirrors the board: the same composable owns the selection set
   // and bulk operations, so both views expose identical actions.
@@ -335,6 +487,11 @@
               </button>
             {/snippet}
           </ButtonGroup>
+          <ListGroupSelector
+            options={groupOptions}
+            value={groupBy}
+            onchange={setGroupField}
+          />
           <!-- Column Selector -->
           <ColumnSelector
             columns={listColumns}
@@ -352,6 +509,12 @@
       {:else if search.active && collectionStore.searchError}
         <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-danger);" data-testid="list-search-error">
           {t('common.error')}
+        </p>
+      {/if}
+
+      {#if (groupField || sumColumns.length > 0) && displayedTotalsPartial}
+        <p class="-mt-2 mb-4 text-xs text-ds-text-subtle" data-testid="list-totals-scope">
+          {t('collections.totalsScopeNote')}
         </p>
       {/if}
 
@@ -409,12 +572,7 @@
 
           <!-- Table Body -->
           <div bind:this={listElement} style="overflow-anchor: none;">
-            <VirtualRows items={filteredItems} getKey={collectionItemRowKey} {listElement}
-              dragSources
-              layoutRevision={gridTemplateColumns}
-              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${currentPage}`}
-            >
-            {#snippet row(item, virtual)}
+            {#snippet itemRow(item, virtual)}
               <WorkItemListRow
                 virtualRow={virtual}
                 deferred={false}
@@ -469,8 +627,49 @@
                 {/snippet}
               </WorkItemListRow>
             {/snippet}
+            <VirtualRows items={listRows} getKey={(row) => row.key} {listElement}
+              dragSources
+              layoutRevision={gridTemplateColumns}
+              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${currentPage}:${groupBy}:${collapsedGroups.size}`}
+            >
+            {#snippet row(rowEntry, virtual)}
+              {#if rowEntry.kind === 'group'}
+                <ListGroupRow
+                  label={rowEntry.group.label}
+                  count={rowEntry.group.items.length}
+                  color={rowEntry.group.color}
+                  noValue={rowEntry.group.noValue}
+                  collapsed={collapsedGroups.has(rowEntry.groupKey)}
+                  ontoggle={() => toggleGroup(rowEntry.groupKey)}
+                  aggregateCells={aggregateCells(groupAggregates.get(rowEntry.groupKey))}
+                  columns={listColumns}
+                  {gridTemplateColumns}
+                  {gridMinWidth}
+                  selectionMode={selection.selectionMode}
+                  virtualRow={virtual}
+                  testId={`list-group-${rowEntry.groupKey}`}
+                />
+              {:else}
+                {@render itemRow(rowEntry.item, virtual)}
+              {/if}
+            {/snippet}
             </VirtualRows>
           </div>
+
+          {#if sumColumns.length > 0}
+            <ListGroupRow
+              variant="total"
+              label={t('collections.grandTotal')}
+              count={filteredItems.length}
+              collapsible={false}
+              aggregateCells={aggregateCells(totalAggregates)}
+              columns={listColumns}
+              {gridTemplateColumns}
+              {gridMinWidth}
+              selectionMode={selection.selectionMode}
+              testId="list-total"
+            />
+          {/if}
         </div>
 
         <!-- Search results page on the server, so they use load-more instead of
