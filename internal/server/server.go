@@ -962,7 +962,8 @@ func (s *Server) initialize() error {
 	s.secretEncryption = scmProviderHandler.GetEncryption()
 	scmWorkspaceRepo := repository.NewSCMWorkspaceRepository(s.db)
 	scmWorkspaceHandler := handlers.NewSCMWorkspaceHandler(scmWorkspaceRepo, scmProviderHandler.GetEncryption(), scmProviderHandler, scm.NewCredentialResolver(s.db, scmProviderHandler.GetEncryption(), s.scmHTTPClients), permService, scmBaseURL)
-	scmItemLinksHandler := handlers.NewSCMItemLinksHandler(s.db, scmProviderHandler.GetEncryption(), permService, scmBaseURL, s.scmHTTPClients)
+	scmItemWorkflow := scm.NewItemSCMWorkflow(repository.NewItemRepository(s.db), permService, scmWorkspaceRepo, scm.NewSyncService(s.db, scmProviderHandler.GetEncryption(), s.scmHTTPClients))
+	scmItemLinksHandler := handlers.NewSCMItemLinksHandler(s.db, scmProviderHandler.GetEncryption(), permService, scmBaseURL, scmItemWorkflow, s.scmHTTPClients)
 	userSCMTokenHandler := handlers.NewUserSCMTokenHandler(repository.NewUserSCMTokenRepository(s.db), scmProviderHandler.GetEncryption(), s.scmHTTPClients)
 	milestonePlanningService := services.NewPlanningService(s.db)
 	milestonePlanningService.SetSCMWorkspaceRepository(scmWorkspaceRepo)
@@ -2156,6 +2157,7 @@ func (s *Server) initialize() error {
 		MilestoneActivity:            milestoneActivityService,
 		Links:                        itemLinkService,
 		SCMItemLinks:                 services.NewSCMItemLinkService(itemApplication, scmWorkspaceRepo),
+		SCMItemWorkflow:              scmItemWorkflow,
 		AgentRuns:                    agentRunApplication,
 		AgentSkills:                  services.NewAgentSkillApplicationService(s.db, permService),
 		ConditionSets:                services.NewConditionSetApplicationService(s.db, permService),

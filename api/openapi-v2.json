@@ -24523,6 +24523,56 @@
         ],
         "type": "object"
       },
+      "GetItemsItemIdScmRepositoriesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "default_branch": {
+                  "description": "The default branch value.",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "provider_name": {
+                  "description": "The provider name value.",
+                  "type": "string"
+                },
+                "provider_type": {
+                  "description": "The provider type value.",
+                  "type": "string"
+                },
+                "repository_name": {
+                  "description": "The repository name value.",
+                  "type": "string"
+                },
+                "repository_url": {
+                  "description": "The repository url value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "default_branch",
+                "id",
+                "provider_name",
+                "provider_type",
+                "repository_name",
+                "repository_url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetItemsItemIdSlaResult": {
         "additionalProperties": false,
         "properties": {
@@ -76033,6 +76083,141 @@
         ],
         "type": "object"
       },
+      "PostItemScmLinksLinkIdCreatePrPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "base_branch": {
+            "description": "The base branch value.",
+            "type": "string"
+          },
+          "pr_body": {
+            "description": "The pr body value.",
+            "type": "string"
+          },
+          "pr_title": {
+            "description": "The pr title value.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PostItemScmLinksLinkIdCreatePrResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "pr_link": {
+                "additionalProperties": false,
+                "description": "The pr link value.",
+                "nullable": true,
+                "properties": {
+                  "author_external_id": {
+                    "description": "The author external id value.",
+                    "type": "string"
+                  },
+                  "author_name": {
+                    "description": "The author name value.",
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "description": "The created at value.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "detection_source": {
+                    "description": "The detection source value.",
+                    "type": "string"
+                  },
+                  "external_id": {
+                    "description": "The external id value.",
+                    "type": "string"
+                  },
+                  "external_url": {
+                    "description": "The external url value.",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "The id value.",
+                    "type": "integer"
+                  },
+                  "item_id": {
+                    "description": "The item id value.",
+                    "type": "integer"
+                  },
+                  "link_type": {
+                    "description": "The link type value.",
+                    "type": "string"
+                  },
+                  "provider_type": {
+                    "description": "The provider type value.",
+                    "type": "string"
+                  },
+                  "repository_name": {
+                    "description": "The repository name value.",
+                    "type": "string"
+                  },
+                  "repository_url": {
+                    "description": "The repository url value.",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "The state value.",
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "The title value.",
+                    "type": "string"
+                  },
+                  "updated_at": {
+                    "description": "The updated at value.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "workspace_repository_id": {
+                    "description": "The workspace repository id value.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created_at",
+                  "external_id",
+                  "id",
+                  "item_id",
+                  "link_type",
+                  "updated_at",
+                  "workspace_repository_id"
+                ],
+                "type": "object"
+              },
+              "pr_number": {
+                "description": "The pr number value.",
+                "type": "integer"
+              },
+              "pr_url": {
+                "description": "The pr url value.",
+                "type": "string"
+              },
+              "warnings": {
+                "description": "The warnings value.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "pr_number",
+              "pr_url"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostItemTypesPayload": {
         "additionalProperties": false,
         "properties": {
@@ -86242,6 +86427,86 @@
             },
             "required": [
               "count"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdScmLinksCreateBranchPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "base_branch": {
+            "description": "The base branch value.",
+            "type": "string"
+          },
+          "branch_name": {
+            "description": "The branch name value.",
+            "type": "string"
+          },
+          "create_pr": {
+            "description": "The create pr value.",
+            "type": "boolean"
+          },
+          "pr_body": {
+            "description": "The pr body value.",
+            "type": "string"
+          },
+          "pr_title": {
+            "description": "The pr title value.",
+            "type": "string"
+          },
+          "workspace_repository_id": {
+            "description": "The workspace repository id value.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "branch_name",
+          "workspace_repository_id"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdScmLinksCreateBranchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "branch_url": {
+                "description": "The branch url value.",
+                "type": "string"
+              },
+              "link_id": {
+                "description": "The link id value.",
+                "type": "integer"
+              },
+              "pr_link_id": {
+                "description": "The pr link id value.",
+                "type": "integer"
+              },
+              "pr_number": {
+                "description": "The pr number value.",
+                "type": "integer"
+              },
+              "pr_url": {
+                "description": "The pr url value.",
+                "type": "string"
+              },
+              "warnings": {
+                "description": "The warnings value.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "branch_url",
+              "link_id"
             ],
             "type": "object"
           }
@@ -115808,6 +116073,85 @@
         ]
       }
     },
+    "/item-scm-links/{link_id}/create-pr": {
+      "post": {
+        "description": "Opens a pull request from a stored branch link and records the pull request beside it. Empty fields fall back to the branch, the repository default branch, and the item key and title. Requires item edit permission on the link's item and the same connection credentials as branch creation. Links the caller cannot act on, including ones bound to a repository the item's workspace no longer owns, are reported as missing.",
+        "operationId": "postItemScmLinksLinkIdCreatePr",
+        "parameters": [
+          {
+            "description": "The item SCM link identifier.",
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemScmLinksLinkIdCreatePrPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemScmLinksLinkIdCreatePrResult"
+                }
+              }
+            },
+            "description": "Create a pull request from a branch link response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a pull request from a branch link",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
     "/item-types": {
       "get": {
         "description": "List item types. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -120632,6 +120976,142 @@
           }
         ],
         "summary": "List item SCM links",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      }
+    },
+    "/items/{item_id}/scm-links/create-branch": {
+      "post": {
+        "description": "Creates a branch in one of the item's workspace repositories through the workspace SCM provider and records it as an item link. When create_pr is set, a draft pull request is opened from the branch; a failed pull request keeps the branch result and reports it in warnings. Requires item edit permission and credentials the workspace connection can use: a workspace or provider access token, a GitHub App installation, or, for OAuth connections, the caller's own connected account, whose absence is reported as scm_not_connected. A repository the item's workspace does not own is reported as missing. Unknown JSON fields are rejected.",
+        "operationId": "postItemsItemIdScmLinksCreateBranch",
+        "parameters": [
+          {
+            "description": "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdScmLinksCreateBranchPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdScmLinksCreateBranchResult"
+                }
+              }
+            },
+            "description": "Create an item branch response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create an item branch",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/scm-repositories": {
+      "get": {
+        "description": "Lists the repositories the item's workspace offers for development work: active repositories of enabled SCM connections. Requires item view permission in the item's workspace; hidden and missing items share the not-found response. Repository URLs are sanitized and no credentials are returned.",
+        "operationId": "getItemsItemIdScmRepositories",
+        "parameters": [
+          {
+            "description": "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetItemsItemIdScmRepositoriesResult"
+                }
+              }
+            },
+            "description": "List item SCM repositories response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List item SCM repositories",
         "tags": [
           "Work items"
         ],

@@ -1685,7 +1685,7 @@ func (s *SyncService) resolveRepoAndProvider(ctx context.Context, workspaceRepoI
 	var providerType models.SCMProviderType
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT wr.repository_name, wr.default_branch, wsc.scm_provider_id,
+		SELECT wr.repository_name, COALESCE(wr.default_branch, ''), wsc.scm_provider_id,
 			   sp.base_url, sp.provider_type
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
