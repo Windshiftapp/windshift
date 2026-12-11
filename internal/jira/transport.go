@@ -3,6 +3,7 @@ package jira
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -104,6 +105,11 @@ func jiraErrorFromResponse(resp *http.Response) error {
 			return ErrRateLimited
 		}
 		return fmt.Errorf("%w (jira said: %s)", ErrForbidden, snippet)
+	case http.StatusBadRequest:
+		if strings.Contains(strings.ToLower(string(body)), "does not support sprints") {
+			return ErrBoardDoesNotSupportSprints
+		}
+		return fmt.Errorf("%w: status %d - %s", ErrAPIError, resp.StatusCode, snippet)
 	case http.StatusNotFound:
 		return fmt.Errorf("%w (jira said: %s)", ErrNotFound, snippet)
 	case http.StatusTooManyRequests:
@@ -401,6 +407,9 @@ func jiraListBoardSprints(ctx context.Context, t jiraTransport, agileURL string,
 	agg, err := jiraAccumulateStartAtValues[JiraSprint](ctx, t, jiraAgilePageSize, func(startAt int) string {
 		return jiraStartAtPageURL(fmt.Sprintf("%s/board/%d/sprint", agileURL, boardID), startAt, jiraAgilePageSize, nil)
 	})
+	if errors.Is(err, ErrBoardDoesNotSupportSprints) {
+		return &SprintListResult{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

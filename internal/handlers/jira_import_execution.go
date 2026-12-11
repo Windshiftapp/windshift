@@ -2495,8 +2495,18 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 	return result, nil
 }
 
+// jiraBoardSupportsSprints reports whether iteration discovery should read a
+// board's sprints. Team-managed Scrum projects expose their board as "simple" in
+// the Agile API, while the sprint endpoint still serves their sprints. Kanban
+// boards answer that endpoint with ErrBoardDoesNotSupportSprints and read as no
+// sprints.
 func jiraBoardSupportsSprints(board jira.JiraBoard) bool {
-	return strings.EqualFold(strings.TrimSpace(board.Type), "scrum")
+	switch strings.ToLower(strings.TrimSpace(board.Type)) {
+	case "scrum", "simple":
+		return true
+	default:
+		return false
+	}
 }
 
 // jiraAgileBlockedFinding reports sprints that were not imported because boards
