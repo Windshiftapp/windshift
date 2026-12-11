@@ -33,11 +33,13 @@ var (
 	ErrItemSCMRepositoryRequired = errors.New("workspace_repository_id is required")
 	// ErrItemSCMBranchNameRequired marks a branch request without a name.
 	ErrItemSCMBranchNameRequired = errors.New("branch_name is required")
-	// ErrItemSCMRepositoryNotFound marks a repository that does not exist.
+	// ErrItemSCMRepositoryNotFound marks a repository the caller cannot use:
+	// missing, inactive, on a disabled connection, or owned by another
+	// workspace.
 	ErrItemSCMRepositoryNotFound = errors.New("workspace repository not found")
-	// ErrItemSCMRepositoryWorkspace marks a repository outside the item's workspace.
-	ErrItemSCMRepositoryWorkspace = errors.New("repository does not belong to the item's workspace")
-	// ErrItemSCMLinkNotFound marks a missing item SCM link.
+	// ErrItemSCMLinkNotFound marks an item SCM link the caller cannot act on:
+	// missing, on an item they cannot edit, or bound to a repository their item
+	// no longer owns.
 	ErrItemSCMLinkNotFound = errors.New("item SCM link not found")
 	// ErrItemSCMNotBranchLink marks a pull-request request against a link that
 	// does not record a branch.
@@ -141,9 +143,11 @@ func (w *ItemSCMWorkflow) ListRepositories(ctx context.Context, userID int, refe
 
 // CreateBranch creates a branch in one of the item's workspace repositories
 // and records it on the item, optionally followed by a draft pull request.
-// Callers must be able to edit the item. A failed pull request keeps the branch
-// result and reports it in Warnings. The item change stream is published so
-// linked clients refresh their SCM section.
+// Callers must be able to edit the item. A repository they cannot use, including
+// one owned by another workspace, is reported as missing so repository ids are
+// not probes. A failed pull request keeps the branch result and reports it in
+// Warnings. The item change stream is published so linked clients refresh their
+// SCM section.
 func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, reference services.ItemReference, request ItemBranchRequest) (*ItemBranchResult, error) {
 	warnings := sanitize.ApplyAllWithWarnings(
 		sanitize.Pair{Target: &request.BranchName, Policy: sanitize.ShortIdentifier, Label: "Branch name"},
@@ -170,7 +174,7 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 		return nil, err
 	}
 	if repoWorkspaceID != item.WorkspaceID {
-		return nil, ErrItemSCMRepositoryWorkspace
+		return nil, ErrItemSCMRepositoryNotFound
 	}
 
 	providerCtx, cancel := context.WithTimeout(ctx, itemSCMProviderTimeout)
@@ -234,11 +238,10 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 }
 
 // CreatePullRequest opens a pull request for a stored branch link and records
-// the pull request beside it. Callers must be able to edit the link's item;
-// a link whose item they cannot edit is reported as missing so the response
-// does not confirm that the link exists. A link can outlive a workspace move,
-// so a repository the item's current workspace does not own is reported as
-// missing too.
+// the pull request beside it. Callers must be able to edit the link's item.
+// Every link they cannot act on, whether hidden, stale after a workspace move,
+// or bound to a repository that is gone or disabled, is reported as missing so
+// the response does not confirm that the link exists.
 func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID int, request ItemPullRequestRequest) (*ItemPullRequestResult, error) {
 	sanitize.ApplyAll(
 		sanitize.Pair{Target: &request.PRTitle, Policy: sanitize.PlainTextField},
@@ -264,12 +267,12 @@ func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID 
 	repoWorkspaceID, err := w.links.GetActiveRepositoryWorkspaceID(link.WorkspaceRepositoryID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrItemSCMRepositoryNotFound
+			return nil, ErrItemSCMLinkNotFound
 		}
 		return nil, err
 	}
 	if repoWorkspaceID != item.WorkspaceID {
-		return nil, ErrItemSCMRepositoryNotFound
+		return nil, ErrItemSCMLinkNotFound
 	}
 	if link.LinkType != models.SCMLinkTypeBranch {
 		return nil, ErrItemSCMNotBranchLink

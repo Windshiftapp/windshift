@@ -700,8 +700,6 @@ func (h *SCMItemLinksHandler) respondWorkflowError(w http.ResponseWriter, r *htt
 		respondNotFound(w, r, "link")
 	case errors.Is(err, scm.ErrItemSCMRepositoryRequired), errors.Is(err, scm.ErrItemSCMBranchNameRequired):
 		respondValidationError(w, r, err.Error())
-	case errors.Is(err, scm.ErrItemSCMRepositoryWorkspace):
-		respondValidationError(w, r, "Repository does not belong to the item's workspace")
 	case errors.Is(err, scm.ErrItemSCMNotBranchLink):
 		respondValidationError(w, r, "Can only create a PR from a branch link")
 	case errors.Is(err, scm.ErrItemSCMBranchExists):

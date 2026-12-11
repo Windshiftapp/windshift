@@ -253,10 +253,6 @@ func itemSCMWorkflowError(err error) error {
 		apiErr := newError(http.StatusBadRequest, "invalid_request", "branch_name is required")
 		apiErr.Details = map[string]any{"field": "branch_name"}
 		return apiErr
-	case errors.Is(err, scm.ErrItemSCMRepositoryWorkspace):
-		apiErr := newError(http.StatusBadRequest, "invalid_request", "workspace_repository_id must belong to the item's workspace")
-		apiErr.Details = map[string]any{"field": "workspace_repository_id"}
-		return apiErr
 	case errors.Is(err, scm.ErrItemSCMNotBranchLink):
 		return newError(http.StatusBadRequest, "invalid_request", "Only branch links can create a pull request")
 	case errors.Is(err, scm.ErrUserSCMNotConnected):
