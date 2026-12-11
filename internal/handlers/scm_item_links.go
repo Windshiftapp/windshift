@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +30,7 @@ type SCMItemLinksHandler struct {
 	credResolver      *scm.CredentialResolver
 	permissionService *services.PermissionService
 	baseURL           string
+	workflow          *scm.ItemSCMWorkflow
 	issueReconciler   *scmhooks.IssueReconciler
 	issueSyncService  *scm.IssueSyncService
 }
@@ -42,23 +42,6 @@ var (
 	// ErrWebhookCallbackUnavailable marks a deployment without a public URL.
 	ErrWebhookCallbackUnavailable = errors.New("no public callback URL is configured (BASE_URL)")
 )
-
-// getItemURL constructs the URL to an item based on the request context
-func getItemURL(r *http.Request, workspaceID, itemID int) string {
-	scheme := "https"
-	if r.TLS == nil {
-		if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
-			scheme = proto
-		} else {
-			scheme = "http"
-		}
-	}
-	host := r.Host
-	if fwdHost := r.Header.Get("X-Forwarded-Host"); fwdHost != "" {
-		host = fwdHost
-	}
-	return fmt.Sprintf("%s://%s%s/workspaces/%d/items/%d", scheme, host, requestContextPrefix(r), workspaceID, itemID)
-}
 
 // ItemSCMLinkResponse represents an SCM link for API responses
 type ItemSCMLinkResponse struct {
@@ -112,16 +95,28 @@ type CreateBranchForItemResponse struct {
 	PRLinkID  int    `json:"pr_link_id,omitempty"`
 }
 
-// NewSCMItemLinksHandler creates a new item SCM links handler
-func NewSCMItemLinksHandler(db database.Database, encryption *sso.SecretEncryption, permissionService *services.PermissionService, baseURL string, pools ...*scm.HTTPClientPool) *SCMItemLinksHandler {
+// NewSCMItemLinksHandler creates a new item SCM links handler. workflow owns
+// the provider-backed branch and pull-request use cases for every API surface.
+func NewSCMItemLinksHandler(db database.Database, encryption *sso.SecretEncryption, permissionService *services.PermissionService, baseURL string, workflow *scm.ItemSCMWorkflow, pools ...*scm.HTTPClientPool) *SCMItemLinksHandler {
+	syncService := scm.NewSyncService(db, encryption, pools...)
+	if workflow == nil {
+		workflow = scm.NewItemSCMWorkflow(
+			repository.NewItemRepository(db),
+			permissionService,
+			repository.NewSCMWorkspaceRepository(db),
+			syncService,
+			baseURL,
+		)
+	}
 	return &SCMItemLinksHandler{
 		db:                db,
 		encryption:        encryption,
-		syncService:       scm.NewSyncService(db, encryption, pools...),
+		syncService:       syncService,
 		webhookRepo:       repository.NewSCMWebhookRepository(db),
 		credResolver:      scm.NewCredentialResolver(db, encryption, pools...),
 		permissionService: permissionService,
 		baseURL:           strings.TrimRight(baseURL, "/"),
+		workflow:          workflow,
 	}
 }
 
@@ -344,12 +339,13 @@ func (h *SCMItemLinksHandler) CreateItemSCMLink(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	link, err := h.getLinkByID(int(id))
+	created, err := h.workflow.GetLink(r.Context(), int(id))
 	if err != nil {
 		slog.Error("failed to get created link", slog.String("component", "scm_item_links"), slog.Any("error", err))
 		respondInternalError(w, r, fmt.Errorf("link created but failed to retrieve: %w", err))
 		return
 	}
+	link := itemSCMLinkResponse(created)
 
 	// Live-update publish (WI-484): the SCM-links detail section is separate from
 	// the generic linked-items section, so announce the change for both.
@@ -465,11 +461,12 @@ func (h *SCMItemLinksHandler) RefreshItemSCMLink(w http.ResponseWriter, r *http.
 		}
 	}
 
-	link, err := h.getLinkByID(linkID)
+	updated, err := h.workflow.GetLink(r.Context(), linkID)
 	if err != nil {
 		respondInternalError(w, r, fmt.Errorf("failed to retrieve updated link: %w", err))
 		return
 	}
+	link := itemSCMLinkResponse(updated)
 
 	// Live-update publish (WI-484): a refreshed link (e.g. PR state change) is a
 	// visible SCM-section change.
@@ -573,66 +570,17 @@ func (h *SCMItemLinksHandler) GetWorkspaceRepositoriesForItem(w http.ResponseWri
 	if !ok {
 		return
 	}
-
-	var err error
-
-	if !CheckItemPermission(w, r, repository.NewItemRepository(h.db), h.permissionService, itemID, models.PermissionItemView) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
 		return
 	}
 
-	workspaceID, err := repository.NewItemRepository(h.db).GetWorkspaceID(itemID)
+	repositories, err := h.workflow.ListRepositories(r.Context(), user.ID, services.ItemReference{ID: itemID})
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "item")
-		} else {
-			respondInternalError(w, r, fmt.Errorf("failed to get item: %w", err))
-		}
+		h.respondWorkflowError(w, r, err)
 		return
 	}
-
-	rows, err := h.db.Query(`
-		SELECT
-			wr.id, wr.repository_name, wr.repository_url, wr.default_branch,
-			sp.provider_type, sp.name as provider_name
-		FROM workspace_repositories wr
-		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.workspace_id = ? AND wr.is_active = true AND wsc.enabled = true
-		ORDER BY wr.repository_name
-	`, workspaceID)
-	if err != nil {
-		slog.Error("failed to get repositories", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		respondInternalError(w, r, err)
-		return
-	}
-	defer func() { _ = rows.Close() }()
-
-	type RepoInfo struct {
-		ID             int    `json:"id"`
-		RepositoryName string `json:"repository_name"`
-		RepositoryURL  string `json:"repository_url"`
-		DefaultBranch  string `json:"default_branch"`
-		ProviderType   string `json:"provider_type"`
-		ProviderName   string `json:"provider_name"`
-	}
-
-	repos := []RepoInfo{}
-	for rows.Next() {
-		var repo RepoInfo
-		err := rows.Scan(&repo.ID, &repo.RepositoryName, &repo.RepositoryURL,
-			&repo.DefaultBranch, &repo.ProviderType, &repo.ProviderName)
-		if err != nil {
-			slog.Error("failed to scan repository", slog.String("component", "scm_item_links"), slog.Any("error", err))
-			continue
-		}
-		repos = append(repos, repo)
-	}
-	if err := rows.Err(); err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-
-	respondJSONOK(w, repos)
+	respondJSONOK(w, repositories)
 }
 
 // CreateBranchForItem creates a branch (and optionally a draft PR) for an item
@@ -641,152 +589,51 @@ func (h *SCMItemLinksHandler) CreateBranchForItem(w http.ResponseWriter, r *http
 	if !ok {
 		return
 	}
-
-	var err error
-
-	if !CheckItemPermission(w, r, repository.NewItemRepository(h.db), h.permissionService, itemID, models.PermissionItemEdit) {
-		return
-	}
-
-	req, ok := decodeJSON[CreateBranchForItemRequest](w, r)
-	if !ok {
-		return
-	}
-	// Sanitize refs and user-authored PR content before sending it to the SCM API.
-	warnings := sanitize.ApplyAllWithWarnings(
-		sanitize.Pair{Target: &req.BranchName, Policy: sanitize.ShortIdentifier, Label: "Branch name"},
-		sanitize.Pair{Target: &req.BaseBranch, Policy: sanitize.ShortIdentifier, Label: "Base branch"},
-		sanitize.Pair{Target: &req.PRTitle, Policy: sanitize.PlainTextField, Label: "PR title"},
-		sanitize.Pair{Target: &req.PRBody, Policy: sanitize.RichText, Label: "PR body"},
-	)
-	_ = warnings // CreateBranchForItemResponse predates WI-186 — sanitize lands; warnings surfacing is a follow-up.
-
-	if req.WorkspaceRepositoryID == 0 {
-		respondValidationError(w, r, "workspace_repository_id is required")
-		return
-	}
-	if req.BranchName == "" {
-		respondValidationError(w, r, "branch_name is required")
-		return
-	}
-
-	item, err := repository.NewItemRepository(h.db).FindByIDWithDetails(itemID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "item")
-		} else {
-			slog.Error("failed to get item", slog.String("component", "scm_item_links"), slog.Any("error", err))
-			respondInternalError(w, r, err)
-		}
-		return
-	}
-	itemKey := fmt.Sprintf("%s-%d", item.WorkspaceKey, item.WorkspaceItemNumber)
-	itemTitle := item.Title
-	itemWorkspaceID := item.WorkspaceID
-
-	var repoWorkspaceID int
-	err = h.db.QueryRow(`
-		SELECT wsc.workspace_id
-		FROM workspace_repositories wr
-		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wr.id = ?
-	`, req.WorkspaceRepositoryID).Scan(&repoWorkspaceID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			respondNotFound(w, r, "repository")
-		} else {
-			respondInternalError(w, r, fmt.Errorf("failed to verify repository: %w", err))
-		}
-		return
-	}
-
-	if repoWorkspaceID != itemWorkspaceID {
-		respondValidationError(w, r, "Repository does not belong to the item's workspace")
-		return
-	}
-
 	user, ok := RequireAuth(w, r)
 	if !ok {
 		return
 	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-
-	branchURL, err := h.syncService.CreateBranchForRepository(ctx, req.WorkspaceRepositoryID, req.BranchName, req.BaseBranch, user.ID)
-	if err != nil {
-		if errors.Is(err, scm.ErrUserSCMNotConnected) {
-			respondJSON(w, http.StatusForbidden, map[string]any{
-				"error":   "scm_not_connected",
-				"message": "You need to connect your SCM account before creating branches or PRs",
-			})
-			return
-		}
-		slog.Error("failed to create branch", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		respondInternalError(w, r, fmt.Errorf("failed to create branch: %w", err))
+	req, ok := decodeJSON[CreateBranchForItemRequest](w, r)
+	if !ok {
 		return
 	}
 
-	branchLinkID, err := h.syncService.CreateItemSCMLink(ctx, itemID, req.WorkspaceRepositoryID, "branch", req.BranchName, branchURL, req.BranchName)
+	result, err := h.workflow.CreateBranch(r.Context(), user.ID, services.ItemReference{ID: itemID}, scm.ItemBranchRequest{
+		WorkspaceRepositoryID: req.WorkspaceRepositoryID,
+		BranchName:            req.BranchName,
+		BaseBranch:            req.BaseBranch,
+		CreatePR:              req.CreatePR,
+		PRTitle:               req.PRTitle,
+		PRBody:                req.PRBody,
+	})
 	if err != nil {
-		slog.Error("failed to create branch link", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		// Branch was created but link failed - return success with warning
+		h.respondWorkflowError(w, r, err)
+		return
 	}
 
-	response := CreateBranchForItemResponse{
-		BranchURL: branchURL,
-		LinkID:    branchLinkID,
-	}
-
-	if req.CreatePR {
-		prTitle := req.PRTitle
-		if prTitle == "" {
-			prTitle = itemKey + ": " + itemTitle
-		}
-
-		prBody := req.PRBody
-		if prBody == "" {
-			itemURL := getItemURL(r, itemWorkspaceID, itemID)
-			prBody = fmt.Sprintf("Linked to [%s](%s)", itemKey, itemURL)
-		}
-
-		pr, prURL, err := h.syncService.CreatePullRequestForRepository(ctx, req.WorkspaceRepositoryID, scm.CreatePROptions{
-			Title:      prTitle,
-			Body:       prBody,
-			HeadBranch: req.BranchName,
-			BaseBranch: req.BaseBranch,
-			Draft:      true,
-		}, user.ID)
-		if err != nil {
-			slog.Error("failed to create PR", slog.String("component", "scm_item_links"), slog.Any("error", err))
-			// Branch was created but PR failed - return partial success
-			errorMsg := "Branch created but failed to create pull request"
-			if errors.Is(err, scm.ErrAlreadyExists) {
-				errorMsg = "Branch created but a pull request already exists for this branch"
+	if req.CreatePR && result.PRURL == "" {
+		message := "Branch created but failed to create pull request"
+		for _, warning := range result.Warnings {
+			if strings.Contains(warning, "already exists") {
+				message = "Branch created but a pull request already exists for this branch"
+				break
 			}
-			respondJSON(w, http.StatusPartialContent, map[string]any{
-				"branch_url": branchURL,
-				"link_id":    branchLinkID,
-				"error":      errorMsg,
-			})
-			return
 		}
-
-		response.PRURL = prURL
-		response.PRNumber = pr.Number
-
-		prLinkID, err := h.syncService.CreateItemSCMLink(ctx, itemID, req.WorkspaceRepositoryID, "pull_request", strconv.Itoa(pr.Number), prURL, prTitle)
-		if err != nil {
-			slog.Error("failed to create PR link", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		} else {
-			response.PRLinkID = prLinkID
-		}
+		respondJSON(w, http.StatusPartialContent, map[string]any{
+			"branch_url": result.BranchURL,
+			"link_id":    result.LinkID,
+			"error":      message,
+		})
+		return
 	}
 
-	// Live-update publish (WI-484): a branch (and optional PR) link was added.
-	services.PublishItemChange(itemID)
-
-	respondJSONCreated(w, response)
+	respondJSONCreated(w, CreateBranchForItemResponse{
+		BranchURL: result.BranchURL,
+		LinkID:    result.LinkID,
+		PRURL:     result.PRURL,
+		PRNumber:  result.PRNumber,
+		PRLinkID:  result.PRLinkID,
+	})
 }
 
 // CreatePRFromBranchRequest represents a request to create a PR from an existing branch link
@@ -809,177 +656,83 @@ func (h *SCMItemLinksHandler) CreatePRFromBranch(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-
-	var err error
-
-	req, ok := decodeJSON[CreatePRFromBranchRequest](w, r)
-	if !ok {
-		return
-	}
-	// Keep the same ref and content sanitization as CreateBranchForItem.
-	sanitize.ApplyAll(
-		sanitize.Pair{Target: &req.PRTitle, Policy: sanitize.PlainTextField},
-		sanitize.Pair{Target: &req.PRBody, Policy: sanitize.RichText},
-		sanitize.Pair{Target: &req.BaseBranch, Policy: sanitize.ShortIdentifier},
-	)
-
-	var itemID, workspaceRepoID, itemWorkspaceID int
-	var branchName, linkType string
-	var itemKey, itemTitle string
-	err = h.db.QueryRow(`
-		SELECT
-			isl.item_id, isl.workspace_repository_id, isl.external_id, isl.link_type,
-			w.key || '-' || i.workspace_item_number, i.title, i.workspace_id
-		FROM item_scm_links isl
-		JOIN items i ON i.id = isl.item_id
-		JOIN workspaces w ON w.id = i.workspace_id
-		WHERE isl.id = ?
-	`, linkID).Scan(&itemID, &workspaceRepoID, &branchName, &linkType, &itemKey, &itemTitle, &itemWorkspaceID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			respondNotFound(w, r, "link")
-		} else {
-			slog.Error("failed to get link", slog.String("component", "scm_item_links"), slog.Any("error", err))
-			respondInternalError(w, r, err)
-		}
-		return
-	}
-
-	if !CheckItemPermission(w, r, repository.NewItemRepository(h.db), h.permissionService, itemID, models.PermissionItemEdit) {
-		return
-	}
-
 	user, ok := RequireAuth(w, r)
 	if !ok {
 		return
 	}
-
-	if linkType != "branch" {
-		respondValidationError(w, r, "Can only create PR from a branch link")
+	req, ok := decodeJSON[CreatePRFromBranchRequest](w, r)
+	if !ok {
 		return
 	}
 
-	baseBranch := req.BaseBranch
-	if baseBranch == "" {
-		err = h.db.QueryRow(`
-			SELECT default_branch FROM workspace_repositories WHERE id = ?
-		`, workspaceRepoID).Scan(&baseBranch)
-		if err != nil {
-			baseBranch = "main" // fallback
-		}
-	}
-
-	prTitle := req.PRTitle
-	if prTitle == "" {
-		prTitle = itemKey + ": " + itemTitle
-	}
-
-	prBody := req.PRBody
-	if prBody == "" {
-		itemURL := getItemURL(r, itemWorkspaceID, itemID)
-		prBody = fmt.Sprintf("Linked to [%s](%s)", itemKey, itemURL)
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-
-	pr, prURL, err := h.syncService.CreatePullRequestForRepository(ctx, workspaceRepoID, scm.CreatePROptions{
-		Title:      prTitle,
-		Body:       prBody,
-		HeadBranch: branchName,
-		BaseBranch: baseBranch,
-		Draft:      false,
-	}, user.ID)
+	result, err := h.workflow.CreatePullRequest(r.Context(), user.ID, linkID, scm.ItemPullRequestRequest{
+		PRTitle:    req.PRTitle,
+		PRBody:     req.PRBody,
+		BaseBranch: req.BaseBranch,
+	})
 	if err != nil {
-		if errors.Is(err, scm.ErrUserSCMNotConnected) {
-			respondJSON(w, http.StatusForbidden, map[string]any{
-				"error":   "scm_not_connected",
-				"message": "You need to connect your SCM account before creating branches or PRs",
-			})
-			return
-		}
-		slog.Error("failed to create PR", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		if errors.Is(err, scm.ErrAlreadyExists) {
-			respondConflict(w, r, "A pull request already exists for this branch")
-			return
-		}
-		respondInternalError(w, r, fmt.Errorf("failed to create pull request: %w", err))
+		h.respondWorkflowError(w, r, err)
 		return
 	}
 
-	prLinkID, err := h.syncService.CreateItemSCMLink(ctx, itemID, workspaceRepoID, "pull_request", strconv.Itoa(pr.Number), prURL, prTitle)
-	if err != nil {
-		slog.Error("failed to create PR link", slog.String("component", "scm_item_links"), slog.Any("error", err))
-		// PR was created but link failed - return success with the PR info
-	}
-
-	var prLink *ItemSCMLinkResponse
-	if prLinkID > 0 {
-		prLink, _ = h.getLinkByID(prLinkID)
-	}
-
-	response := CreatePRFromBranchResponse{
-		PRURL:    prURL,
-		PRNumber: pr.Number,
-		PRLink:   prLink,
-	}
-
-	// Live-update publish (WI-484): a PR link was added to the item.
-	services.PublishItemChange(itemID)
-
-	respondJSONCreated(w, response)
+	respondJSONCreated(w, CreatePRFromBranchResponse{
+		PRURL:    result.PRURL,
+		PRNumber: result.PRNumber,
+		PRLink:   itemSCMLinkResponse(result.PRLink),
+	})
 }
 
-// getLinkByID retrieves a single SCM link by ID
-func (h *SCMItemLinksHandler) getLinkByID(id int) (*ItemSCMLinkResponse, error) {
-	var link ItemSCMLinkResponse
-	var externalURL, title, state, authorExternalID, authorName, detectionSource sql.NullString
+// respondWorkflowError maps item SCM workflow failures onto this surface's
+// error shapes.
+func (h *SCMItemLinksHandler) respondWorkflowError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, scm.ErrUserSCMNotConnected):
+		respondJSON(w, http.StatusForbidden, map[string]any{
+			"error":   "scm_not_connected",
+			"message": "You need to connect your SCM account before creating branches or PRs",
+		})
+	case errors.Is(err, repository.ErrNotFound):
+		respondNotFound(w, r, "item")
+	case errors.Is(err, scm.ErrItemSCMRepositoryNotFound):
+		respondNotFound(w, r, "repository")
+	case errors.Is(err, scm.ErrItemSCMLinkNotFound):
+		respondNotFound(w, r, "link")
+	case errors.Is(err, scm.ErrItemSCMRepositoryRequired), errors.Is(err, scm.ErrItemSCMBranchNameRequired):
+		respondValidationError(w, r, err.Error())
+	case errors.Is(err, scm.ErrItemSCMRepositoryWorkspace):
+		respondValidationError(w, r, "Repository does not belong to the item's workspace")
+	case errors.Is(err, scm.ErrItemSCMNotBranchLink):
+		respondValidationError(w, r, "Can only create a PR from a branch link")
+	case errors.Is(err, scm.ErrAlreadyExists):
+		respondConflict(w, r, "A pull request already exists for this branch")
+	default:
+		slog.Error("item SCM workflow failed", slog.String("component", "scm_item_links"), slog.Any("error", err))
+		respondInternalError(w, r, err)
+	}
+}
 
-	err := h.db.QueryRow(`
-		SELECT
-			isl.id, isl.item_id, isl.workspace_repository_id, isl.link_type,
-			isl.external_id, isl.external_url, isl.title, isl.state,
-			isl.author_external_id, isl.author_name, isl.detection_source,
-			isl.created_at, isl.updated_at,
-			wr.repository_name, wr.repository_url,
-			sp.provider_type
-		FROM item_scm_links isl
-		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
-		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.id = ?
-	`, id).Scan(
-		&link.ID, &link.ItemID, &link.WorkspaceRepositoryID, &link.LinkType,
-		&link.ExternalID, &externalURL, &title, &state,
-		&authorExternalID, &authorName, &detectionSource,
-		&link.CreatedAt, &link.UpdatedAt,
-		&link.RepositoryName, &link.RepositoryURL,
-		&link.ProviderType,
-	)
-	if err != nil {
-		return nil, err
+func itemSCMLinkResponse(link *models.ItemSCMLink) *ItemSCMLinkResponse {
+	if link == nil {
+		return nil
 	}
-
-	if externalURL.Valid {
-		link.ExternalURL = externalURL.String
+	return &ItemSCMLinkResponse{
+		ID:                    link.ID,
+		ItemID:                link.ItemID,
+		WorkspaceRepositoryID: link.WorkspaceRepositoryID,
+		LinkType:              string(link.LinkType),
+		ExternalID:            link.ExternalID,
+		ExternalURL:           link.ExternalURL,
+		Title:                 link.Title,
+		State:                 string(link.State),
+		AuthorExternalID:      link.AuthorExternalID,
+		AuthorName:            link.AuthorName,
+		DetectionSource:       link.DetectionSource,
+		CreatedAt:             link.CreatedAt,
+		UpdatedAt:             link.UpdatedAt,
+		RepositoryName:        link.RepositoryName,
+		RepositoryURL:         link.RepositoryURL,
+		ProviderType:          string(link.ProviderType),
 	}
-	if title.Valid {
-		link.Title = title.String
-	}
-	if state.Valid {
-		link.State = state.String
-	}
-	if authorExternalID.Valid {
-		link.AuthorExternalID = authorExternalID.String
-	}
-	if authorName.Valid {
-		link.AuthorName = authorName.String
-	}
-	if detectionSource.Valid {
-		link.DetectionSource = detectionSource.String
-	}
-
-	return &link, nil
 }
 
 // GetSCMConnectionStatus returns the user's SCM connection status for an item's workspace

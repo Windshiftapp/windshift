@@ -90,29 +90,111 @@ func (r *SCMWorkspaceRepository) ListItemSCMLinks(ctx context.Context, itemID, w
 
 	links := []models.ItemSCMLink{}
 	for rows.Next() {
-		var link models.ItemSCMLink
-		var externalURL, title, state, authorExternalID, authorName, detectionSource sql.NullString
-		if err := rows.Scan(
-			&link.ID, &link.ItemID, &link.WorkspaceRepositoryID, &link.LinkType,
-			&link.ExternalID, &externalURL, &title, &state,
-			&authorExternalID, &authorName, &detectionSource,
-			&link.CreatedAt, &link.UpdatedAt,
-			&link.RepositoryName, &link.RepositoryURL, &link.ProviderType,
-		); err != nil {
+		link, err := scanItemSCMLink(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scan SCM link for item %d: %w", itemID, err)
 		}
-		link.ExternalURL = externalURL.String
-		link.Title = title.String
-		link.State = models.SCMLinkState(state.String)
-		link.AuthorExternalID = authorExternalID.String
-		link.AuthorName = authorName.String
-		link.DetectionSource = detectionSource.String
 		links = append(links, link)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate SCM links for item %d: %w", itemID, err)
 	}
 	return links, nil
+}
+
+// GetItemSCMLink returns one stored link with the repository and provider
+// metadata of ListItemSCMLinks, or ErrNotFound. Callers authorize the owning
+// item before exposing the result.
+func (r *SCMWorkspaceRepository) GetItemSCMLink(ctx context.Context, linkID int) (*models.ItemSCMLink, error) {
+	row := r.db.QueryRowReadContext(ctx, `
+		SELECT
+			isl.id, isl.item_id, isl.workspace_repository_id, isl.link_type,
+			isl.external_id, isl.external_url, isl.title, isl.state,
+			isl.author_external_id, isl.author_name, isl.detection_source,
+			isl.created_at, isl.updated_at,
+			wr.repository_name, wr.repository_url, sp.provider_type
+		FROM item_scm_links isl
+		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE isl.id = ?
+	`, linkID)
+	link, err := scanItemSCMLink(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get SCM link %d: %w", linkID, err)
+	}
+	return &link, nil
+}
+
+func scanItemSCMLink(row rowScanner) (models.ItemSCMLink, error) {
+	var link models.ItemSCMLink
+	var externalURL, title, state, authorExternalID, authorName, detectionSource sql.NullString
+	if err := row.Scan(
+		&link.ID, &link.ItemID, &link.WorkspaceRepositoryID, &link.LinkType,
+		&link.ExternalID, &externalURL, &title, &state,
+		&authorExternalID, &authorName, &detectionSource,
+		&link.CreatedAt, &link.UpdatedAt,
+		&link.RepositoryName, &link.RepositoryURL, &link.ProviderType,
+	); err != nil {
+		return models.ItemSCMLink{}, err
+	}
+	link.ExternalURL = externalURL.String
+	link.Title = title.String
+	link.State = models.SCMLinkState(state.String)
+	link.AuthorExternalID = authorExternalID.String
+	link.AuthorName = authorName.String
+	link.DetectionSource = detectionSource.String
+	return link, nil
+}
+
+// SCMItemRepository is an active workspace repository with the provider
+// metadata an item's development surface needs. It never carries credentials.
+type SCMItemRepository struct {
+	ID             int                    `json:"id"`
+	ProviderType   models.SCMProviderType `json:"provider_type"`
+	ProviderName   string                 `json:"provider_name"`
+	RepositoryName string                 `json:"repository_name"`
+	RepositoryURL  string                 `json:"repository_url"`
+	DefaultBranch  string                 `json:"default_branch"`
+}
+
+// ListItemRepositories returns the repositories an item's workspace offers for
+// branch and pull-request creation: active repositories of enabled
+// connections, ordered by repository name.
+func (r *SCMWorkspaceRepository) ListItemRepositories(ctx context.Context, workspaceID int) ([]SCMItemRepository, error) {
+	rows, err := r.db.QueryReadContext(ctx, `
+		SELECT
+			wr.id, sp.provider_type, sp.name, wr.repository_name,
+			wr.repository_url, wr.default_branch
+		FROM workspace_repositories wr
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wsc.workspace_id = ? AND wr.is_active = true AND wsc.enabled = true
+		ORDER BY wr.repository_name, wr.id
+	`, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list item repositories for workspace %d: %w", workspaceID, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	repositories := []SCMItemRepository{}
+	for rows.Next() {
+		var repository SCMItemRepository
+		if err := rows.Scan(
+			&repository.ID, &repository.ProviderType, &repository.ProviderName,
+			&repository.RepositoryName, &repository.RepositoryURL, &repository.DefaultBranch,
+		); err != nil {
+			return nil, fmt.Errorf("scan item repository for workspace %d: %w", workspaceID, err)
+		}
+		repositories = append(repositories, repository)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate item repositories for workspace %d: %w", workspaceID, err)
+	}
+	return repositories, nil
 }
 
 // SCMWorkspaceConnection represents a workspace SCM connection joined with

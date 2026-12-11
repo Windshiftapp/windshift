@@ -5737,6 +5737,38 @@
         ]
       }
     },
+    "/item-scm-links/{link_id}/create-pr": {
+      "post": {
+        "description": "Opens a pull request from a stored branch link and records the pull request beside it. Empty fields fall back to the branch, the repository default branch, and the item key and title. Requires item edit permission on the link's item; links from repositories outside the item's workspace are reported as missing.",
+        "parameters": [
+          {
+            "Name": "link_id",
+            "In": "path",
+            "Description": "The item SCM link identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create a pull request from a branch link",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
     "/item-types": {
       "get": {
         "description": "List item types. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -8231,6 +8263,66 @@
           "500": {}
         },
         "summary": "List item SCM links",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/scm-links/create-branch": {
+      "post": {
+        "description": "Creates a branch in one of the item's workspace repositories through the workspace SCM provider and records it as an item link. When create_pr is set, a draft pull request is opened from the branch; a failed pull request keeps the branch result and reports it in warnings. Requires item edit permission and a connected SCM account; unknown JSON fields are rejected.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.",
+            "Required": true,
+            "Schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create an item branch",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/scm-repositories": {
+      "get": {
+        "description": "Lists the repositories the item's workspace offers for development work: active repositories of enabled SCM connections. Requires item view permission in the item's workspace; hidden and missing items share the not-found response. Repository URLs are sanitized and no credentials are returned.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.",
+            "Required": true,
+            "Schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List item SCM repositories",
         "tags": [
           "Work items"
         ]

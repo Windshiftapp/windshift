@@ -339,4 +339,9 @@ var auditSpecRegistry = map[string]AuditKind{
 	"putWorkspacesWorkspaceIdSlaWarningThresholdsThresholdId":      AuditRecorder,
 	"putWorkspacesWorkspaceKeyQueuesBuiltinsBuiltinKey":            AuditService,
 	"putWorkspacesWorkspaceKeyQueuesOrder":                         AuditService,
+	// Branch and pull-request creation are external provider side effects plus
+	// derived link rows; the cookie surface records no central audit event for
+	// them either, and the item change stream announces the new links.
+	"postItemsItemIdScmLinksCreateBranch": AuditExempt,
+	"postItemScmLinksLinkIdCreatePr":      AuditExempt,
 }
