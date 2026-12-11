@@ -34,6 +34,10 @@
   } = $props();
 
   const totalSteps = 5;
+  const ADMIN_ACCOUNT_STEP = 2;
+  const WORKSPACE_STEP = 5;
+  const ENTER_SUBMIT_STEPS = new Set([ADMIN_ACCOUNT_STEP, WORKSPACE_STEP]);
+  const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'file', 'radio', 'reset', 'submit']);
 
   let currentStep = $state(continuation ? Math.min(totalSteps, Math.max(4, resumeStep || 4)) : 1);
   let submitting = $state(false);
@@ -233,11 +237,12 @@
         'button, a, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]'
       )
     );
+    const isTextField = target?.tagName === 'INPUT' && !NON_TEXT_INPUT_TYPES.has(target.type);
 
     if (event.key === 'Enter') {
-      // Let focused buttons and links handle their own activation. The
-      // shortcut is for the wizard background only.
-      if (isTyping || isInteractive || event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      const submitsFromField = isTextField && ENTER_SUBMIT_STEPS.has(currentStep);
+      if (!submitsFromField && (isTyping || isInteractive)) return;
       if (submitting || githubBusy || workspaceBusy) return;
       event.preventDefault();
       if (currentStep < totalSteps) handleNext();
