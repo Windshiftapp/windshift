@@ -194,12 +194,12 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 
 	sprintErr := sprints.primaryErr()
 	uncoveredSprintIssues := sprints.uncoveredSprintIssues(issues, sprintFieldIDs)
-	cleanSprints := hasSprints && (sprints.scrumBoards == 0 || (sprints.readableBoards == sprints.scrumBoards && uncoveredSprintIssues == 0))
+	cleanSprints := boardErr == nil && hasSprints && uncoveredSprintIssues == 0 &&
+		(sprints.scrumBoards == 0 || sprints.readableBoards == sprints.scrumBoards)
 	pr.Findings = buildFindings(tally, fields, cleanSprints)
-	if boardErr != nil {
-		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
-	}
 	switch {
+	case boardErr != nil:
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
 	case sprintErr == nil:
 		if uncoveredSprintIssues > 0 {
 			pr.Findings = append(pr.Findings, jira.Finding{
