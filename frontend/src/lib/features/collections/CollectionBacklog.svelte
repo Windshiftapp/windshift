@@ -83,7 +83,7 @@
   let wdsLabels = $derived(workspaceDataStore.labels);
 
   const search = useCollectionSearch(
-    () => `${workspaceId ?? ''}|${collectionId ?? ''}|${collectionStore.effectiveBacklogSubFilterQL}`,
+    () => `${workspaceId ?? ''}|${collectionId ?? ''}|${collectionStore.effectiveBacklogSubFilterQL}|${showCompletedIterations}`,
     {
       items: () => collectionStore.backlogItems,
       hasMore: () => collectionStore.backlogHasMore,
@@ -727,7 +727,8 @@
     await collectionStore.loadBacklog(
       workspaceId,
       collectionId,
-      visibleIterations.map((iteration) => iteration.id)
+      visibleIterations.map((iteration) => iteration.id),
+      !showCompletedIterations
     );
     if (signal.aborted) return;
     loading = false;
@@ -744,7 +745,8 @@
   // with the sections currently rendered.
   $effect(() => {
     const iterationIds = visibleIterations.map((iteration) => iteration.id);
-    if (!loading) void collectionStore.setBacklogIterationScope(iterationIds);
+    const hideClosed = !showCompletedIterations;
+    if (!loading) void collectionStore.setBacklogIterationScope(iterationIds, hideClosed);
   });
 
   // Keep backlog count in sync
