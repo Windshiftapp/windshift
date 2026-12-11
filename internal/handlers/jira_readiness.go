@@ -189,7 +189,7 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 		pr.AssessmentError = sampleErr.Error()
 	}
 
-	pr.Findings = buildFindings(tally, fields, hasSprints && (sprints.scrumBoards == 0 || sprints.readableBoards > 0))
+	pr.Findings = buildFindings(tally, fields, hasSprints && (sprints.scrumBoards == 0 || sprints.readableBoards == sprints.scrumBoards))
 	if boardErr != nil {
 		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
 	}
@@ -203,7 +203,7 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 			Category: "iteration",
 			Severity: jira.SeverityLossy,
 			Reason: "Sprints could not be read on " + strconv.Itoa(sprints.scrumBoards-sprints.readableBoards) + " of " + strconv.Itoa(sprints.scrumBoards) +
-				" Scrum boards (" + sprints.firstErr.Error() + "), so issues tracked only on those boards keep no iteration assignment while readable boards import normally.",
+				" Scrum boards (" + sprints.firstErr.Error() + "), so sprints listed only on those boards may be missing and issues tracked only there may have no iteration assignment.",
 		})
 	}
 	if sampleErr != nil {

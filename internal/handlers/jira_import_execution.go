@@ -2417,6 +2417,9 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 	}
 
 	seen := make(map[string]struct{})
+	var failedBoards []jira.JiraBoard
+	var firstSprintErr error
+	readableBoards := 0
 	for _, board := range boards.Values {
 		if !jiraBoardSupportsSprints(board) {
 			continue
@@ -2428,7 +2431,10 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 				slog.String("project", projectKey),
 				slog.Int("boardID", board.ID),
 				slog.Any("error", err))
-			h.recordJiraBoardSprintsUnavailable(jobID, projectKey, board.ID, workspaceID, err)
+			failedBoards = append(failedBoards, board)
+			if firstSprintErr == nil {
+				firstSprintErr = err
+			}
 			continue
 		}
 		if sprints == nil {
@@ -2479,6 +2485,10 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 				return nil, fmt.Errorf("record Jira iteration mapping: %w", err)
 			}
 		}
+		readableBoards++
+	}
+	if len(failedBoards) > 0 {
+		h.recordJiraBoardSprintsUnavailable(jobID, projectKey, failedBoards, workspaceID, firstSprintErr, readableBoards > 0)
 	}
 	return result, nil
 }
@@ -2542,17 +2552,37 @@ func (h *JiraImportHandler) recordJiraAgileUnavailable(jobID, projectKey string,
 	})
 }
 
-func (h *JiraImportHandler) recordJiraBoardSprintsUnavailable(jobID, projectKey string, boardID, workspaceID int, err error) {
+// recordJiraBoardSprintsUnavailable reports boards whose sprint reads failed.
+// When another board was readable its sprints were still mapped by ID, so a
+// partial failure only warns about sprints unique to the failed boards instead
+// of claiming every affected item lost its iteration.
+func (h *JiraImportHandler) recordJiraBoardSprintsUnavailable(jobID, projectKey string, failedBoards []jira.JiraBoard, workspaceID int, err error, partial bool) {
+	if len(failedBoards) == 0 {
+		return
+	}
+	boardIDs := make([]string, 0, len(failedBoards))
+	for _, board := range failedBoards {
+		boardIDs = append(boardIDs, strconv.Itoa(board.ID))
+	}
+	boardList := strings.Join(boardIDs, ", ")
 	code := "jira_agile_sprint_unavailable"
+	reason := jiraAgileFailureReason(err)
 	if errors.Is(err, jira.ErrInsufficientScope) {
 		code = "jira_agile_scope_missing"
 	}
-	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-sprint:%d:ws%d", boardID, workspaceID), jiraAgileFailureReason(err), 0, map[string]any{
+	if partial {
+		code += "_partial"
+		reason = "Jira sprints could not be read on board(s) " + boardList + " (" + err.Error() + "). Sprints that also appear on a readable board were imported; sprints listed only on the failed boards may be missing from the iteration import."
+		if errors.Is(err, jira.ErrInsufficientScope) {
+			reason = "Jira rejected sprint reads on board(s) " + boardList + " because the token's scopes do not match. Sprints that also appear on a readable board were imported; sprints listed only on the failed boards may be missing from the iteration import."
+		}
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-sprint:%s:ws%d", strings.Join(boardIDs, "-"), workspaceID), reason, 0, map[string]any{
 		"code":             code,
 		"severity":         "warning",
 		"disposition":      "not_imported",
 		"jira_project_key": projectKey,
-		"jira_board_id":    boardID,
+		"jira_board_ids":   boardIDs,
 		"workspace_id":     workspaceID,
 	})
 }

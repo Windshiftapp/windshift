@@ -305,19 +305,14 @@ func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.C
 	return resolveGatewayRouting(gatewayBase, authHeader, httpClient)
 }
 
-// resolveSiteRouting builds the site-URL platform routing. Assets reads use the
-// api.atlassian.com gateway even then, so the workspace API is resolved through
-// assetsGatewayBase when the cloud ID is known and through the site host
-// otherwise.
+// resolveSiteRouting builds the site-URL platform routing. Assets reads prefer
+// the api.atlassian.com gateway even then, falling back to the site host for
+// credentials the gateway rejects.
 func resolveSiteRouting(siteURL, assetsGatewayBase, authHeader string, httpClient *http.Client) cloudRouting {
-	discoveryBase := assetsGatewayBase
-	if discoveryBase == "" {
-		discoveryBase = siteURL
-	}
 	return cloudRouting{
 		platformBase:    siteURL + "/rest/api/3",
 		agileBase:       siteURL + "/rest/agile/1.0",
-		assetsBase:      resolveAssetsBase(discoveryBase, authHeader, httpClient),
+		assetsBase:      resolveAssetsBase(assetsGatewayBase, siteURL, authHeader, httpClient),
 		serviceDeskBase: siteURL + "/rest/servicedeskapi",
 		viaGateway:      false,
 	}
@@ -329,25 +324,35 @@ func resolveGatewayRouting(gatewayBase, authHeader string, httpClient *http.Clie
 	return cloudRouting{
 		platformBase:    gatewayBase + "/rest/api/3",
 		agileBase:       gatewayBase + "/rest/agile/1.0",
-		assetsBase:      resolveAssetsBase(gatewayBase, authHeader, httpClient),
+		assetsBase:      resolveAssetsBase(gatewayBase, "", authHeader, httpClient),
 		serviceDeskBase: gatewayBase + "/rest/servicedeskapi",
 		viaGateway:      true,
 	}
 }
 
-// resolveAssetsBase discovers the supported Assets workspace API and reports it
-// unavailable (empty base) when discovery fails, so the deprecated
-// /rest/assets/1.0 navlist API is never used.
-func resolveAssetsBase(discoveryBase, authHeader string, httpClient *http.Client) string {
-	assetsBase, err := discoverAssetsWorkspaceBase(discoveryBase, authHeader, httpClient)
-	if err != nil {
+// resolveAssetsBase discovers the supported Assets workspace API on the gateway
+// first, then on the site host when the gateway rejects discovery. Reads use the
+// host that served discovery. A failed discovery reports Assets unavailable
+// (empty base) so the deprecated /rest/assets/1.0 navlist API is never used.
+func resolveAssetsBase(gatewayBase, siteURL, authHeader string, httpClient *http.Client) string {
+	bases := make([]string, 0, 2)
+	for _, base := range []string{gatewayBase, siteURL} {
+		if base != "" {
+			bases = append(bases, base)
+		}
+	}
+	for _, base := range bases {
+		assetsBase, err := discoverAssetsWorkspaceBase(base, authHeader, httpClient)
+		if err == nil {
+			return assetsBase
+		}
 		slog.Info("Jira cloud routing: Assets workspace is unavailable",
 			slog.String("component", "jira"),
-			slog.String("base_url", discoveryBase),
+			slog.String("base_url", base),
 			slog.Any("error", err),
 		)
 	}
-	return assetsBase
+	return ""
 }
 
 // discoverAssetsWorkspaceBase resolves the Assets workspace API base. Jira
