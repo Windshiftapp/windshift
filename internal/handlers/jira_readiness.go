@@ -199,9 +199,10 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(sprints.firstErr, tally.sprintIssues))
 	default:
 		pr.Findings = append(pr.Findings, jira.Finding{
-			Entity:   "Sprints / iterations on some boards",
-			Category: "iteration",
-			Severity: jira.SeverityLossy,
+			Entity:     "Sprints / iterations on some boards",
+			Category:   "iteration",
+			Severity:   jira.SeverityLossy,
+			UsageCount: sprints.uncoveredSprintIssues(issues),
 			Reason: "Sprints could not be read on " + strconv.Itoa(sprints.scrumBoards-sprints.readableBoards) + " of " + strconv.Itoa(sprints.scrumBoards) +
 				" Scrum boards (" + sprints.firstErr.Error() + "), so sprints listed only on those boards may be missing and issues tracked only there may have no iteration assignment.",
 		})
@@ -539,9 +540,10 @@ func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]
 // sprintProbe sums sprint reads across a project's Scrum boards, matching the
 // importer's iteration discovery so readiness reports what will actually import.
 type sprintProbe struct {
-	scrumBoards    int
-	readableBoards int
-	firstErr       error
+	scrumBoards     int
+	readableBoards  int
+	readableSprints map[string]struct{}
+	firstErr        error
 }
 
 // probeSprintAccess reads every Scrum board's sprints. Only Scrum boards serve
@@ -549,21 +551,53 @@ type sprintProbe struct {
 // scope fails every board, which readiness then reports as blocked instead of
 // clean.
 func probeSprintAccess(ctx context.Context, client jira.Client, boards []jira.JiraBoard) sprintProbe {
-	probe := sprintProbe{}
+	probe := sprintProbe{readableSprints: make(map[string]struct{})}
 	for _, board := range boards {
 		if !jiraBoardSupportsSprints(board) {
 			continue
 		}
 		probe.scrumBoards++
-		if _, err := client.GetBoardSprints(ctx, board.ID); err != nil {
+		sprints, err := client.GetBoardSprints(ctx, board.ID)
+		if err != nil {
 			if probe.firstErr == nil {
 				probe.firstErr = err
 			}
 			continue
 		}
 		probe.readableBoards++
+		if sprints != nil {
+			for _, sprint := range sprints.Values {
+				probe.readableSprints[strconv.Itoa(sprint.ID)] = struct{}{}
+			}
+		}
 	}
 	return probe
+}
+
+// uncoveredSprintIssues counts sampled issues whose sprint references no
+// readable board serves. Only the readable boards' sprints are known, so an
+// issue that references any of them is covered; the rest may lose its
+// iteration. Weighing the partial finding by them keeps the score honest
+// without attributing lost assignments to issues that import.
+func (p sprintProbe) uncoveredSprintIssues(issues []jira.JiraIssue) int {
+	uncovered := 0
+	for i := range issues {
+		ids := sprintIDsFromValue(issues[i].Fields.Sprint)
+		if len(ids) == 0 {
+			continue
+		}
+		covered := false
+		for _, id := range ids {
+			if _, ok := p.readableSprints[id]; ok {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			uncovered++
+		}
+	}
+	return uncovered
 }
 
 // buildFindings converts a completed tally into the per-project finding list.

@@ -250,11 +250,13 @@ type cloudRouting struct {
 // first so unscoped tokens keep the canonical direct route and the log reports
 // the observed route instead of inferring a token type.
 //
-// The cloud ID is always resolved because Assets reads go through the
-// api.atlassian.com gateway regardless of the platform route. A failed
-// tenant_info lookup falls back to the site URL. When the site probe is
-// inconclusive the gateway is still tried, and a transient gateway probe keeps
-// the gateway because it is the one base that accepts both token families.
+// Only a 200 from site /myself selects the site directly: a 403 or a scope
+// mismatch can come from an access policy or scope rule that also denies API
+// reads, so those outcomes confirm with the gateway. The cloud ID is always
+// resolved because Assets reads go through the api.atlassian.com gateway
+// regardless of the platform route. A failed tenant_info lookup falls back to
+// the site URL. A transient gateway probe keeps the gateway because it is the
+// one base that accepts both token families.
 func cloudRoutingProbe(siteURL, authHeader string, httpClient *http.Client) cloudRouting {
 	return cloudRoutingProbeWithGateway(siteURL, authHeader, httpClient, defaultCloudGatewayBase)
 }
@@ -275,7 +277,7 @@ func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.C
 	}
 	gatewayBase := gatewayPrefix + cloudID
 
-	if siteOutcome == authProbeAuthenticated {
+	if siteOutcome == authProbeAccepted {
 		slog.Info("Jira cloud routing: credentials authenticated at the site URL",
 			slog.String("component", "jira"),
 			slog.String("site_url", siteURL),
@@ -284,19 +286,19 @@ func cloudRoutingProbeWithGateway(siteURL, authHeader string, httpClient *http.C
 	}
 
 	switch cloudAuthProbe(gatewayBase, authHeader, httpClient) {
-	case authProbeAuthenticated:
-		slog.Info("Jira cloud routing: site URL declined the credentials; using api.atlassian.com gateway",
-			slog.String("component", "jira"),
-			slog.String("cloud_id", cloudID),
-		)
 	case authProbeUnauthenticated:
 		slog.Info("Jira cloud routing: both the site URL and gateway declined the credentials; using site URL",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
 		return resolveSiteRouting(siteURL, gatewayBase, authHeader, httpClient)
-	default:
+	case authProbeTransient:
 		slog.Warn("Jira cloud routing: gateway probe was inconclusive; keeping gateway routing",
+			slog.String("component", "jira"),
+			slog.String("cloud_id", cloudID),
+		)
+	default:
+		slog.Info("Jira cloud routing: site URL did not accept /myself; using api.atlassian.com gateway",
 			slog.String("component", "jira"),
 			slog.String("cloud_id", cloudID),
 		)
@@ -436,13 +438,16 @@ func discoverCloudID(siteURL string, httpClient *http.Client) (string, error) {
 type authProbeOutcome int
 
 const (
-	// authProbeAuthenticated means the base accepted the credential.
-	// /myself needs its own scope, so a valid scoped token can still receive
-	// 403, or a 401 whose body reports a scope mismatch, while issue reads
-	// succeed. All three count as authenticated evidence.
-	authProbeAuthenticated authProbeOutcome = iota
-	// authProbeUnauthenticated means the base rejected the credential outright
-	// (401); this is an unscoped token on the gateway or invalid credentials.
+	// authProbeAccepted means the base answered /myself with 200, proving the
+	// credential and this endpoint's scope at that base.
+	authProbeAccepted authProbeOutcome = iota
+	// authProbeDenied means the credential authenticated but the endpoint needs
+	// a scope it lacks: 403, or a 401 whose body reports a scope mismatch. The
+	// base serves the token, but a site that denies /myself can still deny API
+	// reads, so routing confirms with the gateway before choosing it.
+	authProbeDenied
+	// authProbeUnauthenticated means the base rejected the credential with a
+	// bare 401; this is an unscoped token on the gateway or invalid credentials.
 	authProbeUnauthenticated
 	// authProbeTransient means the probe could not classify the credential
 	// (network error, 429 or 5xx). Callers must not downgrade an authenticated
@@ -451,14 +456,14 @@ const (
 )
 
 // cloudAuthProbe asks "does this credential authenticate against this base?"
-// by hitting /rest/api/3/myself. A 200 or 403 means the base accepted the
-// credential, and so does a 401 whose body reports a scope mismatch; a bare 401
-// means it did not. Other statuses and transport failures are transient.
-// /myself is used because it requires an authenticated identity, unlike
-// /serverInfo which answers anonymously. The base URL is the operator-configured
-// Jira site or the gateway derived from its cloud ID; the caller's HTTP client
-// dials through the shared SSRF-safe transport, which refuses private, loopback,
-// and metadata addresses.
+// by hitting /rest/api/3/myself. A 200 is accepted; a 403 or a 401 whose body
+// reports a scope mismatch is denied, meaning the credential authenticated but
+// lacks this endpoint's scope; a bare 401 means it did not authenticate. Other
+// statuses and transport failures are transient. /myself is used because it
+// requires an authenticated identity, unlike /serverInfo which answers
+// anonymously. The base URL is the operator-configured Jira site or the gateway
+// derived from its cloud ID; the caller's HTTP client dials through the shared
+// SSRF-safe transport, which refuses private, loopback, and metadata addresses.
 func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authProbeOutcome {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -475,12 +480,14 @@ func cloudAuthProbe(baseURL, authHeader string, httpClient *http.Client) authPro
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
-	case http.StatusOK, http.StatusForbidden:
-		return authProbeAuthenticated
+	case http.StatusOK:
+		return authProbeAccepted
+	case http.StatusForbidden:
+		return authProbeDenied
 	case http.StatusUnauthorized:
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxJiraErrorBodyBytes))
 		if readErr == nil && isJiraScopeMismatch(body) {
-			return authProbeAuthenticated
+			return authProbeDenied
 		}
 		return authProbeUnauthenticated
 	default:

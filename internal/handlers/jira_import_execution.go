@@ -2572,9 +2572,9 @@ func (h *JiraImportHandler) recordJiraBoardSprintsUnavailable(jobID, projectKey 
 	}
 	if partial {
 		code += "_partial"
-		reason = "Jira sprints could not be read on board(s) " + boardList + " (" + err.Error() + "). Sprints that also appear on a readable board were imported; sprints listed only on the failed boards may be missing from the iteration import."
+		reason = "Jira sprints could not be read on board(s) " + boardList + " (" + err.Error() + "). Sprints that also appear on a readable board are discovered through that board, and per-sprint findings report any that were skipped; sprints listed only on the failed boards may be missing from the iteration import."
 		if errors.Is(err, jira.ErrInsufficientScope) {
-			reason = "Jira rejected sprint reads on board(s) " + boardList + " because the token's scopes do not match. Sprints that also appear on a readable board were imported; sprints listed only on the failed boards may be missing from the iteration import."
+			reason = "Jira rejected sprint reads on board(s) " + boardList + " because the token's scopes do not match. Sprints that also appear on a readable board are discovered through that board, and per-sprint findings report any that were skipped; sprints listed only on the failed boards may be missing from the iteration import."
 		}
 	}
 	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-sprint:%s:ws%d", strings.Join(boardIDs, "-"), workspaceID), reason, 0, map[string]any{
