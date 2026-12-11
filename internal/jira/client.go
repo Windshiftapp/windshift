@@ -332,21 +332,26 @@ func resolveGatewayRouting(gatewayBase, authHeader string, httpClient *http.Clie
 	}
 }
 
-// resolveAssetsBase discovers the supported Assets workspace API on the gateway
-// first, then on the site host when the gateway rejects discovery. Reads use the
-// host that served discovery. A failed discovery reports Assets unavailable
-// (empty base) so the deprecated /rest/assets/1.0 navlist API is never used.
+// resolveAssetsBase resolves the Assets read base. The workspace identifier is
+// discovered on the gateway first and the site host second, but reads always use
+// the api.atlassian.com gateway when the cloud ID is known. A failed discovery
+// reports Assets unavailable (empty base) so the deprecated /rest/assets/1.0
+// navlist API is never used.
 func resolveAssetsBase(gatewayBase, siteURL, authHeader string, httpClient *http.Client) string {
-	bases := make([]string, 0, 2)
+	discoveryBases := make([]string, 0, 2)
 	for _, base := range []string{gatewayBase, siteURL} {
 		if base != "" {
-			bases = append(bases, base)
+			discoveryBases = append(discoveryBases, base)
 		}
 	}
-	for _, base := range bases {
-		assetsBase, err := discoverAssetsWorkspaceBase(base, authHeader, httpClient)
+	readBase := gatewayBase
+	if readBase == "" {
+		readBase = siteURL
+	}
+	for _, base := range discoveryBases {
+		workspaceID, err := discoverAssetsWorkspaceID(base, authHeader, httpClient)
 		if err == nil {
-			return assetsBase
+			return readBase + "/jsm/assets/workspace/" + url.PathEscape(workspaceID) + "/v1"
 		}
 		slog.Info("Jira cloud routing: Assets workspace is unavailable",
 			slog.String("component", "jira"),
@@ -357,10 +362,9 @@ func resolveAssetsBase(gatewayBase, siteURL, authHeader string, httpClient *http
 	return ""
 }
 
-// discoverAssetsWorkspaceBase resolves the Assets workspace API base. Jira
-// Service Management exposes the workspace identifier through a read-only
-// discovery endpoint; the returned read base lives under the same host.
-func discoverAssetsWorkspaceBase(discoveryBase, authHeader string, httpClient *http.Client) (string, error) {
+// discoverAssetsWorkspaceID resolves the Assets workspace identifier. Jira
+// Service Management exposes it through a read-only discovery endpoint.
+func discoverAssetsWorkspaceID(discoveryBase, authHeader string, httpClient *http.Client) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -405,7 +409,7 @@ func discoverAssetsWorkspaceBase(discoveryBase, authHeader string, httpClient *h
 	if workspaceID == "" {
 		return "", fmt.Errorf("%w: workspace response has no identifier", ErrAssetsNotAvailable)
 	}
-	return discoveryBase + "/jsm/assets/workspace/" + url.PathEscape(workspaceID) + "/v1", nil
+	return workspaceID, nil
 }
 
 // discoverCloudID calls the public /_edge/tenant_info well-known endpoint,
