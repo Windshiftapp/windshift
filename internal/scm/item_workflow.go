@@ -234,9 +234,11 @@ func (w *ItemSCMWorkflow) CreateBranch(ctx context.Context, userID int, referenc
 }
 
 // CreatePullRequest opens a pull request for a stored branch link and records
-// the pull request beside it. Callers must be able to edit the link's item.
-// A link can outlive a workspace move, so a repository the item's current
-// workspace does not own is reported as missing.
+// the pull request beside it. Callers must be able to edit the link's item;
+// a link whose item they cannot edit is reported as missing so the response
+// does not confirm that the link exists. A link can outlive a workspace move,
+// so a repository the item's current workspace does not own is reported as
+// missing too.
 func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID int, request ItemPullRequestRequest) (*ItemPullRequestResult, error) {
 	sanitize.ApplyAll(
 		sanitize.Pair{Target: &request.PRTitle, Policy: sanitize.PlainTextField},
@@ -254,6 +256,9 @@ func (w *ItemSCMWorkflow) CreatePullRequest(ctx context.Context, userID, linkID 
 
 	item, err := w.authorize(ctx, userID, services.ItemReference{ID: link.ItemID}, models.PermissionItemEdit)
 	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrItemSCMLinkNotFound
+		}
 		return nil, err
 	}
 	repoWorkspaceID, err := w.links.GetActiveRepositoryWorkspaceID(link.WorkspaceRepositoryID)
