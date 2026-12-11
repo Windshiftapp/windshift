@@ -23,6 +23,7 @@ const (
 // returns raw mapping *suggestions* for the wizard), this answers "how cleanly
 // will my instance actually migrate?" before the user commits.
 func (h *JiraImportHandler) Readiness(w http.ResponseWriter, r *http.Request) {
+	extendJiraImportWriteDeadline(w)
 	req, ok := decodeJSON[JiraReadinessRequest](w, r)
 	if !ok {
 		return

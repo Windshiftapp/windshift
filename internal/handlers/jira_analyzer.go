@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"windshift/internal/jira"
 	"windshift/internal/jiraimport"
@@ -19,6 +20,12 @@ import (
 // markedly faster than the previous fully-serial loop.
 const projectCountConcurrency = 6
 
+const jiraImportWriteDeadline = 5 * time.Minute
+
+func extendJiraImportWriteDeadline(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(jiraImportWriteDeadline))
+}
+
 // GetProjects handles GET /api/admin/jira-import/projects?connection_id={id}&open_issues_only=true
 // GetProjects returns the metadata for every project on the connection. Issue
 // counts are intentionally NOT fetched by default — they used to cost one
@@ -28,6 +35,7 @@ const projectCountConcurrency = 6
 // behavior) or, preferred, call POST /admin/jira-import/projects/counts to
 // batch counts in parallel for just the visible/selected keys.
 func (h *JiraImportHandler) GetProjects(w http.ResponseWriter, r *http.Request) {
+	extendJiraImportWriteDeadline(w)
 	connectionID := r.URL.Query().Get("connection_id")
 	if connectionID == "" {
 		respondValidationError(w, r, "connection_id is required")
@@ -101,6 +109,7 @@ type GetProjectCountsRequest struct {
 // response — the frontend treats a missing key as "unknown" and the UI can
 // retry visible projects.
 func (h *JiraImportHandler) GetProjectCounts(w http.ResponseWriter, r *http.Request) {
+	extendJiraImportWriteDeadline(w)
 	req, ok := decodeJSON[GetProjectCountsRequest](w, r)
 	if !ok {
 		return
@@ -210,6 +219,7 @@ func (h *JiraImportHandler) planJiraWorkspaceKeys(projectKeys []string) (map[str
 
 // Analyze handles POST /api/admin/jira-import/analyze
 func (h *JiraImportHandler) Analyze(w http.ResponseWriter, r *http.Request) {
+	extendJiraImportWriteDeadline(w)
 	req, ok := decodeJSON[JiraAnalyzeRequest](w, r)
 	if !ok {
 		return
