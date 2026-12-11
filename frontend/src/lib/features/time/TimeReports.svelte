@@ -79,6 +79,8 @@
 
   let lastPersonalQueryKey = $state(null);
   let lastProjectQueryKey = $state(null);
+  let submittedPersonalQueryKey = $state(null);
+  let submittedProjectQueryKey = $state(null);
   let saveModalOpen = $state(false);
   let saveName = $state('');
   let saveError = $state('');
@@ -246,7 +248,7 @@
     }
   }
 
-  async function loadReports() {
+  async function loadReports({ submitted = false } = {}) {
     if (!filters.date_from || !filters.date_to) {
       return;
     }
@@ -264,6 +266,7 @@
       worklogs = page?.data || [];
       entryTotal = page?.pagination?.total ?? worklogs.length;
       lastPersonalQueryKey = queryKey;
+      if (submitted) submittedPersonalQueryKey = queryKey;
     } catch (error) {
       console.error('Failed to load reports:', error);
     } finally {
@@ -313,7 +316,7 @@
     return rows;
   }
 
-  async function loadProjectWorklogs() {
+  async function loadProjectWorklogs({ submitted = false } = {}) {
     if (!selectedProjectId) {
       projectAggregate = { daily: [], totals: [] };
       return;
@@ -335,6 +338,7 @@
       if (generation !== projectLoadGeneration) return;
       projectAggregate = aggregate || { daily: [], totals: [] };
       lastProjectQueryKey = queryKey;
+      if (submitted) submittedProjectQueryKey = queryKey;
     } catch (error) {
       console.error('Failed to load project worklogs:', error);
     } finally {
@@ -512,10 +516,15 @@
   }
 
   async function applyFilters() {
-    await loadReports();
+    await loadReports({ submitted: true });
+  }
+
+  async function applyProjectFilters() {
+    await loadProjectWorklogs({ submitted: true });
   }
 
   function clearFilters() {
+    submittedPersonalQueryKey = null;
     const { from, to } = monthBoundsInZone(reportTimezone);
     filters = {
       customer_id: '',
@@ -747,12 +756,14 @@
   );
 
   const showAllReports = $derived($currentRoute.query?.reports === 'all');
-  const queryHasRun = $derived(
-    mode === 'personal'
-      ? lastPersonalQueryKey !== null && lastPersonalQueryKey === personalQueryKey()
-      : lastProjectQueryKey !== null && lastProjectQueryKey === projectQueryKey()
-  );
-  const canSaveReport = $derived(!showAllReports && queryHasRun);
+  const querySubmitted = $derived.by(() => {
+    const currentKey = mode === 'personal' ? personalQueryKey() : projectQueryKey();
+    const submittedKey =
+      mode === 'personal' ? submittedPersonalQueryKey : submittedProjectQueryKey;
+    const loadedKey = mode === 'personal' ? lastPersonalQueryKey : lastProjectQueryKey;
+    return submittedKey !== null && submittedKey === currentKey && loadedKey === currentKey;
+  });
+  const canSaveReport = $derived(!showAllReports && querySubmitted);
   const headerTitle = $derived(
     showAllReports ? t('time.reports.savedReports') : t('time.reports.title')
   );
@@ -1010,7 +1021,7 @@
     <div class="flex gap-3">
       <Button
         variant="primary"
-        onclick={loadProjectWorklogs}
+        onclick={applyProjectFilters}
         disabled={projectLoading || !selectedProjectId}
         loading={projectLoading}
         icon={Filter}
@@ -1099,6 +1110,7 @@
   onclose={() => (saveModalOpen = false)}
   onSubmit={saveReport}
   submitDisabled={savingReport}
+  closeOnBackdropClick={false}
 >
   <ModalHeader
     title={t('time.reports.saveReport')}
