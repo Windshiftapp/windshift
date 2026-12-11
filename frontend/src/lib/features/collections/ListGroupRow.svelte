@@ -69,7 +69,6 @@
           title={collapsed ? t('common.expand') : t('common.collapse')}
           data-testid={`${testId}-toggle`}
           onclick={toggle}
-          onkeydown={(event) => event.stopPropagation()}
         >
           {#if collapsed}
             <ChevronRight class="h-4 w-4 flex-shrink-0" />

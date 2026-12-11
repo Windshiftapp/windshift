@@ -27,9 +27,8 @@
   import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { getAppLocale } from '../../stores/appLocale.svelte.js';
   import { brandStore } from '../../stores/brand.svelte.js';
+  import { referenceDisplayCache } from '../../stores/referenceDisplayCache.svelte.js';
   import { objectDisplayName } from '../../utils/systemLabels.js';
-  import { durationToString } from '../../utils/timeUtils.js';
-  import { formatMoney } from '../../utils/money.js';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
@@ -54,6 +53,7 @@
   import {
     aggregateListItems,
     buildListGroups,
+    formatListAggregate,
     listAggregateColumns,
     listGroupOptions,
     parseListGroupField,
@@ -206,6 +206,7 @@
     projects,
     itemTypes,
     customFieldDefinitions,
+    assetLabel: (id) => referenceDisplayCache.getAsset(id)?.title ?? '',
     labels: {
       noValue: t('collections.noFieldValue'),
       yes: t('common.yes'),
@@ -291,20 +292,14 @@
   });
 
   let numberFormatter = $derived.by(
-    () => new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 2 })
+    () => new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 20 })
   );
 
   function aggregateText(aggregate) {
-    if (!aggregate || aggregate.count === 0) return '-';
-    if (aggregate.kind === 'duration') {
-      return durationToString(aggregate.sum, { withDays: true });
-    }
-    if (aggregate.kind === 'money') {
-      return [...aggregate.byCurrency.entries()]
-        .map(([currency, amount]) => formatMoney(amount, currency))
-        .join(' + ');
-    }
-    return numberFormatter.format(aggregate.sum);
+    return formatListAggregate(aggregate, {
+      locale: getAppLocale(),
+      numberFormatter,
+    });
   }
 
   function aggregateCells(aggregates) {
@@ -400,6 +395,22 @@
     if (hasLinkingColumn) {
       collectionFieldLinks.loadForItems(filteredItems.map((item) => item.id));
     }
+  });
+
+  $effect(() => {
+    const assetFieldIds = customFieldDefinitions
+      .filter((field) => field.field_type === 'asset')
+      .map((field) => String(field.id));
+    if (assetFieldIds.length === 0) return;
+    const ids = [];
+    for (const item of filteredItems) {
+      for (const fieldId of assetFieldIds) {
+        const value = item.custom_field_values?.[fieldId];
+        if (value === null || value === undefined || typeof value === 'object') continue;
+        ids.push(value);
+      }
+    }
+    if (ids.length > 0) void referenceDisplayCache.loadAssets(ids);
   });
 
   function viewItem(item) {

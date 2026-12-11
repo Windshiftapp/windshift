@@ -1,7 +1,9 @@
 import { getSystemFieldName, getSystemFieldType } from '../../stores/fieldConfig.js';
 import { moneyFieldAmount } from '../../utils/customFieldTypes.js';
 import { formatDateOnly } from '../../utils/dateFormatter.js';
+import { formatMoney } from '../../utils/money.js';
 import { fieldOptionsObject, resolveOptionLabel } from '../../utils/optionUtils.js';
+import { durationToString } from '../../utils/timeUtils.js';
 
 const SINGLE_VALUE_SYSTEM_GROUP_FIELDS = [
   'status',
@@ -174,6 +176,7 @@ function referenceGroupResult(id, label) {
  *   iterations?: any[],
  *   projects?: any[],
  *   itemTypes?: any[],
+ *   assetLabel?: (id: any) => string|undefined,
  *   labels?: { noValue?: string, yes?: string, no?: string },
  * }} ListGroupContext
  */
@@ -313,7 +316,9 @@ function resolveCustomGroupValue(item, identifier, context) {
     const id = referenceId(asset);
     return referenceGroupResult(
       id,
-      isReferenceValue(asset) ? asset.title || asset.name || asset.asset_tag : ''
+      isReferenceValue(asset)
+        ? asset.title || asset.name || asset.asset_tag
+        : context.assetLabel?.(id)
     );
   }
 
@@ -515,4 +520,26 @@ function resolveMoneyCurrency(raw, pinnedCurrency, defaultCurrency) {
     return raw.currency.trim().toUpperCase();
   }
   return pinnedCurrency || defaultCurrency;
+}
+
+/**
+ * Render one aggregate for a group header or the total row.
+ *
+ * @param {{ kind: 'number'|'duration'|'money', sum: number, count: number, byCurrency: Map<string, number> }|undefined} aggregate
+ * @param {{ locale?: string, numberFormatter?: Intl.NumberFormat }} [options]
+ * @returns {string}
+ */
+export function formatListAggregate(aggregate, options = {}) {
+  if (!aggregate || aggregate.count === 0) return '-';
+  if (aggregate.kind === 'duration') {
+    return durationToString(aggregate.sum, { withDays: true });
+  }
+  if (aggregate.kind === 'money') {
+    return [...aggregate.byCurrency.entries()]
+      .map(([currency, amount]) => formatMoney(amount, currency, options.locale))
+      .join(' + ');
+  }
+  const formatter =
+    options.numberFormatter ?? new Intl.NumberFormat(options.locale, { maximumFractionDigits: 20 });
+  return formatter.format(aggregate.sum);
 }
