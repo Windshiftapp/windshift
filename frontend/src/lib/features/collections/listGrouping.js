@@ -474,9 +474,11 @@ function readNumericValue(item, fieldIdentifier) {
  *
  * @param {any[]} items
  * @param {ReturnType<typeof listAggregateColumns>} aggregateColumns
+ * @param {{ defaultCurrency?: string }} [options]
  * @returns {Map<string, { kind: 'number'|'duration'|'money', sum: number, count: number, byCurrency: Map<string, number> }>}
  */
-export function aggregateListItems(items = [], aggregateColumns = []) {
+export function aggregateListItems(items = [], aggregateColumns = [], options = {}) {
+  const defaultCurrency = options.defaultCurrency || 'USD';
   const result = new Map();
 
   for (const { fieldIdentifier, kind, currency } of aggregateColumns) {
@@ -489,10 +491,7 @@ export function aggregateListItems(items = [], aggregateColumns = []) {
       if (kind === 'money') {
         const amount = moneyFieldAmount(raw);
         if (amount === '') continue;
-        const code =
-          (isReferenceValue(raw) && typeof raw.currency === 'string' && raw.currency) ||
-          currency ||
-          'USD';
+        const code = resolveMoneyCurrency(raw, currency, defaultCurrency);
         byCurrency.set(code, (byCurrency.get(code) || 0) + amount);
         sum += amount;
         count += 1;
@@ -509,4 +508,11 @@ export function aggregateListItems(items = [], aggregateColumns = []) {
   }
 
   return result;
+}
+
+function resolveMoneyCurrency(raw, pinnedCurrency, defaultCurrency) {
+  if (isReferenceValue(raw) && typeof raw.currency === 'string' && raw.currency.trim()) {
+    return raw.currency.trim().toUpperCase();
+  }
+  return pinnedCurrency || defaultCurrency;
 }

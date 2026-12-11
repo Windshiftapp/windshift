@@ -65,7 +65,7 @@
           type="button"
           class="group-text inline-flex min-w-0 max-w-full items-center gap-1.5 rounded px-1 -mx-1 text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           aria-expanded={!collapsed}
-          aria-label={collapsed ? t('common.expand') : t('common.collapse')}
+          aria-label={label}
           title={collapsed ? t('common.expand') : t('common.collapse')}
           data-testid={`${testId}-toggle`}
           onclick={toggle}

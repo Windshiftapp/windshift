@@ -26,6 +26,7 @@
   import { workspaceDataStore } from '../../stores/workspaceDataStore.svelte.js';
   import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { getAppLocale } from '../../stores/appLocale.svelte.js';
+  import { brandStore } from '../../stores/brand.svelte.js';
   import { objectDisplayName } from '../../utils/systemLabels.js';
   import { durationToString } from '../../utils/timeUtils.js';
   import { formatMoney } from '../../utils/money.js';
@@ -245,6 +246,13 @@
     });
   });
 
+  let displayedItems = $derived.by(() => {
+    if (!groupField) return filteredItems;
+    return groupedItems.flatMap((group) =>
+      collapsedGroups.has(groupCollapseKey(group)) ? [] : group.items
+    );
+  });
+
   function setGroupField(field) {
     groupBy = serializeListGroupField(field);
     collapsedGroups = new Set();
@@ -267,12 +275,17 @@
   }
 
   let sumColumns = $derived(listAggregateColumns(listColumns, customFieldDefinitions));
-  let totalAggregates = $derived(aggregateListItems(filteredItems, sumColumns));
+  let totalAggregates = $derived(
+    aggregateListItems(filteredItems, sumColumns, { defaultCurrency: brandStore.currency })
+  );
   let groupAggregates = $derived.by(() => {
     const aggregates = new Map();
     if (!groupField) return aggregates;
     for (const group of groupedItems) {
-      aggregates.set(groupCollapseKey(group), aggregateListItems(group.items, sumColumns));
+      aggregates.set(
+        groupCollapseKey(group),
+        aggregateListItems(group.items, sumColumns, { defaultCurrency: brandStore.currency })
+      );
     }
     return aggregates;
   });
@@ -306,14 +319,21 @@
   let displayedTotalsPartial = $derived(
     search.active
       ? search.hasMore
-      : Boolean(itemsPagination && itemsPagination.total_pages > itemsPagination.page)
+      : Boolean(itemsPagination && itemsPagination.total_items > filteredItems.length)
   );
 
   // Multi-select mirrors the board: the same composable owns the selection set
   // and bulk operations, so both views expose identical actions.
   const selection = useItemBulkSelection({
-    items: () => filteredItems,
-    anchorScope: () => [workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.query],
+    items: () => displayedItems,
+    anchorScope: () => [
+      workspaceId,
+      collectionId,
+      collectionStore.effectiveSubFilterQL,
+      search.query,
+      groupBy,
+      [...collapsedGroups].sort().join('|'),
+    ],
     scopeWorkspaceId: () => workspaceId,
     reload: reloadCollection,
     labelNameLookup: () => wdsLabels,
@@ -630,7 +650,7 @@
             <VirtualRows items={listRows} getKey={(row) => row.key} {listElement}
               dragSources
               layoutRevision={gridTemplateColumns}
-              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${currentPage}:${groupBy}:${collapsedGroups.size}`}
+              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${currentPage}:${groupBy}`}
             >
             {#snippet row(rowEntry, virtual)}
               {#if rowEntry.kind === 'group'}
