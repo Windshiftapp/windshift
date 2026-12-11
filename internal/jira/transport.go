@@ -95,7 +95,7 @@ func jiraErrorFromResponse(resp *http.Response) error {
 
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		if strings.Contains(strings.ToLower(string(body)), "scope does not match") {
+		if isJiraScopeMismatch(body) {
 			return fmt.Errorf("%w (jira said: %s)", ErrInsufficientScope, snippet)
 		}
 		return fmt.Errorf("%w (jira said: %s)", ErrInvalidCredentials, snippet)
@@ -111,6 +111,13 @@ func jiraErrorFromResponse(resp *http.Response) error {
 	default:
 		return fmt.Errorf("%w: status %d - %s", ErrAPIError, resp.StatusCode, snippet)
 	}
+}
+
+// isJiraScopeMismatch reports whether a 401 body says the credential is valid
+// but lacks the scope this endpoint requires. Scoped Atlassian tokens answer
+// that way instead of with the generic authentication failure.
+func isJiraScopeMismatch(body []byte) bool {
+	return strings.Contains(strings.ToLower(string(body)), "scope does not match")
 }
 
 // jiraRequestJSON executes one request, maps non-200 responses through the

@@ -2487,6 +2487,18 @@ func jiraBoardSupportsSprints(board jira.JiraBoard) bool {
 	return strings.EqualFold(strings.TrimSpace(board.Type), "scrum")
 }
 
+// jiraAgileBlockedFinding reports sprints that were not imported because boards
+// or sprints could not be read.
+func jiraAgileBlockedFinding(err error, usageCount int) jira.Finding {
+	return jira.Finding{
+		Entity:     "Sprints / iterations",
+		Category:   "iteration",
+		Severity:   jira.SeverityBlocked,
+		Reason:     jiraAgileFailureReason(err),
+		UsageCount: usageCount,
+	}
+}
+
 // jiraAgileFailureReason turns an Agile API failure into the import finding an
 // operator can act on. A scope mismatch is the common scoped-token failure:
 // the platform API accepts the token while boards and sprints return 401.

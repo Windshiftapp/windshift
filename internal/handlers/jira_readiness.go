@@ -162,11 +162,22 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 	}
 
 	hasSprints := false
+	var boards []jira.JiraBoard
 	var boardErr error
-	if boards, err := client.ListBoards(ctx, projectKey); err != nil {
+	if listed, err := client.ListBoards(ctx, projectKey); err != nil {
 		boardErr = err
-	} else if boards != nil && len(boards.Values) > 0 {
-		hasSprints = true
+	} else if listed != nil {
+		boards = listed.Values
+		hasSprints = len(boards) > 0
+	}
+
+	var sprintErr error
+	if hasSprints {
+		if board, ok := firstSprintBoard(boards); ok {
+			if _, sprintErr = client.GetBoardSprints(ctx, board.ID); sprintErr != nil {
+				hasSprints = false
+			}
+		}
 	}
 
 	issues, sampleErr := h.sampleIssues(ctx, client, projectKey, openOnly, sampleSize)
@@ -184,13 +195,10 @@ func (h *JiraImportHandler) scanProject(ctx context.Context, client jira.Client,
 
 	pr.Findings = buildFindings(tally, fields, hasSprints)
 	if boardErr != nil {
-		pr.Findings = append(pr.Findings, jira.Finding{
-			Entity:     "Sprints / iterations",
-			Category:   "iteration",
-			Severity:   jira.SeverityBlocked,
-			Reason:     jiraAgileFailureReason(boardErr),
-			UsageCount: tally.sprintIssues,
-		})
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(boardErr, tally.sprintIssues))
+	}
+	if sprintErr != nil {
+		pr.Findings = append(pr.Findings, jiraAgileBlockedFinding(sprintErr, tally.sprintIssues))
 	}
 	if sampleErr != nil {
 		pr.Findings = append(pr.Findings, jira.Finding{
@@ -520,6 +528,18 @@ func (h *JiraImportHandler) tallyIssue(issue *jira.JiraIssue, fields map[string]
 			t.unmappedFieldUse++
 		}
 	}
+}
+
+// firstSprintBoard returns the first Scrum board. Only Scrum boards serve
+// sprints, so a Kanban-only project needs no sprint probe. Probing one board
+// establishes sprint permission before readiness reports sprints as clean.
+func firstSprintBoard(boards []jira.JiraBoard) (jira.JiraBoard, bool) {
+	for _, board := range boards {
+		if jiraBoardSupportsSprints(board) {
+			return board, true
+		}
+	}
+	return jira.JiraBoard{}, false
 }
 
 // buildFindings converts a completed tally into the per-project finding list.
