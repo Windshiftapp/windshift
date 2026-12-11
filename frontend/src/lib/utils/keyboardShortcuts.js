@@ -300,7 +300,7 @@ function getPlatformModifierSymbol() {
  * @returns {boolean} True if event matches shortcut
  */
 export function matchesShortcut(event, shortcut) {
-  if (!shortcut) return false;
+  if (!shortcut || typeof event.key !== 'string') return false;
 
   // Check the key
   if (event.key.toLowerCase() !== shortcut.key.toLowerCase()) {
