@@ -12,6 +12,7 @@ import (
 	"windshift/internal/jira"
 	"windshift/internal/jiraimport"
 	"windshift/internal/repository"
+	"windshift/internal/restapi"
 	"windshift/internal/sanitize"
 )
 
@@ -20,10 +21,50 @@ import (
 // markedly faster than the previous fully-serial loop.
 const projectCountConcurrency = 6
 
+// The synchronous Jira handlers below fan out to the Jira API at the client's
+// 10 req/s ceiling and nothing else bounds that work, so on a large instance
+// they run far past the server's 30s WriteTimeout — which severed the
+// connection mid-analysis and surfaced in the browser as a network error.
+// extendJiraImportWriteDeadline widens the deadline for those requests, and
+// jiraImportRequestBudget keeps the fan-out below it so an overrun is answered
+// with a 504 and a log line instead of a dead socket.
 const jiraImportWriteDeadline = 5 * time.Minute
+
+// jiraImportWriteMargin reserves time to serialize and flush the response once
+// the fan-out budget is spent.
+const jiraImportWriteMargin = 30 * time.Second
+
+const jiraImportRequestBudget = jiraImportWriteDeadline - jiraImportWriteMargin
 
 func extendJiraImportWriteDeadline(w http.ResponseWriter) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(jiraImportWriteDeadline))
+}
+
+// jiraRequestContext bounds one synchronous Jira handler's fan-out. Individual
+// Jira calls already fail fast on the client's own request timeout, so the
+// budget only has to outlast accumulated rate-limiter waiting.
+func jiraRequestContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(parent, jiraImportRequestBudget)
+}
+
+// respondJiraRequestTimeout answers when the fan-out outlived its budget. The
+// handlers otherwise fall through to their partial result, which the wizard
+// cannot tell apart from a complete analysis.
+func respondJiraRequestTimeout(w http.ResponseWriter, r *http.Request, ctx context.Context, operation string) bool {
+	if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return false
+	}
+	slog.WarnContext(r.Context(), "Jira import request exceeded its time budget",
+		slog.String("component", "jira"),
+		slog.String("operation", operation),
+		slog.Duration("budget", jiraImportRequestBudget),
+	)
+	respondError(w, r, restapi.NewAPIError(
+		http.StatusGatewayTimeout,
+		"JIRA_IMPORT_TIMEOUT",
+		"Jira did not finish within the request time budget. Select fewer projects or try again.",
+	))
+	return true
 }
 
 // GetProjects handles GET /api/admin/jira-import/projects?connection_id={id}&open_issues_only=true
@@ -44,13 +85,16 @@ func (h *JiraImportHandler) GetProjects(w http.ResponseWriter, r *http.Request) 
 	includeCounts := r.URL.Query().Get("include_counts") == "true"
 	openIssuesOnly := r.URL.Query().Get("open_issues_only") == "true"
 
-	client, err := h.getClientForConnection(r.Context(), connectionID)
+	ctx, cancel := jiraRequestContext(r.Context())
+	defer cancel()
+
+	client, err := h.getClientForConnection(ctx, connectionID)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
 
-	projects, err := client.ListProjects(r.Context())
+	projects, err := client.ListProjects(ctx)
 	if err != nil {
 		respondJiraUpstreamError(w, r, err)
 		return
@@ -80,7 +124,7 @@ func (h *JiraImportHandler) GetProjects(w http.ResponseWriter, r *http.Request) 
 		for i, p := range projects {
 			keys[i] = p.Key
 		}
-		counts, upstreamErr := fetchProjectCounts(r.Context(), client, keys, openIssuesOnly)
+		counts, upstreamErr := fetchProjectCounts(ctx, client, keys, openIssuesOnly)
 		if upstreamErr != nil {
 			respondJiraUpstreamError(w, r, upstreamErr)
 			return
@@ -93,6 +137,9 @@ func (h *JiraImportHandler) GetProjects(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	if respondJiraRequestTimeout(w, r, ctx, "projects") {
+		return
+	}
 	respondJSONOK(w, projectInfos)
 }
 
@@ -128,15 +175,21 @@ func (h *JiraImportHandler) GetProjectCounts(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	client, err := h.getClientForConnection(r.Context(), req.ConnectionID)
+	ctx, cancel := jiraRequestContext(r.Context())
+	defer cancel()
+
+	client, err := h.getClientForConnection(ctx, req.ConnectionID)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
 
-	counts, upstreamErr := fetchProjectCounts(r.Context(), client, keys, req.OpenIssuesOnly)
+	counts, upstreamErr := fetchProjectCounts(ctx, client, keys, req.OpenIssuesOnly)
 	if upstreamErr != nil {
 		respondJiraUpstreamError(w, r, upstreamErr)
+		return
+	}
+	if respondJiraRequestTimeout(w, r, ctx, "project counts") {
 		return
 	}
 	respondJSONOK(w, counts)
@@ -240,13 +293,15 @@ func (h *JiraImportHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	client, err := h.getClientForConnection(r.Context(), req.ConnectionID)
+	ctx, cancel := jiraRequestContext(r.Context())
+	defer cancel()
+
+	client, err := h.getClientForConnection(ctx, req.ConnectionID)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
 
-	ctx := r.Context()
 	result := JiraAnalysisResult{
 		Projects:       make([]JiraProjectAnalysis, 0),
 		IssueTypes:     make([]JiraIssueTypeInfo, 0),
@@ -496,6 +551,9 @@ func (h *JiraImportHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 		result.MappingHistory = history.Choices
 	}
 
+	if respondJiraRequestTimeout(w, r, ctx, "analyze") {
+		return
+	}
 	respondJSONOK(w, result)
 }
 
