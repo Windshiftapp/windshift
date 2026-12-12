@@ -72,6 +72,7 @@ var (
 		{Name: "iteration", ValueType: "string", ValueSource: CompletionValuesIterations, Operators: equalityOperators},
 		{Name: "iterationId", Aliases: []string{"iteration_id"}, ValueType: "number", ValueSource: CompletionValuesIterations, Operators: equalityOperators},
 		{Name: "iterationName", ValueType: "string", ValueSource: CompletionValuesIterations, Operators: equalityOperators},
+		{Name: "iterationStatus", Aliases: []string{"iteration_status"}, ValueType: "string", Operators: equalityOperators},
 		{Name: "project", ValueType: "string", ValueSource: CompletionValuesProjects, Operators: equalityOperators},
 		{Name: "projectId", Aliases: []string{"project_id"}, ValueType: "number", ValueSource: CompletionValuesProjects, Operators: equalityOperators},
 		{Name: "projectName", ValueType: "string", ValueSource: CompletionValuesProjects, Operators: equalityOperators},

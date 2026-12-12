@@ -3,6 +3,7 @@ import { items as itemsApi } from '../api/items.js';
 import { BACKGROUND_READ, FOREGROUND_READ } from '../api/readScheduler.js';
 import {
   buildBacklogPartitionQueries,
+  excludeClosedBacklogIterations,
   normalizeBacklogIterationIds,
 } from '../features/collections/backlogPartitions.js';
 import { normalizeCompletedLimit } from '../features/collections/boardConfigPayload.js';
@@ -378,6 +379,7 @@ class CollectionStore {
   #levelCountsPromise = null;
   #levelCountsLoaded = false;
   #backlogIterationIds = null;
+  #hideClosedBacklogIterations = false;
   #backlogIterationTotal = null;
   #backlogRemainderLoadedCount = 0;
 
@@ -407,6 +409,7 @@ class CollectionStore {
     this.backlogHasMore = false;
     this.backlogLoadingMore = false;
     this.#backlogIterationIds = null;
+    this.#hideClosedBacklogIterations = false;
     this.#backlogIterationTotal = null;
     this.#backlogRemainderLoadedCount = 0;
     this.subFilterQL = '';
@@ -447,13 +450,16 @@ class CollectionStore {
 
   /**
    * Initial load: fetches page 1 of items and backlog, resets all pagination state.
-   * @param {{ backlogIterationIds?: Array<number|string> }} [options]
+   * @param {{ backlogIterationIds?: Array<number|string>, hideClosedBacklogIterations?: boolean }} [options]
    */
   async load(wsId, colId, view = this.#currentView, options = {}) {
-    const { backlogIterationIds } = options;
+    const { backlogIterationIds, hideClosedBacklogIterations } = options;
     if (wsId !== this.#wsId || colId !== this.#colId || view !== this.#currentView) this.reset();
     if (backlogIterationIds !== undefined) {
       this.#backlogIterationIds = normalizeBacklogIterationIds(backlogIterationIds);
+    }
+    if (hideClosedBacklogIterations !== undefined) {
+      this.#hideClosedBacklogIterations = hideClosedBacklogIterations;
     }
     this.#clearScheduledReconciliation();
     const sameCollection = wsId === this.#wsId && colId === this.#colId;
@@ -920,7 +926,8 @@ class CollectionStore {
   async #fetchPartitionedBacklog(wsId, colId, remainderLimit, collection, loadId) {
     const { iterationQL, remainderQL } = buildBacklogPartitionQueries(
       this.effectiveBacklogSubFilterQL,
-      this.#backlogIterationIds
+      this.#backlogIterationIds,
+      this.#hideClosedBacklogIterations
     );
     const [iterationResult, remainderResult] = await Promise.all([
       iterationQL
@@ -1156,7 +1163,10 @@ class CollectionStore {
         page,
         limit: SEARCH_PAGE_SIZE,
         search: query,
-        sub_ql: this.effectiveBacklogSubFilterQL || undefined,
+        sub_ql: excludeClosedBacklogIterations(
+          this.effectiveBacklogSubFilterQL,
+          this.#hideClosedBacklogIterations
+        ),
         collection: this.boardCollection ?? undefined,
         requestOptions: { ...FOREGROUND_READ, signal: this.#searchController.signal },
       });
@@ -1251,7 +1261,8 @@ class CollectionStore {
     try {
       const partitionQueries = buildBacklogPartitionQueries(
         this.effectiveBacklogSubFilterQL,
-        this.#backlogIterationIds
+        this.#backlogIterationIds,
+        this.#hideClosedBacklogIterations
       );
       const result = await fetchCollectionBacklog(this.#wsId, this.#colId, {
         page: nextPage,
@@ -1444,17 +1455,19 @@ class CollectionStore {
    * are fetched independently from the paginated remainder so every visible
    * section is complete on first paint.
    */
-  async setBacklogIterationScope(iterationIds) {
+  async setBacklogIterationScope(iterationIds, hideClosed = false) {
     const normalized = normalizeBacklogIterationIds(iterationIds);
     if (
       this.#backlogIterationIds !== null &&
       normalized.length === this.#backlogIterationIds.length &&
-      normalized.every((id, index) => id === this.#backlogIterationIds[index])
+      normalized.every((id, index) => id === this.#backlogIterationIds[index]) &&
+      hideClosed === this.#hideClosedBacklogIterations
     ) {
       return;
     }
 
     this.#backlogIterationIds = normalized;
+    this.#hideClosedBacklogIterations = hideClosed;
     if (BACKLOG_VIEWS.has(this.#currentView) && (this.#wsId || this.#colId)) {
       await this.load(this.#wsId, this.#colId, this.#currentView);
     }
@@ -1464,9 +1477,12 @@ class CollectionStore {
    * Initial backlog load. The component owns this entry point because it must
    * restore iteration visibility before the first backlog request is issued.
    */
-  loadBacklog(wsId, colId, iterationIds) {
+  loadBacklog(wsId, colId, iterationIds, hideClosed = false) {
     const view = wsId != null ? 'workspace-backlog' : 'collection-backlog';
-    return this.load(wsId, colId, view, { backlogIterationIds: iterationIds });
+    return this.load(wsId, colId, view, {
+      backlogIterationIds: iterationIds,
+      hideClosedBacklogIterations: hideClosed,
+    });
   }
 
   /**
@@ -1528,8 +1544,12 @@ class CollectionStore {
     const collection = this.#colId;
     const view = this.#currentView;
     const backlogIterationIds = this.#backlogIterationIds ?? undefined;
+    const hideClosedBacklogIterations = this.#hideClosedBacklogIterations;
     this.reset();
-    void this.load(workspace, collection, view, { backlogIterationIds });
+    void this.load(workspace, collection, view, {
+      backlogIterationIds,
+      hideClosedBacklogIterations,
+    });
   }
 
   async refreshItem(itemId) {
