@@ -1,8 +1,44 @@
 import { untrack } from 'svelte';
 import { items } from '../../api/items.js';
 import { surfaceError } from '../../stores/toasts.svelte.js';
+import { runWithConcurrency } from '../../utils/concurrency.js';
 
 const PAGE_SIZE = 50;
+
+function loadedIds(groups) {
+  return new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
+}
+
+async function continuation({ filters, signal }, group) {
+  const response = await items.groups(
+    { ...filters, sum: undefined, group_key: group.key, item_offset: group.items.length },
+    { signal }
+  );
+  const next = response.groups[0];
+  if (next?.key !== group.key || next.count !== group.count || !next.items.length) return null;
+  return next.items;
+}
+
+async function restoreContinuations(request, groups) {
+  const { depths, signal } = request;
+  const expanded = groups.filter((group) => depths.get(group.key) > group.items.length);
+  const loaded = loadedIds(groups);
+  const results = await runWithConcurrency(expanded, async (group) => {
+    const target = Math.min(depths.get(group.key), group.count);
+    while (!signal.aborted && group.items.length < target) {
+      const rows = await continuation(request, group);
+      if (signal.aborted || !rows || rows.some((item) => loaded.has(item.id))) break;
+      for (const item of rows) {
+        if (group.items.length === target) break;
+        loaded.add(item.id);
+        group.items.push(item);
+      }
+    }
+  });
+  const failed = results.find((entry) => !entry.ok);
+  if (failed) throw failed.error;
+  request.depths = new Map(expanded.map((group) => [group.key, group.items.length]));
+}
 
 export function useListReport(getQuery, getRevision) {
   let result = $state.raw(null);
@@ -27,12 +63,22 @@ export function useListReport(getQuery, getRevision) {
       page = nextPage;
       return;
     }
-    if (reset || nextPage !== session?.page) result = null;
+    const samePage = !reset && nextPage === session?.page;
+    const depths = samePage ? session.depths : new Map();
+    if (!samePage) result = null;
     pending = new Set();
     error = false;
     loading = Boolean(filters);
     const controller = new AbortController();
-    session = { key, page: nextPage, filters, signal: controller.signal, revision, attempt };
+    session = {
+      key,
+      page: nextPage,
+      filters,
+      signal: controller.signal,
+      revision,
+      attempt,
+      depths,
+    };
     if (filters) void untrack(() => load(session));
     return () => controller.abort();
   });
@@ -50,7 +96,8 @@ export function useListReport(getQuery, getRevision) {
         page = lastPage;
         return;
       }
-      result = response;
+      if (request.depths.size) await restoreContinuations(request, response.groups);
+      if (!signal.aborted) result = response;
     } catch (cause) {
       if (signal.aborted) return;
       result = null;
@@ -63,29 +110,21 @@ export function useListReport(getQuery, getRevision) {
 
   async function loadMore(group) {
     if (loading || pending.has(group.key) || !session) return;
-    const { signal, filters } = session;
+    const { signal, depths } = session;
     pending = new Set(pending).add(group.key);
     try {
-      const response = await items.groups(
-        { ...filters, sum: undefined, group_key: group.key, item_offset: group.items.length },
-        { signal }
-      );
+      const rows = await continuation(session, group);
       if (signal.aborted) return;
-      const next = response.groups[0];
-      const loaded = new Set(result.groups.flatMap((entry) => entry.items.map((item) => item.id)));
-      if (
-        next?.count !== group.count ||
-        !next.items.length ||
-        next.items.some((item) => loaded.has(item.id))
-      ) {
+      const loaded = loadedIds(result.groups);
+      if (!rows || rows.some((item) => loaded.has(item.id))) {
         retry++;
         return;
       }
+      const expanded = { ...group, items: [...group.items, ...rows] };
+      depths.set(group.key, expanded.items.length);
       result = {
         ...result,
-        groups: result.groups.map((entry) =>
-          entry.key === group.key ? { ...entry, items: [...entry.items, ...next.items] } : entry
-        ),
+        groups: result.groups.map((entry) => (entry.key === group.key ? expanded : entry)),
       };
     } catch (cause) {
       if (!signal.aborted) surfaceError(cause, { context: 'Load more group items' });
