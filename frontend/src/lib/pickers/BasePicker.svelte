@@ -84,6 +84,7 @@
     // Create functionality
     allowCreate = false,
     onCreate = null,
+    separatorKeys = [],
 
     // Server-side search
     serverSearch = false,
@@ -335,9 +336,32 @@
   async function handleCreateOption() {
     const query = getCreateQuery();
     if (!canCreateCurrentInput()) return;
-    await onCreate?.(query);
+    const created = await onCreate?.(query);
+    if (created === false) return;
     popoverSearchTerm = '';
+    if (multiple && !popoverMode) {
+      $inputValue = '';
+      return;
+    }
     $open = false;
+  }
+
+  function clearTypedQuery() {
+    if (popoverMode) popoverSearchTerm = '';
+    else $inputValue = '';
+  }
+
+  async function commitTypedQuery() {
+    const query = getCreateQuery().toLowerCase();
+    if (!query) return;
+    const match = options.find((opt) => (opt.label ?? '').trim().toLowerCase() === query);
+    if (!match) {
+      await handleCreateOption();
+    } else if (isItemSelected(match.value)) {
+      clearTypedQuery();
+    } else {
+      selectOption(match);
+    }
   }
 
   // Perform selection on an option
@@ -389,6 +413,13 @@
 
   // Handle keyboard navigation
   async function handleKeydown(event) {
+    if (multiple && separatorKeys.includes(event.key) && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      await commitTypedQuery();
+      return;
+    }
+
     // A closed picker owns no keys. Consuming Escape here (preventDefault)
     // would make Modal.svelte's defaultPrevented guard swallow it, so an
     // enclosing dialog could never close while a picker had focus.

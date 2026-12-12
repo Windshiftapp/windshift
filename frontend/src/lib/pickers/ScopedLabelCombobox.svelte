@@ -69,27 +69,47 @@
     onSelect({ value, labels: selectedLabels });
   }
 
-  async function handleCreate(searchQuery) {
-    const name = searchQuery?.trim();
-    if (!name || !createLabel) return;
-    if (name.includes(',')) {
-      error = t('pickers.labelCommaNotAllowed');
-      return;
-    }
+  function findLabelByName(name) {
+    const key = name.toLowerCase();
+    return labels.find((label) => label.name?.toLowerCase() === key);
+  }
 
+  async function createLabelNamed(name) {
     try {
       const newLabel = await createLabel(name);
-      if (!newLabel) return;
-      createdLabels = [...createdLabels, newLabel];
-      const selected = [...valueAsNames, newLabel.name]
-        .map((labelName) => labels.find((label) => label.name === labelName))
-        .filter(Boolean);
-      value = selected.map((label) => label.name);
-      onSelect({ value, labels: selected });
+      if (newLabel) createdLabels = [...createdLabels, newLabel];
+      return newLabel ?? null;
     } catch (createError) {
       console.error('Failed to create label:', createError);
       errorToast(t('dialogs.alerts.failedToCreateLabel', { error: createError.message }));
+      return null;
     }
+  }
+
+  async function handleCreate(searchQuery) {
+    if (!createLabel) return false;
+    const names = parseLabelValue(searchQuery).filter(
+      (name, index, all) => all.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index
+    );
+    if (names.length === 0) return false;
+
+    const selectedNames = [...valueAsNames];
+    let allResolved = true;
+    for (const name of names) {
+      const label = findLabelByName(name) ?? (await createLabelNamed(name));
+      if (!label) {
+        allResolved = false;
+      } else if (!selectedNames.includes(label.name)) {
+        selectedNames.push(label.name);
+      }
+    }
+
+    const selected = selectedNames
+      .map((labelName) => labels.find((label) => label.name === labelName))
+      .filter(Boolean);
+    value = selected.map((label) => label.name);
+    onSelect({ value, labels: selected });
+    return allResolved;
   }
 </script>
 
@@ -105,6 +125,7 @@
   multiple
   allowCreate
   onCreate={handleCreate}
+  separatorKeys={[',']}
   searchFields={['name']}
   getValue={(label) => label?.id}
   getLabel={(label) => label?.name ?? ''}
@@ -118,10 +139,10 @@
     <LabelItemRow {label} />
   {/snippet}
 
-  {#snippet noResultsSnippet({ searchQuery })}
+  {#snippet noResultsSnippet({ searchQuery, onCreate })}
     <LabelCreateRow
       {searchQuery}
-      oncreate={handleCreate}
+      oncreate={onCreate}
       testid={testidPrefix ? `${testidPrefix}-create` : 'label-picker-create'}
     />
   {/snippet}
