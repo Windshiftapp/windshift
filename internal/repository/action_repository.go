@@ -279,6 +279,7 @@ func (r *ActionRepository) ListByWorkspace(workspaceID int) ([]*models.Action, e
 		       u.first_name || ' ' || u.last_name,
 		       actor.first_name || ' ' || actor.last_name
 		FROM actions a
+		JOIN workspaces w ON w.id = a.workspace_id AND COALESCE(w.is_personal, false) = false
 		LEFT JOIN users u ON a.created_by = u.id
 		LEFT JOIN users actor ON a.actor_user_id = actor.id
 		WHERE a.workspace_id = ?
@@ -350,6 +351,7 @@ func (r *ActionRepository) ListEnabledByTrigger(triggerType models.ActionTrigger
 		       a.trigger_type, a.trigger_config, a.created_by, a.actor_user_id,
 		       a.current_revision_id, a.created_at, a.updated_at
 		FROM actions a
+		JOIN workspaces w ON w.id = a.workspace_id AND COALESCE(w.is_personal, false) = false
 		WHERE a.is_enabled = true AND (
 			a.trigger_type = ?
 			OR EXISTS (SELECT 1 FROM action_triggers t WHERE t.action_id = a.id AND t.trigger_type = ?)
@@ -405,6 +407,7 @@ func (r *ActionRepository) ListEnabledByWorkspace(workspaceID int) ([]*models.Ac
 		       a.trigger_type, a.trigger_config, a.created_by, a.actor_user_id,
 		       a.current_revision_id, a.created_at, a.updated_at
 		FROM actions a
+		JOIN workspaces w ON w.id = a.workspace_id AND COALESCE(w.is_personal, false) = false
 		WHERE a.workspace_id = ? AND a.is_enabled = true
 		ORDER BY a.created_at DESC
 	`, workspaceID)

@@ -76,6 +76,9 @@ func (s *ActionDefinitionService) HasCapabilityOfType(workspaceID, capabilityID 
 }
 
 func (s *ActionDefinitionService) Validate(workspaceID int, definition actioncatalog.ActionDefinition) (actioncatalog.ValidationErrors, error) {
+	if err := requireActionWorkspace(s.db, workspaceID); err != nil {
+		return nil, err
+	}
 	if errs := actioncatalog.Validate(actioncatalog.Default(), definition, workspaceID, s); len(errs) > 0 {
 		return errs, nil
 	}
@@ -147,6 +150,8 @@ func (s *ActionDefinitionService) Save(action *models.Action, nodes []models.Act
 		if validationErrors, err := s.Validate(action.WorkspaceID, definition); err != nil || len(validationErrors) > 0 {
 			return nil, validationErrors, err
 		}
+	} else if err := requireActionWorkspace(s.db, action.WorkspaceID); err != nil {
+		return nil, nil, err
 	}
 	if meta.Source == "" {
 		meta.Source = models.ActionRevisionSourceUpdate
@@ -258,6 +263,9 @@ func (s *ActionDefinitionService) auditDeniedPrivilegedEdit(actor AuditActor, ac
 // Revisions are retained so an operator can still reconstruct the definition
 // that ran before deletion.
 func (s *ActionDefinitionService) Delete(action *models.Action, meta ActionWriteMeta) error {
+	if err := requireActionWorkspace(s.db, action.WorkspaceID); err != nil {
+		return err
+	}
 	err := database.WithTx(s.db, func(tx database.Tx) error {
 		if err := s.repo.DeleteTx(tx, action.ID); err != nil {
 			return err

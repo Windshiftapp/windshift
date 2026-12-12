@@ -100,6 +100,12 @@ const (
 	PermissionPageAdmin  = "page.admin"  // Manage page ACLs and restore versions
 )
 
+// IsActionPermission identifies grants that cannot apply in personal
+// workspaces. The global actor permission is never a workspace entitlement.
+func IsActionPermission(key string) bool {
+	return key == PermissionActionManage || key == PermissionActionCredentialManage || key == PermissionActionSetActor
+}
+
 // Workspace role names (seeded by schema)
 const (
 	RoleViewer        = "Viewer"

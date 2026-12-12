@@ -114,6 +114,9 @@ func (s *ActionTemplateService) ApplyToWorkspaceWithBinding(
 	bindingID int,
 	meta ActionWriteMeta,
 ) (*ApplyToWorkspaceResult, error) {
+	if err := requireActionWorkspace(s.db, workspaceID); err != nil {
+		return nil, err
+	}
 	tmpl, ok := actiontemplates.Get(templateKey)
 	if !ok {
 		return nil, fmt.Errorf("template not found: %q", templateKey)

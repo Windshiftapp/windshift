@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -17,6 +18,27 @@ import (
 
 var ErrActionNotVisible = errors.New("action not visible")
 var ErrActionDisabled = errors.New("action is disabled")
+
+// Workspace automation is unavailable in personal workspaces regardless of
+// the caller's role. Missing workspaces have the same visibility contract.
+func workspaceSupportsActions(db database.Database, workspaceID int) (bool, error) {
+	personal, err := repository.IsPersonalWorkspace(db, workspaceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && !personal, err
+}
+
+func requireActionWorkspace(db database.Database, workspaceID int) error {
+	supported, err := workspaceSupportsActions(db, workspaceID)
+	if err != nil {
+		return err
+	}
+	if !supported {
+		return ErrActionNotVisible
+	}
+	return nil
+}
 
 type ActionCatalogTrigger struct {
 	Type         models.ActionTriggerType `json:"type"`
@@ -171,11 +193,18 @@ func (s *ActionApplicationService) ListManualActions(userID, workspaceID int) ([
 		return nil, err
 	}
 	result := make([]*models.Action, 0, len(actions))
+	if len(actions) == 0 {
+		return result, nil
+	}
+	manage, err := s.permissions.HasWorkspacePermission(userID, workspaceID, models.PermissionActionManage)
+	if err != nil {
+		return nil, err
+	}
 	for _, action := range actions {
 		if !action.IsEnabled || !action.HasManualTrigger() {
 			continue
 		}
-		allowed, err := s.canExecute(userID, workspaceID, action)
+		allowed, err := s.canExecute(userID, workspaceID, action, manage)
 		if err != nil {
 			return nil, err
 		}
@@ -444,11 +473,18 @@ func (s *ActionApplicationService) GetRevision(userID, workspaceID, actionID, re
 }
 
 func (s *ActionApplicationService) Execute(userID, workspaceID, actionID, itemID int) (models.ActionExecutionStatus, error) {
+	if err := requireActionWorkspace(s.db, workspaceID); err != nil {
+		return "", err
+	}
 	action, err := s.actionInWorkspace(actionID, workspaceID)
 	if err != nil {
 		return "", err
 	}
-	allowed, err := s.canExecute(userID, workspaceID, action)
+	manage, err := s.permissions.HasWorkspacePermission(userID, workspaceID, models.PermissionActionManage)
+	if err != nil {
+		return "", err
+	}
+	allowed, err := s.canExecute(userID, workspaceID, action, manage)
 	if err != nil || !allowed {
 		return "", ErrActionNotVisible
 	}
@@ -546,10 +582,9 @@ func (s *ActionApplicationService) validateRoles(triggers []models.ActionTrigger
 	return result, nil
 }
 
-func (s *ActionApplicationService) canExecute(userID, workspaceID int, action *models.Action) (bool, error) {
-	manage, err := s.permissions.HasWorkspacePermission(userID, workspaceID, models.PermissionActionManage)
-	if err != nil || manage {
-		return manage, err
+func (s *ActionApplicationService) canExecute(userID, workspaceID int, action *models.Action, manage bool) (bool, error) {
+	if manage {
+		return true, nil
 	}
 	if !action.HasManualTrigger() {
 		return false, nil

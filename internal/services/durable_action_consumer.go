@@ -224,6 +224,13 @@ func (c *DurableActionConsumer) Handle(ctx context.Context, event events.Event) 
 }
 
 func (c *DurableActionConsumer) materializeTargets(ctx context.Context, event events.Event, consumerKey string, actionEvent *models.ActionEvent) error {
+	supported, err := workspaceSupportsActions(c.actions.db, actionEvent.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if !supported {
+		return c.targets.SkipUnfinished(ctx, event.Key, "workspace automation unavailable")
+	}
 	c.actions.cacheMu.RLock()
 	actions := append([]*models.Action(nil), c.actions.actionCache[actionEvent.WorkspaceID]...)
 	c.actions.cacheMu.RUnlock()

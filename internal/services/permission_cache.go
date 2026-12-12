@@ -128,11 +128,8 @@ func NewPermissionService(db database.Database, config PermissionCacheConfig) (*
 	return service, nil
 }
 
-// HasWorkspacePermission checks if user has a specific workspace permission
-// Returns true if:
-// 1. User is system admin, OR
-// 2. User has the specified permission on the workspace, OR
-// 3. Workspace has NO permission restrictions (accessible to all logged-in users)
+// HasWorkspacePermission checks a grant, including admin access, against
+// the capabilities supported by the workspace.
 func (ps *PermissionService) HasWorkspacePermission(userID, workspaceID int, permission string) (bool, error) {
 	startTime := time.Now()
 	defer func() {
@@ -144,7 +141,7 @@ func (ps *PermissionService) HasWorkspacePermission(userID, workspaceID int, per
 	if err != nil {
 		return false, err
 	}
-	return ps.workspacePermission(cached, workspaceID, permission), nil
+	return ps.supportedWorkspaceGrant(workspaceID, permission, ps.workspacePermission(cached, workspaceID, permission))
 }
 
 // HasWorkspaceGrant reports whether the user holds the permission through an
@@ -163,7 +160,14 @@ func (ps *PermissionService) HasWorkspaceGrant(userID, workspaceID int, permissi
 	if err != nil {
 		return false, err
 	}
-	return ps.workspaceGrant(cached, workspaceID, permission), nil
+	return ps.supportedWorkspaceGrant(workspaceID, permission, ps.workspaceGrant(cached, workspaceID, permission))
+}
+
+func (ps *PermissionService) supportedWorkspaceGrant(workspaceID int, permission string, granted bool) (bool, error) {
+	if granted && models.IsActionPermission(permission) {
+		return workspaceSupportsActions(ps.db, workspaceID)
+	}
+	return granted, nil
 }
 
 // workspaceGrant evaluates one permission against a snapshot's grants alone,
@@ -382,14 +386,26 @@ func (ps *PermissionService) HasGlobalPermissionContext(ctx context.Context, use
 
 // HasWorkspacePermissions checks multiple permissions in single operation
 func (ps *PermissionService) HasWorkspacePermissions(userID, workspaceID int, permissions []string) (map[string]bool, error) {
-	cached, err := ps.getUserPermissionCache(userID)
-	if err == nil {
-		atomic.AddInt64(&ps.hits, 1)
-		return ps.workspacePermissionResults(cached, workspaceID, permissions), nil
+	cached, err := ps.effectivePermissionSnapshot(userID)
+	if err != nil {
+		return make(map[string]bool), err
 	}
-
-	atomic.AddInt64(&ps.misses, 1)
-	return ps.loadUserPermissionAndCheckMultiple(userID, workspaceID, permissions)
+	result := ps.workspacePermissionResults(cached, workspaceID, permissions)
+	var checked, supported bool
+	for key, granted := range result {
+		if !granted || !models.IsActionPermission(key) {
+			continue
+		}
+		if !checked {
+			supported, err = workspaceSupportsActions(ps.db, workspaceID)
+			if err != nil {
+				return nil, err
+			}
+			checked = true
+		}
+		result[key] = supported
+	}
+	return result, nil
 }
 
 // IsSystemAdmin checks if user is system administrator
@@ -471,16 +487,6 @@ func (ps *PermissionService) loadUserPermissionAndCheckGlobal(userID int, permis
 	}
 
 	return cached.GlobalPermissions[permission], nil
-}
-
-// loadUserPermissionAndCheckMultiple loads user permissions and checks multiple permissions
-func (ps *PermissionService) loadUserPermissionAndCheckMultiple(userID, workspaceID int, permissions []string) (map[string]bool, error) {
-	cached, err := ps.buildAndStoreUserPermissionCache(userID)
-	if err != nil {
-		atomic.AddInt64(&ps.errors, 1)
-		return make(map[string]bool), err
-	}
-	return ps.workspacePermissionResults(cached, workspaceID, permissions), nil
 }
 
 func workspacePermissionResults(

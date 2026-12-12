@@ -368,7 +368,9 @@ func (as *ActionService) cacheRefresher() {
 // previous entry when its refresh query fails.
 func (as *ActionService) refreshActionCache() error {
 	rows, err := as.db.Query(`
-		SELECT DISTINCT workspace_id FROM actions WHERE is_enabled = true
+		SELECT DISTINCT a.workspace_id FROM actions a
+		JOIN workspaces w ON w.id = a.workspace_id
+		WHERE a.is_enabled = true AND COALESCE(w.is_personal, false) = false
 	`)
 	if err != nil {
 		return fmt.Errorf("failed to query workspaces with actions: %w", err)
@@ -716,6 +718,12 @@ func (as *ActionService) executeActionForEvent(executionCtx context.Context, act
 	}
 	if event == nil {
 		return errors.New("action event is required")
+	}
+	if err := requireActionWorkspace(as.db, action.WorkspaceID); err != nil {
+		if errors.Is(err, ErrActionNotVisible) && event.EventType != models.ActionTriggerManual {
+			return nil
+		}
+		return err
 	}
 	startTime := time.Now()
 

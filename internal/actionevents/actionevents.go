@@ -251,6 +251,18 @@ func (s *TargetStore) targets(ctx context.Context, eventKey string) ([]target, e
 	return targets, nil
 }
 
+// SkipUnfinished retires frozen targets when their workspace no longer
+// supports automation. Completed targets keep their execution history.
+func (s *TargetStore) SkipUnfinished(ctx context.Context, eventKey, reason string) error {
+	_, err := s.db.ExecWriteContext(ctx, `
+		UPDATE action_event_targets
+		SET state = 'skipped', skipped_by_kind = 'system', skip_reason = ?,
+		    skipped_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+		WHERE event_key = ? AND state IN ('pending', 'failed', 'running')
+	`, reason, eventKey)
+	return err
+}
+
 func (s *TargetStore) markRunning(ctx context.Context, eventKey string, actionID int) error {
 	_, err := s.db.ExecWriteContext(ctx, `
 		UPDATE action_event_targets

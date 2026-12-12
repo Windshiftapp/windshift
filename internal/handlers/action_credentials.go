@@ -337,7 +337,7 @@ func (h *ActionCredentialsHandler) requireWorkspaceCredential(w http.ResponseWri
 
 // requireWorkspaceCredentialManage gates write operations on workspace creds.
 // Returns 404 on missing permission so we don't leak workspace existence to
-// users with no view of it. System-admin always passes.
+// users with no view of it.
 func (h *ActionCredentialsHandler) requireWorkspaceCredentialManage(w http.ResponseWriter, r *http.Request, userID, workspaceID int) bool {
 	hasPerm, err := h.permissionService.HasWorkspacePermission(userID, workspaceID, models.PermissionActionCredentialManage)
 	if err != nil {

@@ -441,19 +441,24 @@ func (r *PermissionRepository) ListUserWorkspaceRoleGrants(userID int) ([]models
 	return grants, nil
 }
 
+// UserWorkspacePermissionKeysQuery keeps explicit grants in the profile and
+// permission cache consistent, including workspace type restrictions.
+const UserWorkspacePermissionKeysQuery = `
+	SELECT uwr.workspace_id, p.permission_key, COALESCE(w.is_personal, false)
+	FROM user_workspace_roles uwr
+	JOIN workspaces w ON w.id = uwr.workspace_id
+	JOIN workspace_roles wr ON wr.id = uwr.role_id AND wr.permissions_enabled = true
+	JOIN role_permissions rp ON uwr.role_id = rp.role_id
+	JOIN permissions p ON rp.permission_id = p.id
+	WHERE uwr.user_id = ?
+`
+
 // ListUserWorkspacePermissionKeys returns the permission keys granted to a
 // user per workspace through explicit permission-enabled role assignments,
 // deduplicated into map[workspaceID]set-of-keys. It carries no display
 // fields — the compact shape the permission profile serves.
 func (r *PermissionRepository) ListUserWorkspacePermissionKeys(userID int) (map[int]map[string]bool, error) {
-	rows, err := r.db.Query(`
-		SELECT uwr.workspace_id, p.permission_key
-		FROM user_workspace_roles uwr
-		JOIN workspace_roles wr ON wr.id = uwr.role_id AND wr.permissions_enabled = true
-		JOIN role_permissions rp ON uwr.role_id = rp.role_id
-		JOIN permissions p ON rp.permission_id = p.id
-		WHERE uwr.user_id = ?
-	`, userID)
+	rows, err := r.db.Query(UserWorkspacePermissionKeysQuery, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get workspace permission keys: %w", err)
 	}
@@ -463,7 +468,11 @@ func (r *PermissionRepository) ListUserWorkspacePermissionKeys(userID int) (map[
 	for rows.Next() {
 		var workspaceID int
 		var key string
-		if scanErr := rows.Scan(&workspaceID, &key); scanErr != nil {
+		var personal bool
+		if scanErr := rows.Scan(&workspaceID, &key, &personal); scanErr != nil {
+			continue
+		}
+		if personal && models.IsActionPermission(key) {
 			continue
 		}
 		if result[workspaceID] == nil {
