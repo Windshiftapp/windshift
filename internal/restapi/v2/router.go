@@ -1460,6 +1460,29 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, booleanQuery("exclude_personal", "Exclude personal-workspace items before pagination and totals, including search, ql and collection_id selections. Values true and 1 enable exclusion; omitted or other values leave visibility unchanged.", false))
 		upsertParameter(route, ParameterMetadata{Name: "completed_activity_days", In: "query", Description: "For completed items, include only those active within this many days. Incomplete items remain included.", Schema: map[string]any{"type": "integer", "minimum": 1, "maximum": 3650}})
 		upsertParameter(route, booleanQuery("include_has_children", "Attach has_children to each row, true when the caller can view at least one child. Values true and 1 enable; omitted or other values leave the payload unchanged.", false))
+	case "GET /items/groups":
+		route.Tag = "Work items"
+		route.Summary = "Group and sum filtered work items"
+		route.Description = "Counts and sums all authorized matches before pagination. Groups follow first appearance in list order, missing values last (key none). Each group includes the first min(100, floor(500 / groups on this page)) summary rows. To continue one group, supply group_key and item_offset. Amounts are decimal strings, split by currency for money fields. Omit group_by for totals only."
+		upsertParameter(route, integerQuery("page", "One-based group page.", 0, 1))
+		upsertParameter(route, integerQuery("page_size", "Groups per page.", 100, 50))
+		upsertParameter(route, positiveIDQuery("workspace_id", "Limit to this workspace."))
+		upsertParameter(route, positiveIDQuery("collection_id", "Apply the saved collection instead of workspace_id."))
+		upsertParameter(route, stringQuery("ql", "Item query."))
+		upsertParameter(route, stringQuery("sub_ql", "Additional item query applied to the scope."))
+		upsertParameter(route, stringQuery("search", "List text or item-key search."))
+		upsertParameter(route, stringQuery("sort", "List sort field, prefixed with - for descending."))
+		upsertParameter(route, booleanQuery("exclude_personal", "Exclude personal workspaces.", false))
+		upsertParameter(route, stringQuery("group_by", "system:status, system:priority, system:assignee, system:iteration, system:project, system:item_type or custom:<single-value field ID>."))
+		upsertParameter(route, stringQuery("sum", "Comma-separated story_points, estimate (minutes), or number and money field IDs. Up to 64 distinct columns."))
+		upsertParameter(route, stringQuery("group_key", "Restrict the report to a single returned group key."))
+		upsertParameter(route, ParameterMetadata{Name: "item_offset", In: "query", Description: "Rows to skip within group_key.", Schema: map[string]any{"type": "integer", "minimum": 0}})
+		for _, status := range []int{http.StatusBadRequest, http.StatusNotFound} {
+			if !slices.Contains(route.DocumentedErrors, status) {
+				route.DocumentedErrors = append(route.DocumentedErrors, status)
+			}
+		}
+		slices.Sort(route.DocumentedErrors)
 	case "GET /items/level-counts":
 		route.Tag = "Work items"
 		route.Summary = "Count visible items per hierarchy level"

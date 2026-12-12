@@ -56,6 +56,7 @@ class WorkspaceDataStore {
   statusCategories = $state([]);
   itemTypes = $state([]);
   users = $state([]);
+  usersById = $derived(new Map(this.users.map((user) => [user.id, user])));
   milestones = $state([]);
   iterations = $state([]);
   priorities = $state([]);
@@ -349,20 +350,19 @@ class WorkspaceDataStore {
     ];
     if (wanted.length === 0) return;
 
+    const known = this.usersById;
     await Promise.all(
-      wanted.map((id) =>
-        this.#displayUserFresh(id) ? Promise.resolve(null) : this.#pendingDisplayUser(id)
-      )
+      wanted.map((id) => (this.#displayUserFresh(id, known) ? null : this.#pendingDisplayUser(id)))
     );
   }
 
-  #displayUserFresh(id) {
+  #displayUserFresh(id, known) {
     const negativeUntil = this.#userDisplayNegativeUntil.get(id);
     if (negativeUntil !== undefined) {
       if (negativeUntil > Date.now()) return true;
       this.#userDisplayNegativeUntil.delete(id);
     }
-    if (!this.users.some((user) => user.id === id)) return false;
+    if (!known.has(id)) return false;
     const fetchedAt = this.#userDisplayFetchedAt.get(id);
     return fetchedAt === undefined || Date.now() - fetchedAt < USER_DISPLAY_FRESH_MS;
   }
@@ -421,6 +421,7 @@ class WorkspaceDataStore {
     const now = Date.now();
     const byId = new Map((users || []).map((user) => [user.id, user]));
     const scopeChanged = generation !== this.#userDisplayGeneration;
+    let merged;
 
     for (const entry of chunk) {
       const pending = this.#userHydrationPromises.get(entry.id);
@@ -443,29 +444,19 @@ class WorkspaceDataStore {
         entry.resolve(null);
         continue;
       }
-      this.#mergeDisplayUser(user, now);
+      merged ??= new Map(this.usersById);
+      merged.set(user.id, user);
+      this.#userDisplayFetchedAt.delete(user.id);
+      this.#userDisplayFetchedAt.set(user.id, now);
       entry.resolve(user);
     }
-  }
-
-  #mergeDisplayUser(user, fetchedAt) {
-    const byId = new Map(this.users.map((candidate) => [candidate.id, candidate]));
-    byId.set(user.id, user);
-    this.users = [...byId.values()];
-
-    this.#userDisplayFetchedAt.delete(user.id);
-    this.#userDisplayFetchedAt.set(user.id, fetchedAt);
-    if (this.#userDisplayFetchedAt.size <= USER_DISPLAY_CACHE_LIMIT) return;
-
-    const evicted = new Set();
+    if (!merged) return;
     for (const id of this.#userDisplayFetchedAt.keys()) {
       if (this.#userDisplayFetchedAt.size <= USER_DISPLAY_CACHE_LIMIT) break;
       this.#userDisplayFetchedAt.delete(id);
-      evicted.add(id);
+      merged.delete(id);
     }
-    if (evicted.size > 0) {
-      this.users = this.users.filter((candidate) => !evicted.has(candidate.id));
-    }
+    this.users = [...merged.values()];
   }
 
   /**

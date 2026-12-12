@@ -27,7 +27,6 @@
   import { workspaceDataStore } from '../../stores/workspaceDataStore.svelte.js';
   import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { getAppLocale } from '../../stores/appLocale.svelte.js';
-  import { brandStore } from '../../stores/brand.svelte.js';
   import { referenceDisplayCache } from '../../stores/referenceDisplayCache.svelte.js';
   import { objectDisplayName } from '../../utils/systemLabels.js';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -37,10 +36,12 @@
   import Square from '@lucide/svelte/icons/square';
   import Plus from '@lucide/svelte/icons/plus';
   import Button from '../../components/Button.svelte';
+  import Pagination from '../../components/Pagination.svelte';
   import SearchInput from '../../components/SearchInput.svelte';
   import ViewHeader from '../../layout/ViewHeader.svelte';
   import StaticViewBackground from '../../layout/StaticViewBackground.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
+  import StateDisplay from '../../components/StateDisplay.svelte';
   import TableHeaderBar from '../../components/TableHeaderBar.svelte';
   import ButtonGroup from '../../components/ButtonGroup.svelte';
   import WorkItemListRow from './WorkItemListRow.svelte';
@@ -51,13 +52,14 @@
   import BulkActionToolbar from './BulkActionToolbar.svelte';
   import SubFilterBar from './SubFilterBar.svelte';
   import { useListColumnConfig } from './listColumnConfig.svelte.js';
+  import { useListReport } from './listReport.svelte.js';
+  import { provideCollectionReferenceDisplay } from './collectionReferenceDisplay.svelte.js';
   import {
-    aggregateListItems,
-    buildListGroups,
     formatListAggregate,
+    indexGroupReferences,
     listAggregateColumns,
+    listGroupDisplay,
     listGroupOptions,
-    parseListGroupField,
     serializeListGroupField,
   } from './listGrouping.js';
   import { buildDisplayColumns } from './boardColumns.js';
@@ -89,7 +91,6 @@
   let listColumns = $derived(columnConfig.columns);
 
   let loading = $state(true);
-  let loadingItems = $state(false);
   let currentCollectionName = $state('Default');
   let currentView = $state('list');
   let currentPage = $state(1);
@@ -111,7 +112,7 @@
       sortKey = fieldIdentifier;
       sortDirection = 'asc';
     }
-    collectionStore.setSorting(sortKey, sortDirection);
+    if (!groupField) collectionStore.setSorting(sortKey, sortDirection);
   }
 
   // Centralized gradient styling
@@ -173,9 +174,10 @@
   // Server-side search shared with the board: a query spans every page of the
   // collection instead of filtering the loaded page (GH #328).
   const search = useCollectionSearch(
-    () => `${workspaceId ?? ''}|${collectionId ?? ''}|${collectionStore.effectiveSubFilterQL}`
+    () => `${workspaceId ?? ''}|${collectionId ?? ''}|${collectionStore.effectiveSubFilterQL}`,
+    undefined,
+    () => !groupField
   );
-  let filteredItems = $derived(search.items);
 
   $effect(() => {
     const scope = `${collectionId ?? ''}|${workspaceId ?? ''}`;
@@ -193,20 +195,44 @@
   });
 
   let groupOptions = $derived(listGroupOptions(customFieldDefinitions));
-  let groupField = $derived.by(() => {
-    if (!parseListGroupField(groupBy)) return null;
-    return groupOptions.find((option) => option.value === groupBy)?.field ?? null;
+  let groupField = $derived(groupOptions.find((option) => option.value === groupBy)?.field ?? null);
+  const sumColumns = $derived(listAggregateColumns(listColumns, customFieldDefinitions));
+  const report = useListReport(
+    () => {
+      if ((!workspaceId && !collectionId) || search.debouncing || (!groupField && !sumColumns.length)) return null;
+      return {
+        ...(collectionId ? { collection_id: collectionId } : { workspace_id: workspaceId }),
+        sub_ql: collectionStore.effectiveSubFilterQL || undefined,
+        search: search.query.trim() || undefined,
+        group_by: serializeListGroupField(groupField) || undefined,
+        sum: sumColumns.map((entry) => entry.fieldIdentifier).join(',') || undefined,
+        order_by: groupField ? sortKey : undefined,
+        sort_direction: groupField ? sortDirection : undefined,
+      };
+    },
+    () => collectionStore.dataGeneration + collectionStore.itemRevision,
+  );
+  const reportGroups = $derived(report.result?.groups ?? []);
+  const filteredItems = $derived(
+    groupField ? reportGroups.flatMap((group) => group.items) : search.items
+  );
+  provideCollectionReferenceDisplay({
+    get usersById() {
+      return workspaceDataStore.usersById;
+    },
   });
+  const definitionIndex = $derived(indexGroupReferences(customFieldDefinitions));
 
   let groupContext = $derived({
-    statuses,
-    priorities,
-    users,
-    milestones,
-    iterations,
-    projects,
-    itemTypes,
-    customFieldDefinitions,
+    catalogs: {
+      status: indexGroupReferences(statuses),
+      priority: indexGroupReferences(priorities),
+      assignee: workspaceDataStore.usersById,
+      iteration: indexGroupReferences(iterations),
+      project: indexGroupReferences(projects),
+      item_type: indexGroupReferences(itemTypes),
+    },
+    definitions: definitionIndex,
     assetLabel: (id) => referenceDisplayCache.getAsset(id)?.title ?? '',
     labels: {
       noValue: t('collections.noFieldValue'),
@@ -220,9 +246,9 @@
     return `${groupField.field_type}:${groupField.field_identifier}:${group.key}`;
   }
 
-  let groupedItems = $derived(
-    groupField ? buildListGroups(filteredItems, groupField, groupContext) : []
-  );
+  function attachMore(node, virtual) {
+    return virtual.attach(node);
+  }
 
   let listRows = $derived.by(() => {
     if (!groupField) {
@@ -233,7 +259,7 @@
       }));
     }
 
-    return groupedItems.flatMap((group) => {
+    return reportGroups.flatMap((group) => {
       const groupKey = groupCollapseKey(group);
       const header = { kind: 'group', key: `group:${groupKey}`, group, groupKey };
       if (collapsedGroups.has(groupKey)) return [header];
@@ -244,18 +270,22 @@
           key: collectionItemRowKey(item),
           item,
         })),
+        ...(group.count > group.items.length
+          ? [{ kind: 'more', key: `more:${groupKey}`, group, groupKey }]
+          : []),
       ];
     });
   });
 
   let displayedItems = $derived.by(() => {
     if (!groupField) return filteredItems;
-    return groupedItems.flatMap((group) =>
+    return reportGroups.flatMap((group) =>
       collapsedGroups.has(groupCollapseKey(group)) ? [] : group.items
     );
   });
 
   function setGroupField(field) {
+    if (!field && groupField && sortKey) collectionStore.setSorting(sortKey, sortDirection);
     groupBy = serializeListGroupField(field);
     collapsedGroups = new Set();
     persistListGrouping();
@@ -276,47 +306,18 @@
     });
   }
 
-  let sumColumns = $derived(listAggregateColumns(listColumns, customFieldDefinitions));
-  let totalAggregates = $derived(
-    aggregateListItems(filteredItems, sumColumns, { defaultCurrency: brandStore.currency })
-  );
-  let groupAggregates = $derived.by(() => {
-    const aggregates = new Map();
-    if (!groupField) return aggregates;
-    for (const group of groupedItems) {
-      aggregates.set(
-        groupCollapseKey(group),
-        aggregateListItems(group.items, sumColumns, { defaultCurrency: brandStore.currency })
-      );
-    }
-    return aggregates;
-  });
-
   let numberFormatter = $derived.by(
     () => new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 20 })
   );
 
-  function aggregateText(aggregate) {
-    return formatListAggregate(aggregate, {
-      locale: getAppLocale(),
-      numberFormatter,
-    });
-  }
-
-  function aggregateCells(aggregates) {
+  function aggregateCells(sums) {
     return sumColumns.map((entry) => ({
       column: entry.column,
       index: entry.index,
-      text: aggregateText(aggregates?.get(entry.fieldIdentifier)),
-      empty: !aggregates?.get(entry.fieldIdentifier)?.count,
+      text: formatListAggregate(entry.kind, sums[entry.fieldIdentifier], getAppLocale(), numberFormatter),
+      empty: !sums[entry.fieldIdentifier]?.length,
     }));
   }
-
-  let displayedTotalsPartial = $derived(
-    search.active
-      ? search.hasMore
-      : Boolean(itemsPagination && itemsPagination.total_items > filteredItems.length)
-  );
 
   // Multi-select mirrors the board: the same composable owns the selection set
   // and bulk operations, so both views expose identical actions.
@@ -328,6 +329,7 @@
       collectionStore.effectiveSubFilterQL,
       search.query,
       groupBy,
+      report.page,
       [...collapsedGroups].sort().join('|'),
     ],
     scopeWorkspaceId: () => workspaceId,
@@ -377,7 +379,10 @@
   // for the whole directory before the list can render.
   $effect(() => {
     const ids = filteredItems.map((item) => item.assignee_id).filter(Boolean);
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (groupField?.field_type === 'custom' && definitionIndex.get(groupField.field_identifier)?.field_type === 'user') {
+      ids.push(...reportGroups.map((group) => group.key));
+    }
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Linking fields live in item_links rather than custom_field_values. Hydrate
@@ -400,23 +405,13 @@
 
   $effect(() => {
     if (!groupField || groupField.field_type !== 'custom') return;
-    const definition = customFieldDefinitions.find(
-      (field) => String(field.id) === groupField.field_identifier,
-    );
+    const definition = definitionIndex.get(groupField.field_identifier);
     if (definition?.field_type !== 'asset') return;
-    const ids = [];
-    for (const item of filteredItems) {
-      const value = item.custom_field_values?.[groupField.field_identifier];
-      const asset = Array.isArray(value) ? value[0] : value;
-      if (asset === null || asset === undefined || asset === '') continue;
-      if (typeof asset === 'object') {
-        if (asset.title || asset.name || asset.asset_tag) continue;
-        if (asset.id !== null && asset.id !== undefined) ids.push(asset.id);
-        continue;
-      }
-      ids.push(asset);
-    }
-    if (ids.length > 0) untrack(() => referenceDisplayCache.loadAssets(ids));
+    const ids = reportGroups.map((group) => group.key);
+    if (!ids.length) return;
+    const controller = new AbortController();
+    untrack(() => referenceDisplayCache.loadAssets(ids, { signal: controller.signal }));
+    return () => controller.abort();
   });
 
   function viewItem(item) {
@@ -449,7 +444,8 @@
   const buildItemActions = createItemActionsBuilder({ viewItem, deleteItem });
 
   function handleItemUpdated(data) {
-    applyCollectionItem(data.item);
+    if (groupField || search.active) collectionStore.patchItem(data.item.id, data.item);
+    else applyCollectionItem(data.item);
   }
 
   function handleUpdateError(data) {
@@ -460,6 +456,14 @@
 
 
 </script>
+
+{#snippet reportError()}
+  <StateDisplay type="error" dataTestid="list-report-error">
+    {#snippet action()}
+      <Button onclick={report.retry} dataTestid="list-report-retry">{t('common.retry')}</Button>
+    {/snippet}
+  </StateDisplay>
+{/snippet}
 
 {#snippet createItemAction()}
   <!-- shortcut-guard-exempt: empty-state entry point to the global create modal, which owns the create shortcut -->
@@ -474,9 +478,7 @@
 {/snippet}
 
 {#if loading}
-  <div class="p-6">
-    <div class="animate-pulse">{t('common.loading')}</div>
-  </div>
+  <StateDisplay type="loading" />
 {:else if workspace || !workspaceId}
   <StaticViewBackground
     backgroundStyle={styles.stationaryBackgroundStyle}
@@ -549,17 +551,13 @@
         </p>
       {/if}
 
-      {#if (groupField || sumColumns.length > 0) && displayedTotalsPartial}
-        <p class="-mt-2 mb-4 text-xs text-ds-text-subtle" data-testid="list-totals-scope">
-          {t('collections.totalsScopeNote')}
-        </p>
-      {/if}
-
       <!-- Work Items Table -->
-      {#if loadingItems}
-        <div class="p-8 text-center">
-          <div class="animate-pulse" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));">{t('common.loading')}</div>
-        </div>
+      {#if groupField && !report.result}
+        {#if report.error}
+          {@render reportError()}
+        {:else}
+          <StateDisplay type="loading" />
+        {/if}
       {:else if filteredItems.length === 0}
         {#if workItems.length === 0}
           <EmptyState
@@ -667,18 +665,19 @@
             <VirtualRows items={listRows} getKey={(row) => row.key} {listElement}
               dragSources
               layoutRevision={gridTemplateColumns}
-              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${currentPage}:${groupBy}`}
+              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${groupField ? report.page : currentPage}:${groupBy}`}
             >
             {#snippet row(rowEntry, virtual)}
               {#if rowEntry.kind === 'group'}
+                {@const display = listGroupDisplay(rowEntry.group, groupField, groupContext)}
                 <ListGroupRow
-                  label={rowEntry.group.label}
-                  count={rowEntry.group.items.length}
-                  color={rowEntry.group.color}
-                  noValue={rowEntry.group.noValue}
+                  label={display.label}
+                  count={rowEntry.group.count}
+                  color={display.color}
+                  noValue={display.noValue}
                   collapsed={collapsedGroups.has(rowEntry.groupKey)}
                   ontoggle={() => toggleGroup(rowEntry.groupKey)}
-                  aggregateCells={aggregateCells(groupAggregates.get(rowEntry.groupKey))}
+                  aggregateCells={aggregateCells(rowEntry.group.sums)}
                   columns={listColumns}
                   {gridTemplateColumns}
                   {gridMinWidth}
@@ -686,6 +685,18 @@
                   virtualRow={virtual}
                   testId={`list-group-${rowEntry.groupKey}`}
                 />
+              {:else if rowEntry.kind === 'more'}
+                <div use:attachMore={virtual} class="px-4 py-2">
+                  <Button
+                    variant="context"
+                    dataTestid={`list-group-${rowEntry.groupKey}-more`}
+                    loading={report.isPending(rowEntry.group.key)}
+                    disabled={report.loading}
+                    onclick={() => report.loadMore(rowEntry.group)}
+                  >
+                    {t('common.loadMore')} ({rowEntry.group.count - rowEntry.group.items.length})
+                  </Button>
+                </div>
               {:else}
                 {@render itemRow(rowEntry.item, virtual)}
               {/if}
@@ -693,13 +704,15 @@
             </VirtualRows>
           </div>
 
-          {#if sumColumns.length > 0}
+          {#if report.error}
+            {@render reportError()}
+          {:else if sumColumns.length > 0 && report.result}
             <ListGroupRow
               variant="total"
               label={t('collections.grandTotal')}
-              count={filteredItems.length}
+              count={report.result.total}
               collapsible={false}
-              aggregateCells={aggregateCells(totalAggregates)}
+              aggregateCells={aggregateCells(report.result.sums)}
               columns={listColumns}
               {gridTemplateColumns}
               {gridMinWidth}
@@ -711,7 +724,20 @@
 
         <!-- Search results page on the server, so they use load-more instead of
              the page control that drives the unfiltered list. -->
-        {#if search.active}
+        {#if groupField}
+          {#if report.result?.group_count > report.pageSize}
+            <div class="mt-6" data-testid="list-group-pagination">
+              <Pagination
+                currentPage={report.page}
+                totalItems={report.result.group_count}
+                maxItems={report.result.group_count}
+                itemsPerPage={report.pageSize}
+                showPageSizes={false}
+                onpageChange={(event) => report.setPage(event.detail.page)}
+              />
+            </div>
+          {/if}
+        {:else if search.active}
           {#if search.hasMore}
             <div class="mt-6 text-center">
               <Button

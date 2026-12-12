@@ -271,7 +271,10 @@
 
   {:else if column.field_identifier === 'assignee'}
     <!-- Assignee -->
-    {@const assignee = [...editorOptions.users, ...users].find(u => u.id === item.assignee_id)}
+    {@const assignee = item.assignee_id == null ? null :
+      referenceDisplay?.usersById?.get(item.assignee_id)
+        ?? editorOptions.users.find(u => u.id === item.assignee_id)
+        ?? (!referenceDisplay?.usersById && users.find(u => u.id === item.assignee_id))}
     {#if canEdit}
       <UserPicker
         value={item.assignee_id}
@@ -286,8 +289,8 @@
         }}
       >
         {#snippet children()}
-          {#if assignee}
-            <UserCellValue user={assignee} interactive testId={`list-cell-assignee-${item.id}`} />
+          {#if assignee || item.assignee_name}
+            <UserCellValue user={assignee} fallbackName={item.assignee_name} interactive testId={`list-cell-assignee-${item.id}`} />
           {:else}
             <span class="flex items-center gap-2 text-sm cursor-pointer" style="color: var(--ds-text-subtle);" data-testid={`list-cell-assignee-${item.id}`}>
               <User class="w-4 h-4" />

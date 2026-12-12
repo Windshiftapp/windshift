@@ -23,8 +23,13 @@ const collectionItemsSource = {
  * @param {{ items: () => any[], hasMore: () => boolean, loadingMore: () => boolean,
  *   remainingCount: () => number }} [source] The unsearched set shown while no
  *   query is active. Defaults to the board/list items.
+ * @param {() => boolean} [loadRows] A grouped list loads its own matching rows.
  */
-export function useCollectionSearch(getScopeKey, source = collectionItemsSource) {
+export function useCollectionSearch(
+  getScopeKey,
+  source = collectionItemsSource,
+  loadRows = () => true
+) {
   let query = $state('');
   let debouncing = $state(false);
   let effectId = 0;
@@ -40,6 +45,7 @@ export function useCollectionSearch(getScopeKey, source = collectionItemsSource)
   $effect(() => {
     const normalized = query.trim();
     const scope = getScopeKey();
+    const fetchRows = loadRows();
     const id = ++effectId;
     collectionStore.clearSearch();
 
@@ -50,7 +56,7 @@ export function useCollectionSearch(getScopeKey, source = collectionItemsSource)
 
     debouncing = true;
     const timer = setTimeout(async () => {
-      await collectionStore.runSearch(normalized);
+      if (fetchRows) await collectionStore.runSearch(normalized);
       if (id === effectId && normalized === query.trim() && scope === getScopeKey()) {
         debouncing = false;
       }

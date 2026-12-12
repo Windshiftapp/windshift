@@ -148,6 +148,7 @@ class CollectionStore {
   // hierarchy consumers can re-fetch their loaded subtrees (a refresh with the
   // same base rows still picks up newly created descendants).
   dataGeneration = $state(0);
+  itemRevision = $state(0);
 
   // Board views load every unfinished item separately from completed work.
   boardDeferred = $state(null);
@@ -1547,6 +1548,7 @@ class CollectionStore {
 
   applyItem(item) {
     if (!item?.id) return;
+    this.itemRevision++;
     void this.#requestCollectionTotal();
     if (this.#hideCompletedItem(item)) return;
     const index = this.items.findIndex((current) => current.id === item.id);
@@ -1567,6 +1569,7 @@ class CollectionStore {
    */
   insertCreatedItem(item, { backlog = false } = {}) {
     if (!item?.id) return;
+    this.itemRevision++;
     const target = backlog ? this.backlogItems : this.items;
     if (target.some((existing) => existing.id === item.id)) return;
     if (backlog) this.backlogItems = [...this.backlogItems, item];
@@ -1580,6 +1583,7 @@ class CollectionStore {
    */
   patchItem(itemId, patch) {
     if (itemId == null || !patch) return;
+    this.itemRevision++;
     const apply = (list) => {
       let found = false;
       const next = list.map((item) => {
@@ -1797,6 +1801,7 @@ class CollectionStore {
   }
 
   #applyUpdatedItem(updated) {
+    this.itemRevision++;
     if (this.#hideCompletedItem(updated)) return;
     const idx = this.items.findIndex((i) => i.id === updated.id);
     if (idx !== -1) Object.assign(this.items[idx], updated);

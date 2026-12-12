@@ -273,10 +273,10 @@ func (s *ItemApplicationService) WithReads(activity *ActivityTracker, approvals 
 	return s
 }
 
-func (s *ItemApplicationService) List(ctx context.Context, request ItemListRequest) (ItemListResult, error) {
+func (s *ItemApplicationService) authorizedItemList(request ItemListRequest) (ListWithQLParams, error) {
 	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
 	if err != nil {
-		return ItemListResult{}, err
+		return ListWithQLParams{}, err
 	}
 	if len(request.WorkspaceIDs) > 0 {
 		workspaceIDs = slices.DeleteFunc(workspaceIDs, func(id int) bool {
@@ -284,26 +284,34 @@ func (s *ItemApplicationService) List(ctx context.Context, request ItemListReque
 		})
 	}
 	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return ItemListResult{}, err
+		return ListWithQLParams{}, err
 	}
 	if request.ExcludePersonal {
 		workspaceIDs, err = repository.FilterSharedWorkspaceIDs(s.db, workspaceIDs)
 		if err != nil {
-			return ItemListResult{}, err
+			return ListWithQLParams{}, err
 		}
 	}
-	if len(workspaceIDs) == 0 {
-		return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
-	}
-
-	page, err := s.crud.ListWithQLPageContext(ctx, ListWithQLParams{
+	return ListWithQLParams{
 		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID,
 		QLQuery: request.QL, SubQLQuery: request.SubQL,
 		WorkspaceIDs: workspaceIDs, UserID: request.UserID,
 		Filters: request.Filters, Pagination: request.Pagination,
 		SortBy: request.SortBy, SortAsc: request.SortAsc,
 		OmitDescriptions: request.OmitDescriptions,
-	})
+	}, nil
+}
+
+func (s *ItemApplicationService) List(ctx context.Context, request ItemListRequest) (ItemListResult, error) {
+	params, err := s.authorizedItemList(request)
+	if err != nil {
+		return ItemListResult{}, err
+	}
+	workspaceIDs := params.WorkspaceIDs
+	if len(workspaceIDs) == 0 {
+		return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
+	}
+	page, err := s.crud.ListWithQLPageContext(ctx, params)
 	if err != nil {
 		return ItemListResult{}, err
 	}
