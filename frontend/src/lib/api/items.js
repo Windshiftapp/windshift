@@ -136,6 +136,8 @@ async function fetchBacklogBoundary(workspaceId, collectionId, subQL, boundary) 
 }
 
 export const items = {
+  groups: (filters = {}, requestOptions = {}) =>
+    fetchV2Data(`/items/groups${itemListQuery(filters)}`, requestOptions),
   getAll: (filters = {}, requestOptions = {}) => {
     return fetchAPIV2(`/items${itemListQuery(filters)}`, requestOptions);
   },

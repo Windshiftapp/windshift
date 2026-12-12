@@ -985,6 +985,11 @@ export default {
     noWorkItemsFound: 'Nie znaleziono elementów pracy',
     tryAdjustingFilters: 'Spróbuj dostosować filtry lub wyszukiwane frazy.',
     showingWorkItems: 'Wyświetlanie {count} elementów pracy',
+    groupBy: 'Grupuj według',
+    noGrouping: 'Bez grupowania',
+    noFieldValue: 'Brak wartości',
+    grandTotal: 'Razem',
+    totalsScopeNote: 'Grupy i sumy obejmują wyświetlane elementy pracy.',
 
     // Potwierdzenia
     confirmDeleteCollection:

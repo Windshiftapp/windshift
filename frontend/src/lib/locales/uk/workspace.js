@@ -985,6 +985,11 @@ export default {
     noWorkItemsFound: 'Робочих елементів не знайдено',
     tryAdjustingFilters: 'Спробуйте змінити фільтри або пошуковий запит.',
     showingWorkItems: 'Показано робочих елементів: {count}',
+    groupBy: 'Групувати за',
+    noGrouping: 'Без групування',
+    noFieldValue: 'Без значення',
+    grandTotal: 'Разом',
+    totalsScopeNote: 'Групи та суми охоплюють показані робочі елементи.',
 
     // Confirmations
     confirmDeleteCollection:

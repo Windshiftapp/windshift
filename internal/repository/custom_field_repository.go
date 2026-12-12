@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -40,16 +41,32 @@ func (r *CustomFieldRepository) List() ([]models.CustomFieldDefinition, error) {
 		return nil, fmt.Errorf("list custom fields: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	return scanCustomFieldDefinitions(rows)
+}
 
-	results := []models.CustomFieldDefinition{}
+func (r *CustomFieldRepository) ListByIDs(ctx context.Context, ids []int) ([]models.CustomFieldDefinition, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	marks, args := inPlaceholders(ids)
+	rows, err := r.db.QueryReadContext(ctx, customFieldDefinitionSelect+" WHERE id IN ("+marks+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	return scanCustomFieldDefinitions(rows)
+}
+
+func scanCustomFieldDefinitions(rows *sql.Rows) ([]models.CustomFieldDefinition, error) {
+	definitions := []models.CustomFieldDefinition{}
 	for rows.Next() {
-		cf, err := scanCustomFieldDefinition(rows)
+		def, err := scanCustomFieldDefinition(rows)
 		if err != nil {
 			return nil, err
 		}
-		results = append(results, cf)
+		definitions = append(definitions, def)
 	}
-	return results, rows.Err()
+	return definitions, rows.Err()
 }
 
 // FindByID returns the custom field definition with the given id, or

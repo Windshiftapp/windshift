@@ -709,12 +709,19 @@ func (s *ItemCRUDService) ListWithQLPageContext(ctx context.Context, params List
 	if len(params.WorkspaceIDs) == 0 {
 		return repository.ItemListPage{Items: []models.Item{}}, nil
 	}
+	resolved, err := s.resolveListParams(ctx, params)
+	if err != nil {
+		return repository.ItemListPage{}, err
+	}
+	return s.repo.FindAllWithDetailsPageContext(ctx, resolved)
+}
 
+func (s *ItemCRUDService) resolveListParams(ctx context.Context, params ListWithQLParams) (ItemListParams, error) {
 	filters := params.Filters
 
 	resolvedQL, err := s.resolveItemListQLContext(ctx, params.QLQuery, params.CollectionID, params.SubQLQuery, params.UserID)
 	if err != nil {
-		return repository.ItemListPage{}, err
+		return ItemListParams{}, err
 	}
 	if resolvedQL.sql != "" {
 		filters.QLQuery = resolvedQL.sql
@@ -734,7 +741,7 @@ func (s *ItemCRUDService) ListWithQLPageContext(ctx context.Context, params List
 		sortTerms = resolvedQL.defaultSort
 	}
 
-	return s.repo.FindAllWithDetailsPageContext(ctx, ItemListParams{
+	return ItemListParams{
 		WorkspaceIDs:     params.WorkspaceIDs,
 		Filters:          filters,
 		Pagination:       params.Pagination,
@@ -742,7 +749,7 @@ func (s *ItemCRUDService) ListWithQLPageContext(ctx context.Context, params List
 		SortAsc:          params.SortAsc,
 		SortTerms:        sortTerms,
 		OmitDescriptions: params.OmitDescriptions,
-	})
+	}, nil
 }
 
 // ListIDsWithQLPageContext evaluates CQL and returns only the matching item-ID

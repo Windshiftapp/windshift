@@ -957,6 +957,11 @@ export default {
     noWorkItemsFound: 'Geen werkitems gevonden',
     tryAdjustingFilters: 'Pas je filters of zoektermen aan.',
     showingWorkItems: '{count} werkitems worden getoond',
+    groupBy: 'Groeperen op',
+    noGrouping: 'Geen groepering',
+    noFieldValue: 'Geen waarde',
+    grandTotal: 'Totaal',
+    totalsScopeNote: 'Groepen en totalen gelden voor de momenteel getoonde werkitems.',
 
     // Confirmations
     confirmDeleteCollection:

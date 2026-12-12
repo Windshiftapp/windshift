@@ -6541,6 +6541,151 @@
         ]
       }
     },
+    "/items/groups": {
+      "get": {
+        "description": "Counts and sums all authorized matches before pagination. Groups follow first appearance in list order, missing values last (key none). Each group includes the first min(100, floor(500 / groups on this page)) summary rows. To continue one group, supply group_key and item_offset. Amounts are decimal strings, split by currency for money fields. Omit group_by for totals only.",
+        "parameters": [
+          {
+            "Name": "page",
+            "In": "query",
+            "Description": "One-based group page.",
+            "Required": false,
+            "Schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "page_size",
+            "In": "query",
+            "Description": "Groups per page.",
+            "Required": false,
+            "Schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "workspace_id",
+            "In": "query",
+            "Description": "Limit to this workspace.",
+            "Required": false,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "collection_id",
+            "In": "query",
+            "Description": "Apply the saved collection instead of workspace_id.",
+            "Required": false,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "Name": "ql",
+            "In": "query",
+            "Description": "Item query.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "sub_ql",
+            "In": "query",
+            "Description": "Additional item query applied to the scope.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "search",
+            "In": "query",
+            "Description": "List text or item-key search.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "sort",
+            "In": "query",
+            "Description": "List sort field, prefixed with - for descending.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "exclude_personal",
+            "In": "query",
+            "Description": "Exclude personal workspaces.",
+            "Required": false,
+            "Schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "Name": "group_by",
+            "In": "query",
+            "Description": "system:status, system:priority, system:assignee, system:iteration, system:project, system:item_type or custom:\u003csingle-value field ID\u003e.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "sum",
+            "In": "query",
+            "Description": "Comma-separated story_points, estimate (minutes), or number and money field IDs. Up to 64 distinct columns.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "group_key",
+            "In": "query",
+            "Description": "Restrict the report to a single returned group key.",
+            "Required": false,
+            "Schema": {
+              "type": "string"
+            }
+          },
+          {
+            "Name": "item_offset",
+            "In": "query",
+            "Description": "Rows to skip within group_key.",
+            "Required": false,
+            "Schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Group and sum filtered work items",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
     "/items/hierarchy": {
       "post": {
         "description": "Returns the matching descendants of up to 500 root items, grouped by root and capped per root. The collection and sub-filter apply to the descendants; the recursive walk is not pruned by the filter, so a matching descendant under a filtered-out intermediate is still returned. Rows are ordered breadth-first so a truncated root keeps complete shallow levels. Inaccessible items and cross-workspace descendants the caller cannot view are omitted.",

@@ -266,12 +266,7 @@ class ReferenceDisplayCache {
     if (!assetID) return undefined;
     const entry = this.assets.get(assetID);
     if (!entry) return undefined;
-    if (entry.expiresAt <= Date.now()) {
-      const next = new Map(this.assets);
-      next.delete(assetID);
-      this.assets = next;
-      return undefined;
-    }
+    if (entry.expiresAt <= Date.now()) return undefined;
     return entry.value;
   }
 
@@ -334,7 +329,10 @@ class ReferenceDisplayCache {
       if (generation !== this.#generation) return;
       const next = new Map(this.assets);
       const expiresAt = Date.now() + ASSET_CACHE_TTL_MS;
-      ids.forEach((id) => next.set(id, { value: byID.get(id) ?? null, expiresAt }));
+      ids.forEach((id) => {
+        next.delete(id);
+        next.set(id, { value: byID.get(id) ?? null, expiresAt });
+      });
       while (next.size > MAX_ASSET_CACHE_ENTRIES) next.delete(next.keys().next().value);
       this.assets = next;
     } catch (error) {
@@ -343,6 +341,7 @@ class ReferenceDisplayCache {
         const next = new Map(this.assets);
         const expiresAt = Date.now() + ASSET_CACHE_TTL_MS;
         ids.forEach((id) => next.set(id, { value: null, expiresAt }));
+        while (next.size > MAX_ASSET_CACHE_ENTRIES) next.delete(next.keys().next().value);
         this.assets = next;
       }
     } finally {

@@ -231,6 +231,32 @@ func registerItemRoutes(builder *routeBuilder, app *services.ItemApplicationServ
 		result, err := app.Hierarchy(r.Context(), request)
 		return result, itemError(err)
 	})
+	builder.Read(collection+"/groups", AuthAuthenticated, []string{"items:read"}, func(r *http.Request) (repository.ItemGroupPage, error) {
+		var empty repository.ItemGroupPage
+		user, err := principal(r)
+		if err != nil {
+			return empty, err
+		}
+		page, request, err := parseItemList(r, user.ID)
+		if err != nil {
+			return empty, err
+		}
+		if page.PageSize > 100 {
+			return empty, invalidQuery("page_size")
+		}
+		if request.Pagination.CursorMode {
+			return empty, invalidQuery("cursor")
+		}
+		offset, err := parseNonNegativeQueryInt(r, "item_offset", 0)
+		if err != nil {
+			return empty, err
+		}
+		query := r.URL.Query()
+		result, err := app.ItemGroups(r.Context(), request, services.ItemGroupRequest{
+			GroupBy: query.Get("group_by"), Sum: query.Get("sum"), GroupKey: query.Get("group_key"), ItemOffset: offset,
+		})
+		return result, itemError(err)
+	})
 	builder.Read(collection+"/level-counts", AuthAuthenticated, []string{"items:read"}, func(r *http.Request) ([]repository.HierarchyLevelCount, error) {
 		user, err := principal(r)
 		if err != nil {

@@ -770,6 +770,11 @@ export default {
     noWorkItemsFound: 'Aucun élément de travail trouvé',
     tryAdjustingFilters: 'Essayez d’ajuster vos filtres ou vos termes de recherche.',
     showingWorkItems: 'Affichage de {count} éléments de travail',
+    groupBy: 'Grouper par',
+    noGrouping: 'Aucun regroupement',
+    noFieldValue: 'Aucune valeur',
+    grandTotal: 'Total',
+    totalsScopeNote: 'Les groupes et totaux portent sur les éléments de travail affichés.',
 
     // Confirmations
     confirmDeleteCollection:
