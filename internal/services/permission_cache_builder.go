@@ -214,14 +214,7 @@ func (b *permissionCacheBuilder) loadUserRoleAssignments() error {
 }
 
 func (b *permissionCacheBuilder) loadWorkspaceRolePermissions() error {
-	return b.loadWorkspacePermissionGrants(`
-		SELECT uwr.workspace_id, p.permission_key
-		FROM user_workspace_roles uwr
-		JOIN workspace_roles wr ON wr.id = uwr.role_id AND wr.permissions_enabled = true
-		JOIN role_permissions rp ON uwr.role_id = rp.role_id
-		JOIN permissions p ON rp.permission_id = p.id
-		WHERE uwr.user_id = ?
-	`, "role", "role permissions", b.userID)
+	return b.loadWorkspacePermissionGrants(repository.UserWorkspacePermissionKeysQuery, "role", "role permissions", b.userID)
 }
 
 func (b *permissionCacheBuilder) loadGroupRolePermissions() error {
@@ -233,8 +226,9 @@ func (b *permissionCacheBuilder) loadGroupRolePermissions() error {
 		groupIDs[i] = strconv.Itoa(groupID)
 	}
 	query := fmt.Sprintf(`
-		SELECT gwr.workspace_id, p.permission_key
+		SELECT gwr.workspace_id, p.permission_key, COALESCE(w.is_personal, false)
 		FROM group_workspace_roles gwr
+		JOIN workspaces w ON w.id = gwr.workspace_id
 		JOIN workspace_roles wr ON wr.id = gwr.role_id AND wr.permissions_enabled = true
 		JOIN role_permissions rp ON gwr.role_id = rp.role_id
 		JOIN permissions p ON rp.permission_id = p.id
@@ -255,8 +249,12 @@ func (b *permissionCacheBuilder) loadWorkspacePermissionGrants(
 	for rows.Next() {
 		var workspaceID int
 		var permissionKey string
-		if err := rows.Scan(&workspaceID, &permissionKey); err != nil {
+		var personal bool
+		if err := rows.Scan(&workspaceID, &permissionKey, &personal); err != nil {
 			return fmt.Errorf("error scanning %s: %w", iterationName, err)
+		}
+		if personal && models.IsActionPermission(permissionKey) {
+			continue
 		}
 		b.grantWorkspacePermission(workspaceID, permissionKey, source)
 	}
@@ -325,7 +323,9 @@ func (b *permissionCacheBuilder) loadPersonalWorkspacePermissions() error {
 	for _, workspaceID := range workspaceIDs {
 		permissions := b.workspacePermissions(workspaceID)
 		for _, key := range b.service.allPermissionKeys {
-			permissions[key] = true
+			if !models.IsActionPermission(key) {
+				permissions[key] = true
+			}
 		}
 		b.permissionSources(workspaceID)["_source"] = "personal_owner"
 	}

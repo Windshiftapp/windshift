@@ -409,11 +409,6 @@ func reportTimezone(r *http.Request, user *models.User) (*time.Location, error) 
 	return location, nil
 }
 
-// maxWorklogReportRangeDays bounds one report request. A year of daily
-// granularity covers every legitimate report; longer spans are the
-// resource-exhaustion shape the bound exists for (WI-1598).
-const maxWorklogReportRangeDays = 366
-
 // enforceWorklogReportRange rejects report requests whose inclusive date
 // span exceeds the maximum range.
 func enforceWorklogReportRange(fromRaw, toRaw string, location *time.Location) error {
@@ -426,9 +421,9 @@ func enforceWorklogReportRange(fromRaw, toRaw string, location *time.Location) e
 		return newError(http.StatusBadRequest, "invalid_request", "to must use YYYY-MM-DD")
 	}
 	days := (end.Unix() - start.Unix()) / (24 * 60 * 60)
-	if days > maxWorklogReportRangeDays {
+	if days > services.MaxWorklogReportRangeDays {
 		return newError(http.StatusBadRequest, "invalid_request",
-			fmt.Sprintf("report range exceeds %d days; split the request into smaller ranges", maxWorklogReportRangeDays))
+			fmt.Sprintf("report range exceeds %d days; split the request into smaller ranges", services.MaxWorklogReportRangeDays))
 	}
 	return nil
 }

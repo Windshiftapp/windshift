@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/repository"
 	"windshift/internal/restapi"
 	"windshift/internal/services"
 	"windshift/internal/utils"
@@ -40,8 +42,8 @@ type permissionCheck struct {
 	APIErr  *restapi.APIError
 }
 
-// requireWithCheck builds a middleware that applies the standard auth + system-admin
-// short-circuit scaffold, then delegates the real permission decision to check.
+// requireWithCheck authenticates and applies the system administrator shortcut
+// only for permissions that do not depend on workspace type.
 // requiredPermission is recorded on the audit row when a mutating request is denied.
 func (pm *PermissionMiddleware) requireWithCheck(
 	errLabel, requiredPermission string,
@@ -55,8 +57,7 @@ func (pm *PermissionMiddleware) requireWithCheck(
 				return
 			}
 
-			// System admins have all permissions.
-			if pm.isSystemAdmin(user.ID) {
+			if !models.IsActionPermission(requiredPermission) && pm.isSystemAdmin(user.ID) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -109,6 +110,16 @@ func (pm *PermissionMiddleware) RequireWorkspacePermission(permissionKey string)
 	return pm.requireWithCheck("error checking workspace permission", permissionKey,
 		func(user *models.User, r *http.Request) permissionCheck {
 			workspaceID, err := extractWorkspaceID(r)
+			if err != nil && permissionKey == models.PermissionActionManage && pm.isSystemAdmin(user.ID) {
+				workspaceID, err = repository.NewWorkspaceRepository(pm.db).FindIDByKey(r.PathValue("workspaceId"))
+				if errors.Is(err, repository.ErrNotFound) {
+					return permissionCheck{APIErr: restapi.ErrWorkspaceNotFound}
+				}
+				if err != nil {
+					return permissionCheck{Err: err}
+				}
+				r.SetPathValue("workspaceId", strconv.Itoa(workspaceID))
+			}
 			if err != nil {
 				return permissionCheck{APIErr: restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, err.Error())}
 			}

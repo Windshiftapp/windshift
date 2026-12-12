@@ -26,7 +26,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          path-to-document: 'https://github.com/${{ github.repository }}/blob/main/CLA.md'
+          path-to-document: 'https://github.com/Windshiftapp/windshift/blob/main/CLA.md'
           path-to-signatures: 'signatures/cla.json'
           branch: 'cla-signatures'
           allowlist: 'dependabot[bot],dependabot-preview[bot]'

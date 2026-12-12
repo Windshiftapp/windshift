@@ -473,6 +473,12 @@ type worklogApplication interface {
 	Aggregate(ctx context.Context, filter repository.WorklogDetailFilter, timezone string) (*services.WorklogAggregate, error)
 }
 
+type savedTimeReportApplication interface {
+	List(userID int) ([]models.SavedTimeReport, error)
+	Create(userID int, input services.SavedTimeReportInput) (*models.SavedTimeReport, error)
+	Delete(userID, id int) error
+}
+
 type timeAccess interface {
 	CanBookTimeOnProject(int, int) (bool, error)
 	CanEditWorklog(int, int) (bool, error)
@@ -693,6 +699,7 @@ type Deps struct {
 	CannedResponses              cannedResponseApplication
 	PagePublication              *services.KnowledgePublicationService
 	Worklogs                     worklogApplication
+	SavedTimeReports             savedTimeReportApplication
 	TimeAccess                   timeAccess
 	TimeProjects                 timeProjectApplication
 	Timers                       timerApplication
@@ -718,6 +725,7 @@ type Deps struct {
 	MilestoneActivity  milestoneActivityApplication
 	Links              linkApplication
 	SCMItemLinks       scmItemLinkApplication
+	SCMItemWorkflow    scmItemWorkflowApplication
 	AgentRuns          agentRunApplication
 	AgentSkills        agentSkillReader
 	ConditionSets      conditionSetApplication
@@ -835,6 +843,9 @@ func RegisterRoutes(deps Deps) error {
 	if deps.Worklogs == nil {
 		return errors.New("v2: Worklogs is required")
 	}
+	if deps.SavedTimeReports == nil {
+		return errors.New("v2: SavedTimeReports is required")
+	}
 	if deps.TimeAccess == nil {
 		return errors.New("v2: TimeAccess is required")
 	}
@@ -897,6 +908,9 @@ func RegisterRoutes(deps Deps) error {
 	}
 	if deps.SCMItemLinks == nil {
 		return errors.New("v2: SCMItemLinks is required")
+	}
+	if deps.SCMItemWorkflow == nil {
+		return errors.New("v2: SCMItemWorkflow is required")
 	}
 	if deps.AgentRuns == nil {
 		return errors.New("v2: AgentRuns is required")
@@ -990,6 +1004,7 @@ func buildRoutes(deps Deps) []route {
 	registerPageLabelRoutes(&builder, deps)
 	registerCannedResponseRoutes(&builder, deps)
 	registerWorklogRoutes(&builder, deps)
+	registerSavedTimeReportRoutes(&builder, deps.SavedTimeReports)
 	registerTimeRoutes(&builder, deps)
 	registerAdminRoutes(&builder, deps)
 	registerOperatorControlsRoutes(&builder, deps)
@@ -1008,7 +1023,7 @@ func buildRoutes(deps Deps) []route {
 	registerMilestonePageLinkRoutes(&builder, deps)
 	registerMilestoneActivityRoutes(&builder, deps)
 	registerLinkRoutes(&builder, deps.Links, deps.CatalogMutations, deps.ObjectTranslations)
-	registerSCMLinkRoutes(&builder, deps.SCMItemLinks)
+	registerSCMLinkRoutes(&builder, deps.SCMItemLinks, deps.SCMItemWorkflow)
 	registerAgentRunRoutes(&builder, deps.AgentRuns)
 	registerAgentSkillRoutes(&builder, deps.AgentSkills)
 	registerGovernanceRoutes(&builder, deps.ConditionSets, deps.Governance)
@@ -1170,6 +1185,25 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("page_size", "Maximum number of resources to return.", maxPageSize, defaultPageSize))
 	}
 	switch route.Method + " " + route.Path {
+	case "GET /items/{item_id}/scm-repositories":
+		route.Tag = "Work items"
+		route.Summary = "List item SCM repositories"
+		route.Description = "Lists the repositories the item's workspace offers for development work: active repositories of enabled SCM connections. Requires item view permission in the item's workspace; hidden and missing items share the not-found response. Repository URLs are sanitized and no credentials are returned."
+		upsertParameter(route, ParameterMetadata{Name: "item_id", In: "path", Required: true, Description: "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.", Schema: map[string]any{"type": "string", "minLength": 1}})
+	case "POST /items/{item_id}/scm-links/create-branch":
+		route.Tag = "Work items"
+		route.Summary = "Create an item branch"
+		route.Description = "Creates a branch in one of the item's workspace repositories through the workspace SCM provider and records it as an item link. When create_pr is set, a draft pull request is opened from the branch; a failed pull request keeps the branch result and reports it in warnings. Requires item edit permission and credentials the workspace connection can use: a workspace or provider access token, a GitHub App installation, or, for OAuth connections, the caller's own connected account, whose absence is reported as scm_not_connected. A repository the item's workspace does not own is reported as missing. Unknown JSON fields are rejected."
+		upsertParameter(route, ParameterMetadata{Name: "item_id", In: "path", Required: true, Description: "The item identifier: a numeric item ID or a KEY-NUMBER reference such as WI-2539.", Schema: map[string]any{"type": "string", "minLength": 1}})
+		route.DocumentedErrors = append(route.DocumentedErrors, http.StatusConflict)
+		slices.Sort(route.DocumentedErrors)
+	case "POST /item-scm-links/{link_id}/create-pr":
+		route.Tag = "Work items"
+		route.Summary = "Create a pull request from a branch link"
+		route.Description = "Opens a pull request from a stored branch link and records the pull request beside it. Empty fields fall back to the branch, the repository default branch, and the item key and title. Requires item edit permission on the link's item and the same connection credentials as branch creation. Links the caller cannot act on, including ones bound to a repository the item's workspace no longer owns, are reported as missing."
+		upsertParameter(route, ParameterMetadata{Name: "link_id", In: "path", Required: true, Description: "The item SCM link identifier.", Schema: map[string]any{"type": "integer", "minimum": 1}})
+		route.DocumentedErrors = append(route.DocumentedErrors, http.StatusConflict)
+		slices.Sort(route.DocumentedErrors)
 	case "GET /workspaces/{workspace_id}/overview-charts":
 		route.Tag = "Workspaces"
 		route.Summary = "Get date-bounded overview chart counts"
@@ -1796,8 +1830,8 @@ func dbTimeoutDeferred(route *route) bool {
 
 // dbTimeoutExempt reports whether a route manages its own deadline instead of
 // the ordinary DB-request timeout. Binary and streaming responses are exempt
-// automatically; the listed report/export jobs are intentionally long-running
-// and opt out explicitly.
+// automatically; the listed report/export jobs and provider-backed writes are
+// intentionally long-running and opt out explicitly.
 func dbTimeoutExempt(route *route) bool {
 	switch route.ResponseMediaType {
 	case "", "application/json":
@@ -1806,7 +1840,9 @@ func dbTimeoutExempt(route *route) bool {
 	}
 	switch route.Path {
 	case "/configuration-sets/{configuration_set_id}/export",
-		"/support/metrics/aggregate":
+		"/support/metrics/aggregate",
+		"/items/{item_id}/scm-links/create-branch",
+		"/item-scm-links/{link_id}/create-pr":
 		return true
 	}
 	return false

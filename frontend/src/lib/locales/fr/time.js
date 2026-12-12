@@ -148,6 +148,22 @@ export default {
       printUnavailable:
         'Ce rapport de temps n’est plus disponible. Retournez aux rapports et exportez-le à nouveau.',
       backToReports: 'Retour aux rapports',
+      saveReport: 'Enregistrer le rapport',
+      saveReportHint: 'Enregistrez ces filtres pour relancer le rapport plus tard.',
+      reportName: 'Nom du rapport',
+      reportNamePlaceholder: 'ex. heures client de décembre',
+      reportNameRequired: 'Saisissez un nom de rapport.',
+      failedToSaveReport: 'Impossible d’enregistrer le rapport',
+      savedReportCreated: 'Rapport enregistré',
+      savedReports: 'Mes rapports',
+      savedReportsSubtitle: 'Exécutez ou supprimez vos rapports de temps enregistrés',
+      showAllReports: 'Afficher tous les rapports',
+      noSavedReports: 'Aucun rapport enregistré',
+      noSavedReportsHint: 'Appliquez des filtres et enregistrez un rapport pour le relancer plus tard.',
+      runReport: 'Exécuter le rapport',
+      deleteSavedReport: 'Supprimer le rapport enregistré',
+      confirmDeleteSavedReport: 'Supprimer « {name} » ? Cette action est irréversible.',
+      savedReportDeleted: 'Rapport supprimé'
     },
 
     // Chronomètre

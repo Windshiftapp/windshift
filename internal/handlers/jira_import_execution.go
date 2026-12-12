@@ -2404,6 +2404,7 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 	result := make(map[string]int)
 	boards, err := client.ListBoards(ctx, projectKey)
 	if err != nil {
+		h.recordJiraAgileUnavailable(jobID, projectKey, workspaceID, err)
 		return result, err
 	}
 	if boards == nil || len(boards.Values) == 0 {
@@ -2416,6 +2417,12 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 	}
 
 	seen := make(map[string]struct{})
+	type failedSprintRead struct {
+		board jira.JiraBoard
+		err   error
+	}
+	var failedReads []failedSprintRead
+	readableBoards := 0
 	for _, board := range boards.Values {
 		if !jiraBoardSupportsSprints(board) {
 			continue
@@ -2427,6 +2434,7 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 				slog.String("project", projectKey),
 				slog.Int("boardID", board.ID),
 				slog.Any("error", err))
+			failedReads = append(failedReads, failedSprintRead{board: board, err: err})
 			continue
 		}
 		if sprints == nil {
@@ -2477,12 +2485,111 @@ func (h *JiraImportHandler) ensureJiraIterations(ctx context.Context, jobID stri
 				return nil, fmt.Errorf("record Jira iteration mapping: %w", err)
 			}
 		}
+		readableBoards++
+	}
+	if len(failedReads) > 0 {
+		for _, failure := range failedReads {
+			h.recordJiraBoardSprintsUnavailable(jobID, projectKey, failure.board.ID, workspaceID, failure.err, readableBoards > 0)
+		}
 	}
 	return result, nil
 }
 
+// jiraBoardSupportsSprints reports whether iteration discovery should read a
+// board's sprints. Team-managed Scrum projects expose their board as "simple" in
+// the Agile API, while the sprint endpoint still serves their sprints. Kanban
+// boards answer that endpoint with ErrBoardDoesNotSupportSprints and read as no
+// sprints.
 func jiraBoardSupportsSprints(board jira.JiraBoard) bool {
-	return strings.EqualFold(strings.TrimSpace(board.Type), "scrum")
+	switch strings.ToLower(strings.TrimSpace(board.Type)) {
+	case "scrum", "simple":
+		return true
+	default:
+		return false
+	}
+}
+
+// jiraAgileBlockedFinding reports sprints that were not imported because boards
+// or sprints could not be read.
+func jiraAgileBlockedFinding(err error, usageCount int) jira.Finding {
+	return jira.Finding{
+		Entity:     "Sprints / iterations",
+		Category:   "iteration",
+		Severity:   jira.SeverityBlocked,
+		Reason:     jiraAgileFailureReason(err),
+		UsageCount: usageCount,
+	}
+}
+
+// jiraAgileFailureReason turns an Agile API failure into the import finding an
+// operator can act on. A scope mismatch is the common scoped-token failure:
+// the platform API accepts the token while boards and sprints return 401.
+func jiraAgileFailureReason(err error) string {
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		return "Jira rejected the Agile API request because the token's scopes do not match. Boards and sprints require Jira Software board and sprint scopes; add those granular scopes to a scoped API token, or use an unscoped Jira Cloud API token. Sprints on the affected boards were not imported, so those work items have no iteration assignment."
+	}
+	return "Jira boards and sprints could not be read (" + err.Error() + "), so sprints on the affected boards were not imported and those work items have no iteration assignment."
+}
+
+// recordJiraBoardsUnavailable reports board views that were not imported. It
+// deliberately does not claim lost iterations: sprint discovery runs separately
+// and can still succeed.
+func (h *JiraImportHandler) recordJiraBoardsUnavailable(jobID, projectKey string, workspaceID int, err error) {
+	code := "jira_agile_boards_unavailable"
+	reason := "Jira boards could not be listed (" + err.Error() + "), so board views for " + projectKey + " were not imported. Sprint discovery runs separately; see the iteration findings for sprint coverage."
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_boards_scope_missing"
+		reason = "Jira rejected the board-list request because the token's scopes do not match. Board views for " + projectKey + " were not imported; add the Jira Software board scopes to a scoped API token, or use an unscoped Jira Cloud API token. Sprint discovery runs separately; see the iteration findings for sprint coverage."
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-boards:%s:ws%d", projectKey, workspaceID), reason, 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"workspace_id":     workspaceID,
+	})
+}
+
+func (h *JiraImportHandler) recordJiraAgileUnavailable(jobID, projectKey string, workspaceID int, err error) {
+	code := "jira_agile_unavailable"
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_scope_missing"
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile:%s:ws%d", projectKey, workspaceID), jiraAgileFailureReason(err), 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"workspace_id":     workspaceID,
+	})
+}
+
+// recordJiraBoardSprintsUnavailable reports one board whose sprint read failed.
+// The error stays attached to its board, so reversing board order cannot change
+// the diagnosis. When another board was readable its sprints were still mapped
+// by ID, so a partial failure only warns about sprints unique to this board
+// instead of claiming every affected item lost its iteration.
+func (h *JiraImportHandler) recordJiraBoardSprintsUnavailable(jobID, projectKey string, boardID, workspaceID int, err error, partial bool) {
+	code := "jira_agile_sprint_unavailable"
+	reason := jiraAgileFailureReason(err)
+	if errors.Is(err, jira.ErrInsufficientScope) {
+		code = "jira_agile_scope_missing"
+	}
+	if partial {
+		code += "_partial"
+		reason = "Jira sprints could not be read on board " + strconv.Itoa(boardID) + " (" + err.Error() + "). Sprints that also appear on a readable board are discovered through that board, and per-sprint findings report any that were skipped; sprints listed only on this board may be missing from the iteration import."
+		if errors.Is(err, jira.ErrInsufficientScope) {
+			reason = "Jira rejected sprint reads on board " + strconv.Itoa(boardID) + " because the token's scopes do not match. Sprints that also appear on a readable board are discovered through that board, and per-sprint findings report any that were skipped; sprints listed only on this board may be missing from the iteration import."
+		}
+	}
+	_ = h.recordMapping(jobID, "fidelity_finding", fmt.Sprintf("agile-sprint:%d:ws%d", boardID, workspaceID), reason, 0, map[string]any{
+		"code":             code,
+		"severity":         "warning",
+		"disposition":      "not_imported",
+		"jira_project_key": projectKey,
+		"jira_board_id":    boardID,
+		"workspace_id":     workspaceID,
+	})
 }
 
 func (h *JiraImportHandler) ensureIterationType(name, color, description string) (int, error) {

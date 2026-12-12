@@ -111,6 +111,38 @@ func validateSameOriginPath(rawURL string) error {
 	return nil
 }
 
+// PublicItemURL returns the absolute, browser-visible link to an item. It uses
+// the request host, honoring reverse-proxy headers, plus the deployment context
+// path the server advertises in X-Windshift-Context-Path. Callers use it where
+// a generated link has to match the surface the request arrived on rather than
+// the configured BASE_URL.
+func PublicItemURL(r *http.Request, workspaceID, itemID int) string {
+	scheme := "https"
+	if r.TLS == nil {
+		scheme = "http"
+		if proto := r.Header.Get("X-Forwarded-Proto"); proto == "http" || proto == "https" {
+			scheme = proto
+		}
+	}
+	host := r.Host
+	if forwardedHost := r.Header.Get("X-Forwarded-Host"); forwardedHost != "" {
+		host = forwardedHost
+	}
+	return fmt.Sprintf("%s://%s%s/workspaces/%d/items/%d", scheme, host, requestContextPath(r), workspaceID, itemID)
+}
+
+// contextPathHeader carries the deployment context path the server rewrites
+// into requests. It matches the constant the server and handlers use.
+const contextPathHeader = "X-Windshift-Context-Path"
+
+func requestContextPath(r *http.Request) string {
+	prefix := r.Header.Get(contextPathHeader)
+	if prefix == "" || prefix == "/" || !strings.HasPrefix(prefix, "/") || strings.ContainsAny(prefix, "?#\\") || strings.Contains(prefix, "//") || strings.Contains(prefix, "..") {
+		return ""
+	}
+	return strings.TrimSuffix(prefix, "/")
+}
+
 // ValidateHTTPBaseURL checks that a server-configured base URL is syntactically
 // valid for outbound HTTP clients. It intentionally does not resolve DNS or
 // reject private hosts: some admin-configured integrations (notably local/custom

@@ -148,9 +148,33 @@ Per-run broker quotas and conversation admission remain separate controls.
 Enabled condition and action scripts share the instance-wide `concurrent_scripts`
 admission pool. `script_timeout_ms` caps both runtimes and action-script REST
 deadlines; node settings can only narrow the ceiling. Permits are released on
-success, error and cancellation. These ceilings are not heap/process isolation,
-and there is no separate author gate: `action.manage` is workspace-scoped and
-ordinary users hold it in their personal workspace. A script that allocates
-without bound can therefore exhaust the instance heap; this is an accepted
-availability risk (WI-2360, dropped), not a mitigated one. Leave the
-`server_scripts` capability disabled on any instance with untrusted users.
+success, error and cancellation. Sobek runs in the server process without a
+hard per-script heap limit. An allocating script can exhaust the instance heap
+before its deadline (accepted risk, WI-2360). In regular workspaces,
+`action.manage` allows authoring scripts without a separate script permission.
+Leave `server_scripts` disabled unless you trust all script authors, including
+workspace action managers.
+
+### Retiring personal workspace actions
+
+Personal workspaces cannot host automation, even for owners and system
+administrators. Existing definitions and history are retained. The server
+ignores these actions regardless of their stored enabled flag. To inventory
+them without exposing script contents:
+
+```sql
+SELECT a.workspace_id, a.id, a.name, a.is_enabled
+FROM actions a JOIN workspaces w ON w.id = a.workspace_id
+WHERE w.is_personal = true;
+```
+
+To retire the definitions explicitly, back up the database and stop all server
+instances. Run the following update and repeat the inventory query to verify
+that all listed actions are disabled before restarting. This also prevents
+them from resuming if you roll back to an older server.
+
+```sql
+UPDATE actions SET is_enabled = false, updated_at = CURRENT_TIMESTAMP
+WHERE is_enabled = true AND workspace_id IN
+    (SELECT id FROM workspaces WHERE is_personal = true);
+```
