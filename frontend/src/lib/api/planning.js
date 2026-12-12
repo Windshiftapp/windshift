@@ -1,5 +1,7 @@
 // Frontend client for the backend planning domain. Milestones and iterations
 // share global/workspace scope, pagination, and create rules.
+
+import { sortIterations } from '../utils/iterationOrder.js';
 import { fetchAllV2Pages, fetchV2Data } from './core.js';
 import { createCrudClient } from './createCrudClient.js';
 
@@ -144,8 +146,8 @@ export const milestones = {
 export const iterationTypes = createCrudClient('/iteration-types');
 
 export const iterations = {
-  getAll: (filters = {}, requestOptions = {}) =>
-    listPlanning('/iterations', filters, requestOptions),
+  getAll: async (filters = {}, requestOptions = {}) =>
+    sortIterations((await listPlanning('/iterations', filters, requestOptions)) ?? []),
   get: (id) => fetchV2Data(`/iterations/${id}`),
   create: (data) => planningCreate('/iterations', data),
   update: (id, data) =>

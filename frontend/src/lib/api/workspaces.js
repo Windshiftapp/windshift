@@ -1,3 +1,4 @@
+import { sortIterations } from '../utils/iterationOrder.js';
 import { fetchAllV2Pages, fetchAPI, fetchAPIV2, fetchV2Data } from './core.js';
 import { createCrudClient } from './createCrudClient.js';
 import { buildQueryString } from './utils.js';
@@ -41,8 +42,11 @@ export const workspaces = {
     return resolved;
   },
   get: (id, requestOptions = {}) => fetchV2Data(`/workspaces/${id}`, requestOptions),
-  getBootstrap: (id, requestOptions = {}) =>
-    fetchAPI(`/workspaces/${id}/bootstrap`, requestOptions),
+  getBootstrap: async (id, requestOptions = {}) => {
+    const bootstrap = await fetchAPI(`/workspaces/${id}/bootstrap`, requestOptions);
+    if (!Array.isArray(bootstrap?.iterations)) return bootstrap;
+    return { ...bootstrap, iterations: sortIterations(bootstrap.iterations) };
+  },
   getProjects: (id, requestOptions = {}) =>
     fetchV2Data(`/workspaces/${id}/time-projects`, requestOptions),
   getOrCreatePersonal: () => fetchAPI('/workspaces/personal'),

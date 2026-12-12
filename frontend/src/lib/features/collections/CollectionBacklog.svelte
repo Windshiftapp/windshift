@@ -43,7 +43,7 @@
     resolveBacklogGrouping,
     resolveItemGroups,
   } from './backlogGroups.js';
-  import { sortBacklogIterations } from './backlogIterationOrder.js';
+  import { sortIterations } from '../../utils/iterationOrder.js';
   import ItemPicker from '../../pickers/ItemPicker.svelte';
   import { backlogStore } from '../../stores/backlogStore.svelte.js';
   import { onWorkItemRefresh } from '../../stores/workItemRefresh.js';
@@ -345,7 +345,7 @@
   );
 
   let visibleIterations = $derived.by(() =>
-    sortBacklogIterations([...localIterations, ...addedGlobalIterations])
+    sortIterations([...localIterations, ...addedGlobalIterations])
   );
 
   let visibleIterationIds = $derived(new Set(visibleIterations.map(i => i.id)));
@@ -789,8 +789,8 @@
         is_global: iteration.is_global,
         workspace_id: iteration.workspace_id,
       });
-      allIterations = allIterations.map(i =>
-        i.id === iteration.id ? { ...i, status: 'active' } : i
+      allIterations = sortIterations(
+        allIterations.map(i => (i.id === iteration.id ? { ...i, status: 'active' } : i))
       );
       successToast(t('iterations.iterationStarted', { name: iteration.name }));
     } catch (error) {
@@ -819,8 +819,8 @@
     try {
       const targetIterationId = moveTarget.type === 'iteration' ? moveTarget.iterationId : null;
       await iterations.complete(iteration.id, targetIterationId);
-      allIterations = allIterations.map(i =>
-        i.id === iteration.id ? { ...i, status: 'completed' } : i
+      allIterations = sortIterations(
+        allIterations.map(i => (i.id === iteration.id ? { ...i, status: 'completed' } : i))
       );
       successToast(t('iterations.iterationCompleted', { name: iteration.name }));
       reloadCollection();
