@@ -314,12 +314,10 @@ function resolveCustomGroupValue(item, identifier, context) {
     if (!hasReference(value)) return noValueGroup(context);
     const asset = Array.isArray(value) ? value[0] : value;
     const id = referenceId(asset);
-    return referenceGroupResult(
-      id,
-      isReferenceValue(asset)
-        ? asset.title || asset.name || asset.asset_tag
-        : context.assetLabel?.(id)
-    );
+    const embeddedLabel = isReferenceValue(asset)
+      ? asset.title || asset.name || asset.asset_tag
+      : '';
+    return referenceGroupResult(id, embeddedLabel || context.assetLabel?.(id));
   }
 
   if (definition.field_type === 'portalcustomer') {
@@ -474,6 +472,24 @@ function readNumericValue(item, fieldIdentifier) {
   return customFieldValue(item, fieldIdentifier);
 }
 
+const MAX_AGGREGATE_DECIMALS = 12;
+
+function decimalPlaces(value) {
+  const text = String(value);
+  if (text.includes('e')) return MAX_AGGREGATE_DECIMALS;
+  const dot = text.indexOf('.');
+  return dot === -1 ? 0 : Math.min(text.length - dot - 1, MAX_AGGREGATE_DECIMALS);
+}
+
+function sumDecimalAmounts(amounts) {
+  let places = 0;
+  for (const amount of amounts) places = Math.max(places, decimalPlaces(amount));
+  const factor = 10 ** places;
+  let scaled = 0;
+  for (const amount of amounts) scaled += Math.round(amount * factor);
+  return { sum: scaled / factor, count: amounts.length };
+}
+
 /**
  * Sum every aggregate column over the given rows.
  *
@@ -487,9 +503,8 @@ export function aggregateListItems(items = [], aggregateColumns = [], options = 
   const result = new Map();
 
   for (const { fieldIdentifier, kind, currency } of aggregateColumns) {
-    let sum = 0;
-    let count = 0;
-    const byCurrency = new Map();
+    const byCurrencyAmounts = new Map();
+    const numbers = [];
 
     for (const item of items) {
       const raw = readNumericValue(item, fieldIdentifier);
@@ -497,19 +512,35 @@ export function aggregateListItems(items = [], aggregateColumns = [], options = 
         const amount = moneyFieldAmount(raw);
         if (amount === '') continue;
         const code = resolveMoneyCurrency(raw, currency, defaultCurrency);
-        byCurrency.set(code, (byCurrency.get(code) || 0) + amount);
-        sum += amount;
-        count += 1;
+        const amounts = byCurrencyAmounts.get(code) ?? [];
+        amounts.push(amount);
+        byCurrencyAmounts.set(code, amounts);
         continue;
       }
 
       const amount = Number(raw);
       if (raw === null || raw === undefined || raw === '' || !Number.isFinite(amount)) continue;
-      sum += amount;
-      count += 1;
+      numbers.push(amount);
     }
 
-    result.set(fieldIdentifier, { kind, sum, count, byCurrency });
+    if (kind === 'money') {
+      const byCurrency = new Map();
+      let count = 0;
+      for (const [code, amounts] of byCurrencyAmounts) {
+        byCurrency.set(code, sumDecimalAmounts(amounts).sum);
+        count += amounts.length;
+      }
+      const combined = sumDecimalAmounts([...byCurrency.values()]);
+      result.set(fieldIdentifier, {
+        kind,
+        sum: combined.sum,
+        count,
+        byCurrency,
+      });
+      continue;
+    }
+
+    result.set(fieldIdentifier, { kind, ...sumDecimalAmounts(numbers), byCurrency: new Map() });
   }
 
   return result;

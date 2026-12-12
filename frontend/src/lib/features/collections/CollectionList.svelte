@@ -1,5 +1,6 @@
 <script>
   import { useEventListener } from 'runed';
+  import { untrack } from 'svelte';
   import { t } from '../../stores/i18n.svelte.js';
   import { errorToast } from '../../stores/toasts.svelte.js';
   import { onWorkItemRefresh } from '../../stores/workItemRefresh.js';
@@ -398,19 +399,24 @@
   });
 
   $effect(() => {
-    const assetFieldIds = customFieldDefinitions
-      .filter((field) => field.field_type === 'asset')
-      .map((field) => String(field.id));
-    if (assetFieldIds.length === 0) return;
+    if (!groupField || groupField.field_type !== 'custom') return;
+    const definition = customFieldDefinitions.find(
+      (field) => String(field.id) === groupField.field_identifier,
+    );
+    if (definition?.field_type !== 'asset') return;
     const ids = [];
     for (const item of filteredItems) {
-      for (const fieldId of assetFieldIds) {
-        const value = item.custom_field_values?.[fieldId];
-        if (value === null || value === undefined || typeof value === 'object') continue;
-        ids.push(value);
+      const value = item.custom_field_values?.[groupField.field_identifier];
+      const asset = Array.isArray(value) ? value[0] : value;
+      if (asset === null || asset === undefined || asset === '') continue;
+      if (typeof asset === 'object') {
+        if (asset.title || asset.name || asset.asset_tag) continue;
+        if (asset.id !== null && asset.id !== undefined) ids.push(asset.id);
+        continue;
       }
+      ids.push(asset);
     }
-    if (ids.length > 0) void referenceDisplayCache.loadAssets(ids);
+    if (ids.length > 0) untrack(() => referenceDisplayCache.loadAssets(ids));
   });
 
   function viewItem(item) {
