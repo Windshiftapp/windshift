@@ -28,6 +28,7 @@ export default {
     mergeIntoThisTicket: 'Объединить сюда',
     customerContext: 'Контекст клиента',
     customerContextRequester: 'Заявитель',
+    customerContextRequesterUnverified: 'Не подтверждён',
     customerContextOrganisation: 'Организация',
     customerContextOrgTickets: 'Другие запросы этой организации',
     customerContextOrgTicketsEmpty: 'Других запросов от этой организации нет.',

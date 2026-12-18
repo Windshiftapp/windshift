@@ -431,6 +431,7 @@ export default {
     "customerContextOrgTicketsEmpty": "Keine weiteren Anfragen dieser Organisation.",
     "customerContextOrganisation": "Organisation",
     "customerContextRequester": "Anfragender",
+    "customerContextRequesterUnverified": "Nicht verifiziert",
     "failedToSaveLabels": "Labels konnten nicht gespeichert werden",
     "incident": "Vorfall",
     "incidentAck": "Bestätigen",

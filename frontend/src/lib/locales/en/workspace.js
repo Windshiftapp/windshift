@@ -121,6 +121,7 @@ export default {
     mergeIntoThisTicket: 'Merge into this',
     customerContext: 'Customer context',
     customerContextRequester: 'Requester',
+    customerContextRequesterUnverified: 'Not verified',
     customerContextOrganisation: 'Organisation',
     customerContextOrgTickets: 'Other requests from this organisation',
     customerContextOrgTicketsEmpty: 'No other requests from this organisation.',

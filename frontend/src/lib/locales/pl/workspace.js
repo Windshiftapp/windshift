@@ -125,6 +125,7 @@ export default {
     mergeIntoThisTicket: 'Scal z tym',
     customerContext: 'Kontekst klienta',
     customerContextRequester: 'Zgłaszający',
+    customerContextRequesterUnverified: 'Niezweryfikowany',
     customerContextOrganisation: 'Organizacja',
     customerContextOrgTickets: 'Inne zgłoszenia tej organizacji',
     customerContextOrgTicketsEmpty: 'Brak innych zgłoszeń tej organizacji.',

@@ -118,6 +118,7 @@ export default {
     "mergeIntoThisTicket": "در این ادغام شوند",
     "customerContext": "زمینه مشتری",
     "customerContextRequester": "درخواست کننده",
+    "customerContextRequesterUnverified": "تایید نشده",
     "customerContextOrganisation": "سازمان",
     "customerContextOrgTickets": "سایر درخواست های این سازمان",
     "customerContextOrgTicketsEmpty": "هیچ درخواست دیگری از این سازمان وجود ندارد.",

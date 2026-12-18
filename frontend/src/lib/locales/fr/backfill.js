@@ -288,6 +288,7 @@ export default {
     "customerContextOrgTicketsEmpty": "Aucune autre demande de cette organisation.",
     "customerContextOrganisation": "Organisation",
     "customerContextRequester": "Demandeur",
+    "customerContextRequesterUnverified": "Non vérifié",
     "incident": "Incident",
     "incidentAck": "Accuser réception",
     "incidentAckedBy": "Accusé de réception par",

@@ -30,12 +30,11 @@
   onDestroy(() => controller.abort());
 
   const organisationId = $derived(item?.creator_customer_organisation_id ?? null);
-  const requesterName = $derived(
-    item?.creator_portal_customer_name || item?.creator_name || ''
-  );
-  const requesterEmail = $derived(
-    item?.creator_portal_customer_email || item?.creator_email || ''
-  );
+  const creatorName = $derived(item?.creator_portal_customer_name || item?.creator_name || '');
+  const creatorEmail = $derived(item?.creator_portal_customer_email || item?.creator_email || '');
+  const fromContact = $derived(!creatorName && !creatorEmail);
+  const requesterName = $derived(fromContact ? item?.contact_name || '' : creatorName);
+  const requesterEmail = $derived(fromContact ? item?.contact_email || '' : creatorEmail);
 
   async function load() {
     if (loaded || loading) return;
@@ -104,6 +103,11 @@
               <div class="text-xs truncate" style="color: var(--ds-text-subtle);">
                 {requesterEmail}
               </div>
+            {/if}
+            {#if fromContact && (requesterName || requesterEmail)}
+              <Text as="div" variant="subtle" size="xs">
+                {t('items.customerContextRequesterUnverified')}
+              </Text>
             {/if}
           </div>
         </div>

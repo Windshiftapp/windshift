@@ -428,6 +428,7 @@ export default {
     "customerContextOrgTicketsEmpty": "此组织没有其他请求。",
     "customerContextOrganisation": "组织",
     "customerContextRequester": "请求人",
+    "customerContextRequesterUnverified": "未验证",
     "failedToSaveLabels": "保存标签失败",
     "incident": "事件",
     "incidentAck": "确认",

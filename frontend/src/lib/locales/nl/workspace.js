@@ -121,6 +121,7 @@ export default {
     mergeIntoThisTicket: 'Samenvoegen in dit',
     customerContext: 'Klantcontext',
     customerContextRequester: 'Aanvrager',
+    customerContextRequesterUnverified: 'Niet geverifieerd',
     customerContextOrganisation: 'Organisatie',
     customerContextOrgTickets: 'Andere verzoeken van deze organisatie',
     customerContextOrgTicketsEmpty: 'Geen andere verzoeken van deze organisatie.',

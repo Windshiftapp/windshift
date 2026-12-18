@@ -125,6 +125,7 @@ export default {
     mergeIntoThisTicket: 'Об’єднати з цим',
     customerContext: 'Контекст клієнта',
     customerContextRequester: 'Заявник',
+    customerContextRequesterUnverified: 'Не підтверджено',
     customerContextOrganisation: 'Організація',
     customerContextOrgTickets: 'Інші запити від цієї організації',
     customerContextOrgTicketsEmpty: 'Інших запитів від цієї організації немає.',
