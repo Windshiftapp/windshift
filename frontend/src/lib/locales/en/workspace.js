@@ -1036,6 +1036,7 @@ export default {
       templates: 'Templates',
       cannedResponses: 'Canned responses',
       serviceLevels: 'Service Levels',
+      alerting: 'Alerting',
       removeWorkspace: 'Remove Workspace',
     },
 
@@ -1061,9 +1062,29 @@ export default {
       templates: 'Reusable description scaffolds for new items',
       cannedResponses: 'Reusable reply snippets for support agents',
       serviceLevels: 'Calendars, metrics, and service-level reporting',
+      alerting: 'Notify bound teams about workspace events',
       danger: 'Permanently remove this workspace',
     },
 
+    alerting: {
+      intro: 'Alerts every member of the bound teams when something happens in this workspace, in addition to the regular notifications. Members on leave are skipped, and whoever triggers an event is not alerted. An item counts as assigned once a person is set as assignee. Members can mute alerting in their profile.',
+      hintItemCreated: 'A new item is created, e.g. via the portal or by email.',
+      hintItemUpdated: "An item's fields change, such as title, priority or due date.",
+      hintCommentCreated: 'Someone adds a comment or reply to an item. Private comments do not trigger an alert.',
+      hintStatusChanged: "An item's status changes, e.g. from Open to In Progress.",
+      hintSlaWarning: 'An SLA target is about to be missed.',
+      hintSlaBreached: 'An SLA target has been missed.',
+      scopeOff: 'Never',
+      scopeAll: 'Always',
+      scopeUnassigned: 'Only while unassigned',
+      noTeams: 'No bound teams',
+      noTeamsDescription: 'Alerts go to teams bound to this workspace. Bind a team under Service Levels → Team Access first.',
+      openTeamBindings: 'Open team access',
+      loadFailed: 'Failed to load alerting settings',
+      saveFailed: 'Failed to save the alert setting',
+      profileTitle: 'Workspace alerting',
+      profileDescription: 'You receive alerts from these workspaces because one of your teams is bound to them. Turn a workspace off to receive only your regular notifications, such as for your own items and mentions.',
+    },
     serviceLevels: {
       tabs: {
         calendars: 'Working Calendars',

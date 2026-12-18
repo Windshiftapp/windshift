@@ -1036,6 +1036,7 @@ export default {
       templates: 'Sjablonen',
       cannedResponses: 'Standaardantwoorden',
       serviceLevels: 'Serviceniveaus',
+      alerting: 'Waarschuwingen',
       removeWorkspace: 'Werkruimte verwijderen',
     },
 
@@ -1061,9 +1062,29 @@ export default {
       templates: 'Herbruikbare beschrijvingssjablonen voor nieuwe items',
       cannedResponses: 'Herbruikbare antwoordfragmenten voor ondersteuningsagenten',
       serviceLevels: 'Kalenders, statistieken en serviceniveaurapportage',
+      alerting: 'Gekoppelde teams informeren over gebeurtenissen in de werkruimte',
       danger: 'Deze werkruimte definitief verwijderen',
     },
 
+    alerting: {
+      intro: 'Waarschuwt alle leden van de gekoppelde teams wanneer er iets gebeurt in deze werkruimte, naast de gewone meldingen. Afwezige leden worden overgeslagen, en wie een gebeurtenis veroorzaakt, krijgt zelf geen waarschuwing. Een item geldt als toegewezen zodra iemand als toegewezene is ingesteld. Leden kunnen waarschuwingen in hun profiel dempen.',
+      hintItemCreated: 'Er wordt een nieuw item aangemaakt, bijvoorbeeld via het portaal of per e-mail.',
+      hintItemUpdated: 'Velden van een item veranderen, zoals titel, prioriteit of einddatum.',
+      hintCommentCreated: 'Iemand plaatst een opmerking of antwoord bij een item. Privéopmerkingen geven geen waarschuwing.',
+      hintStatusChanged: 'De status van een item verandert, bijvoorbeeld van Open naar In behandeling.',
+      hintSlaWarning: 'Een SLA-termijn verloopt binnenkort.',
+      hintSlaBreached: 'Een SLA-termijn is overschreden.',
+      scopeOff: 'Nooit',
+      scopeAll: 'Altijd',
+      scopeUnassigned: 'Alleen zolang niet toegewezen',
+      noTeams: 'Geen gekoppelde teams',
+      noTeamsDescription: 'Waarschuwingen gaan naar teams die aan deze werkruimte zijn gekoppeld. Koppel eerst een team via Serviceniveaus → Teamtoegang.',
+      openTeamBindings: 'Teamtoegang openen',
+      loadFailed: 'Waarschuwingsinstellingen laden mislukt',
+      saveFailed: 'Waarschuwingsinstelling opslaan mislukt',
+      profileTitle: 'Werkruimtewaarschuwingen',
+      profileDescription: 'Je ontvangt waarschuwingen uit deze werkruimten omdat een van je teams eraan gekoppeld is. Zet een werkruimte uit om alleen je gewone meldingen te ontvangen, zoals over je eigen items en vermeldingen.',
+    },
     serviceLevels: {
       tabs: {
         calendars: 'Werkkalenders',

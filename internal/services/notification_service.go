@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -148,6 +149,7 @@ type NotificationService struct {
 	notificationManager NotificationManager
 	permService         *PermissionService
 	notificationAuth    notificationAuthorizer
+	alerts              *WorkspaceAlertService
 	config              NotificationServiceConfig
 
 	// Rule cache
@@ -711,6 +713,7 @@ func NewNotificationService(db database.Database, notificationManager Notificati
 		notificationManager: notificationManager,
 		permService:         permService,
 		notificationAuth:    NewNotificationAuthorizer(db, permService, assetPermissionChecker),
+		alerts:              NewWorkspaceAlertService(db),
 		config:              config,
 		ruleCache: &RuleCache{
 			Templates: make(map[string]string),
@@ -1128,49 +1131,35 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 	if err != nil {
 		return err
 	}
-	if len(rules) == 0 {
+	alertCandidates, err := ns.alerts.recipients(ctx, event)
+	if err != nil {
+		return err
+	}
+	if len(rules) == 0 && len(alertCandidates) == 0 {
 		return nil
 	}
 
-	slog.Debug("found rules for event type", slog.String("component", "notifications"), slog.Int("rule_count", len(rules)), slog.String("event_type", event.EventType))
+	slog.Debug("found rules for event type", slog.String("component", "notifications"), slog.Int("rule_count", len(rules)), slog.Int("alert_candidate_count", len(alertCandidates)), slog.String("event_type", event.EventType))
 
 	// Resolve every rule into one atomic recipient batch for this event.
 	notifications := make([]models.Notification, 0)
+	notified := make(map[int]bool)
 	now := time.Now()
 	actionURL := ""
 	if event.EventType != models.EventItemDeleted {
 		actionURL = itemActionURL(event.WorkspaceID, event.ItemID)
 	}
-	for _, rule := range rules {
-		if !rule.IsEnabled {
-			slog.Debug("rule is disabled, skipping", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID))
-			continue
-		}
-
-		slog.Debug("processing rule for event", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID), slog.String("event_type", event.EventType))
-
-		// Determine recipients
-		recipients := ns.determineRecipients(event, &rule)
-		if len(recipients) == 0 {
-			slog.Debug("no recipients for rule", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID))
-			continue
-		}
-
-		slog.Debug("determined recipients for rule", slog.String("component", "notifications"), slog.Int("recipient_count", len(recipients)), slog.Int("rule_id", rule.ID), slog.Any("recipients", recipients))
-
-		title, message, observerMessage := ns.generateNotificationMessage(event, &rule)
-
-		// Build one notification for each recipient.
+	appendNotifications := func(recipients []int, title, message, observerMessage, deliverySource string) {
 		for _, userID := range recipients {
-			// Skip if recipient is the actor (don't notify yourself)
 			if userID == event.ActorUserID {
 				slog.Debug("skipping notification for actor", slog.String("component", "notifications"), slog.Int("user_id", userID))
 				continue
 			}
+			notified[userID] = true
 
 			deliveryKey := ""
 			if eventKey != "" {
-				deliveryKey = fmt.Sprintf("%s:%d:%d", eventKey, rule.ID, userID)
+				deliveryKey = fmt.Sprintf("%s:%s:%d", eventKey, deliverySource, userID)
 			}
 			body := message
 			if observerMessage != "" && (event.AssigneeID == nil || *event.AssigneeID != userID) {
@@ -1196,6 +1185,35 @@ func (ns *NotificationService) processEventWithKey(ctx context.Context, event *N
 				DeliveryKey:                   deliveryKey,
 			})
 		}
+	}
+	for _, rule := range rules {
+		if !rule.IsEnabled {
+			slog.Debug("rule is disabled, skipping", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID))
+			continue
+		}
+
+		slog.Debug("processing rule for event", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID), slog.String("event_type", event.EventType))
+
+		recipients := ns.determineRecipients(event, &rule)
+		if len(recipients) == 0 {
+			slog.Debug("no recipients for rule", slog.String("component", "notifications"), slog.Int("rule_id", rule.ID))
+			continue
+		}
+
+		slog.Debug("determined recipients for rule", slog.String("component", "notifications"), slog.Int("recipient_count", len(recipients)), slog.Int("rule_id", rule.ID), slog.Any("recipients", recipients))
+
+		title, message, observerMessage := ns.generateNotificationMessage(event, &rule)
+		appendNotifications(recipients, title, message, observerMessage, strconv.Itoa(rule.ID))
+	}
+	alertSet := make(map[int]bool, len(alertCandidates))
+	for _, userID := range alertCandidates {
+		if !notified[userID] {
+			alertSet[userID] = true
+		}
+	}
+	if alertRecipients := ns.authorizedRecipients(event, alertSet); len(alertRecipients) > 0 {
+		title, message, observerMessage := ns.generateNotificationMessage(event, &models.NotificationEventRule{})
+		appendNotifications(alertRecipients, title, message, observerMessage, "alert")
 	}
 	if len(notifications) > 0 {
 		if _, err := ns.notificationManager.AddNotificationsContext(ctx, notifications); err != nil {
@@ -1328,6 +1346,12 @@ func (ns *NotificationService) determineRecipients(event *NotificationEvent, rul
 			recipientSet[watcherID] = true
 		}
 	}
+	return ns.authorizedRecipients(event, recipientSet)
+}
+
+// authorizedRecipients drops direct recipients of the event and keeps only
+// active human users who may currently view the event's workspace.
+func (ns *NotificationService) authorizedRecipients(event *NotificationEvent, recipientSet map[int]bool) []int {
 	for _, userID := range event.DirectRecipientIDs {
 		delete(recipientSet, userID)
 	}

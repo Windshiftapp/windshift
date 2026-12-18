@@ -6,6 +6,7 @@
   import Input from '../components/Input.svelte';
   import Toggle from '../components/Toggle.svelte';
   import { userPreferences } from '../api/users.js';
+  import ProfileWorkspaceAlerts from './ProfileWorkspaceAlerts.svelte';
   import { t } from '../stores/i18n.svelte.js';
 
   let loading = $state(true);
@@ -107,3 +108,5 @@
     <AlertBox variant="success" message={t('users.settingsSaved')} />
   {/if}
 </div>
+
+<ProfileWorkspaceAlerts />

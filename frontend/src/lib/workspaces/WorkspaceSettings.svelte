@@ -24,6 +24,7 @@
   import WorkspaceItemTemplates from './WorkspaceItemTemplates.svelte';
 import WorkspaceCannedResponses from './WorkspaceCannedResponses.svelte';
   import ServiceLevels from '../features/sla/ServiceLevels.svelte';
+  import WorkspaceAlerting from './WorkspaceAlerting.svelte';
   import Button from '../components/Button.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
   import Input from '../components/Input.svelte';
@@ -575,6 +576,9 @@ import WorkspaceCannedResponses from './WorkspaceCannedResponses.svelte';
     {:else if activeTab === 'service-levels'}
         <!-- Service levels (SLA) -->
         <ServiceLevels {workspaceId} />
+
+    {:else if activeTab === 'alerting'}
+        <WorkspaceAlerting {workspaceId} />
 
     {:else if activeTab === 'danger'}
         <!-- Remove Workspace -->

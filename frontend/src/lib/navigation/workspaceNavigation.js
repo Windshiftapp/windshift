@@ -1,5 +1,6 @@
 import GanttChart from '@lucide/svelte/icons/gantt-chart';
 import Adjustments from '@tabler/icons-svelte-runes/icons/adjustments';
+import Bell from '@tabler/icons-svelte-runes/icons/bell';
 import Zap from '@tabler/icons-svelte-runes/icons/bolt';
 import Book from '@tabler/icons-svelte-runes/icons/book';
 import Calendar from '@tabler/icons-svelte-runes/icons/calendar';
@@ -263,6 +264,12 @@ export const workspaceSettingsItems = [
     view: 'workspace-settings-service-levels',
   },
   {
+    id: 'alerting',
+    labelKey: 'workspaceSettings.tabs.alerting',
+    icon: Bell,
+    view: 'workspace-settings-alerting',
+  },
+  {
     id: 'danger',
     labelKey: 'workspaceSettings.tabs.removeWorkspace',
     icon: Trash,
@@ -284,6 +291,7 @@ export const workspaceSettingsSubtitleKeys = {
   templates: 'workspaceSettings.headers.templates',
   'canned-responses': 'workspaceSettings.headers.cannedResponses',
   'service-levels': 'workspaceSettings.headers.serviceLevels',
+  alerting: 'workspaceSettings.headers.alerting',
   danger: 'workspaceSettings.headers.danger',
 };
 

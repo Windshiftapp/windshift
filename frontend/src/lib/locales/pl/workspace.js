@@ -1068,6 +1068,7 @@ export default {
       templates: 'Szablony',
       cannedResponses: 'Gotowe odpowiedzi',
       serviceLevels: 'Poziomy usług',
+      alerting: 'Alerty',
       removeWorkspace: 'Usuń przestrzeń roboczą',
     },
 
@@ -1093,9 +1094,29 @@ export default {
       templates: 'Wielokrotnego użytku szkielety opisów dla nowych elementów',
       cannedResponses: 'Wielokrotnego użytku fragmenty odpowiedzi dla agentów wsparcia',
       serviceLevels: 'Kalendarze, wskaźniki i raportowanie poziomów usług',
+      alerting: 'Powiadamiaj powiązane zespoły o zdarzeniach w przestrzeni roboczej',
       danger: 'Trwale usuń tę przestrzeń roboczą',
     },
 
+    alerting: {
+      intro: 'Alarmuje wszystkich członków powiązanych zespołów, gdy w tej przestrzeni roboczej coś się dzieje – dodatkowo do zwykłych powiadomień. Nieobecni członkowie są pomijani, a osoba wywołująca zdarzenie nie otrzymuje alertu. Element jest uznawany za przypisany, gdy ktoś zostanie ustawiony jako osoba przypisana. Członkowie mogą wyciszyć alerty w swoim profilu.',
+      hintItemCreated: 'Tworzony jest nowy element, np. przez portal lub e-mailem.',
+      hintItemUpdated: 'Zmieniają się pola elementu, np. tytuł, priorytet lub termin.',
+      hintCommentCreated: 'Ktoś dodaje komentarz lub odpowiedź do elementu. Prywatne komentarze nie wywołują alertu.',
+      hintStatusChanged: 'Zmienia się status elementu, np. z „Otwarte” na „W toku”.',
+      hintSlaWarning: 'Termin SLA wkrótce minie.',
+      hintSlaBreached: 'Termin SLA został przekroczony.',
+      scopeOff: 'Nigdy',
+      scopeAll: 'Zawsze',
+      scopeUnassigned: 'Tylko dopóki nikt nie jest przypisany',
+      noTeams: 'Brak powiązanych zespołów',
+      noTeamsDescription: 'Alerty trafiają do zespołów powiązanych z tą przestrzenią roboczą. Najpierw powiąż zespół w sekcji Poziomy usług → Dostęp zespołu.',
+      openTeamBindings: 'Otwórz dostęp zespołu',
+      loadFailed: 'Nie udało się wczytać ustawień alertów',
+      saveFailed: 'Nie udało się zapisać ustawienia alertu',
+      profileTitle: 'Alerty przestrzeni roboczych',
+      profileDescription: 'Otrzymujesz alerty z tych przestrzeni roboczych, ponieważ jest z nimi powiązany jeden z Twoich zespołów. Wyłącz przestrzeń, aby otrzymywać tylko zwykłe powiadomienia, np. o Twoich elementach i wzmiankach.',
+    },
     serviceLevels: {
       tabs: {
         calendars: 'Kalendarze pracy',
