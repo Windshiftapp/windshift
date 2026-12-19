@@ -449,3 +449,40 @@ func (r *GroupRepository) ListUserMemberships(userID int) ([]models.TeamGroup, e
 	}
 	return groups, nil
 }
+
+// ListActiveIDsForUser returns the ids of the active groups the user belongs
+// to. Inactive groups grant nothing, matching the permission cache.
+func (r *GroupRepository) ListActiveIDsForUser(userID int) ([]int, error) {
+	rows, err := r.db.Query(`
+		SELECT gm.group_id FROM group_members gm
+		JOIN groups g ON g.id = gm.group_id
+		WHERE gm.user_id = ? AND g.is_active = true
+		ORDER BY gm.group_id
+	`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list active user groups: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	ids := []int{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan active user group: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// CountExisting returns how many of the given distinct group ids exist.
+func (r *GroupRepository) CountExisting(ids []int) (int, error) {
+	clause, args := inPlaceholders(ids)
+	if clause == "" {
+		return 0, nil
+	}
+	var count int
+	if err := r.db.QueryRow("SELECT COUNT(*) FROM groups WHERE id IN ("+clause+")", args...).Scan(&count); err != nil {
+		return 0, fmt.Errorf("count groups: %w", err)
+	}
+	return count, nil
+}

@@ -4390,6 +4390,37 @@
         ]
       }
     },
+    "/collections/{collection_id}/queue-groups": {
+      "post": {
+        "description": "Create a collection support queue group. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [
+          {
+            "Name": "collection_id",
+            "In": "path",
+            "Description": "The collection identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create a collection support queue group",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
     "/collections/{collection_id}/queues": {
       "get": {
         "description": "List collection support queues. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -4449,7 +4480,7 @@
     },
     "/collections/{collection_id}/queues/builtins/{builtin_key}": {
       "put": {
-        "description": "Hide or restore a built-in collection queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "description": "Change a built-in collection queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
         "parameters": [
           {
             "Name": "collection_id",
@@ -4482,7 +4513,64 @@
           "429": {},
           "500": {}
         },
-        "summary": "Hide or restore a built-in collection queue",
+        "summary": "Change a built-in collection queue",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/collections/{collection_id}/queues/layout": {
+      "get": {
+        "description": "Get the collection support queue panel. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "parameters": [
+          {
+            "Name": "collection_id",
+            "In": "path",
+            "Description": "The collection identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Get the collection support queue panel",
+        "tags": [
+          "Work items"
+        ]
+      },
+      "put": {
+        "description": "Save the collection support queue panel layout. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [
+          {
+            "Name": "collection_id",
+            "In": "path",
+            "Description": "The collection identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Save the collection support queue panel layout",
         "tags": [
           "Work items"
         ]
@@ -11136,6 +11224,63 @@
           "500": {}
         },
         "summary": "Search query language completion values",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/queue-groups/{group_id}": {
+      "delete": {
+        "description": "Delete a support queue group. The server verifies resource ownership and deletion preconditions before removing the resource.",
+        "parameters": [
+          {
+            "Name": "group_id",
+            "In": "path",
+            "Description": "The queue group identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Delete a support queue group",
+        "tags": [
+          "Work items"
+        ]
+      },
+      "patch": {
+        "description": "Update a support queue group. The operation uses JSON Merge Patch: omitted fields remain unchanged and documented nullable fields accept null. Unknown fields are rejected.",
+        "parameters": [
+          {
+            "Name": "group_id",
+            "In": "path",
+            "Description": "The queue group identifier.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Update a support queue group",
         "tags": [
           "Work items"
         ]
@@ -22176,6 +22321,37 @@
         ]
       }
     },
+    "/workspaces/{workspace_key}/queue-groups": {
+      "post": {
+        "description": "Create a support queue group. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [
+          {
+            "Name": "workspace_key",
+            "In": "path",
+            "Description": "The workspace key.",
+            "Required": true,
+            "Schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create a support queue group",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
     "/workspaces/{workspace_key}/queues": {
       "get": {
         "description": "List support queue presets. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -22235,7 +22411,7 @@
     },
     "/workspaces/{workspace_key}/queues/builtins/{builtin_key}": {
       "put": {
-        "description": "Hide or restore a built-in queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "description": "Change a built-in queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
         "parameters": [
           {
             "Name": "workspace_key",
@@ -22268,7 +22444,64 @@
           "429": {},
           "500": {}
         },
-        "summary": "Hide or restore a built-in queue",
+        "summary": "Change a built-in queue",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/workspaces/{workspace_key}/queues/layout": {
+      "get": {
+        "description": "Get the support queue panel. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "parameters": [
+          {
+            "Name": "workspace_key",
+            "In": "path",
+            "Description": "The workspace key.",
+            "Required": true,
+            "Schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Get the support queue panel",
+        "tags": [
+          "Work items"
+        ]
+      },
+      "put": {
+        "description": "Save the support queue panel layout. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "parameters": [
+          {
+            "Name": "workspace_key",
+            "In": "path",
+            "Description": "The workspace key.",
+            "Required": true,
+            "Schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Save the support queue panel layout",
         "tags": [
           "Work items"
         ]

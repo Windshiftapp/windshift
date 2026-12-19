@@ -171,8 +171,14 @@ var requirementsSchema string
 //go:embed schema/canned_responses.sql
 var cannedResponsesSchema string
 
+//go:embed schema/queue_groups.sql
+var queueGroupsSchema string
+
 //go:embed schema/queues.sql
 var queuesSchema string
+
+//go:embed schema/queue_visible_groups.sql
+var queueVisibleGroupsSchema string
 
 //go:embed schema/item_participants.sql
 var itemParticipantsSchema string

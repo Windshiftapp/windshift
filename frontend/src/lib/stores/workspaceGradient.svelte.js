@@ -17,6 +17,31 @@ let cachedWorkspaceKey = null;
 let cachedLayout = null;
 let loadPromise = null;
 let loadPromiseKey = null;
+
+/**
+ * --ctx-* values for a solid surface. contextVars uses them when no custom
+ * background is active; a panel that paints its own surface over a custom
+ * background applies them so its children stop using the on-image palette.
+ */
+export const SURFACE_CONTEXT_VARS = `${[
+  '--ctx-surface: var(--ds-surface)',
+  '--ctx-surface-raised: var(--ds-surface-raised)',
+  '--ctx-surface-strong: var(--ds-surface)',
+  '--ctx-surface-overlay: var(--ds-surface-overlay)',
+  '--ctx-surface-info: var(--ds-surface-information)',
+  '--ctx-badge-bg: var(--ds-background-neutral)',
+  '--ctx-border: var(--ds-border)',
+  '--ctx-border-focused: var(--ds-border-focused)',
+  '--ctx-text: var(--ds-text)',
+  '--ctx-text-subtle: var(--ds-text-subtle)',
+  '--ctx-text-subtlest: var(--ds-text-subtlest)',
+  '--ctx-text-interactive: var(--ds-interactive)',
+  '--ctx-backdrop: none',
+  '--ctx-active-bg: var(--ds-interactive-subtle)',
+  '--ctx-hover-bg: var(--ds-surface-hovered)',
+  '--ctx-active-text: var(--ds-interactive)',
+  '--ctx-inactive-text: var(--ds-text-subtle)',
+].join('; ')};`;
 let loadGeneration = 0;
 
 // Sync stores to internal state
@@ -342,25 +367,7 @@ export function useGradientStyles() {
           '--ctx-inactive-text: rgba(255, 255, 255, 0.55)',
         ].join('; ')};`;
       }
-      return `${[
-        '--ctx-surface: var(--ds-surface)',
-        '--ctx-surface-raised: var(--ds-surface-raised)',
-        '--ctx-surface-strong: var(--ds-surface)',
-        '--ctx-surface-overlay: var(--ds-surface-overlay)',
-        '--ctx-surface-info: var(--ds-surface-information)',
-        '--ctx-badge-bg: var(--ds-background-neutral)',
-        '--ctx-border: var(--ds-border)',
-        '--ctx-border-focused: var(--ds-border-focused)',
-        '--ctx-text: var(--ds-text)',
-        '--ctx-text-subtle: var(--ds-text-subtle)',
-        '--ctx-text-subtlest: var(--ds-text-subtlest)',
-        '--ctx-text-interactive: var(--ds-interactive)',
-        '--ctx-backdrop: none',
-        '--ctx-active-bg: var(--ds-interactive-subtle)',
-        '--ctx-hover-bg: var(--ds-surface-hovered)',
-        '--ctx-active-text: var(--ds-interactive)',
-        '--ctx-inactive-text: var(--ds-text-subtle)',
-      ].join('; ')};`;
+      return SURFACE_CONTEXT_VARS;
     },
   };
 }

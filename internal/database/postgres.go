@@ -178,8 +178,14 @@ var requirementsSchemaPostgres string
 //go:embed schema/canned_responses_postgres.sql
 var cannedResponsesSchemaPostgres string
 
+//go:embed schema/queue_groups_postgres.sql
+var queueGroupsSchemaPostgres string
+
 //go:embed schema/queues_postgres.sql
 var queuesSchemaPostgres string
+
+//go:embed schema/queue_visible_groups_postgres.sql
+var queueVisibleGroupsSchemaPostgres string
 
 //go:embed schema/item_participants_postgres.sql
 var itemParticipantsSchemaPostgres string
@@ -699,7 +705,9 @@ func (p *PostgresDB) getPostgresSchemaFiles() []schemaFile {
 		{"page_labels_postgres.sql", pageLabelsSchemaPostgres},
 		{"requirements_postgres.sql", requirementsSchemaPostgres},
 		{"canned_responses_postgres.sql", cannedResponsesSchemaPostgres},
+		{"queue_groups_postgres.sql", queueGroupsSchemaPostgres},
 		{"queues_postgres.sql", queuesSchemaPostgres},
+		{"queue_visible_groups_postgres.sql", queueVisibleGroupsSchemaPostgres},
 		{"item_participants_postgres.sql", itemParticipantsSchemaPostgres},
 		{"item_support_events_postgres.sql", itemSupportEventsSchemaPostgres},
 		{"action_trigger_marks_postgres.sql", actionTriggerMarksSchemaPostgres},

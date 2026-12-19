@@ -352,8 +352,6 @@ export default {
     delete: 'حذف القائمة',
     deleteConfirm: 'حذف قائمة «{name}»؟',
     removeBuiltin: 'إزالة القائمة المدمجة',
-    moveLeft: 'نقل لليسار',
-    moveRight: 'نقل لليمين',
     nameLabel: 'اسم القائمة',
     namePlaceholder: 'مثال: التصعيدات',
     filterLabel: 'الفلتر',

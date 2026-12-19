@@ -5,7 +5,8 @@ import "time"
 // Queue is one support-queue definition. Queues are scoped to a collection
 // or, when CollectionID is nil, to the workspace's default view. The built-in
 // presets are virtual and never seeded; a row with BuiltinKey set and
-// IsHidden true dismisses that preset for the scope.
+// IsHidden true dismisses that preset for the scope, and a row with IsHidden
+// false places the preset in a group or restricts its visibility.
 type Queue struct {
 	ID           int       `json:"id"`
 	WorkspaceID  int       `json:"workspace_id"`
@@ -17,6 +18,24 @@ type Queue struct {
 	CreatedBy    *int      `json:"created_by,omitempty"`
 	BuiltinKey   *string   `json:"builtin_key,omitempty"`
 	IsHidden     bool      `json:"is_hidden"`
+	GroupID      *int      `json:"group_id,omitempty"`
+	Description  *string   `json:"description,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// QueueGroup is one named, ordered section of the support-queue panel. It
+// shares the scope of the queues it holds and has a single level: groups do
+// not nest.
+type QueueGroup struct {
+	ID           int       `json:"id"`
+	WorkspaceID  int       `json:"workspace_id"`
+	CollectionID *int      `json:"collection_id,omitempty"`
+	Name         string    `json:"name"`
+	Description  *string   `json:"description,omitempty"`
+	Color        *string   `json:"color,omitempty"`
+	Position     int       `json:"position"`
+	CreatedBy    *int      `json:"created_by,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
