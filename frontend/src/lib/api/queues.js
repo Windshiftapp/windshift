@@ -38,8 +38,6 @@ export const queues = {
       method: 'PUT',
       body: JSON.stringify({ ids }),
     }),
-  // The support queue panel: groups with their distinct ticket totals, the
-  // visible queues in panel order, and whether the caller manages them.
   layout: (workspaceKey, collectionId, options = {}) =>
     fetchV2Data(`${scopePath(workspaceKey, collectionId)}/layout`, options),
   saveLayout: (workspaceKey, collectionId, layout) =>
@@ -47,8 +45,6 @@ export const queues = {
       method: 'PUT',
       body: JSON.stringify(layout),
     }),
-  // Built-in presets keep their name and filter; only visibility, group and
-  // the hidden flag change.
   updateBuiltin: (workspaceKey, collectionId, key, data) =>
     fetchV2Data(`${scopePath(workspaceKey, collectionId)}/builtins/${encodeURIComponent(key)}`, {
       method: 'PUT',

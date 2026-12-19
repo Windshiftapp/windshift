@@ -1,28 +1,45 @@
-// Pure helpers for the support queue panel. The server returns the queues
-// already in panel order: ungrouped built-in presets, then each group in
-// order, then the ungrouped custom queues. The panel works on that order as a
-// list of sections and sends the whole arrangement back as one layout.
+/**
+ * @typedef {{ builtin?: boolean, key?: string, id?: number, group_id?: number | null, group_name?: string }} QueueEntry
+ * @typedef {{ id: number, name: string, color?: string | null, description?: string, total?: number }} QueueGroup
+ * @typedef {{ key: string, kind: string, group: QueueGroup | null, queues: QueueEntry[] }} QueueSection
+ */
 
 export const BUILTIN_SECTION = 'builtin';
 export const UNGROUPED_SECTION = 'ungrouped';
 
-/** Built-in presets are addressed by their stable key; custom queues by id. */
+/**
+ * Built-in presets are addressed by their stable key; custom queues by id.
+ * @param {QueueEntry} entry
+ * @returns {string}
+ */
 export function queueRef(entry) {
   return entry.builtin ? entry.key : String(entry.id);
 }
 
-/** Preference key of a favorite queue, stable across renames. */
+/**
+ * Preference key of a favorite queue, stable across renames.
+ * @param {QueueEntry} entry
+ * @returns {string}
+ */
 export function favoriteKey(entry) {
   return entry.builtin ? `builtin:${entry.key}` : `queue:${entry.id}`;
 }
 
+/**
+ * @param {number} groupId
+ * @returns {string}
+ */
 export function groupSectionKey(groupId) {
   return `group:${groupId}`;
 }
 
 /**
  * Split the panel into sections. Every group gets a section, even an empty
- * one, so queues can be dropped into it.
+ * one, so queues can be dropped into it. The server returns the queues in
+ * panel order: ungrouped built-ins, each group in order, ungrouped custom queues.
+ * @param {QueueGroup[]} groups
+ * @param {QueueEntry[]} queues
+ * @returns {QueueSection[]}
  */
 export function buildSections(groups, queues) {
   const byGroup = new Map(groups.map((group) => [group.id, []]));
@@ -53,13 +70,20 @@ export function buildSections(groups, queues) {
  * Ungrouped built-ins and ungrouped custom queues are listed apart, so a
  * built-in only leaves a group for the built-in section and a custom queue
  * only for the ungrouped one. Groups take either.
+ * @param {QueueEntry} entry
+ * @param {QueueSection} section
+ * @returns {boolean}
  */
 export function canPlace(entry, section) {
   if (section.kind === 'group') return true;
   return section.kind === BUILTIN_SECTION ? entry.builtin : !entry.builtin;
 }
 
-/** The section that ungrouped `entry` belongs to. */
+/**
+ * The section that ungrouped `entry` belongs to.
+ * @param {QueueEntry} entry
+ * @returns {string}
+ */
 export function homeSectionKey(entry) {
   return entry.builtin ? BUILTIN_SECTION : UNGROUPED_SECTION;
 }
@@ -67,6 +91,11 @@ export function homeSectionKey(entry) {
 /**
  * Move one queue to `index` in the target section. Returns new sections, or
  * null when the move is not allowed or changes nothing.
+ * @param {QueueSection[]} sections
+ * @param {unknown} ref
+ * @param {string} targetKey
+ * @param {number} index
+ * @returns {QueueSection[] | null}
  */
 export function moveQueue(sections, ref, targetKey, index) {
   const sourceIndex = sections.findIndex((section) =>
@@ -83,16 +112,23 @@ export function moveQueue(sections, ref, targetKey, index) {
   }));
   const destination = next.find((section) => section.key === targetKey);
   const oldIndex = sections[sourceIndex].queues.indexOf(entry);
-  let insertAt = Math.max(0, Math.min(index, destination.queues.length + 1));
-  // Removing the entry first shifts later positions of the same section.
-  if (sections[sourceIndex].key === targetKey && oldIndex < insertAt) insertAt -= 1;
-  insertAt = Math.min(insertAt, destination.queues.length);
-  if (sections[sourceIndex].key === targetKey && oldIndex === insertAt) return null;
+  const sameSection = sections[sourceIndex].key === targetKey;
+  const requested = Math.max(0, Math.min(index, destination.queues.length + 1));
+  const shiftedByRemoval = sameSection && oldIndex < requested ? requested - 1 : requested;
+  const insertAt = Math.min(shiftedByRemoval, destination.queues.length);
+  if (sameSection && oldIndex === insertAt) return null;
   destination.queues.splice(insertAt, 0, entry);
   return next;
 }
 
-/** Move a group before or after another group. */
+/**
+ * Move a group before or after another group.
+ * @param {QueueSection[]} sections
+ * @param {number} groupId
+ * @param {number} targetGroupId
+ * @param {string | null} edge
+ * @returns {QueueSection[] | null}
+ */
 export function moveGroup(sections, groupId, targetGroupId, edge) {
   if (groupId === targetGroupId) return null;
   const moving = sections.find((section) => section.group?.id === groupId);
@@ -105,7 +141,13 @@ export function moveGroup(sections, groupId, targetGroupId, edge) {
   return changed ? rest : null;
 }
 
-/** Move a group one step up or down among the groups. */
+/**
+ * Move a group one step up or down among the groups.
+ * @param {QueueSection[]} sections
+ * @param {number} groupId
+ * @param {number} direction
+ * @returns {QueueSection[] | null}
+ */
 export function shiftGroup(sections, groupId, direction) {
   const groupSections = sections.filter((section) => section.kind === 'group');
   const index = groupSections.findIndex((section) => section.group.id === groupId);
@@ -114,7 +156,13 @@ export function shiftGroup(sections, groupId, direction) {
   return moveGroup(sections, groupId, neighbour.group.id, direction > 0 ? 'bottom' : 'top');
 }
 
-/** Move a queue one step up or down inside its own section. */
+/**
+ * Move a queue one step up or down inside its own section.
+ * @param {QueueSection[]} sections
+ * @param {string} ref
+ * @param {number} direction
+ * @returns {QueueSection[] | null}
+ */
 export function shiftQueue(sections, ref, direction) {
   const section = sections.find((s) => s.queues.some((q) => queueRef(q) === ref));
   if (!section) return null;
@@ -124,7 +172,13 @@ export function shiftQueue(sections, ref, direction) {
   return moveQueue(sections, ref, section.key, direction > 0 ? target + 1 : target);
 }
 
-/** Move a queue to the end of a group, or out of its group with null. */
+/**
+ * Move a queue to the end of a group, or out of its group with null.
+ * @param {QueueSection[]} sections
+ * @param {QueueEntry} entry
+ * @param {number | null} groupId
+ * @returns {QueueSection[] | null}
+ */
 export function moveQueueToGroup(sections, entry, groupId) {
   const targetKey = groupId == null ? homeSectionKey(entry) : groupSectionKey(groupId);
   const target = sections.find((section) => section.key === targetKey);
@@ -132,11 +186,21 @@ export function moveQueueToGroup(sections, entry, groupId) {
   return moveQueue(sections, queueRef(entry), targetKey, target.queues.length);
 }
 
+/**
+ * @param {QueueEntry} entry
+ * @returns {{ key: string } | { id: number }}
+ */
 function layoutRef(entry) {
   return entry.builtin ? { key: entry.key } : { id: entry.id };
 }
 
-/** The PUT .../queues/layout body for an arrangement of sections. */
+/**
+ * The PUT .../queues/layout body for an arrangement of sections. Ungrouped
+ * built-ins come first so an untouched preset keeps its catalog position and
+ * stays virtual on the server.
+ * @param {QueueSection[]} sections
+ * @returns {{ groups: { id: number, queues: object[] }[], ungrouped: object[] }}
+ */
 export function layoutPayload(sections) {
   const groups = [];
   const builtin = [];
@@ -150,14 +214,14 @@ export function layoutPayload(sections) {
       ungrouped.push(...section.queues.map(layoutRef));
     }
   }
-  // Ungrouped built-ins come first so an untouched preset keeps its catalog
-  // position and stays virtual on the server.
   return { groups, ungrouped: [...builtin, ...ungrouped] };
 }
 
 /**
  * Flatten sections back into groups and queues so the panel can show a move
  * before the server confirms it.
+ * @param {QueueSection[]} sections
+ * @returns {{ groups: QueueGroup[], queues: QueueEntry[] }}
  */
 export function applySections(sections) {
   const groups = [];

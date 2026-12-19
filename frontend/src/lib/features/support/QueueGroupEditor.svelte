@@ -6,8 +6,6 @@
   import Modal from '../../dialogs/Modal.svelte';
   import { t } from '../../stores/i18n.svelte.js';
 
-  // Creates or edits a support queue group: a name, an optional colour shown
-  // as a stripe in the panel, and an optional description.
   let { isOpen = $bindable(false), group = null, onsave = async () => {} } = $props();
 
   const COLORS = ['#2874bb', '#1f845a', '#e2b203', '#d94800', '#c9372c', '#ae4787', '#6e5dc6', '#626f86'];
@@ -18,7 +16,6 @@
   let saving = $state(false);
   let openedFor = $state(undefined);
 
-  // Reset the form each time the dialog opens, for the group it edits.
   $effect(() => {
     if (!isOpen) {
       openedFor = undefined;
@@ -56,11 +53,11 @@
 
 <Modal bind:isOpen onclose={close} onSubmit={save} submitDisabled={!canSave} maxWidth="max-w-md">
   <div class="p-6" data-testid="support-queue-group-editor">
-    <h2 class="text-lg mb-4" style="font-weight: var(--ds-weight-medium); color: var(--ds-text);">
+    <h2 class="text-lg mb-4 text-ds-text" style="font-weight: var(--ds-weight-medium);">
       {group ? t('supportQueue.editGroup') : t('supportQueue.addGroup')}
     </h2>
 
-    <label class="block text-sm mb-1" for="queue-group-name" style="color: var(--ds-text-subtle);">
+    <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-group-name">
       {t('supportQueue.groupNameLabel')}
     </label>
     <Input
@@ -71,7 +68,7 @@
       class="mb-4"
     />
 
-    <span class="block text-sm mb-1" style="color: var(--ds-text-subtle);">{t('supportQueue.groupColorLabel')}</span>
+    <span class="block text-sm mb-1 text-ds-text-subtle">{t('supportQueue.groupColorLabel')}</span>
     <div class="flex flex-wrap items-center gap-2 mb-4" role="radiogroup" aria-label={t('supportQueue.groupColorLabel')}>
       <button
         type="button"
@@ -101,7 +98,7 @@
       {/each}
     </div>
 
-    <label class="block text-sm mb-1" for="queue-group-description" style="color: var(--ds-text-subtle);">
+    <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-group-description">
       {t('supportQueue.descriptionLabel')}
     </label>
     <Textarea

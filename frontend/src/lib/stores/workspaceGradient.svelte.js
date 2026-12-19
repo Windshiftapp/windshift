@@ -22,6 +22,7 @@ let loadPromiseKey = null;
  * --ctx-* values for a solid surface. contextVars uses them when no custom
  * background is active; a panel that paints its own surface over a custom
  * background applies them so its children stop using the on-image palette.
+ * @type {string}
  */
 export const SURFACE_CONTEXT_VARS = `${[
   '--ctx-surface: var(--ds-surface)',

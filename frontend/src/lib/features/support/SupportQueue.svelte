@@ -61,8 +61,6 @@
   let queueScrollElement = $state(null);
   let queueListElement = $state(null);
 
-  // The scope's queue panel: groups, the queues visible to this user in panel
-  // order (built-ins + custom), and the built-ins a manager can restore.
   let queues = $state([]);
   let queueGroups = $state([]);
   let hiddenBuiltins = $state([]);
@@ -71,13 +69,10 @@
   let loadingQueues = $state(true);
   let layoutSaving = $state(false);
 
-  // Narrow screens open the panel as a drawer instead of a side column.
   const NARROW_QUERY = '(max-width: 767px)';
   let isNarrow = $state(false);
   let drawerOpen = $state(false);
 
-  // User groups offered by the editor's "Visible to" field and named in the
-  // header of a restricted queue. Loaded on first need.
   let userGroups = $state([]);
   let userGroupsLoaded = false;
 
@@ -110,8 +105,6 @@
   let searchDebouncing = $state(false);
   let searchTimer = null;
 
-  // Queue authoring dialog. A built-in preset keeps its name and filter, so
-  // its editor only changes the group and who can see it.
   let editorOpen = $state(false);
   let editorQueueId = $state(null);
   let editorBuiltin = $state(null);
@@ -124,7 +117,6 @@
   let editorInvalid = $state(false);
   let editorSaving = $state(false);
 
-  // Queue group dialog.
   let groupEditorOpen = $state(false);
   let groupEditorGroup = $state(null);
 
@@ -149,8 +141,6 @@
   let canEdit = $derived(workspacePermissions.canEdit(workspaceId));
   let canConfigureColumns = $derived(workspacePermissions.canAdminWorkspace(workspaceId));
 
-  // Favorites and collapsed sections are personal and follow the user across
-  // devices through user_preferences.
   const PREFERENCES_VIEW = 'queues';
   let favorites = $derived(
     collectionPreferences.viewStateValue(workspaceId, collectionId, PREFERENCES_VIEW, 'favorites') ?? []
@@ -168,7 +158,6 @@
       (id) => userGroupName(userGroups.find((group) => group.id === id)) || `#${id}`
     )
   );
-  // Inactive groups stay listed only while the queue still names them.
   let editorUserGroups = $derived(
     userGroups.filter((group) => group.is_active !== false || editorVisibleGroupIds.includes(group.id))
   );
@@ -313,7 +302,6 @@
     activeRef = refs.includes('unassigned') ? 'unassigned' : (refs[0] ?? '');
   }
 
-  // A deep link opens the group that holds its queue.
   function revealQueue(entry) {
     if (entry?.group_id == null) return;
     const key = groupSectionKey(entry.group_id);
@@ -349,7 +337,6 @@
       userGroups = Array.isArray(list) ? list : (list?.data ?? []);
     } catch (error) {
       userGroupsLoaded = false;
-      // Without the list the editor cannot offer "Visible to" choices.
       surfaceError(error, { context: 'supportQueue.userGroups' });
     }
   }
@@ -687,8 +674,6 @@
     }
   }
 
-  // A move shows at once and is saved as the scope's whole layout; a failed
-  // save puts the panel back as it was.
   async function changeLayout(sections) {
     if (layoutSaving) return;
     const previous = { groups: queueGroups, queues };
@@ -833,8 +818,6 @@
   {/if}
 
   <div class="flex h-full min-w-0 flex-1 flex-col">
-    <!-- Chrome stays at viewport width; only the table canvas scrolls, so wide
-         column sets pan under a toolbar that is always reachable (like the board). -->
     <div class="flex-shrink-0 px-6 pt-3">
       <div class="mb-6 flex items-start gap-2">
         {#if isNarrow}
@@ -1089,13 +1072,12 @@
     <button
       type="button"
       class="absolute inset-0 cursor-default"
-      style="background-color: var(--ds-blanket);"
+      style="background-color: var(--ds-glass-backdrop);"
       aria-label={t('supportQueue.closePanel')}
       onclick={() => (drawerOpen = false)}
     ></button>
     <aside
-      class="relative flex h-full w-72 max-w-[85vw] flex-col shadow-xl"
-      style="background-color: var(--ds-surface-overlay); color: var(--ds-text);"
+      class="relative flex h-full w-72 max-w-[85vw] flex-col shadow-xl bg-ds-surface-overlay text-ds-text"
     >
       <div class="flex justify-end px-2 pt-2">
         <button
@@ -1124,7 +1106,7 @@
   maxWidth="max-w-2xl"
 >
   <div class="p-6" data-testid="support-queue-editor">
-    <h2 class="text-lg mb-4" style="font-weight: var(--ds-weight-medium); color: var(--ds-text);">
+    <h2 class="text-lg mb-4 text-ds-text" style="font-weight: var(--ds-weight-medium);">
       {#if editorBuiltin}
         {t('supportQueue.editBuiltinTitle', { name: editorBuiltin.name })}
       {:else}
@@ -1132,11 +1114,11 @@
       {/if}
     </h2>
     {#if editorBuiltin}
-      <p class="text-sm mb-4" style="color: var(--ds-text-subtle);" data-testid="queue-editor-builtin-hint">
+      <p class="text-sm mb-4 text-ds-text-subtle" data-testid="queue-editor-builtin-hint">
         {t('supportQueue.builtinEditHint')}
       </p>
     {:else}
-      <label class="block text-sm mb-1" for="queue-editor-name" style="color: var(--ds-text-subtle);">
+      <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-name">
         {t('supportQueue.nameLabel')}
       </label>
       <Input
@@ -1146,7 +1128,7 @@
         placeholder={t('supportQueue.namePlaceholder')}
         class="mb-4"
       />
-      <label class="block text-sm mb-1" for="queue-editor-description" style="color: var(--ds-text-subtle);">
+      <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-description">
         {t('supportQueue.descriptionLabel')}
       </label>
       <Textarea
@@ -1161,7 +1143,7 @@
 
     <div class="grid gap-4 mb-4 sm:grid-cols-2">
       <div>
-        <label class="block text-sm mb-1" for="queue-editor-group" style="color: var(--ds-text-subtle);">
+        <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-group">
           {t('supportQueue.groupLabel')}
         </label>
         <Select
@@ -1173,10 +1155,9 @@
         />
       </div>
       <div>
-        <span class="block text-sm mb-1" style="color: var(--ds-text-subtle);">{t('supportQueue.visibleToLabel')}</span>
+        <span class="block text-sm mb-1 text-ds-text-subtle">{t('supportQueue.visibleToLabel')}</span>
         <div
-          class="max-h-36 overflow-y-auto rounded-md border px-2 py-1.5"
-          style="border-color: var(--ds-border);"
+          class="max-h-36 overflow-y-auto rounded-md border px-2 py-1.5 border-ds-border"
           role="group"
           aria-label={t('supportQueue.visibleToLabel')}
           data-testid="queue-editor-visible-to"
@@ -1191,17 +1172,17 @@
               onchange={(checked) => toggleEditorVisibleGroup(group.id, checked)}
             />
           {:else}
-            <span class="text-xs" style="color: var(--ds-text-subtle);">{t('supportQueue.noUserGroups')}</span>
+            <span class="text-xs text-ds-text-subtle">{t('supportQueue.noUserGroups')}</span>
           {/each}
         </div>
-        <p class="mt-1 text-xs" style="color: var(--ds-text-subtle);">
+        <p class="mt-1 text-xs text-ds-text-subtle">
           {editorVisibleGroupIds.length ? t('supportQueue.visibleToHintRestricted') : t('supportQueue.visibleToHintEveryone')}
         </p>
       </div>
     </div>
 
     {#if !editorBuiltin}
-      <span class="block text-sm mb-1" style="color: var(--ds-text-subtle);">
+      <span class="block text-sm mb-1 text-ds-text-subtle">
         {t('supportQueue.filterLabel')}
       </span>
       <QlFilterBuilder

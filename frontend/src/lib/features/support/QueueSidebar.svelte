@@ -38,10 +38,6 @@
     shiftQueue,
   } from './queueLayout.js';
 
-  // The support queue panel: favorites, then the ungrouped built-in presets,
-  // the groups, and the ungrouped custom queues. Managers rearrange it by
-  // drag and drop or through each row's menu; every change is reported as a
-  // whole new arrangement through onlayoutchange.
   let {
     workspaceId = null,
     groups = [],
@@ -94,8 +90,6 @@
     return !needle && collapsed.includes(section.key);
   }
 
-  // Built-in and ungrouped sections only show when they hold queues, or when
-  // a manager could drag a queue back into them.
   function showSection(section) {
     const shown = visibleQueues(section).length;
     if (needle) return shown > 0;
@@ -134,8 +128,6 @@
     return entry.visible_group_ids?.length ? t('supportQueue.restrictedHint') : '';
   }
 
-  // ===== Drag and drop =====
-
   function queueDraggable(entry, sectionKey) {
     return (element) => {
       if (!canManage) return;
@@ -170,8 +162,6 @@
     };
   }
 
-  // A group header reorders groups and also takes a queue dropped on it,
-  // which joins the group at its end.
   function groupDraggable(group) {
     return (element) => {
       if (!canManage) return;
@@ -203,7 +193,6 @@
     };
   }
 
-  // Section headers and empty-section placeholders take a queue at the end.
   function sectionDropTarget(sectionKey) {
     return (element) => {
       if (!canManage) return;
@@ -230,8 +219,6 @@
       });
     };
   }
-
-  // ===== Menus (keyboard alternative to drag and drop) =====
 
   function moveToGroupItem(entry) {
     const targets = [
@@ -361,7 +348,6 @@
     ];
   }
 
-  // Built-ins cannot be deleted, only hidden from everyone; this menu brings them back.
   let panelMenuItems = $derived([
     { id: 'hidden-builtins-hint', type: 'text', text: t('supportQueue.hiddenBuiltinsHint') },
     { id: 'hidden-builtins-divider', type: 'divider' },
@@ -406,7 +392,7 @@
     >
       <span class="truncate">{entry.name}</span>
       {#if entry.visible_group_ids?.length && canManage}
-        <Lock class="w-3 h-3 flex-shrink-0" style="color: var(--ds-text-subtle);" aria-label={restrictedTitle(entry)} />
+        <Lock class="w-3 h-3 flex-shrink-0 text-ds-text-subtle" aria-label={restrictedTitle(entry)} />
       {/if}
     </button>
     <button
@@ -419,15 +405,14 @@
       onclick={() => ontogglefavorite(entry)}
     >
       <Star
-        class="w-3.5 h-3.5"
-        style="color: {favorite ? 'var(--ds-icon-warning, var(--ds-icon-brand))' : 'var(--ds-text-subtle)'}; fill: {favorite ? 'currentColor' : 'none'};"
+        class="w-3.5 h-3.5 {favorite ? 'text-ds-icon-warning' : 'text-ds-text-subtle'}"
+        style="fill: {favorite ? 'currentColor' : 'none'};"
       />
     </button>
     <Badge
       size="xs"
       variant="neutral"
-      class="flex-shrink-0"
-      style="background-color: var(--ds-background-neutral); color: var(--ds-text);"
+      class="flex-shrink-0 bg-ds-background-neutral text-ds-text"
       data-testid={`support-queue-count-${testRef}`}
     >
       {entry.count}
@@ -454,10 +439,9 @@
   </li>
 {/snippet}
 
-<!-- The panel paints its own surface: reset the on-image --ctx-* palette for shared children (buttons, menus, inputs). -->
 <nav class="flex h-full min-h-0 flex-col" style={SURFACE_CONTEXT_VARS} aria-label={t('supportQueue.panelLabel')} data-testid="support-queue-panel">
   <div class="flex items-center gap-1 px-3 pt-3 pb-2">
-    <h2 class="flex-1 text-sm" style="font-weight: var(--ds-weight-semibold); color: var(--ds-text);">
+    <h2 class="flex-1 text-sm text-ds-text" style="font-weight: var(--ds-weight-semibold);">
       {t('supportQueue.panelTitle')}
     </h2>
     {#if canManage && hiddenBuiltins.length > 0}
@@ -519,8 +503,7 @@
               onclick={() => ontogglecollapsed(section.key)}
             >
               <ChevronRight
-                class="w-3.5 h-3.5 flex-shrink-0 transition-transform {closed ? '' : 'rotate-90'}"
-                style="color: var(--ds-text-subtle);"
+                class="w-3.5 h-3.5 flex-shrink-0 transition-transform {closed ? '' : 'rotate-90'} text-ds-text-subtle"
               />
               {#if section.group?.color}
                 <span class="h-3 w-1 flex-shrink-0 rounded-full" style="background-color: {section.group.color};"></span>
@@ -531,8 +514,7 @@
               <Badge
                 size="xs"
                 variant="neutral"
-                class="flex-shrink-0"
-                style="background-color: var(--ds-background-neutral); color: var(--ds-text);"
+                class="flex-shrink-0 bg-ds-background-neutral text-ds-text"
                 data-testid={`support-queue-group-total-${section.group.id}`}
               >
                 {section.group.total}
@@ -582,14 +564,14 @@
     {/each}
 
     {#if needle && favoriteEntries.length === 0 && sections.every((section) => visibleQueues(section).length === 0)}
-      <p class="px-2 py-3 text-xs" style="color: var(--ds-text-subtle);" data-testid="support-queue-panel-no-match">
+      <p class="px-2 py-3 text-xs text-ds-text-subtle" data-testid="support-queue-panel-no-match">
         {t('supportQueue.noMatchingQueues')}
       </p>
     {/if}
   </div>
 
   {#if canManage}
-    <div class="flex items-center justify-center gap-2 border-t px-2 py-2" style="border-color: var(--ds-border);">
+    <div class="flex items-center justify-center gap-2 border-t px-2 py-2 border-ds-border">
       <!-- shortcut-guard-exempt: contextual queue-panel action; no global shortcut. -->
       <Button variant="ghost" size="small" icon={Plus} dataTestid="support-queue-add" onclick={oncreatequeue}>
         {t('supportQueue.addShort')}
