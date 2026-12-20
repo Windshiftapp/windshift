@@ -282,11 +282,11 @@ func resolveUserID(ref models.FieldRef, currentUserID int, item map[string]any) 
 		if !exists {
 			return 0, fmt.Errorf("custom field %d not set", *ref.FieldID)
 		}
-		id, ok := toInt(val)
-		if !ok {
-			return 0, fmt.Errorf("custom field %d is not a user ID", *ref.FieldID)
+		users := userListFromValue(val)
+		if len(users) != 1 {
+			return 0, fmt.Errorf("custom field %d is not a single user", *ref.FieldID)
 		}
-		return id, nil
+		return users[0].UserID, nil
 	default:
 		return 0, fmt.Errorf("unknown source: %s", ref.Source)
 	}
