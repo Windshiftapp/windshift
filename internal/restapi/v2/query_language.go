@@ -495,9 +495,9 @@ func customCompletionFieldDTO(id int, name, description, fieldType, rawOptions s
 			return qlCompletionFieldDTO{}, err
 		}
 		result.Values = make([]qlCompletionValueDTO, len(options.Items))
+		labels := options.DisplayLabels()
 		for i, option := range options.Items {
-			label, _ := options.OptionPath(option.ID, models.CascadingPathSeparator)
-			result.Values[i] = qlCompletionValueDTO{Value: option.ID, Label: label}
+			result.Values[i] = qlCompletionValueDTO{Value: option.ID, Label: labels[option.ID]}
 		}
 	case "milestone", "multi_milestone":
 		result.ValueType = "number"

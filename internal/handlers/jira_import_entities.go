@@ -545,11 +545,9 @@ func extractCustomFieldValueWithOptions(
 			}
 		}
 	case "select", models.CustomFieldTypeCascadingSelect:
-		if s := customFieldDisplayValue(value); s != "" {
-			optionID := choiceOptionIDs[strings.ToLower(strings.TrimSpace(s))]
-			if optionID > 0 {
-				return optionID, true
-			}
+		choice := jiraChoiceFromValue(value)
+		if id := choiceOptionIDs[choice.key(mapping.WindshiftType)]; id > 0 {
+			return id, true
 		}
 	case "multiselect":
 		values := customFieldDisplayValues(value)
@@ -740,7 +738,45 @@ func customFieldIDValue(value any) string {
 	return ""
 }
 
+type jiraChoiceLabel struct {
+	Parent string
+	Label  string
+}
+
+func (c jiraChoiceLabel) display() string {
+	if c.Parent == "" {
+		return c.Label
+	}
+	return c.Parent + " / " + c.Label
+}
+
+func (c jiraChoiceLabel) key(fieldType string) string {
+	if fieldType == models.CustomFieldTypeCascadingSelect {
+		return strconv.Quote(strings.ToLower(c.Parent)) + ":" + strings.ToLower(c.Label)
+	}
+	return strings.ToLower(c.display())
+}
+
+func jiraChoiceFromValue(value any) jiraChoiceLabel {
+	if object, ok := value.(map[string]any); ok {
+		parent := strings.TrimSpace(firstStringKey(object, "value", "name", "displayName", "label", "key"))
+		if parent != "" {
+			if child, ok := object["child"].(map[string]any); ok {
+				if label := customFieldDisplayValue(child); label != "" {
+					return jiraChoiceLabel{Parent: parent, Label: label}
+				}
+			}
+			return jiraChoiceLabel{Label: parent}
+		}
+	}
+	return jiraChoiceLabel{Label: customFieldScalarLabel(value)}
+}
+
 func customFieldDisplayValue(value any) string {
+	return jiraChoiceFromValue(value).display()
+}
+
+func customFieldScalarLabel(value any) string {
 	switch v := value.(type) {
 	case string:
 		return strings.TrimSpace(v)
@@ -749,17 +785,6 @@ func customFieldDisplayValue(value any) string {
 	case bool:
 		return strconv.FormatBool(v)
 	case map[string]any:
-		// Jira option/version/user-like objects usually carry a human label in one
-		// of these fields. Prefer labels over IDs so imports preserve admin-facing
-		// display values instead of opaque Jira identifiers.
-		if parent := firstStringKey(v, "value", "name", "displayName", "label", "key"); parent != "" {
-			if child, ok := v["child"].(map[string]any); ok {
-				if childLabel := customFieldDisplayValue(child); childLabel != "" {
-					return parent + " / " + childLabel
-				}
-			}
-			return parent
-		}
 		if id, _ := v["id"].(string); id != "" {
 			return id
 		}

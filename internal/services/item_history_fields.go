@@ -300,11 +300,12 @@ func historySelectLabels(optionsJSON, raw string) string {
 	if err != nil {
 		return ""
 	}
+	labels := opts.DisplayLabels()
 	parts := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		label := ref.name
 		if label == "" && ref.id > 0 {
-			label, _ = opts.OptionPath(ref.id, models.CascadingPathSeparator)
+			label = labels[ref.id]
 		}
 		if label != "" {
 			parts = append(parts, label)

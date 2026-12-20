@@ -956,17 +956,37 @@ func (s *WorkspaceBundleImportService) importItems(ctx context.Context, imp *wor
 // through unchanged; a label absent from the field's option set is an error so
 // the item is reported instead of storing a broken value.
 func decodeChoiceFieldValue(def customFieldDef, value any) (any, error) {
+	opts, err := def.choiceOptions(value)
+	if err != nil || opts == nil {
+		return value, err
+	}
+	lookup := func(parentID int, label string) (int, error) {
+		for _, item := range opts.Items {
+			if item.ParentID == parentID && item.Label == label {
+				return item.ID, nil
+			}
+		}
+		return 0, fmt.Errorf("custom field %q: option %q is not in the field's option set", def.Name, label)
+	}
 	switch def.FieldType {
 	case "select", models.CustomFieldTypeCascadingSelect:
-		label, ok := value.(string)
-		if !ok {
-			return value, nil
+		if label, ok := value.(string); ok {
+			return lookup(0, label)
 		}
-		id, ok := selectOptionIDByLabel(def.Options, label)
-		if !ok {
-			return nil, fmt.Errorf("custom field %q: option %q is not in the field's option set", def.Name, label)
+		if def.FieldType == models.CustomFieldTypeCascadingSelect {
+			path, _ := value.(map[string]any)
+			parent, parentOK := path["parent"].(string)
+			child, childOK := path["child"].(string)
+			if !parentOK || !childOK {
+				return nil, fmt.Errorf("custom field %q: expected parent and child option labels", def.Name)
+			}
+			parentID, err := lookup(0, parent)
+			if err != nil {
+				return nil, err
+			}
+			return lookup(parentID, child)
 		}
-		return id, nil
+		return value, nil
 	case "multiselect":
 		items, ok := value.([]any)
 		if !ok {
@@ -978,9 +998,9 @@ func decodeChoiceFieldValue(def customFieldDef, value any) (any, error) {
 			if !ok {
 				return value, nil
 			}
-			id, ok := selectOptionIDByLabel(def.Options, label)
-			if !ok {
-				return nil, fmt.Errorf("custom field %q: option %q is not in the field's option set", def.Name, label)
+			id, err := lookup(0, label)
+			if err != nil {
+				return nil, err
 			}
 			ids = append(ids, id)
 		}
@@ -988,19 +1008,6 @@ func decodeChoiceFieldValue(def customFieldDef, value any) (any, error) {
 	default:
 		return value, nil
 	}
-}
-
-func selectOptionIDByLabel(optionsJSON, label string) (int, bool) {
-	opts, err := models.ParseSelectOptions(optionsJSON)
-	if err != nil {
-		return 0, false
-	}
-	for _, item := range opts.Items {
-		if path, _ := opts.OptionPath(item.ID, models.CascadingPathSeparator); path == label {
-			return item.ID, true
-		}
-	}
-	return 0, false
 }
 
 func (s *WorkspaceBundleImportService) importItemLinks(imp *workspaceBundleImporter) {

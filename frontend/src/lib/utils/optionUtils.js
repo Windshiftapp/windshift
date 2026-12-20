@@ -25,7 +25,7 @@ export function parseFieldOptions(options) {
             ? { id: item.id, label: item.label, parent_id: item.parent_id }
             : { id: item.id, label: item.label }
         ),
-        requireChild: parsed.require_child === true,
+        ...(parsed.require_child === true ? { requireChild: true } : {}),
       };
     }
   } catch {
@@ -102,19 +102,6 @@ export function splitCascadingValue(items, value) {
   if (!option) return { parentId: null, childId: null };
   if (option.parent_id) return { parentId: option.parent_id, childId: option.id };
   return { parentId: option.id, childId: null };
-}
-
-/**
- * @param {Array<{id: number, label: string, parent_id?: number}>} items
- * @param {Array<number|string>} selectedIds - Option ids picked in a filter
- * @returns {number[]} The ids plus the children of every picked parent.
- */
-export function expandCascadingSelection(items, selectedIds) {
-  const ids = new Set(selectedIds.map((id) => Number(id)).filter((id) => !Number.isNaN(id)));
-  for (const item of items) {
-    if (item.parent_id && ids.has(item.parent_id)) ids.add(item.id);
-  }
-  return [...ids];
 }
 
 /**

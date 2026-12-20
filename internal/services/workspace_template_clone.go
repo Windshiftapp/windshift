@@ -712,38 +712,9 @@ func acceptTemplateCustomFieldValue(def repository.TemplateCustomFieldDef, value
 // acceptTemplateOptionValue validates one select option reference against the
 // definition's current option set, mirroring the create-path validator.
 func acceptTemplateOptionValue(def repository.TemplateCustomFieldDef, value any) (any, bool) {
-	id, ok := coerceTemplateOptionID(value)
-	if !ok {
-		return nil, false
-	}
-	options, err := models.ParseSelectOptions(def.Options)
-	if err != nil {
-		return nil, false
-	}
-	for _, item := range options.Items {
-		if item.ID == id {
-			return id, true
-		}
-	}
-	return nil, false
-}
-
-func coerceTemplateOptionID(v any) (int, bool) {
-	switch x := v.(type) {
-	case float64:
-		return int(x), true
-	case int:
-		return x, true
-	case int64:
-		return int(x), true
-	case string:
-		n, err := strconv.Atoi(x)
-		if err != nil {
-			return 0, false
-		}
-		return n, true
-	}
-	return 0, false
+	field := models.CustomFieldDefinition{FieldType: def.FieldType, Options: def.Options}
+	id, err := validation.NormalizeSelectValue(&field, value)
+	return id, err == nil && id != nil
 }
 
 // isWorkspaceCloneRetryable reports whether a failed creation attempt should

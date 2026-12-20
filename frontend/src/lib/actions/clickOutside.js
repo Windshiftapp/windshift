@@ -1,19 +1,19 @@
+export function containsControlledPopup(node, target) {
+  const controls = [node, ...node.querySelectorAll('[aria-controls], [aria-owns]')];
+  return controls.some((control) =>
+    `${control.getAttribute('aria-controls') ?? ''} ${control.getAttribute('aria-owns') ?? ''}`
+      .split(/\s+/)
+      .filter(Boolean)
+      .some((id) => node.ownerDocument.getElementById(id)?.contains(target))
+  );
+}
+
 export function clickOutside(node, { capture = true } = {}) {
   /** @type {WeakSet<Event>} */
   const startedInside = new WeakSet();
 
-  function containsControlledPopup(target) {
-    const controls = [node, ...node.querySelectorAll('[aria-controls], [aria-owns]')];
-    return controls.some((control) =>
-      `${control.getAttribute('aria-controls') ?? ''} ${control.getAttribute('aria-owns') ?? ''}`
-        .split(/\s+/)
-        .filter(Boolean)
-        .some((id) => node.ownerDocument.getElementById(id)?.contains(target))
-    );
-  }
-
   function isInside(event) {
-    return event.composedPath().includes(node) || containsControlledPopup(event.target);
+    return event.composedPath().includes(node) || containsControlledPopup(node, event.target);
   }
 
   function recordStart(event) {

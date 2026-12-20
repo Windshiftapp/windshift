@@ -61,34 +61,6 @@ type CustomFieldInfo struct {
 	OptionChildren map[int][]int
 }
 
-// CascadingOptionChildren reads a cascading select's options JSON and returns
-// the parent → children map. Fields without children return nil.
-func CascadingOptionChildren(optionsJSON string) map[int][]int {
-	if strings.TrimSpace(optionsJSON) == "" {
-		return nil
-	}
-	var opts struct {
-		Items []struct {
-			ID       int `json:"id"`
-			ParentID int `json:"parent_id"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal([]byte(optionsJSON), &opts); err != nil {
-		return nil
-	}
-	var children map[int][]int
-	for _, item := range opts.Items {
-		if item.ParentID == 0 {
-			continue
-		}
-		if children == nil {
-			children = make(map[int][]int)
-		}
-		children[item.ParentID] = append(children[item.ParentID], item.ID)
-	}
-	return children
-}
-
 // expandCascadingValues appends the children of every parent option literal,
 // keeping the literal type of the value it expands and skipping duplicates.
 func expandCascadingValues(info CustomFieldInfo, values []*ASTNode) []*ASTNode {

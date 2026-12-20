@@ -41,7 +41,7 @@
     milestonePickerConfig as milestoneConfig,
     iterationPickerConfig as iterationConfig,
   } from '../../pickers/pickerConfigs.js';
-  import { clickOutside } from '../../actions/clickOutside.js';
+  import { clickOutside, containsControlledPopup } from '../../actions/clickOutside.js';
 
   // Helper to parse field options into [{id, label}] items
   function parseOptions(optionsStr) {
@@ -194,14 +194,7 @@
   // enough; its trigger owns it through aria-controls/aria-owns.
   function moneyEditorContains(node, target) {
     if (!node || !target) return false;
-    if (node.contains(target)) return true;
-    const controls = [node, ...node.querySelectorAll('[aria-controls], [aria-owns]')];
-    return controls.some((control) =>
-      `${control.getAttribute('aria-controls') ?? ''} ${control.getAttribute('aria-owns') ?? ''}`
-        .split(/\s+/)
-        .filter(Boolean)
-        .some((id) => node.ownerDocument.getElementById(id)?.contains(target))
-    );
+    return node.contains(target) || containsControlledPopup(node, target);
   }
 
   // Money commits as a whole on Enter, when focus leaves the compound editor,
@@ -1247,51 +1240,50 @@
         links={fieldLinks}
         onChanged={(change) => onFieldLinksChanged?.(change)}
       />
-    {:else if field.field_type === 'select'}
-      <BasePicker
-        {value}
-        items={parseOptions(field.options)}
-        placeholder={t('items.selectField', { field: field.name.toLowerCase() })}
-        showUnassigned={true}
-        unassignedLabel={t('items.selectField', { field: field.name.toLowerCase() })}
-        getValue={(item) => item.id}
-        getLabel={(item) => item.label}
-        autoOpen={pickerAutoOpen}
-        {disabled}
-        {resolveMissingLabel}
-        onSelect={(item) => handleEditorChange(item ? item.id : null)}
-      />
-    {:else if field.field_type === 'cascading_select'}
-      <div class="flex flex-col gap-2" data-testid={`custom-field-cascading-${field.id}`} onfocusin={selectCascadingSearchText}>
+    {:else if field.field_type === 'select' || field.field_type === 'cascading_select'}
+      {@const cascading = field.field_type === 'cascading_select'}
+      {@const placeholder = t('items.selectField', { field: field.name.toLowerCase() })}
+      {@const optionTestid = (option) => `custom-field-${field.id}-option-${option.value ?? 'empty'}`}
+      {#snippet optionPicker()}
         <BasePicker
-          value={cascadingSelection.parentId}
-          items={cascadingParentOptions(cascadingOptions.items)}
-          placeholder={t('items.selectField', { field: field.name.toLowerCase() })}
+          value={cascading ? cascadingSelection.parentId : value}
+          items={cascading ? cascadingParentOptions(cascadingOptions.items) : parseOptions(field.options)}
+          {placeholder}
+          {optionTestid}
           showUnassigned={true}
-          unassignedLabel={t('items.selectField', { field: field.name.toLowerCase() })}
+          unassignedLabel={placeholder}
           getValue={(item) => item.id}
           getLabel={(item) => item.label}
           autoOpen={pickerAutoOpen && !cascadingParentPicked}
           {disabled}
-          onSelect={handleCascadingParentSelect}
+          {resolveMissingLabel}
+          onSelect={cascading ? handleCascadingParentSelect : (item) => handleEditorChange(item?.id ?? null)}
         />
-        {#if cascadingChildren.length > 0}
-          {#key cascadingSelection.parentId}
-            <BasePicker
-              value={cascadingSelection.childId}
-              items={cascadingChildren}
-              placeholder={t('items.selectCascadingChild', { option: cascadingParentLabel })}
-              showUnassigned={!cascadingOptions.requireChild}
-              unassignedLabel={t('items.cascadingParentOnly', { option: cascadingParentLabel })}
-              getValue={(item) => item.id}
-              getLabel={(item) => item.label}
-              autoOpen={pickerAutoOpen && cascadingParentPicked}
-              {disabled}
-              onSelect={handleCascadingChildSelect}
-            />
-          {/key}
-        {/if}
-      </div>
+      {/snippet}
+      {#if !cascading}
+        {@render optionPicker()}
+      {:else}
+        <div class="flex flex-col gap-2" data-testid={`custom-field-cascading-${field.id}`} onfocusin={selectCascadingSearchText}>
+          {@render optionPicker()}
+          {#if cascadingChildren.length > 0}
+            {#key cascadingSelection.parentId}
+              <BasePicker
+                value={cascadingSelection.childId}
+                items={cascadingChildren}
+                {optionTestid}
+                placeholder={t('items.selectCascadingChild', { option: cascadingParentLabel })}
+                showUnassigned={!cascadingOptions.requireChild}
+                unassignedLabel={t('items.cascadingParentOnly', { option: cascadingParentLabel })}
+                getValue={(item) => item.id}
+                getLabel={(item) => item.label}
+                autoOpen={pickerAutoOpen && cascadingParentPicked}
+                {disabled}
+                onSelect={handleCascadingChildSelect}
+              />
+            {/key}
+          {/if}
+        </div>
+      {/if}
     {:else if field.field_type === 'multiselect'}
       <BasePicker
         value={Array.isArray(value) ? value : []}

@@ -3093,32 +3093,7 @@ func (r *AssetRepository) GetCQLCustomFieldMap(setID int) (cql.CustomFieldMap, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to query asset custom fields: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-
-	cfMap := make(cql.CustomFieldMap)
-	for rows.Next() {
-		var id int
-		var name, fieldType, options string
-		if err := rows.Scan(&id, &name, &fieldType, &options); err != nil {
-			return nil, fmt.Errorf("failed to scan custom field: %w", err)
-		}
-		info := cql.CustomFieldInfo{
-			ID:        id,
-			Kind:      cql.ClassifyCustomFieldKind(fieldType),
-			FieldType: strings.ToLower(fieldType),
-		}
-		if info.Kind == cql.CFKindLinking {
-			info.MirrorOfFieldID, info.AllowedTargetTypes = cql.LinkingFieldOptions(options)
-		}
-		if info.FieldType == models.CustomFieldTypeCascadingSelect {
-			info.OptionChildren = cql.CascadingOptionChildren(options)
-		}
-		cfMap.AddCustomField(name, info)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("failed to iterate custom fields: %w", err)
-	}
-	return cfMap, nil
+	return scanCQLCustomFields(rows)
 }
 
 func (r *AssetRepository) GetEveryoneRoleDetailed(setID int) (*models.AssetSetEveryoneRole, error) {

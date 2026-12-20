@@ -1099,15 +1099,15 @@ func (g *SQLGenerator) cascadingComparisonAsIn(node *ASTNode) (*ASTNode, bool) {
 	if !ok || len(info.OptionChildren) == 0 {
 		return nil, false
 	}
-	values := expandCascadingValues(info, []*ASTNode{node.Right})
-	if len(values) == 1 {
+	id, err := strconv.Atoi(strings.TrimSpace(node.Right.Value))
+	if err != nil || len(info.OptionChildren[id]) == 0 {
 		return nil, false
 	}
 	return &ASTNode{
 		Type:     NodeInExpression,
 		Operator: operator,
 		Field:    node.Left,
-		Values:   &ASTNode{Type: NodeList, Arguments: values},
+		Values:   &ASTNode{Type: NodeList, Arguments: []*ASTNode{node.Right}},
 	}, true
 }
 

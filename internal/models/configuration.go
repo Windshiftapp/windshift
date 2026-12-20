@@ -363,12 +363,6 @@ func IsOptionCustomFieldType(fieldType string) bool {
 	return fieldType == "select" || fieldType == "multiselect" || fieldType == CustomFieldTypeCascadingSelect
 }
 
-// IsSingleOptionCustomFieldType reports whether a field type stores one option
-// id rather than an array.
-func IsSingleOptionCustomFieldType(fieldType string) bool {
-	return fieldType == "select" || fieldType == CustomFieldTypeCascadingSelect
-}
-
 // IsBooleanCustomFieldType reports whether a definition uses either the
 // canonical asset type or its legacy UI-oriented alias.
 func IsBooleanCustomFieldType(fieldType string) bool {
@@ -639,31 +633,29 @@ func (o *SelectFieldOptions) HasChildren(id int) bool {
 	return false
 }
 
-// ChildIDs returns the ids of the options whose parent is id.
-func (o *SelectFieldOptions) ChildIDs(id int) []int {
-	var ids []int
+// ChildrenByParent indexes child option IDs for parent-aware queries.
+func (o *SelectFieldOptions) ChildrenByParent() map[int][]int {
+	children := make(map[int][]int)
 	for _, item := range o.Items {
-		if item.ParentID == id {
-			ids = append(ids, item.ID)
+		if item.ParentID != 0 {
+			children[item.ParentID] = append(children[item.ParentID], item.ID)
 		}
 	}
-	return ids
+	return children
 }
 
-// OptionPath returns an option's label, prefixed by its parent's label when it
-// is a child. Unknown ids return ok=false.
-func (o *SelectFieldOptions) OptionPath(id int, separator string) (string, bool) {
-	item, ok := o.FindItem(id)
-	if !ok {
-		return "", false
+// DisplayLabels indexes labels by ID, including the parent of each child.
+func (o *SelectFieldOptions) DisplayLabels() map[int]string {
+	labels := make(map[int]string, len(o.Items))
+	for _, item := range o.Items {
+		labels[item.ID] = item.Label
 	}
-	if item.ParentID == 0 {
-		return item.Label, true
+	for _, item := range o.Items {
+		if parent, ok := labels[item.ParentID]; item.ParentID != 0 && ok {
+			labels[item.ID] = parent + CascadingPathSeparator + item.Label
+		}
 	}
-	if parent, ok := o.FindItem(item.ParentID); ok {
-		return parent.Label + separator + item.Label, true
-	}
-	return item.Label, true
+	return labels
 }
 
 // ParseSelectOptions parses the options JSON string for select/multiselect fields.
