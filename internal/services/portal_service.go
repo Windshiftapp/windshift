@@ -169,6 +169,9 @@ type PortalRequestSummary struct {
 	CommentCount        int     `json:"comment_count"`
 	StatusCategoryColor *string `json:"status_category_color"`
 	StatusIsCompleted   bool    `json:"status_is_completed"`
+	// statusCategoryName backs ApplyStatusDisplay; it is never serialized so
+	// the response shape does not change.
+	statusCategoryName *string
 	// MergedIntoItemID points at the canonical request when this one was
 	// merged away; the portal redirects there (WI-1528).
 	MergedIntoItemID *int `json:"merged_into_item_id,omitempty"`
@@ -225,6 +228,31 @@ func portalRequestSummaryFromRow(row repository.PortalRequestRow) PortalRequestS
 		StatusCategoryColor: row.StatusCategoryColor,
 		StatusIsCompleted:   row.StatusIsCompleted,
 		MergedIntoItemID:    row.MergedIntoItemID,
+		statusCategoryName:  row.StatusCategoryName,
+	}
+}
+
+// validPortalStatusDisplay reports whether mode is an accepted
+// portal_status_display value; empty selects the default.
+func validPortalStatusDisplay(mode string) bool {
+	switch mode {
+	case "", models.PortalStatusDisplayStatus, models.PortalStatusDisplayCategory:
+		return true
+	}
+	return false
+}
+
+// ApplyStatusDisplay replaces the workflow status name with its status
+// category name when the portal is configured to show categories. Portals use
+// it to keep internal workflow steps (triage, escalation, waiting on a
+// supplier) private while customers still see whether a request is open, in
+// progress or done. A request without a resolvable category keeps its status.
+func (p *PortalRequestSummary) ApplyStatusDisplay(config *models.ChannelConfig) {
+	if config == nil || config.PortalStatusDisplay != models.PortalStatusDisplayCategory {
+		return
+	}
+	if p.statusCategoryName != nil && *p.statusCategoryName != "" {
+		p.Status = *p.statusCategoryName
 	}
 }
 

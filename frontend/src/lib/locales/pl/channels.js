@@ -146,6 +146,11 @@ export default {
     portalRegistrationManualHelp: 'Tylko klienci portalu, których dodałeś i którym przyznałeś dostęp do kanału, mogą poprosić o magiczny link.',
     portalAllowedDomains: 'Dozwolone domeny e-mail',
     portalAllowedDomainsHelp: 'Lista oddzielona przecinkami. Pozostaw pustą, aby zezwolić na dowolną domenę. Dotyczy zarówno rejestracji otwartej, jak i ręcznej.',
+    portalStatusDisplay: 'Status widoczny dla klientów',
+    portalStatusDisplayStatus: 'Status przepływu pracy — klienci widzą dokładną nazwę statusu',
+    portalStatusDisplayCategory: 'Kategoria statusu — klienci widzą tylko nazwę kategorii',
+    portalStatusDisplayStatusHelp: 'Klienci widzą każdy status przepływu pracy, także etapy wewnętrzne.',
+    portalStatusDisplayCategoryHelp: 'Wewnętrzne etapy przepływu pracy pozostają prywatne: klienci widzą kategorię statusu. Nazwami i kolorami kategorii zarządza się w sekcji Kategorie statusów.',
 
     // Przełącznik e-mail
     enableEmail: 'Włącz kanał e-mail',

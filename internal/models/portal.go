@@ -179,6 +179,10 @@ type ChannelConfig struct {
 	PortalPresentation  string   `json:"portal_presentation,omitempty"`
 	PortalNavigation    []string `json:"portal_navigation,omitempty"`
 	PortalDefaultModule string   `json:"portal_default_module,omitempty"`
+	// PortalStatusDisplay chooses what customers see as a request's status:
+	// the workflow status name ("status", the default) or the name of its
+	// status category ("category"), so internal workflow steps stay private.
+	PortalStatusDisplay string `json:"portal_status_display,omitempty"`
 
 	// Portal Registration Controls
 	PortalRegistrationMode string   `json:"portal_registration_mode,omitempty"` // "open" (default) or "manual" — manual = only admin-managed customers can sign in
@@ -227,6 +231,12 @@ const (
 	EmailDispositionLeave    = "leave"
 	EmailDispositionMarkRead = "mark_read"
 	EmailDispositionDelete   = "delete"
+)
+
+// Portal status display modes. An empty value means PortalStatusDisplayStatus.
+const (
+	PortalStatusDisplayStatus   = "status"
+	PortalStatusDisplayCategory = "category"
 )
 
 // KnowledgeBasePageSource wires one workspace's Pages feature into a

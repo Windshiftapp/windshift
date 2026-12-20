@@ -136,6 +136,11 @@ export default {
     portalRegistrationManualHelp: 'Solo i clienti del portale che hai aggiunto e a cui hai concesso l’accesso al canale possono richiedere un link magico.',
     portalAllowedDomains: 'Domini email consentiti',
     portalAllowedDomainsHelp: 'Elenco separato da virgole. Lascia vuoto per consentire qualsiasi dominio. Si applica sia alla registrazione aperta sia a quella manuale.',
+    portalStatusDisplay: 'Stato mostrato ai clienti',
+    portalStatusDisplayStatus: 'Stato del workflow: i clienti vedono il nome esatto dello stato',
+    portalStatusDisplayCategory: 'Categoria di stato: i clienti vedono solo il nome della categoria',
+    portalStatusDisplayStatusHelp: 'I clienti vedono ogni stato del workflow, compresi i passaggi interni.',
+    portalStatusDisplayCategoryHelp: 'I passaggi interni del workflow restano riservati: i clienti vedono la categoria di stato. Nomi e colori delle categorie si gestiscono in Categorie di stato.',
 
     // Email toggle
     enableEmail: 'Attiva canale email',

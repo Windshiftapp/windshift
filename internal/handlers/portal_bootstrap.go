@@ -267,6 +267,7 @@ func (h *PortalHandler) loadMyPortalRequests(ctx context.Context, r *http.Reques
 	for i := range requests {
 		requests[i].Description = h.portalRawMarkdown(requests[i].Description, config)
 		requests[i].DescriptionHTML = markdown.RewritePageLinks(requests[i].DescriptionHTML, resolver)
+		requests[i].ApplyStatusDisplay(&config)
 	}
 	if requests == nil {
 		requests = []services.PortalRequestSummary{}

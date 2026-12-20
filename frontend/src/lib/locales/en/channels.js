@@ -142,6 +142,11 @@ export default {
     portalRegistrationManualHelp: 'Only portal customers you have added and granted channel access can request a magic link.',
     portalAllowedDomains: 'Allowed Email Domains',
     portalAllowedDomainsHelp: 'Comma-separated list. Leave empty to allow any domain. Applies to both open and manual registration.',
+    portalStatusDisplay: 'Status Shown to Customers',
+    portalStatusDisplayStatus: 'Workflow status — customers see the exact status name',
+    portalStatusDisplayCategory: 'Status category — customers see only the category name',
+    portalStatusDisplayStatusHelp: 'Customers see every workflow status, including internal steps.',
+    portalStatusDisplayCategoryHelp: 'Internal workflow steps stay private: customers see the status category instead. Category names and colors are managed under Status Categories.',
 
     // Email toggle
     enableEmail: 'Enable Email Channel',

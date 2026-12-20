@@ -414,6 +414,9 @@ func (s *ChannelConfigUpdateService) preparePublicChannelEnable(ctx context.Cont
 	if channel.Type == "portal" && config.PortalRegistrationMode != "" && config.PortalRegistrationMode != "open" && config.PortalRegistrationMode != "manual" {
 		return channelConfigInvalid("Portal registration mode must be open or manual")
 	}
+	if channel.Type == "portal" && !validPortalStatusDisplay(config.PortalStatusDisplay) {
+		return channelConfigInvalid("Portal status display must be status or category")
+	}
 	if channel.Type == "portal" {
 		if err := validatePortalExperienceSettings(PortalExperienceSettings{Presentation: config.PortalPresentation, Navigation: config.PortalNavigation, DefaultModule: config.PortalDefaultModule}); err != nil {
 			return channelConfigInvalid(err.Error())
@@ -702,6 +705,9 @@ func ValidatePortalConfig(config *models.ChannelConfig) error {
 	case "", "open", "manual":
 	default:
 		return fmt.Errorf("portal registration mode must be open or manual")
+	}
+	if !validPortalStatusDisplay(config.PortalStatusDisplay) {
+		return fmt.Errorf("portal status display must be status or category")
 	}
 	for field, value := range map[string]string{
 		"portal background image URL": config.PortalBackgroundImageURL,

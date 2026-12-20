@@ -20,7 +20,8 @@
       title: '',
       description: '',
       registration_mode: 'open',
-      allowed_domains: ''
+      allowed_domains: '',
+      status_display: 'status'
     }),
     connectedMailboxes = [],
     channelId = null,
@@ -62,6 +63,7 @@
       portal_description: formData.description || '',
       portal_registration_mode: formData.registration_mode === 'manual' ? 'manual' : 'open',
       portal_allowed_domains: parseDomains(formData.allowed_domains),
+      portal_status_display: formData.status_display === 'category' ? 'category' : 'status',
       portal_presentation: formData.presentation || 'classic',
       portal_navigation: formData.navigation || [],
       portal_default_module: formData.default_module || '',
@@ -184,6 +186,27 @@
           />
           <DescriptionText>
             {t('channel.portalAllowedDomainsHelp', 'Comma-separated list. Leave empty to allow any domain. Applies to both open and manual registration.')}
+          </DescriptionText>
+        </div>
+
+        <div>
+          <FormField class="contents">
+          <Label color="default" class="mb-2">
+            {t('channel.portalStatusDisplay', 'Status Shown to Customers')}
+          </Label>
+          <Select
+            bind:value={formData.status_display}
+            dataTestid="portal-status-display"
+            options={[
+              { value: 'status', label: t('channel.portalStatusDisplayStatus', 'Workflow status — customers see the exact status name') },
+              { value: 'category', label: t('channel.portalStatusDisplayCategory', 'Status category — customers see only the category name') }
+            ]}
+          />
+          </FormField>
+          <DescriptionText>
+            {formData.status_display === 'category'
+              ? t('channel.portalStatusDisplayCategoryHelp', 'Internal workflow steps stay private: customers see the status category instead. Category names and colors are managed under Status Categories.')
+              : t('channel.portalStatusDisplayStatusHelp', 'Customers see every workflow status, including internal steps.')}
           </DescriptionText>
         </div>
       </div>

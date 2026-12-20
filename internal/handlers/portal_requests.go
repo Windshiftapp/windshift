@@ -169,6 +169,7 @@ func (h *PortalHandler) GetRequestDetail(w http.ResponseWriter, r *http.Request)
 	resolver := h.portalKBPageLinkResolver(config)
 	detail.Description = h.portalRawMarkdown(detail.Description, config)
 	detail.DescriptionHTML = markdown.RewritePageLinks(detail.DescriptionHTML, resolver)
+	detail.ApplyStatusDisplay(&config)
 
 	respondJSONOK(w, detail)
 }

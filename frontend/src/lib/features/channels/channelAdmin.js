@@ -43,6 +43,7 @@ export function portalChannelFormData(config, channel) {
     presentation: config.portal_presentation || 'classic',
     navigation: config.portal_navigation || [],
     default_module: config.portal_default_module || '',
+    status_display: config.portal_status_display === 'category' ? 'category' : 'status',
     allowed_domains: Array.isArray(config.portal_allowed_domains)
       ? config.portal_allowed_domains.join(', ')
       : '',

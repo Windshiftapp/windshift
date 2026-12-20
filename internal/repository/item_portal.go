@@ -218,6 +218,7 @@ type PortalRequestRow struct {
 	RequestTypeIcon         *string
 	RequestTypeColor        *string
 	CommentCount            int
+	StatusCategoryName      *string
 	StatusCategoryColor     *string
 	StatusIsCompleted       bool
 	// MergedIntoItemID is the canonical ticket when this request was folded
@@ -238,6 +239,7 @@ const portalRequestSelect = `
 		rt.icon AS request_type_icon,
 		rt.color AS request_type_color,
 		(SELECT COUNT(*) FROM comments WHERE item_id = i.id AND (is_private = false OR is_private IS NULL)) AS comment_count,
+		sc.name AS status_category_name,
 		sc.color AS status_category_color,
 		COALESCE(sc.is_completed, false) AS status_is_completed,
 		i.merged_into_item_id
@@ -255,7 +257,7 @@ func scanPortalRequestRow(scanner interface {
 }) (PortalRequestRow, error) {
 	var row PortalRequestRow
 	var channelID, intakeID, requestTypeID, creatorID, creatorPortalCustomerID, mergedIntoItemID sql.NullInt64
-	var requestTypeName, requestTypeIcon, requestTypeColor, statusCategoryColor sql.NullString
+	var requestTypeName, requestTypeIcon, requestTypeColor, statusCategoryName, statusCategoryColor sql.NullString
 	err := scanner.Scan(
 		&row.ID, &row.WorkspaceID, &row.WorkspaceItemNumber, &row.Title, &row.Description,
 		&row.StatusName, &row.PriorityName, &row.CreatedAt, &row.UpdatedAt,
@@ -263,7 +265,7 @@ func scanPortalRequestRow(scanner interface {
 		&row.WorkspaceName, &row.WorkspaceKey,
 		&requestTypeName, &requestTypeIcon, &requestTypeColor,
 		&row.CommentCount,
-		&statusCategoryColor, &row.StatusIsCompleted,
+		&statusCategoryName, &statusCategoryColor, &row.StatusIsCompleted,
 		&mergedIntoItemID,
 	)
 	if err != nil {
@@ -278,6 +280,7 @@ func scanPortalRequestRow(scanner interface {
 	assignNullableStringPtr(&row.RequestTypeName, requestTypeName)
 	assignNullableStringPtr(&row.RequestTypeIcon, requestTypeIcon)
 	assignNullableStringPtr(&row.RequestTypeColor, requestTypeColor)
+	assignNullableStringPtr(&row.StatusCategoryName, statusCategoryName)
 	assignNullableStringPtr(&row.StatusCategoryColor, statusCategoryColor)
 	return row, nil
 }

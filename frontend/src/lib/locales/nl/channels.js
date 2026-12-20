@@ -142,6 +142,11 @@ export default {
     portalRegistrationManualHelp: 'Alleen portaal klanten die je hebt toegevoegd en kanaaltoegang hebt gegeven, kunnen een magische link aanvragen.',
     portalAllowedDomains: 'Toegestane e-maildomeinen',
     portalAllowedDomainsHelp: "Door komma's gescheiden lijst. Laat leeg om elk domein toe te staan. Geldt voor zowel open als handmatige registratie.",
+    portalStatusDisplay: 'Status zichtbaar voor klanten',
+    portalStatusDisplayStatus: 'Workflowstatus — klanten zien de exacte statusnaam',
+    portalStatusDisplayCategory: 'Statuscategorie — klanten zien alleen de categorienaam',
+    portalStatusDisplayStatusHelp: 'Klanten zien elke workflowstatus, inclusief interne stappen.',
+    portalStatusDisplayCategoryHelp: 'Interne workflowstappen blijven privé: klanten zien in plaats daarvan de statuscategorie. Namen en kleuren van categorieën beheer je onder Statuscategorieën.',
 
     // Email toggle
     enableEmail: 'E-mailkanaal inschakelen',

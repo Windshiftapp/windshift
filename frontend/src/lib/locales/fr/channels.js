@@ -142,6 +142,11 @@ export default {
     portalRegistrationManualHelp: 'Seuls les clients du portail que vous avez ajoutés et auxquels vous avez accordé l’accès au canal peuvent demander un lien d’accès instantané (magic link).',
     portalAllowedDomains: 'Domaines e-mail autorisés',
     portalAllowedDomainsHelp: 'Liste séparée par des virgules. Laissez vide pour autoriser n’importe quel domaine. S’applique aux inscriptions ouvertes et manuelles.',
+    portalStatusDisplay: 'Statut affiché aux clients',
+    portalStatusDisplayStatus: 'Statut du workflow — les clients voient le nom exact du statut',
+    portalStatusDisplayCategory: 'Catégorie de statut — les clients ne voient que le nom de la catégorie',
+    portalStatusDisplayStatusHelp: 'Les clients voient chaque statut du workflow, y compris les étapes internes.',
+    portalStatusDisplayCategoryHelp: 'Les étapes internes du workflow restent privées : les clients voient la catégorie de statut à la place. Les noms et couleurs des catégories se gèrent dans Catégories de statut.',
 
     // Email toggle
     enableEmail: 'Activer le canal e-mail',
