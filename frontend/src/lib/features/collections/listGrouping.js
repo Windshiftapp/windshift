@@ -82,6 +82,7 @@ export function listGroupDisplay(group, field, context) {
   const value = Array.isArray(raw) ? raw[0] : raw;
   switch (definition?.field_type) {
     case 'select':
+    case 'cascading_select':
       return { label: resolveOptionLabel(definition.options, key) || key };
     case 'user':
       return {

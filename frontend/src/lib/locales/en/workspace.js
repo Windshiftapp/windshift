@@ -553,6 +553,8 @@ export default {
     // Custom field placeholders
     setField: 'Set {field}',
     selectField: 'Select {field}',
+    selectCascadingChild: 'Select {option} detail',
+    cascadingParentOnly: '{option} only',
     enterField: 'Enter {field}',
     notSet: 'Not set',
     selectIteration: 'Select iteration',

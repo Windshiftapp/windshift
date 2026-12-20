@@ -436,6 +436,8 @@ export default {
     // Custom field placeholders
     setField: 'Définir {field}',
     selectField: 'Sélectionner {field}',
+    selectCascadingChild: 'Sélectionner le détail de {option}',
+    cascadingParentOnly: '{option} uniquement',
     enterField: 'Saisir {field}',
     notSet: 'Non défini',
     selectIteration: 'Sélectionner une itération',

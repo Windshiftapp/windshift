@@ -7,6 +7,7 @@
   import Input from '../lib/components/Input.svelte';
   import Label from '../lib/components/Label.svelte';
   import NativeSelect from '../lib/components/NativeSelect.svelte';
+  import { cascadingChildOptions, cascadingParentOptions, parseFieldOptions, splitCascadingValue } from '../lib/utils/optionUtils.js';
   import Progress from '../lib/components/Progress.svelte';
   import Spinner from '../lib/components/Spinner.svelte';
   import Textarea from '../lib/components/Textarea.svelte';
@@ -199,6 +200,18 @@
     }));
   }
 
+  function cascadingFor(field) {
+    const { items, requireChild } = parseFieldOptions(customFieldDefinition(field)?.options);
+    const { parentId, childId } = splitCascadingValue(items, valueFor(field));
+    return {
+      parentId,
+      childId,
+      requireChild,
+      parents: normalizeOptions(cascadingParentOptions(items)),
+      children: normalizeOptions(cascadingChildOptions(items, parentId)),
+    };
+  }
+
   function selectValue(field, rawValue) {
     if (field.field_type !== 'custom' || rawValue === '') return rawValue;
     const numeric = Number(rawValue);
@@ -384,6 +397,29 @@
                     required={field.is_required}
                     onchange={(value) => setValue(field, selectValue(field, value))}
                   />
+                {:else if kind === 'cascading_select'}
+                  {@const cascading = cascadingFor(field)}
+                  <div class="wsf-cascading">
+                    <NativeSelect
+                      id={`wsf-${field.field_identifier}`}
+                      value={cascading.parentId === null ? '' : String(cascading.parentId)}
+                      options={cascading.parents}
+                      placeholder="Select…"
+                      required={field.is_required}
+                      onchange={(value) => setValue(field, selectValue(field, value))}
+                    />
+                    {#if cascading.children.length > 0}
+                      <NativeSelect
+                        id={`wsf-${field.field_identifier}-child`}
+                        value={cascading.childId === null ? '' : String(cascading.childId)}
+                        options={cascading.children}
+                        placeholder="Select…"
+                        required={cascading.requireChild}
+                        onchange={(value) =>
+                          setValue(field, value === '' ? cascading.parentId : selectValue(field, value))}
+                      />
+                    {/if}
+                  </div>
                 {:else if kind === 'multiselect'}
                   <div
                     id={`wsf-${field.field_identifier}`}

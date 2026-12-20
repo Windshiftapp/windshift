@@ -957,7 +957,7 @@ func (s *WorkspaceBundleImportService) importItems(ctx context.Context, imp *wor
 // the item is reported instead of storing a broken value.
 func decodeChoiceFieldValue(def customFieldDef, value any) (any, error) {
 	switch def.FieldType {
-	case "select":
+	case "select", models.CustomFieldTypeCascadingSelect:
 		label, ok := value.(string)
 		if !ok {
 			return value, nil
@@ -996,7 +996,7 @@ func selectOptionIDByLabel(optionsJSON, label string) (int, bool) {
 		return 0, false
 	}
 	for _, item := range opts.Items {
-		if item.Label == label {
+		if path, _ := opts.OptionPath(item.ID, models.CascadingPathSeparator); path == label {
 			return item.ID, true
 		}
 	}

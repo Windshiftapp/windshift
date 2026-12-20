@@ -19,7 +19,7 @@
   function getFieldIcon(field) {
     if (field.type === 'virtual') {
       if (field.fieldType === 'textarea') return IconAlignBoxLeftTop;
-      if (field.fieldType === 'select') return IconSelect;
+      if (field.fieldType === 'select' || field.fieldType === 'cascading_select') return IconSelect;
       if (field.fieldType === 'checkbox') return IconCheckbox;
       return IconTextSize;
     }

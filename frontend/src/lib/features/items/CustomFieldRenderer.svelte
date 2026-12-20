@@ -29,7 +29,7 @@
   import { customFieldUserName } from '../../utils/customFieldUsers.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { formatCustomFieldDate } from '../../utils/dateFormatter.js';
-  import { fieldOptionsObject, parseFieldOptions, resolveOptionLabel, resolveOptionLabels } from '../../utils/optionUtils.js';
+  import { cascadingChildOptions, cascadingParentOptions, fieldOptionsObject, parseFieldOptions, resolveOptionLabel, resolveOptionLabels, splitCascadingValue } from '../../utils/optionUtils.js';
   import { safeHref } from '../../utils/sanitize';
   import { customFieldLinkHref } from '../../utils/customFieldLinks.js';
   import { booleanCustomFieldChecked, customFieldMaxLength, customFieldPlaceholder, exceedsTextLength, isBooleanCustomFieldType } from '../../utils/customFieldTypes.js';
@@ -325,6 +325,7 @@
         }
 		return `Organisation #${typeof v === 'object' ? v.id : v}`;
       case 'select':
+      case 'cascading_select':
       case 'multiselect':
         if (field.options) {
           if (field.field_type === 'multiselect') {
@@ -403,6 +404,7 @@
       case 'multi_milestone':
       case 'iteration':
       case 'select':
+      case 'cascading_select':
       case 'multiselect':
       case 'boolean':
       case 'checkbox':
@@ -553,6 +555,7 @@
   // Free-form inputs stage keystrokes in a draft so self-editing surfaces
   // commit once (Enter/blur) instead of on every character.
   let draftValue = $state(null);
+  let cascadingParentPicked = $state(false);
   // Collapses the focus-out and outside-click events of one money edit into a
   // single commit, and tracks the field id so an unkeyed each block that reuses
   // this renderer for another field does not leak the previous draft.
@@ -587,6 +590,7 @@
     lastExitAt = Date.now();
     editorOpen = false;
     draftValue = null;
+    cascadingParentPicked = false;
   }
 
   // Drop a staged draft whenever the editor is hidden or reused for a different
@@ -598,6 +602,7 @@
     if (!visible || fieldId !== lastMoneyFieldId) {
       draftValue = null;
       moneyCommitted = false;
+      cascadingParentPicked = false;
     }
     lastMoneyFieldId = fieldId;
   });
@@ -642,6 +647,35 @@
   function handleEditorCancel() {
     onCancel?.();
     exitEditing();
+  }
+
+  const cascadingOptions = $derived(field.field_type === 'cascading_select' ? parseFieldOptions(field.options) : { items: [], requireChild: false });
+  const cascadingSelection = $derived(splitCascadingValue(cascadingOptions.items, editorValue));
+  const cascadingChildren = $derived(cascadingChildOptions(cascadingOptions.items, cascadingSelection.parentId));
+  const cascadingParentLabel = $derived(
+    cascadingOptions.items.find((item) => item.id === cascadingSelection.parentId)?.label ?? ''
+  );
+
+  function handleCascadingParentSelect(item) {
+    if (!item) {
+      handleEditorChange(null);
+      return;
+    }
+    if (pickerAutoOpen && cascadingChildOptions(cascadingOptions.items, item.id).length > 0) {
+      if (item.id !== cascadingSelection.parentId) draftValue = item.id;
+      cascadingParentPicked = true;
+      return;
+    }
+    handleEditorChange(item.id);
+  }
+
+  function handleCascadingChildSelect(item) {
+    handleEditorChange(item ? item.id : cascadingSelection.parentId);
+  }
+
+  /** @param {FocusEvent} event */
+  function selectCascadingSearchText(event) {
+    if (event.target instanceof HTMLInputElement) event.target.select();
   }
 
   function commitFromInput(rawValue) {
@@ -757,6 +791,7 @@
         return iteration ? iteration.name : '';
       }
       case 'select':
+      case 'cascading_select':
         return field.options ? resolveOptionLabel(field.options, missingValue) : '';
       case 'multiselect': {
         if (!field.options) return '';
@@ -1226,6 +1261,37 @@
         {resolveMissingLabel}
         onSelect={(item) => handleEditorChange(item ? item.id : null)}
       />
+    {:else if field.field_type === 'cascading_select'}
+      <div class="flex flex-col gap-2" data-testid={`custom-field-cascading-${field.id}`} onfocusin={selectCascadingSearchText}>
+        <BasePicker
+          value={cascadingSelection.parentId}
+          items={cascadingParentOptions(cascadingOptions.items)}
+          placeholder={t('items.selectField', { field: field.name.toLowerCase() })}
+          showUnassigned={true}
+          unassignedLabel={t('items.selectField', { field: field.name.toLowerCase() })}
+          getValue={(item) => item.id}
+          getLabel={(item) => item.label}
+          autoOpen={pickerAutoOpen && !cascadingParentPicked}
+          {disabled}
+          onSelect={handleCascadingParentSelect}
+        />
+        {#if cascadingChildren.length > 0}
+          {#key cascadingSelection.parentId}
+            <BasePicker
+              value={cascadingSelection.childId}
+              items={cascadingChildren}
+              placeholder={t('items.selectCascadingChild', { option: cascadingParentLabel })}
+              showUnassigned={!cascadingOptions.requireChild}
+              unassignedLabel={t('items.cascadingParentOnly', { option: cascadingParentLabel })}
+              getValue={(item) => item.id}
+              getLabel={(item) => item.label}
+              autoOpen={pickerAutoOpen && cascadingParentPicked}
+              {disabled}
+              onSelect={handleCascadingChildSelect}
+            />
+          {/key}
+        {/if}
+      </div>
     {:else if field.field_type === 'multiselect'}
       <BasePicker
         value={Array.isArray(value) ? value : []}

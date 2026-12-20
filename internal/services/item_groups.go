@@ -164,7 +164,7 @@ func (s *ItemApplicationService) reportFields(ctx context.Context, options ItemG
 
 func groupableCustomField(def models.CustomFieldDefinition) bool {
 	switch def.FieldType {
-	case "select", "user", "iteration", "milestone", "portalcustomer", "customerorganisation", "boolean", "checkbox", "date": //nolint:misspell // stored field type
+	case "select", models.CustomFieldTypeCascadingSelect, "user", "iteration", "milestone", "portalcustomer", "customerorganisation", "boolean", "checkbox", "date": //nolint:misspell // stored field type
 		return true
 	case "asset":
 		var config struct{ Multi bool }

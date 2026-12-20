@@ -15,6 +15,7 @@ import Globe from '@lucide/svelte/icons/globe';
 import Hash from '@lucide/svelte/icons/hash';
 import Link2 from '@lucide/svelte/icons/link-2';
 import ListChecks from '@lucide/svelte/icons/list-checks';
+import ListTree from '@lucide/svelte/icons/list-tree';
 import Repeat from '@lucide/svelte/icons/repeat';
 import CheckSquare from '@lucide/svelte/icons/square-check';
 import Timer from '@lucide/svelte/icons/timer';
@@ -29,6 +30,7 @@ export const CUSTOM_FIELD_TYPES = [
   { value: 'richtext', label: 'Rich Text (Markdown)', icon: FileText, iconColor: '#7C6FD9' },
   { value: 'select', label: 'Single Select', icon: ChevronDownCircle, iconColor: '#E8853D' },
   { value: 'multiselect', label: 'Multi Select', icon: ListChecks, iconColor: '#D46B2F' },
+  { value: 'cascading_select', label: 'Cascading Select', icon: ListTree, iconColor: '#C2622A' },
   { value: 'number', label: 'Number', icon: Hash, iconColor: '#4CAF7D' },
   { value: 'money', label: 'Money', icon: Banknote, iconColor: '#2F9E8F' },
   { value: 'date', label: 'Date', icon: Calendar, iconColor: '#9B6DB7' },

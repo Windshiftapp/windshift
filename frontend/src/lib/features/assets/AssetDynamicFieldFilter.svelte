@@ -1,5 +1,6 @@
 <script>
   import DynamicFieldFilter from '../items/DynamicFieldFilter.svelte';
+  import { optionPathLabel } from '../../utils/optionUtils.js';
 
   let {
     filter = { field: null, operator: '=', value: '', values: [] },
@@ -29,7 +30,7 @@
   }
 
   function loadOptions(field) {
-    if (!['enum', 'select', 'multiselect'].includes(field.type)) return [];
+    if (!['enum', 'select', 'multiselect', 'cascading_select'].includes(field.type)) return [];
     if (field.id === 'status') {
       return statuses.map((status) => ({ value: status.name, label: status.name }));
     }
@@ -38,7 +39,7 @@
     }
     if (field.id === 'category') return flattenCategoryOptions(categories);
     if (field.options?.items && Array.isArray(field.options.items)) {
-      return field.options.items.map((option) => ({ value: option.id, label: option.label }));
+      return field.options.items.map((option) => ({ value: option.id, label: optionPathLabel(field.options.items, option) }));
     }
     if (Array.isArray(field.options)) {
       return field.options.map((option) => ({ value: option, label: option }));

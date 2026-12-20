@@ -54,6 +54,10 @@ const (
 	// that present the canonical boolean field as a checkbox control.
 	FieldTypeCheckbox WindshiftFieldType = FieldTypeBoolean
 	FieldTypeUnmapped WindshiftFieldType = "unmapped"
+
+	// FieldTypeCascadingSelect keeps the parent and child levels of a Jira
+	// cascading select.
+	FieldTypeCascadingSelect WindshiftFieldType = "cascading_select"
 )
 
 // FieldMappingSuggestion contains a suggested mapping for a Jira field
@@ -102,7 +106,7 @@ var jiraFieldTypeMap = map[string]WindshiftFieldType{
 	"com.atlassian.jira.plugin.system.customfieldtypes:multiuserpicker":  FieldTypeMultiUser,
 	"com.atlassian.jira.plugin.system.customfieldtypes:grouppicker":      FieldTypeText,
 	"com.atlassian.jira.plugin.system.customfieldtypes:multigrouppicker": FieldTypeMultiselect,
-	"com.atlassian.jira.plugin.system.customfieldtypes:cascadingselect":  FieldTypeSelect,
+	"com.atlassian.jira.plugin.system.customfieldtypes:cascadingselect":  FieldTypeCascadingSelect,
 	"com.atlassian.jira.plugin.system.customfieldtypes:labels":           FieldTypeMultiselect,
 	"com.atlassian.jira.plugin.system.customfieldtypes:version":          FieldTypeMilestone,
 	"com.atlassian.jira.plugin.system.customfieldtypes:multiversion":     FieldTypeMultiselect,
@@ -228,7 +232,10 @@ func MapJiraFieldToWindshift(field JiraCustomField) FieldMappingSuggestion {
 		case "option":
 			suggestion.WindshiftFieldType = FieldTypeSelect
 			suggestion.Notes = "Inferred from Jira schema type option."
-		case "option2", "option-with-child":
+		case "option-with-child":
+			suggestion.WindshiftFieldType = FieldTypeCascadingSelect
+			suggestion.Notes = "Inferred from Jira schema type option-with-child; parent and child options are kept as a two-level cascading select."
+		case "option2":
 			suggestion.WindshiftFieldType = FieldTypeSelect
 			suggestion.Notes = "Jira option structure is flattened to its display path."
 		default:
@@ -262,7 +269,8 @@ func SuggestFieldMappings(fields []JiraCustomField) []FieldMappingSuggestion {
 
 func addJiraChoiceMappingNote(suggestion *FieldMappingSuggestion) {
 	if suggestion == nil ||
-		(suggestion.WindshiftFieldType != FieldTypeSelect && suggestion.WindshiftFieldType != FieldTypeMultiselect) {
+		(suggestion.WindshiftFieldType != FieldTypeSelect && suggestion.WindshiftFieldType != FieldTypeMultiselect &&
+			suggestion.WindshiftFieldType != FieldTypeCascadingSelect) {
 		return
 	}
 	const note = " Populated option labels will be normalized to stable Windshift option IDs before issue import."

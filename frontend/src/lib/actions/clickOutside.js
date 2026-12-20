@@ -1,4 +1,7 @@
 export function clickOutside(node, { capture = true } = {}) {
+  /** @type {WeakSet<Event>} */
+  const startedInside = new WeakSet();
+
   function containsControlledPopup(target) {
     const controls = [node, ...node.querySelectorAll('[aria-controls], [aria-owns]')];
     return controls.some((control) =>
@@ -9,9 +12,17 @@ export function clickOutside(node, { capture = true } = {}) {
     );
   }
 
+  function isInside(event) {
+    return event.composedPath().includes(node) || containsControlledPopup(event.target);
+  }
+
+  function recordStart(event) {
+    if (isInside(event)) startedInside.add(event);
+  }
+
   function handleClick(event) {
     // The click handler may replace the trigger before the event bubbles here.
-    if (!event.composedPath().includes(node) && !containsControlledPopup(event.target)) {
+    if (!startedInside.has(event) && !isInside(event)) {
       node.dispatchEvent(new CustomEvent('clickOutside'));
     }
   }
@@ -22,9 +33,11 @@ export function clickOutside(node, { capture = true } = {}) {
   // capture listener then commits before the container's bubble listener tears
   // the editor down, instead of removing that listener mid-dispatch.
   document.addEventListener('click', handleClick, capture);
+  if (!capture) document.addEventListener('click', recordStart, true);
   return {
     destroy() {
       document.removeEventListener('click', handleClick, capture);
+      if (!capture) document.removeEventListener('click', recordStart, true);
     },
   };
 }

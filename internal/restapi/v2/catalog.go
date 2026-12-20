@@ -585,7 +585,7 @@ func parseCustomFieldOptions(fieldType, raw string) (map[string]any, error) {
 	if raw == "[]" && (fieldType == "text" || fieldType == "textarea") {
 		return nil, nil
 	}
-	if fieldType == "select" || fieldType == "multiselect" {
+	if models.IsOptionCustomFieldType(fieldType) {
 		options, err := models.ParseSelectOptions(raw)
 		if err != nil {
 			return nil, err

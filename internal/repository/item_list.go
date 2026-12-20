@@ -241,6 +241,7 @@ var unsortableCustomFieldTypes = map[string]bool{
 var numericCustomFieldSortTypes = map[string]bool{
 	"number":               true,
 	"select":               true,
+	"cascading_select":     true,
 	"milestone":            true,
 	"iteration":            true,
 	"user":                 true,

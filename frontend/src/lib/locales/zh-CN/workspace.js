@@ -340,6 +340,8 @@ export default {
     copyError: '复制错误',
     setField: '设置 {field}',
     selectField: '选择 {field}',
+    selectCascadingChild: '选择 {option} 的明细',
+    cascadingParentOnly: '仅 {option}',
     enterField: '输入 {field}',
     notSet: '未设置',
     selectIteration: '选择迭代',

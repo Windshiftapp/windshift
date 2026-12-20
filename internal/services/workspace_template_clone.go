@@ -677,7 +677,7 @@ func acceptTemplateCustomFieldValue(def repository.TemplateCustomFieldDef, value
 	case models.CustomFieldTypeBoolean, models.CustomFieldTypeCheckbox:
 		b, ok := value.(bool)
 		return b, ok
-	case "select":
+	case "select", models.CustomFieldTypeCascadingSelect:
 		return acceptTemplateOptionValue(def, value)
 	case "multiselect":
 		items, ok := value.([]any)

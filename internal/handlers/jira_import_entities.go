@@ -544,7 +544,7 @@ func extractCustomFieldValueWithOptions(
 				return t.Format(time.DateOnly), true
 			}
 		}
-	case "select":
+	case "select", models.CustomFieldTypeCascadingSelect:
 		if s := customFieldDisplayValue(value); s != "" {
 			optionID := choiceOptionIDs[strings.ToLower(strings.TrimSpace(s))]
 			if optionID > 0 {
@@ -629,7 +629,7 @@ func unresolvedJiraCustomFieldRawValue(
 		return nil, false
 	}
 	switch mapping.WindshiftType {
-	case "date", "select", "multiselect", "milestone":
+	case "date", "select", models.CustomFieldTypeCascadingSelect, "multiselect", "milestone":
 	default:
 		return nil, false
 	}

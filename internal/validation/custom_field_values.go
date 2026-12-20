@@ -2,6 +2,7 @@ package validation
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -38,6 +39,12 @@ func ValidateAndNormalizeCustomFieldValues(db database.Database, cfv map[string]
 		switch def.FieldType {
 		case "select":
 			normalized, err := normalizeSelectValue(fieldKey, def, raw)
+			if err != nil {
+				return err
+			}
+			cfv[fieldKey] = normalized
+		case models.CustomFieldTypeCascadingSelect:
+			normalized, err := normalizeCascadingSelectValue(fieldKey, def, raw)
 			if err != nil {
 				return err
 			}
@@ -534,6 +541,55 @@ func normalizeSelectValue(fieldKey string, def *models.CustomFieldDefinition, ra
 		return nil, &ValidationError{
 			Field:   "custom_field_values." + fieldKey,
 			Message: fmt.Sprintf("option id %d is not in the field's option set", id),
+		}
+	}
+	return id, nil
+}
+
+// normalizeCascadingSelectValue accepts one option id, either a parent or a
+// child. When the field requires a child, a parent that has children is
+// rejected.
+func normalizeCascadingSelectValue(fieldKey string, def *models.CustomFieldDefinition, raw any) (any, error) {
+	value, err := ValidateAndNormalizeCascadingSelectValue(def, raw)
+	var validationErr *ValidationError
+	if errors.As(err, &validationErr) {
+		validationErr.Field = "custom_field_values." + fieldKey
+	}
+	return value, err
+}
+
+// ValidateAndNormalizeCascadingSelectValue checks one cascading select value
+// against the field's options and returns the option id, or nil when empty.
+func ValidateAndNormalizeCascadingSelectValue(def *models.CustomFieldDefinition, raw any) (any, error) {
+	fieldKey := strconv.Itoa(def.ID)
+	if raw == nil {
+		return nil, nil
+	}
+	if s, ok := raw.(string); ok && strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	id, ok := CoerceOptionID(raw)
+	if !ok {
+		return nil, &ValidationError{
+			Field:   "custom_field_values." + fieldKey,
+			Message: fmt.Sprintf("cascading select option id must be an integer, got %v (%T)", raw, raw),
+		}
+	}
+	opts, err := models.ParseSelectOptions(def.Options)
+	if err != nil {
+		return nil, fmt.Errorf("parse options for field %d: %w", def.ID, err)
+	}
+	item, found := opts.FindItem(id)
+	if !found {
+		return nil, &ValidationError{
+			Field:   "custom_field_values." + fieldKey,
+			Message: fmt.Sprintf("option id %d is not in the field's option set", id),
+		}
+	}
+	if opts.RequireChild && item.ParentID == 0 && opts.HasChildren(id) {
+		return nil, &ValidationError{
+			Field:   "custom_field_values." + fieldKey,
+			Message: fmt.Sprintf("option %q needs a child option", item.Label),
 		}
 	}
 	return id, nil

@@ -336,6 +336,8 @@ export default {
     clickToViewDetails: 'Klicken, um Vorgangsdetails anzuzeigen',
     setField: '{field} festlegen',
     selectField: '{field} auswählen',
+    selectCascadingChild: 'Detail zu {option} auswählen',
+    cascadingParentOnly: 'Nur {option}',
     enterField: '{field} eingeben',
     notSet: 'Nicht festgelegt',
     selectIteration: 'Iteration auswählen',

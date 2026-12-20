@@ -538,6 +538,8 @@ export default {
     "copyError": "خطای کپی",
     "setField": "تنظیم {field}",
     "selectField": "{field} را انتخاب کنید",
+    "selectCascadingChild": "جزئیات {option} را انتخاب کنید",
+    "cascadingParentOnly": "فقط {option}",
     "enterField": "{field} را وارد کنید",
     "notSet": "تنظیم نشده است",
     "selectIteration": "تکرار را انتخاب کنید",

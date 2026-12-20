@@ -569,6 +569,8 @@ export default {
     // Symbole zastępcze pól niestandardowych
     setField: 'Ustaw {field}',
     selectField: 'Wybierz {field}',
+    selectCascadingChild: 'Wybierz szczegół dla {option}',
+    cascadingParentOnly: 'Tylko {option}',
     enterField: 'Wprowadź {field}',
     notSet: 'Nie ustawiono',
     selectIteration: 'Wybierz iterację',

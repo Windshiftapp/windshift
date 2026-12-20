@@ -1352,8 +1352,7 @@ func loadJiraCustomFieldConfigurations(
 		if mapping.Action == "skip" || mapping.JiraID == "" {
 			continue
 		}
-		includeOptions := mapping.WindshiftType == string(jira.FieldTypeSelect) ||
-			mapping.WindshiftType == string(jira.FieldTypeMultiselect)
+		includeOptions := models.IsOptionCustomFieldType(mapping.WindshiftType)
 		if !supported {
 			captures[mapping.JiraID] = jiraCustomFieldConfigurationCapture{
 				unavailableReason: jira.ErrCustomFieldConfigurationNotAvailable.Error(),
@@ -1458,7 +1457,7 @@ func (h *JiraImportHandler) preflightJiraCustomFields(
 		switch mapping.WindshiftType {
 		case string(jira.FieldTypeAsset):
 			assetMappings = append(assetMappings, mapping)
-		case string(jira.FieldTypeSelect), string(jira.FieldTypeMultiselect):
+		case string(jira.FieldTypeSelect), string(jira.FieldTypeMultiselect), string(jira.FieldTypeCascadingSelect):
 			choiceMappings = append(choiceMappings, mapping)
 		}
 		if !seenFieldIDs[mapping.JiraID] {
@@ -2682,6 +2681,113 @@ type jiraImportCustomFieldOptions struct {
 	Items  []jiraImportCustomFieldOption `json:"items"`
 }
 
+// jiraCascadingPathSeparator joins a Jira cascading parent and child value in
+// the display paths the importer collects.
+const jiraCascadingPathSeparator = " / "
+
+// mergeJiraCascadingOptions adds Jira cascading display paths ("Parent" or
+// "Parent / Child") to a cascading select's options. A path splits at the
+// longest prefix that is itself a known parent, else at its first separator.
+// The returned map is keyed by the lowercased display path.
+func mergeJiraCascadingOptions(
+	raw string,
+	labels []string,
+) (encodedOptions string, optionIDs map[string]int, err error) {
+	options, err := models.ParseSelectOptions(raw)
+	if err != nil {
+		return "", nil, fmt.Errorf("decode existing cascading options: %w", err)
+	}
+	if options.NextID <= 0 {
+		options.NextID = 1
+	}
+	parentIDs := make(map[string]int)
+	optionIDs = make(map[string]int, len(options.Items)+len(labels))
+	for _, item := range options.Items {
+		if item.ID >= options.NextID {
+			options.NextID = item.ID + 1
+		}
+		if item.ParentID == 0 {
+			parentIDs[strings.ToLower(strings.TrimSpace(item.Label))] = item.ID
+		}
+	}
+	for _, item := range options.Items {
+		if path, ok := options.OptionPath(item.ID, jiraCascadingPathSeparator); ok {
+			optionIDs[strings.ToLower(strings.TrimSpace(path))] = item.ID
+		}
+	}
+
+	cleaned := make([]string, 0, len(labels))
+	for _, label := range labels {
+		if label = strings.TrimSpace(label); label != "" {
+			cleaned = append(cleaned, label)
+		}
+	}
+	sort.Slice(cleaned, func(i, j int) bool {
+		return strings.ToLower(cleaned[i]) < strings.ToLower(cleaned[j])
+	})
+	knownParents := make(map[string]bool, len(cleaned)+len(parentIDs))
+	for key := range parentIDs {
+		knownParents[key] = true
+	}
+	for _, label := range cleaned {
+		if !strings.Contains(label, jiraCascadingPathSeparator) {
+			knownParents[strings.ToLower(label)] = true
+		}
+	}
+	splitPath := func(label string) (parent, child string) {
+		best := -1
+		for i := 0; i+len(jiraCascadingPathSeparator) <= len(label); i++ {
+			if strings.HasPrefix(label[i:], jiraCascadingPathSeparator) && knownParents[strings.ToLower(label[:i])] {
+				best = i
+			}
+		}
+		if best < 0 {
+			best = strings.Index(label, jiraCascadingPathSeparator)
+		}
+		if best < 0 {
+			return label, ""
+		}
+		return strings.TrimSpace(label[:best]), strings.TrimSpace(label[best+len(jiraCascadingPathSeparator):])
+	}
+	ensureParent := func(label string) int {
+		key := strings.ToLower(label)
+		if id, ok := parentIDs[key]; ok {
+			return id
+		}
+		id := options.NextID
+		options.NextID++
+		options.Items = append(options.Items, models.SelectOption{ID: id, Label: label})
+		parentIDs[key] = id
+		optionIDs[key] = id
+		return id
+	}
+
+	for _, label := range cleaned {
+		key := strings.ToLower(label)
+		if _, exists := optionIDs[key]; exists {
+			continue
+		}
+		parent, child := splitPath(label)
+		if parent == "" {
+			continue
+		}
+		parentID := ensureParent(parent)
+		if child == "" {
+			optionIDs[key] = parentID
+			continue
+		}
+		id := options.NextID
+		options.NextID++
+		options.Items = append(options.Items, models.SelectOption{ID: id, Label: child, ParentID: parentID})
+		optionIDs[key] = id
+	}
+	encoded, err := models.SerializeSelectOptions(options)
+	if err != nil {
+		return "", nil, err
+	}
+	return encoded, optionIDs, nil
+}
+
 func mergeJiraChoiceOptions(
 	raw string,
 	labels []string,
@@ -2751,10 +2857,14 @@ func (h *JiraImportHandler) ensureJiraChoiceFieldOptions(
 	if err != nil {
 		return nil, err
 	}
-	if fieldType != string(jira.FieldTypeSelect) && fieldType != string(jira.FieldTypeMultiselect) {
+	if !models.IsOptionCustomFieldType(fieldType) {
 		return nil, fmt.Errorf("custom field %d has type %q, not a choice type", fieldID, fieldType)
 	}
-	merged, optionIDs, err := mergeJiraChoiceOptions(rawOptions, labels)
+	merge := mergeJiraChoiceOptions
+	if fieldType == models.CustomFieldTypeCascadingSelect {
+		merge = mergeJiraCascadingOptions
+	}
+	merged, optionIDs, err := merge(rawOptions, labels)
 	if err != nil {
 		return nil, err
 	}
@@ -2909,7 +3019,7 @@ func (h *JiraImportHandler) ensureCustomFields(
 			continue
 		}
 		fieldOptions := ""
-		isChoice := fieldType == string(jira.FieldTypeSelect) || fieldType == string(jira.FieldTypeMultiselect)
+		isChoice := models.IsOptionCustomFieldType(fieldType)
 		if isChoice {
 			fieldOptions = `{"next_id":1,"items":[]}`
 		}

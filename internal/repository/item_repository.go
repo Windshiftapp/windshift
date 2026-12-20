@@ -2328,6 +2328,9 @@ func (r *ItemRepository) GetCQLCustomFieldMapContext(ctx context.Context) (cql.C
 		if info.Kind == cql.CFKindLinking {
 			info.MirrorOfFieldID, info.AllowedTargetTypes = cql.LinkingFieldOptions(options)
 		}
+		if info.FieldType == models.CustomFieldTypeCascadingSelect {
+			info.OptionChildren = cql.CascadingOptionChildren(options)
+		}
 		cfMap.AddCustomField(name, info)
 	}
 	if err := rows.Err(); err != nil {

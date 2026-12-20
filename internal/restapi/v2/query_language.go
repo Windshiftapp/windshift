@@ -489,14 +489,15 @@ func customCompletionFieldDTO(id int, name, description, fieldType, rawOptions s
 	}
 
 	switch strings.ToLower(fieldType) {
-	case "select", "multiselect":
+	case "select", "multiselect", models.CustomFieldTypeCascadingSelect:
 		options, err := models.ParseSelectOptions(rawOptions)
 		if err != nil {
 			return qlCompletionFieldDTO{}, err
 		}
 		result.Values = make([]qlCompletionValueDTO, len(options.Items))
 		for i, option := range options.Items {
-			result.Values[i] = qlCompletionValueDTO{Value: option.ID, Label: option.Label}
+			label, _ := options.OptionPath(option.ID, models.CascadingPathSeparator)
+			result.Values[i] = qlCompletionValueDTO{Value: option.ID, Label: label}
 		}
 	case "milestone", "multi_milestone":
 		result.ValueType = "number"

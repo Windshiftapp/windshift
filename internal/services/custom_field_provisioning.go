@@ -92,6 +92,7 @@ var validFieldTypes = map[string]bool{
 	"richtext":                     true,
 	"select":                       true,
 	"multiselect":                  true,
+	"cascading_select":             true,
 	"number":                       true,
 	"money":                        true,
 	"milestone":                    true,
@@ -201,7 +202,7 @@ func (s *CustomFieldProvisioningService) Update(actor AuditActor, id int, input 
 	}
 
 	// Clean up item/asset values when select/multiselect options are removed
-	if cf.FieldType == "select" || cf.FieldType == "multiselect" {
+	if models.IsOptionCustomFieldType(cf.FieldType) {
 		s.cleanupRemovedOptions(id, oldCF.Options, cf.Options, cf.FieldType)
 	}
 
@@ -470,8 +471,8 @@ func (s *CustomFieldProvisioningService) validateAndNormalize(cf *models.CustomF
 		return nil, nil, NewServiceError(400, "Checkbox fields do not support options")
 	}
 
-	if cf.FieldType == "select" || cf.FieldType == "multiselect" {
-		normalized, vErr := normalizeSelectOptions(cf.Options)
+	if models.IsOptionCustomFieldType(cf.FieldType) {
+		normalized, vErr := normalizeSelectOptions(cf.Options, cf.FieldType)
 		if vErr != nil {
 			if vErr.validation {
 				return nil, nil, NewServiceError(400, vErr.msg)
@@ -765,7 +766,7 @@ type selectValidationError struct {
 	msg        string
 }
 
-func normalizeSelectOptions(optionsJSON string) (string, *selectValidationError) {
+func normalizeSelectOptions(optionsJSON, fieldType string) (string, *selectValidationError) {
 	opts, parseErr := models.ParseSelectOptions(optionsJSON)
 	if parseErr != nil {
 		return "", &selectValidationError{validation: true, msg: "Invalid options format"}
@@ -773,24 +774,76 @@ func normalizeSelectOptions(optionsJSON string) (string, *selectValidationError)
 	if len(opts.Items) == 0 {
 		return "", &selectValidationError{validation: true, msg: "Select fields must have at least one option"}
 	}
+	cascading := fieldType == models.CustomFieldTypeCascadingSelect
+	if cascading {
+		if vErr := validateCascadingOptionTree(opts); vErr != nil {
+			return "", vErr
+		}
+	} else {
+		opts.RequireChild = false
+		for _, item := range opts.Items {
+			if item.ParentID != 0 {
+				return "", &selectValidationError{validation: true, msg: "Only cascading select options can have a parent"}
+			}
+		}
+	}
 	// Reject duplicate labels (case-sensitive). The schema doesn't prevent
 	// this and two options with the same label are indistinguishable in
 	// the UI — surface the conflict at config time instead.
-	seen := make(map[string]bool, len(opts.Items))
+	type labelKey struct {
+		parentID int
+		label    string
+	}
+	seen := make(map[labelKey]bool, len(opts.Items))
 	for _, item := range opts.Items {
-		if seen[item.Label] {
+		key := labelKey{parentID: item.ParentID, label: item.Label}
+		if seen[key] {
 			return "", &selectValidationError{
 				validation: true,
 				msg:        fmt.Sprintf("Duplicate option label: %q", item.Label),
 			}
 		}
-		seen[item.Label] = true
+		seen[key] = true
 	}
 	normalized, serErr := models.SerializeSelectOptions(opts)
 	if serErr != nil {
 		return "", &selectValidationError{validation: false, msg: serErr.Error()}
 	}
 	return normalized, nil
+}
+
+// validateCascadingOptionTree checks that option ids are unique, that every
+// child points at an existing top-level option, and that next_id stays above
+// every id in use.
+func validateCascadingOptionTree(opts *models.SelectFieldOptions) *selectValidationError {
+	parents := make(map[int]bool, len(opts.Items))
+	ids := make(map[int]bool, len(opts.Items))
+	hasParent := false
+	for _, item := range opts.Items {
+		if item.ID <= 0 || ids[item.ID] {
+			return &selectValidationError{validation: true, msg: fmt.Sprintf("Invalid or duplicate option id %d", item.ID)}
+		}
+		ids[item.ID] = true
+		if item.ParentID == 0 {
+			parents[item.ID] = true
+			hasParent = true
+		}
+		if item.ID >= opts.NextID {
+			opts.NextID = item.ID + 1
+		}
+	}
+	if !hasParent {
+		return &selectValidationError{validation: true, msg: "Cascading select fields need at least one top-level option"}
+	}
+	for _, item := range opts.Items {
+		if item.ParentID != 0 && !parents[item.ParentID] {
+			return &selectValidationError{
+				validation: true,
+				msg:        fmt.Sprintf("Option %q must belong to an existing top-level option", item.Label),
+			}
+		}
+	}
+	return nil
 }
 
 func internalProvisioningError(err error) error {

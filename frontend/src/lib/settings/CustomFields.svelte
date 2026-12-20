@@ -72,6 +72,8 @@
 
   let optionItems = $state([]); // Array of {id, label} for select/multiselect options
   let nextOptionId = $state(1); // Next ID to assign to a new option
+  let requireChildOption = $state(false);
+  const OPTION_FIELD_TYPES = ['select', 'multiselect', 'cascading_select'];
 
   // Search state
   let searchQuery = $state('');
@@ -203,13 +205,15 @@
     formData = customFieldFormData(field);
 
     // Parse options using the unified parser (handles both legacy and new format)
-    if ((field.field_type === 'select' || field.field_type === 'multiselect') && field.options) {
+    if (OPTION_FIELD_TYPES.includes(field.field_type) && field.options) {
       const parsed = parseFieldOptions(field.options);
-      optionItems = parsed.items.map(item => ({ id: item.id, label: item.label }));
+      optionItems = parsed.items.map(item => ({ ...item }));
       nextOptionId = parsed.nextId;
+      requireChildOption = parsed.requireChild === true;
     } else {
       optionItems = [];
       nextOptionId = 1;
+      requireChildOption = false;
     }
 
     // Parse asset field config
@@ -278,6 +282,7 @@
     formData = customFieldFormData();
     optionItems = [];
     nextOptionId = 1;
+    requireChildOption = false;
     assetSetId = null;
     assetQlQuery = '';
     assetMulti = false;
@@ -297,6 +302,10 @@
     if (isBooleanCustomFieldType(type.value)) {
       optionItems = [];
       nextOptionId = 1;
+    }
+    if (type.value !== 'cascading_select') {
+      optionItems = optionItems.filter(item => !item.parent_id);
+      requireChildOption = false;
     }
     formData.field_type = type.value;
   }
@@ -330,9 +339,23 @@
   function processFieldConfig() {
     const config = { ...formData.field_config };
     
-    if (formData.field_type === 'select' || formData.field_type === 'multiselect') {
+    if (formData.field_type === 'cascading_select') {
+      const parents = optionItems.filter(item => !item.parent_id && item.label.trim().length > 0);
+      const parentIds = new Set(parents.map(item => item.id));
+      const children = optionItems.filter(item => item.parent_id && parentIds.has(item.parent_id) && item.label.trim().length > 0);
+
+      if (parents.length === 0) {
+        throw new Error('At least one option is required for select fields');
+      }
+
+      config.selectOptions = requireChildOption
+        ? { next_id: nextOptionId, items: [...parents, ...children], require_child: true }
+        : { next_id: nextOptionId, items: [...parents, ...children] };
+    } else if (formData.field_type === 'select' || formData.field_type === 'multiselect') {
       // Filter out empty labels
-      const validItems = optionItems.filter(item => item.label.trim().length > 0);
+      const validItems = optionItems
+        .filter(item => !item.parent_id && item.label.trim().length > 0)
+        .map(item => ({ id: item.id, label: item.label }));
 
       if (validItems.length === 0) {
         throw new Error('At least one option is required for select fields');
@@ -473,7 +496,20 @@
   }
   const showIndexingSection = $derived(editingField && isIndexableType(formData.field_type));
 
-  const needsOptions = $derived(formData.field_type === 'select' || formData.field_type === 'multiselect');
+  const needsOptions = $derived(OPTION_FIELD_TYPES.includes(formData.field_type));
+  const isCascadingField = $derived(formData.field_type === 'cascading_select');
+  const topLevelOptionItems = $derived(optionItems.filter(item => !item.parent_id));
+
+  function addChildOption(parentId) {
+    const lastSibling = optionItems.findLastIndex(item => item.id === parentId || item.parent_id === parentId);
+    const child = { id: nextOptionId, label: '', parent_id: parentId };
+    optionItems = [...optionItems.slice(0, lastSibling + 1), child, ...optionItems.slice(lastSibling + 1)];
+    nextOptionId = nextOptionId + 1;
+  }
+
+  function removeOption(id) {
+    optionItems = optionItems.filter(item => item.id !== id && item.parent_id !== id);
+  }
   const needsMaxLength = $derived(supportsTextLength(formData.field_type));
   const isMilestoneField = $derived(formData.field_type === 'milestone' || formData.field_type === 'multi_milestone');
   const isDateField = $derived(formData.field_type === 'date');
@@ -844,7 +880,87 @@
         </div>
       {/if}
 
-      {#if needsOptions}
+      {#if needsOptions && isCascadingField}
+        <div class="mt-6" data-testid="custom-field-options">
+          <Label required class="mb-2">Options</Label>
+          <div class="flex flex-col gap-3">
+            {#each topLevelOptionItems as parent (parent.id)}
+              {@const parentIndex = optionItems.indexOf(parent)}
+              <div class="flex flex-col gap-2" data-testid={`cascading-option-${parent.id}`}>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs tabular-nums w-6 text-right flex-shrink-0 text-ds-text-subtle">
+                    {parent.id}
+                  </span>
+                  <Input
+                    bind:value={optionItems[parentIndex].label}
+                    placeholder="Option label"
+                    class="flex-1"
+                  />
+                  <button
+                    type="button"
+                    onclick={() => removeOption(parent.id)}
+                    class="p-1.5 rounded transition-colors hover-danger text-ds-text-subtle"
+                    title="Remove option and its child options"
+                  >
+                    <XIcon class="w-4 h-4" />
+                  </button>
+                </div>
+                {#each optionItems.filter(item => item.parent_id === parent.id) as child (child.id)}
+                  {@const childIndex = optionItems.indexOf(child)}
+                  <div class="flex items-center gap-2 pl-8">
+                    <span class="text-xs tabular-nums w-6 text-right flex-shrink-0 text-ds-text-subtle">
+                      {child.id}
+                    </span>
+                    <Input
+                      bind:value={optionItems[childIndex].label}
+                      placeholder="Child option label"
+                      class="flex-1"
+                    />
+                    <button
+                      type="button"
+                      onclick={() => removeOption(child.id)}
+                      class="p-1.5 rounded transition-colors hover-danger text-ds-text-subtle"
+                      title="Remove option"
+                    >
+                      <XIcon class="w-4 h-4" />
+                    </button>
+                  </div>
+                {/each}
+                <div class="pl-8">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Plus}
+                    dataTestid={`cascading-add-child-${parent.id}`}
+                    onclick={() => addChildOption(parent.id)}
+                  >
+                    Add Child Option
+                  </Button>
+                </div>
+              </div>
+            {/each}
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Plus}
+            class="mt-2"
+            onclick={() => {
+              optionItems = [...optionItems, { id: nextOptionId, label: '' }];
+              nextOptionId = nextOptionId + 1;
+            }}
+          >
+            Add Option
+          </Button>
+          <div class="mt-4">
+            <Toggle
+              bind:checked={requireChildOption}
+              label="Require a child option when the chosen option has children"
+              size="small"
+            />
+          </div>
+        </div>
+      {:else if needsOptions}
         <div class="mt-6" data-testid="custom-field-options">
           <Label required class="mb-2">Options</Label>
           <div class="flex flex-col gap-2">

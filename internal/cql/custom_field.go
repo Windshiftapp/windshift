@@ -3,6 +3,7 @@ package cql
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -54,6 +55,76 @@ type CustomFieldInfo struct {
 	FieldType          string
 	MirrorOfFieldID    int
 	AllowedTargetTypes []string
+	// OptionChildren maps each parent option id of a cascading select to its
+	// child option ids, so a comparison against a parent also matches items
+	// that hold one of its children.
+	OptionChildren map[int][]int
+}
+
+// CascadingOptionChildren reads a cascading select's options JSON and returns
+// the parent → children map. Fields without children return nil.
+func CascadingOptionChildren(optionsJSON string) map[int][]int {
+	if strings.TrimSpace(optionsJSON) == "" {
+		return nil
+	}
+	var opts struct {
+		Items []struct {
+			ID       int `json:"id"`
+			ParentID int `json:"parent_id"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(optionsJSON), &opts); err != nil {
+		return nil
+	}
+	var children map[int][]int
+	for _, item := range opts.Items {
+		if item.ParentID == 0 {
+			continue
+		}
+		if children == nil {
+			children = make(map[int][]int)
+		}
+		children[item.ParentID] = append(children[item.ParentID], item.ID)
+	}
+	return children
+}
+
+// expandCascadingValues appends the children of every parent option literal,
+// keeping the literal type of the value it expands and skipping duplicates.
+func expandCascadingValues(info CustomFieldInfo, values []*ASTNode) []*ASTNode {
+	if len(info.OptionChildren) == 0 {
+		return values
+	}
+	seen := make(map[string]bool, len(values))
+	out := make([]*ASTNode, 0, len(values))
+	for _, v := range values {
+		if v == nil || v.Type != NodeLiteral {
+			out = append(out, v)
+			continue
+		}
+		if !seen[v.Value] {
+			seen[v.Value] = true
+			out = append(out, v)
+		}
+	}
+	for _, v := range values {
+		if v == nil || v.Type != NodeLiteral {
+			continue
+		}
+		id, err := strconv.Atoi(strings.TrimSpace(v.Value))
+		if err != nil {
+			continue
+		}
+		for _, childID := range info.OptionChildren[id] {
+			key := strconv.Itoa(childID)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, &ASTNode{Type: NodeLiteral, Value: key, DataType: v.DataType})
+		}
+	}
+	return out
 }
 
 // LinkingFieldOptions extracts the linking-relevant fields from a custom field

@@ -19,6 +19,7 @@ const sources = {
 const customSources = {
   select: 'options',
   multiselect: 'options',
+  cascading_select: 'options',
   user: 'users',
   iteration: 'iterations',
   milestone: 'milestones',

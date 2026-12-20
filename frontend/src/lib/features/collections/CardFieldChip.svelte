@@ -157,7 +157,7 @@
       <Chip appearance="metadata" icon={CalendarDays} title={customFieldDef.name}>
         {formatDateOnly(customFieldValue)}
       </Chip>
-    {:else if customFieldDef.field_type === 'select' && customFieldDef.options}
+    {:else if (customFieldDef.field_type === 'select' || customFieldDef.field_type === 'cascading_select') && customFieldDef.options}
       <Chip appearance="metadata" title={customFieldDef.name}>
         {resolveOptionLabel(customFieldDef.options, customFieldValue) || customFieldValue}
       </Chip>

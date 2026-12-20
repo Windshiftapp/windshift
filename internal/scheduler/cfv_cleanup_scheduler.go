@@ -369,7 +369,7 @@ func stripCFVKey(cfvJSON string, keys ...string) (newJSON string, changed bool, 
 // cannot recompute the diff).
 type optionRemovalPayload struct {
 	FieldID    int    `json:"field_id"`
-	FieldType  string `json:"field_type"` // "select" or "multiselect"
+	FieldType  string `json:"field_type"` // an option or milestone field type
 	RemovedIDs []int  `json:"removed_ids"`
 }
 
@@ -382,7 +382,7 @@ func (s *CFVCleanupScheduler) processOptionRemoval(payload string) (int, error) 
 	if p.FieldID == 0 || len(p.RemovedIDs) == 0 {
 		return 0, nil
 	}
-	if p.FieldType != "select" && p.FieldType != "multiselect" &&
+	if !models.IsOptionCustomFieldType(p.FieldType) &&
 		p.FieldType != "milestone" && p.FieldType != "multi_milestone" {
 		return 0, fmt.Errorf("option_removal: unsupported field type %q", p.FieldType)
 	}
@@ -534,7 +534,7 @@ func (s *CFVCleanupScheduler) scrubPortalOptions(cfRepo *repository.CustomFieldR
 		for _, row := range batch {
 			lastID = row.ID
 			switch fieldType {
-			case "select", "milestone":
+			case "select", models.CustomFieldTypeCascadingSelect, "milestone":
 				if numVal, err := strconv.Atoi(row.Value); err == nil && removed[numVal] {
 					if err := cfRepo.DeletePortalCFV(row.ID); err != nil {
 						return processed, err
@@ -601,7 +601,7 @@ func stripCFVOptionIDs(cfvJSON string, fieldKeys []string, fieldType string, rem
 		}
 		keyChanged := false
 		switch fieldType {
-		case "select", "milestone":
+		case "select", models.CustomFieldTypeCascadingSelect, "milestone":
 			if optionID, ok := cleanupOptionID(val); ok && removed[optionID] {
 				delete(cfv, fieldKey)
 				keyChanged = true

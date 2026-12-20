@@ -756,7 +756,7 @@ func (s *WorkspaceBundleExportService) loadCustomFieldDefs(ctx context.Context) 
 // option ids differ. Non-choice values pass through unchanged.
 func encodeChoiceFieldValue(def customFieldDef, value any) (any, error) {
 	switch def.FieldType {
-	case "select":
+	case "select", models.CustomFieldTypeCascadingSelect:
 		id, ok := coerceFieldOptionID(value)
 		if !ok {
 			return value, nil
@@ -809,17 +809,15 @@ func coerceFieldOptionID(value any) (int, bool) {
 	}
 }
 
+// selectOptionLabel returns an option's label; a cascading child option is
+// prefixed by its parent's label, because child labels are only unique per
+// parent.
 func selectOptionLabel(optionsJSON string, id int) (string, bool) {
 	opts, err := models.ParseSelectOptions(optionsJSON)
 	if err != nil {
 		return "", false
 	}
-	for _, item := range opts.Items {
-		if item.ID == id {
-			return item.Label, true
-		}
-	}
-	return "", false
+	return opts.OptionPath(id, models.CascadingPathSeparator)
 }
 
 func (s *WorkspaceBundleExportService) itemLabelNames(ctx context.Context, workspaceID int) (map[int][]string, error) {

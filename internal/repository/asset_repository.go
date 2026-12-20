@@ -3110,6 +3110,9 @@ func (r *AssetRepository) GetCQLCustomFieldMap(setID int) (cql.CustomFieldMap, e
 		if info.Kind == cql.CFKindLinking {
 			info.MirrorOfFieldID, info.AllowedTargetTypes = cql.LinkingFieldOptions(options)
 		}
+		if info.FieldType == models.CustomFieldTypeCascadingSelect {
+			info.OptionChildren = cql.CascadingOptionChildren(options)
+		}
 		cfMap.AddCustomField(name, info)
 	}
 	if err := rows.Err(); err != nil {

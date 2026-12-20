@@ -1666,7 +1666,7 @@ func (as *ActionService) normalizeSetFieldCustomValue(customFieldID int, value s
 		return normalizedActionCustomField{}, fmt.Errorf("set_field: custom field %d does not exist", customFieldID)
 	}
 	switch fieldType {
-	case "select":
+	case "select", models.CustomFieldTypeCascadingSelect:
 		if strings.TrimSpace(value) == "" {
 			values[fieldKey] = nil
 		}

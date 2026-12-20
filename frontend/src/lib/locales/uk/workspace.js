@@ -569,6 +569,8 @@ export default {
     // Custom field placeholders
     setField: 'Указати «{field}»',
     selectField: 'Виберіть «{field}»',
+    selectCascadingChild: 'Виберіть уточнення для «{option}»',
+    cascadingParentOnly: 'Лише «{option}»',
     enterField: 'Введіть «{field}»',
     notSet: 'Не вказано',
     selectIteration: 'Виберіть ітерацію',

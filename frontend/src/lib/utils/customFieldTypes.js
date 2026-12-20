@@ -66,7 +66,7 @@ export function isCreateRenderableCustomFieldType(fieldType) {
 // custom-field renderers.
 export function defaultCustomFieldValue(fieldType) {
   if (isBooleanCustomFieldType(fieldType)) return false;
-  if (fieldType === 'select') return null;
+  if (fieldType === 'select' || fieldType === 'cascading_select') return null;
   if (fieldType === 'multiselect' || fieldType === 'multi_user' || fieldType === 'multi_milestone')
     return [];
   return '';

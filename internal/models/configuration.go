@@ -350,7 +350,24 @@ const (
 	// CustomFieldTypeCheckbox is retained as a compatibility alias for
 	// definitions written by older clients and prerelease WI-891 builds.
 	CustomFieldTypeCheckbox = "checkbox"
+	// CustomFieldTypeCascadingSelect is a two-level select: each child option
+	// names its parent, and the stored value is a single option id.
+	CustomFieldTypeCascadingSelect = "cascading_select"
+	// CascadingPathSeparator joins a parent and child option label for display.
+	CascadingPathSeparator = " › "
 )
+
+// IsOptionCustomFieldType reports whether a field type stores ids from its own
+// option list.
+func IsOptionCustomFieldType(fieldType string) bool {
+	return fieldType == "select" || fieldType == "multiselect" || fieldType == CustomFieldTypeCascadingSelect
+}
+
+// IsSingleOptionCustomFieldType reports whether a field type stores one option
+// id rather than an array.
+func IsSingleOptionCustomFieldType(fieldType string) bool {
+	return fieldType == "select" || fieldType == CustomFieldTypeCascadingSelect
+}
 
 // IsBooleanCustomFieldType reports whether a definition uses either the
 // canonical asset type or its legacy UI-oriented alias.
@@ -590,12 +607,63 @@ type ComprehensiveMigrationRequest struct {
 type SelectOption struct {
 	ID    int    `json:"id"`
 	Label string `json:"label"`
+	// ParentID is set only on the child options of a cascading select.
+	ParentID int `json:"parent_id,omitempty"`
 }
 
 // SelectFieldOptions represents the ID-based options format for select/multiselect fields
 type SelectFieldOptions struct {
 	NextID int            `json:"next_id"`
 	Items  []SelectOption `json:"items"`
+	// RequireChild makes a cascading select reject a parent that has children.
+	RequireChild bool `json:"require_child,omitempty"`
+}
+
+// FindItem returns the option with the given id.
+func (o *SelectFieldOptions) FindItem(id int) (SelectOption, bool) {
+	for _, item := range o.Items {
+		if item.ID == id {
+			return item, true
+		}
+	}
+	return SelectOption{}, false
+}
+
+// HasChildren reports whether any option names id as its parent.
+func (o *SelectFieldOptions) HasChildren(id int) bool {
+	for _, item := range o.Items {
+		if item.ParentID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// ChildIDs returns the ids of the options whose parent is id.
+func (o *SelectFieldOptions) ChildIDs(id int) []int {
+	var ids []int
+	for _, item := range o.Items {
+		if item.ParentID == id {
+			ids = append(ids, item.ID)
+		}
+	}
+	return ids
+}
+
+// OptionPath returns an option's label, prefixed by its parent's label when it
+// is a child. Unknown ids return ok=false.
+func (o *SelectFieldOptions) OptionPath(id int, separator string) (string, bool) {
+	item, ok := o.FindItem(id)
+	if !ok {
+		return "", false
+	}
+	if item.ParentID == 0 {
+		return item.Label, true
+	}
+	if parent, ok := o.FindItem(item.ParentID); ok {
+		return parent.Label + separator + item.Label, true
+	}
+	return item.Label, true
 }
 
 // ParseSelectOptions parses the options JSON string for select/multiselect fields.

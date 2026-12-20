@@ -894,6 +894,9 @@ func (g *SQLGenerator) generateComparison(node *ASTNode) (sql string, args []any
 			return "", nil, err
 		}
 	}
+	if inNode, ok := g.cascadingComparisonAsIn(node); ok {
+		return g.generateInExpression(inNode)
+	}
 	semantics := fieldSemantics{}
 	if node.Left.Type == NodeIdentifier {
 		semantics = fieldSemanticsFor(g.entityType, node.Left.Value)
@@ -1077,11 +1080,49 @@ func (g *SQLGenerator) generateComparison(node *ASTNode) (sql string, args []any
 	}
 }
 
+// cascadingComparisonAsIn rewrites `field = parent` and `field != parent` on a
+// cascading select into IN / NOT IN over the parent and its children.
+func (g *SQLGenerator) cascadingComparisonAsIn(node *ASTNode) (*ASTNode, bool) {
+	if node.Left == nil || node.Left.Type != NodeIdentifier || node.Right == nil || node.Right.Type != NodeLiteral {
+		return nil, false
+	}
+	var operator string
+	switch node.Operator {
+	case "=":
+		operator = "IN"
+	case "!=", "<>":
+		operator = "NOT IN"
+	default:
+		return nil, false
+	}
+	info, ok := g.lookupCustomFieldInfo(node.Left.Value)
+	if !ok || len(info.OptionChildren) == 0 {
+		return nil, false
+	}
+	values := expandCascadingValues(info, []*ASTNode{node.Right})
+	if len(values) == 1 {
+		return nil, false
+	}
+	return &ASTNode{
+		Type:     NodeInExpression,
+		Operator: operator,
+		Field:    node.Left,
+		Values:   &ASTNode{Type: NodeList, Arguments: values},
+	}, true
+}
+
 // generateInExpression generates SQL for IN expressions
 func (g *SQLGenerator) generateInExpression(node *ASTNode) (sql string, args []any, err error) {
 	if node.Field.Type == NodeIdentifier {
 		if err := g.validateFieldOperator(node.Field.Value, node.Operator); err != nil {
 			return "", nil, err
+		}
+	}
+	if node.Field.Type == NodeIdentifier && node.Values != nil && node.Values.Type == NodeList {
+		if info, ok := g.lookupCustomFieldInfo(node.Field.Value); ok && len(info.OptionChildren) > 0 {
+			expanded := *node
+			expanded.Values = &ASTNode{Type: NodeList, Arguments: expandCascadingValues(info, node.Values.Arguments)}
+			node = &expanded
 		}
 	}
 	semantics := fieldSemantics{}

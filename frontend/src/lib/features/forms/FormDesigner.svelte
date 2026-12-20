@@ -137,7 +137,7 @@
     if (field.field_type === 'virtual') {
       const type = field.virtual_field_type;
       if (type === 'textarea') return IconAlignBoxLeftTop;
-      if (type === 'select') return IconSelect;
+      if (type === 'select' || type === 'cascading_select') return IconSelect;
       if (type === 'checkbox') return IconCheckbox;
       return IconTextSize;
     }

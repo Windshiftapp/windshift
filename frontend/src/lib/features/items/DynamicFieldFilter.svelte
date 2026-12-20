@@ -9,7 +9,7 @@
   import Input from '../../components/Input.svelte';
   import { queryLanguage } from '../../api/queryLanguage.js';
   import { findQlCompletionField, validateFilterRow, FILTER_ROW_STATE } from '../../utils/qlCompletion.js';
-  import { parseFieldOptions } from '../../utils/optionUtils.js';
+  import { optionPathLabel, parseFieldOptions } from '../../utils/optionUtils.js';
   import { booleanOptions, operatorsByType, isMultiValueOperator, isNullOperator } from '../shared/filterOperators.js';
   import { t } from '../../stores/i18n.svelte.js';
 
@@ -92,7 +92,7 @@
 
   function fieldCanHaveValueHelp(field) {
     return Boolean(field?.completion?.value_help || field?.completion?.values?.length) ||
-      ['enum', 'select', 'multiselect', 'multi_milestone', 'user', 'reference', 'milestone', 'iteration'].includes(field?.type);
+      ['enum', 'select', 'multiselect', 'cascading_select', 'multi_milestone', 'user', 'reference', 'milestone', 'iteration'].includes(field?.type);
   }
 
   $effect(() => {
@@ -158,9 +158,10 @@
         hasValuePicker = true;
         valueOptions = completion.values.map((row) => ({ value: row.value, label: row.label, description: row.description }));
       } else if (field.options) {
-        valueOptions = parseFieldOptions(field.options).items.map((option) => ({
+        const { items } = parseFieldOptions(field.options);
+        valueOptions = items.map((option) => ({
           value: option.id,
-          label: option.label,
+          label: optionPathLabel(items, option),
         }));
         hasValuePicker = valueOptions.length > 0;
       }

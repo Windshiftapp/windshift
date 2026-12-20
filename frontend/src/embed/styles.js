@@ -14,6 +14,7 @@ export const embedStyles = `
 .wsf-progress-label { color: var(--ds-text-subtle); display: flex; font-size: 12px; justify-content: space-between; line-height: 16px; margin-bottom: 6px; }
 .wsf-loading { color: var(--ds-text-subtle); padding: 24px; text-align: center; }
 .wsf-multiselect { background: var(--ds-background-input); border: 1px solid var(--ds-border); border-radius: 4px; display: grid; gap: 10px; padding: 12px; }
+.wsf-cascading { display: grid; gap: 8px; }
 .wsf-error { margin-bottom: 16px; }
 @media (max-width: 520px) {
   .wsf-card { padding: 20px 16px; }
