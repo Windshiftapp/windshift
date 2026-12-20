@@ -279,14 +279,14 @@ func (s *MentionService) findUniqueActiveUser(query, identifier string) (userID 
 
 // ProcessMentions handles mention diff and creates/removes mention records
 func (s *MentionService) ProcessMentions(params ProcessMentionsParams) error {
-	_, err := s.processMentions(params)
+	_, _, err := s.processMentions(params)
 	return err
 }
 
-func (s *MentionService) processMentions(params ProcessMentionsParams) ([]int, error) {
+func (s *MentionService) processMentions(params ProcessMentionsParams) (delivered, created []int, err error) {
 	current, err := s.resolveMentions(params)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return s.processResolvedMentions(params, current)
 }
@@ -326,10 +326,11 @@ func (s *MentionService) resolveMentions(params ProcessMentionsParams) (map[int]
 	return currentMentions, nil
 }
 
-func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, currentMentions map[int]string) ([]int, error) {
+// processResolvedMentions returns the users notified and the users newly mentioned.
+func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, currentMentions map[int]string) (delivered, created []int, err error) {
 	existingMentions, err := s.getExistingMentions(params.SourceType, params.SourceID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get existing mentions: %w", err)
+		return nil, nil, fmt.Errorf("failed to get existing mentions: %w", err)
 	}
 
 	existingIDs := make(map[int]bool)
@@ -395,7 +396,9 @@ func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, c
 		slog.Error("Error checking if workspace is personal", slog.String("component", "mentions"), slog.Any("error", err))
 	}
 
-	var delivered []int
+	for _, mention := range newMentions {
+		created = append(created, mention.userID)
+	}
 	if !isPersonal {
 		for _, mention := range newMentions {
 			if s.emitMentionNotification(params, mention.mentionID, mention.userID) {
@@ -408,7 +411,7 @@ func (s *MentionService) processResolvedMentions(params ProcessMentionsParams, c
 
 	slog.Debug("ProcessMentions completed", slog.String("component", "mentions"), slog.Int("created", len(newMentions)), slog.Int("removed", countRemovedMentions(existingMentions, currentMentions)))
 
-	return delivered, nil
+	return delivered, created, nil
 }
 
 // canUserReceiveMention reports whether userID has enough access to the

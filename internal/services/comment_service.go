@@ -722,7 +722,7 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		var deliveredMentions []int
 		if len(mentions) > 0 {
 			mentionParams.SourceID = int(commentID)
-			deliveredMentions, err = s.mentionService.processResolvedMentions(mentionParams, mentions)
+			deliveredMentions, _, err = s.mentionService.processResolvedMentions(mentionParams, mentions)
 			if err != nil {
 				slog.Warn("failed to process comment mentions", slog.Int64("comment_id", commentID), slog.Any("error", err))
 			}
@@ -765,8 +765,6 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 			}
 		}
 
-		// Create-only agent mention triggers require an internal credential principal;
-		// logged trigger failures never block comments.
 		if s.agentMentionTrigger != nil && s.mentionService != nil && params.ActorUserID > 0 {
 			if ids, err := s.mentionService.ResolveActionableMentionedUserIDs(params.Content, item.WorkspaceID); err != nil {
 				slog.Warn("failed to resolve mentions for agent trigger",
@@ -774,17 +772,8 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 					slog.Int64("comment_id", commentID),
 					slog.Any("error", err),
 				)
-			} else if len(ids) > 0 {
-				// Admission outlives client disconnects and uses the stored source so
-				// agent instructions cannot diverge from the visible comment.
-				if err := s.agentMentionTrigger.MaybeStartRunsForMentions(context.Background(), item.WorkspaceID, params.ItemID, ids, params.ActorUserID, params.Content, int(commentID)); err != nil {
-					slog.Warn("coding-agent mention trigger failed",
-						slog.String("component", "comment_service"),
-						slog.Int("item_id", params.ItemID),
-						slog.Int64("comment_id", commentID),
-						slog.Any("error", err),
-					)
-				}
+			} else {
+				s.triggerAgentMentions(item.WorkspaceID, params.ItemID, int(commentID), params.ActorUserID, params.Content, ids)
 			}
 		}
 
@@ -1303,15 +1292,18 @@ func (s *CommentService) UpdateWithEffects(params UpdateCommentParams) (*models.
 		slog.Warn("failed to load item after comment update", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
 		return updated, nil
 	}
-	var deliveredMentions []int
+	var deliveredMentions, newMentions []int
 	if s.mentionService != nil {
-		deliveredMentions, err = s.mentionService.processMentions(ProcessMentionsParams{
+		deliveredMentions, newMentions, err = s.mentionService.processMentions(ProcessMentionsParams{
 			SourceType: "comment", SourceID: params.CommentID, Content: params.Content,
 			ItemID: item.ID, WorkspaceID: item.WorkspaceID, ActorUserID: params.Actor.UserID,
 		})
 		if err != nil {
 			slog.Warn("failed to process updated comment mentions", slog.Int("comment_id", params.CommentID), slog.Any("error", err))
 		}
+	}
+	if params.Actor.UserID > 0 {
+		s.triggerAgentMentions(item.WorkspaceID, item.ID, params.CommentID, params.Actor.UserID, params.Content, newMentions)
 	}
 	if s.notificationService != nil && sendsCommentRuleNotifications(updated.IsPrivate) {
 		event := notificationEventFromItem(item, params.Actor.UserID, params.Actor.Username)
@@ -1323,6 +1315,24 @@ func (s *CommentService) UpdateWithEffects(params UpdateCommentParams) (*models.
 		s.webhookSender.DispatchEvent("comment.updated", item)
 	}
 	return updated, nil
+}
+
+// triggerAgentMentions starts agent runs for mentioned agent users on behalf of
+// an internal credential principal; logged failures never block comments.
+// Admission outlives client disconnects and uses the stored source so agent
+// instructions cannot diverge from the visible comment.
+func (s *CommentService) triggerAgentMentions(workspaceID, itemID, commentID, actorUserID int, content string, mentionedIDs []int) {
+	if s.agentMentionTrigger == nil || len(mentionedIDs) == 0 {
+		return
+	}
+	if err := s.agentMentionTrigger.MaybeStartRunsForMentions(context.Background(), workspaceID, itemID, mentionedIDs, actorUserID, content, commentID); err != nil {
+		slog.Warn("coding-agent mention trigger failed",
+			slog.String("component", "comment_service"),
+			slog.Int("item_id", itemID),
+			slog.Int("comment_id", commentID),
+			slog.Any("error", err),
+		)
+	}
 }
 
 // Delete removes a comment
