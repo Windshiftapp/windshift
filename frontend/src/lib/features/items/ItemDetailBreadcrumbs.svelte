@@ -69,7 +69,12 @@
   );
   let compatibleHierarchyLevel = $derived(parentHierarchyLevel !== null ? parentHierarchyLevel + 1 : null);
   let displayedItemTypes = $derived.by(() => {
-    const types = effectiveItemTypes.filter(type => directParent || !isGenericSubtaskType(type));
+    const parentType = directParent?.itemType;
+    const types = effectiveItemTypes.filter(
+      (type) =>
+        type.id === item.item_type_id ||
+        (parentType ? canItemTypeBeChildOf(type, parentType) : directParent || !isGenericSubtaskType(type))
+    );
     if (!hasHierarchyMismatch || compatibleHierarchyLevel === null) return types;
 
     return types.sort((a, b) => {
