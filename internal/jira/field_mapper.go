@@ -360,11 +360,9 @@ type MediaResolution struct {
 	Markdown string
 }
 
-// MediaResolver maps an ADF media node's Jira attachment id (the `attrs.id`
-// Jira surfaces on `media` nodes, which is the same id as the issue's
-// attachment list) to a Windshift Markdown reference for that imported
-// attachment. Returning Resolved=false (or "" markdown) leaves the default
-// placeholder.
+// MediaResolver maps a Jira attachment id or file name to a Windshift Markdown
+// reference for that imported attachment. Returning Resolved=false (or ""
+// markdown) leaves the default placeholder.
 type MediaResolver func(jiraAttachmentID string) MediaResolution
 
 // NewMediaResolver builds a MediaResolver from a Jira attachment id →
@@ -374,10 +372,11 @@ type MediaResolver func(jiraAttachmentID string) MediaResolution
 // The reference path is the same relative path Windshift's own attachment
 // upload endpoints document (`/api/attachments/{id}/download`).
 //
-// Data Center wiki bodies name files instead of carrying a media id, so the
-// resolver also matches on filename. A filename only identifies a file when it
-// is unique among the issue's attachments; duplicated names stay unresolved so
-// the converter keeps its placeholder rather than linking an arbitrary file.
+// Data Center wiki bodies name files instead of carrying a media id, and the id
+// of a Cloud media node is not an attachment id, so the resolver also matches on
+// filename. A filename only identifies a file when it is unique among the
+// issue's attachments; duplicated names stay unresolved so the converter keeps
+// its placeholder rather than linking an arbitrary file.
 func NewMediaResolver(refs map[string]MediaAttachment) MediaResolver {
 	byFilename := make(map[string]MediaAttachment, len(refs))
 	ambiguous := make(map[string]struct{})
@@ -538,9 +537,9 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 	case "inlineCard", "blockCard":
 		return convertADFCard(nodeMap)
 	case "mediaSingle", "mediaGroup":
-		return convertADFContent(nodeMap, mentionResolver, mediaResolver)
+		return strings.TrimSpace(convertADFContent(nodeMap, mentionResolver, mediaResolver)) + "\n\n"
 	case "media":
-		return convertADFMedia(nodeMap, mediaResolver)
+		return convertADFMedia(nodeMap, mediaResolver) + "\n\n"
 	case "expand", "nestedExpand":
 		return convertADFExpand(nodeMap, mentionResolver, mediaResolver)
 	case "status":
@@ -754,15 +753,8 @@ func convertADFMedia(nodeMap map[string]any, mediaResolver MediaResolver) string
 	if !ok {
 		return "[media]"
 	}
-	// `media` nodes reference an attachment by its Jira attachment id (the same
-	// id the issue's attachment list carries). Resolve it to the imported
-	// attachment's download link when the importer has one; otherwise keep the
-	// lossy placeholder so the reference isn't silently dropped.
-	id, _ := attrs["id"].(string)
-	if mediaResolver != nil && id != "" {
-		if res := mediaResolver(id); res.Resolved && res.Markdown != "" {
-			return res.Markdown
-		}
+	if resolution := adfMediaReference(attrs).Resolve(mediaResolver); resolution.Resolved {
+		return resolution.Markdown
 	}
 	alt := firstADFAttrString(attrs, "alt", "id", "type")
 	if alt == "" {
@@ -782,33 +774,62 @@ func IsADFDocument(value any) bool {
 	return nodeType == "doc"
 }
 
-// CollectADFMediaIDs returns every Jira attachment id referenced by `media`
-// nodes in an ADF document. Callers use it to decide which imported
-// attachments are linked from a body a portal customer can see.
-func CollectADFMediaIDs(adf any) map[string]bool {
-	ids := make(map[string]bool)
-	collectADFMediaIDs(adf, ids)
-	return ids
+// ADFMediaReference identifies the file behind an ADF `media` node. On Cloud the
+// ID belongs to Media Services and differs from the Jira attachment id, while
+// Filename is the name Jira stores in the node's `alt` attribute.
+type ADFMediaReference struct {
+	ID       string
+	Filename string
 }
 
-func collectADFMediaIDs(node any, ids map[string]bool) {
-	switch typed := node.(type) {
-	case []any:
-		for _, child := range typed {
-			collectADFMediaIDs(child, ids)
+func adfMediaReference(attrs map[string]any) ADFMediaReference {
+	id := firstADFAttrString(attrs, "id")
+	if id == "" {
+		return ADFMediaReference{}
+	}
+	return ADFMediaReference{ID: id, Filename: firstADFAttrString(attrs, "alt")}
+}
+
+// Resolve looks up the imported attachment by id and then by file name. An
+// unresolved result means the caller keeps its placeholder, so the reference is
+// not silently dropped.
+func (r ADFMediaReference) Resolve(mediaResolver MediaResolver) MediaResolution {
+	if mediaResolver == nil {
+		return MediaResolution{}
+	}
+	for _, key := range []string{r.ID, r.Filename} {
+		if key == "" {
+			continue
 		}
-	case map[string]any:
-		if nodeType, _ := typed["type"].(string); nodeType == "media" {
-			if attrs, ok := typed["attrs"].(map[string]any); ok {
-				if id, _ := attrs["id"].(string); id != "" {
-					ids[id] = true
-				}
-			}
-		}
-		if content, ok := typed["content"].([]any); ok {
-			collectADFMediaIDs(content, ids)
+		if resolution := mediaResolver(key); resolution.Resolved && resolution.Markdown != "" {
+			return resolution
 		}
 	}
+	return MediaResolution{}
+}
+
+// CollectADFMedia returns every file referenced by `media` nodes in an ADF
+// document. Callers use it to decide which imported attachments are linked from
+// a body a portal customer can see.
+func CollectADFMedia(adf any) []ADFMediaReference {
+	switch typed := adf.(type) {
+	case []any:
+		var references []ADFMediaReference
+		for _, child := range typed {
+			references = append(references, CollectADFMedia(child)...)
+		}
+		return references
+	case map[string]any:
+		references := CollectADFMedia(typed["content"])
+		if nodeType, _ := typed["type"].(string); nodeType == "media" {
+			attrs, _ := typed["attrs"].(map[string]any)
+			if reference := adfMediaReference(attrs); reference.ID != "" {
+				references = append(references, reference)
+			}
+		}
+		return references
+	}
+	return nil
 }
 
 func convertADFExpand(nodeMap map[string]any, mentionResolver MentionResolver, mediaResolver MediaResolver) string {

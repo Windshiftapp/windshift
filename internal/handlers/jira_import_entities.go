@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1628,10 +1629,7 @@ func (h *JiraImportHandler) importJiraIssueSubresources(ctx context.Context, im 
 		mediaResolver = jira.NewMediaResolver(mediaRefs)
 	}
 
-	// ADF media nodes carry Media Services ids rather than Jira attachment ids,
-	// so a Cloud media reference normally cannot resolve to an imported file.
-	// Report it instead of silently rendering a broken link.
-	if unresolved := jiraUnresolvedMediaIDs(issue, rawDescription, mediaRefs); len(unresolved) > 0 {
+	if unresolved := jiraUnresolvedMediaIDs(issue, rawDescription, mediaResolver); len(unresolved) > 0 {
 		_ = h.recordMapping(im.jobID, "fidelity_finding", "media:"+issue.ID,
 			"Jira media references could not be mapped to imported attachments, so the inline media was preserved as raw text instead of linked.",
 			0, map[string]any{
@@ -2230,29 +2228,27 @@ func (h *JiraImportHandler) importWorklogs(jobID string, itemID int, issue *jira
 // ================================================================
 
 // jiraUnresolvedMediaIDs returns the ADF media ids referenced by an issue's
-// bodies that have no imported attachment. Cloud media nodes carry Media
-// Services ids, not Jira attachment ids, so these normally cannot resolve;
-// recording them keeps the limitation explicit rather than inventing a match.
-func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaRefs map[string]jira.MediaAttachment) []string {
+// bodies that match no imported attachment by id or file name. Recording them
+// keeps the limitation explicit rather than inventing a match.
+func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaResolver jira.MediaResolver) []string {
 	if issue == nil {
 		return nil
 	}
-	referenced := jira.CollectADFMediaIDs(rawDescription)
-	if issue.Fields.Comment != nil {
-		for _, comment := range issue.Fields.Comment.Comments {
-			for id := range jira.CollectADFMediaIDs(comment.Body) {
-				referenced[id] = true
+	unresolved := make(map[string]bool)
+	collectUnresolved := func(body any) {
+		for _, media := range jira.CollectADFMedia(body) {
+			if !media.Resolve(mediaResolver).Resolved {
+				unresolved[media.ID] = true
 			}
 		}
 	}
-	var unresolved []string
-	for id := range referenced {
-		if _, ok := mediaRefs[id]; !ok {
-			unresolved = append(unresolved, id)
+	collectUnresolved(rawDescription)
+	if issue.Fields.Comment != nil {
+		for _, comment := range issue.Fields.Comment.Comments {
+			collectUnresolved(comment.Body)
 		}
 	}
-	sort.Strings(unresolved)
-	return unresolved
+	return slices.Sorted(maps.Keys(unresolved))
 }
 
 // jiraInternalAttachmentIDs returns the Jira attachment ids that must be
@@ -2262,18 +2258,19 @@ func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaRefs
 // from a body the customer can see: the request description or a public
 // comment. Non-JSM imports have no portal exposure and stay visible.
 //
-// Cloud bodies reference attachments by ADF media id; Data Center bodies are
-// wiki strings that name files, so a filename only counts when it identifies
-// exactly one attachment. Everything unresolved stays internal.
+// Cloud bodies reference attachments by ADF media id and file name; Data Center
+// bodies are wiki strings that name files, so a filename only counts when it
+// identifies exactly one attachment. Everything unresolved stays internal.
 func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, serviceDeskImport bool) map[string]bool {
 	if !serviceDeskImport || issue == nil {
 		return nil
 	}
-	visibleMediaIDs := jira.CollectADFMediaIDs(rawDescription)
+	visibleMediaIDs := make(map[string]bool)
 	visibleFilenames := make(map[string]bool)
 	collectVisible := func(body any) {
-		for id := range jira.CollectADFMediaIDs(body) {
-			visibleMediaIDs[id] = true
+		for _, media := range jira.CollectADFMedia(body) {
+			visibleMediaIDs[media.ID] = true
+			visibleFilenames[media.Filename] = true
 		}
 		if text, ok := body.(string); ok {
 			for _, name := range jira.WikiReferencedFilenames(text) {
