@@ -12,6 +12,7 @@
   import ItemDetailDescriptionEditor from './ItemDetailDescriptionEditor.svelte';
   import AttachmentDiagramList from '../assets/AttachmentDiagramList.svelte';
   import AIActionsDropdown from './itemdetailview/AIActionsDropdown.svelte';
+  import { toLogical } from '../../runtime/contextPath.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { attachmentStatus } from '../../stores/attachmentStatus.svelte.js';
   import { aiStore } from '../../stores/aiStore.svelte.js';
@@ -108,7 +109,8 @@
   function previewDescriptionImage(event) {
     if (isInteractiveTarget(event)) return false;
     const image = event.target?.closest?.('img');
-    const id = Number(image?.getAttribute('src')?.match(/^\/api\/(?:v2\/)?attachments\/(\d+)\//)?.[1]);
+    const src = toLogical(image?.getAttribute('src'));
+    const id = Number(src?.match(/^\/api\/(?:v2\/)?attachments\/(\d+)\//)?.[1]);
     if (!id) return false;
     attachmentList?.openLightbox(
       attachments.find((attachment) => attachment.id === id)
@@ -358,7 +360,7 @@
   .description-empty:hover {
     background-color: var(--ds-background-neutral-hovered);
   }
-  .description-content :global(img[src^="/api/"]) {
+  .description-content :global(img[src^="/"]:is([src*="/api/attachments/"], [src*="/api/v2/attachments/"]):not(a img)) {
     cursor: zoom-in;
   }
   .action-btn {
