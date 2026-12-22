@@ -924,6 +924,18 @@ func (r *ItemRepository) SetParentDirect(itemID, parentID int) error {
 	return nil
 }
 
+// ReplaceDescriptionDirect swaps an imported description without changing
+// updated_at, so the source system's chronology survives. It reports false when
+// the description no longer equals previous.
+func (r *ItemRepository) ReplaceDescriptionDirect(itemID int, previous, description string) (bool, error) {
+	result, err := r.db.ExecWrite(`UPDATE items SET description = ? WHERE id = ? AND description = ?`, description, itemID, previous)
+	if err != nil {
+		return false, fmt.Errorf("replace description: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	return affected == 1, err
+}
+
 // UpdateParent updates the parent_id for an item
 func (r *ItemRepository) UpdateParent(tx database.Tx, itemID int, newParentID *int) error {
 	var err error

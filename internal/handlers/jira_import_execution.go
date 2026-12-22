@@ -505,6 +505,9 @@ func (h *JiraImportHandler) executeImportWithClientContext(ctx context.Context, 
 	if h.failOnMappingFailure(jobID, progress) {
 		return
 	}
+	if rewritten, err := h.imports.RewriteIssueURLs(ctx, jobID); err != nil {
+		slog.Error("Failed to rewrite Jira issue URLs", slog.String("component", "jira"), slog.Int("rewritten", rewritten), slog.Any("error", err))
+	}
 	if issueLinkImportErr != nil {
 		progress.FailedLinks = 1
 	}
