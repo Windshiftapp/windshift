@@ -3224,6 +3224,10 @@ func (h *JiraImportHandler) ensureStatuses(_ context.Context, jobID string, mapp
 func (h *JiraImportHandler) ensureItemTypes(_ context.Context, jobID string, mappings []IssueTypeMapping) (map[string]int, error) {
 	result := make(map[string]int)
 	itemTypeSvc := services.NewEnumService(h.db, services.NewItemTypeConfig())
+	levels, err := h.imports.ItemTypeLevels()
+	if err != nil {
+		return nil, err
+	}
 
 	for _, m := range mappings {
 		if !m.CreateNew && m.WindshiftID != nil {
@@ -3260,7 +3264,7 @@ func (h *JiraImportHandler) ensureItemTypes(_ context.Context, jobID string, map
 			Name:           m.JiraName,
 			Icon:           "Circle",
 			Color:          "#3B82F6",
-			HierarchyLevel: m.HierarchyLevel,
+			HierarchyLevel: levels.ForJira(m.HierarchyLevel, m.IsSubtask),
 		}
 		entity, err := itemTypeSvc.Create(itemType, nil)
 		if err != nil {

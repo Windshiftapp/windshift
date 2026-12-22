@@ -39,6 +39,19 @@ type JiraProject struct {
 	AvatarURLs  map[string]string `json:"avatarUrls"`
 	Simplified  bool              `json:"simplified"`
 	Style       string            `json:"style"` // classic or next-gen
+	IssueTypes  []JiraIssueType   `json:"issueTypes"`
+}
+
+// IssueTypeLevel returns the hierarchy level Jira reports for one of the
+// project's issue types. Data Center reports no levels, so every type there is
+// at the base level.
+func (p *JiraProject) IssueTypeLevel(issueTypeID string) int {
+	for idx := range p.IssueTypes {
+		if p.IssueTypes[idx].ID == issueTypeID {
+			return p.IssueTypes[idx].HierarchyLevel
+		}
+	}
+	return 0
 }
 
 // JiraServiceDesk identifies a Jira Service Management portal and its backing
