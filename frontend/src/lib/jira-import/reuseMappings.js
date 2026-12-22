@@ -17,6 +17,10 @@ const statusCategories = new Map([
   ['done', 3],
 ]);
 
+function isSubtaskLevel(level) {
+  return level === -1;
+}
+
 function workspaceCandidates(mapping, targets) {
   const keyMatch = targets.find((target) => normalize(target.key) === normalize(mapping.jiraKey));
   const byName = targets.filter((target) => normalize(target.name) === normalize(mapping.jiraName));
@@ -95,8 +99,6 @@ function sameName(matchesType) {
   };
 }
 
-// Restore the selected job first. Only the explicit auto-map action may fill
-// the remaining rows from other jobs or from unique compatible name matches.
 export function applyMappingSuggestions(mappings, targets, history, previous, infer) {
   const apply = (kind, rows, available, options) =>
     applyGroup(rows, available ?? [], {
@@ -117,7 +119,7 @@ export function applyMappingSuggestions(mappings, targets, history, previous, in
     apply('item_type', mappings.issueTypes, targets.item_types, {
       matches: sameName(
         (mapping, target) =>
-          !mapping.mixedSourceTypes && mapping.hierarchyLevel === target.hierarchy_level
+          !mapping.mixedSourceTypes && mapping.isSubtask === isSubtaskLevel(target.hierarchy_level)
       ),
     }) +
     apply('status', mappings.statuses, targets.statuses, {
@@ -142,4 +144,8 @@ export function applyMappingSuggestions(mappings, targets, history, previous, in
       }
     )
   );
+}
+
+export function preselectSameNames(mappings, targets) {
+  return applyMappingSuggestions({ ...mappings, workspaces: [] }, targets, null, null, true);
 }
