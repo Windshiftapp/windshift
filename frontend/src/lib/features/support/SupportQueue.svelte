@@ -1,13 +1,14 @@
 <script>
-  import { appendFragmentMenu } from '../../services/fragments.js';
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../stores/i18n.svelte.js';
   import { collections } from '../../api/collections.js';
   import { items as itemsApi } from '../../api/items.js';
   import { teams as teamsApi } from '../../api/teams.js';
-  import { fetchV2Data } from '../../api/core.js';
-  import { errorToast, successToast } from '../../stores/toasts.svelte.js';
+  import { groups as userGroupsApi } from '../../api/permissions.js';
+  import { queueGroups as queueGroupsApi, queues as queuesApi } from '../../api/queues.js';
+  import { errorToast, successToast, surfaceError } from '../../stores/toasts.svelte.js';
   import { authStore } from '../../stores/auth.svelte.js';
+  import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { collectionStore } from '../../stores/collectionContext.js';
   import { workspaceDataStore } from '../../stores/workspaceDataStore.svelte.js';
   import { navigate } from '../../router.js';
@@ -15,17 +16,14 @@
   import { useCollectionEventStream } from '../../composables/useCollectionEventStream.svelte.js';
   import { useCollectionEditorOptionsPrime } from '../../composables/useCollectionEditorOptionsPrime.svelte.js';
   import { useItemBulkSelection } from '../../composables/useItemBulkSelection.svelte.js';
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-  import ArrowRight from '@lucide/svelte/icons/arrow-right';
-  import EyeOff from '@lucide/svelte/icons/eye-off';
-  import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
-  import Pencil from '@lucide/svelte/icons/pencil';
-  import Plus from '@lucide/svelte/icons/plus';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Badge from '../../components/Badge.svelte';
+  import Lock from '@lucide/svelte/icons/lock';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import X from '@lucide/svelte/icons/x';
   import Button from '../../components/Button.svelte';
+  import Checkbox from '../../components/Checkbox.svelte';
   import Input from '../../components/Input.svelte';
   import Select from '../../components/Select.svelte';
+  import Textarea from '../../components/Textarea.svelte';
   import TeamPicker from '../../pickers/TeamPicker.svelte';
   import { objectDisplayName } from '../../utils/systemLabels.js';
   import Modal from '../../dialogs/Modal.svelte';
@@ -49,22 +47,34 @@
   import Spinner from '../../components/Spinner.svelte';
   import SearchInput from '../../components/SearchInput.svelte';
   import TableHeaderBar from '../../components/TableHeaderBar.svelte';
-  import DropdownMenu from '../../layout/DropdownMenu.svelte';
   import WorkItemListRow from '../collections/WorkItemListRow.svelte';
   import VirtualRows from '../../components/VirtualRows.svelte';
   import { collectionItemRowKey } from '../collections/collectionVirtualRows';
   import WorkItemListFooter from '../collections/WorkItemListFooter.svelte';
   import ColumnSelector from '../collections/ColumnSelector.svelte';
   import QlFilterBuilder from '../shared/QlFilterBuilder.svelte';
+  import QueueGroupEditor from './QueueGroupEditor.svelte';
+  import QueueSidebar from './QueueSidebar.svelte';
+  import { applySections, favoriteKey, groupSectionKey, layoutPayload, queueRef } from './queueLayout.js';
 
   let { workspaceId, collectionId = null, queue = null } = $props();
   let queueScrollElement = $state(null);
   let queueListElement = $state(null);
 
-  // Resolved queue catalog for the current scope (built-ins + custom).
   let queues = $state([]);
+  let queueGroups = $state([]);
+  let hiddenBuiltins = $state([]);
+  let canManage = $state(false);
   let activeRef = $state('');
   let loadingQueues = $state(true);
+  let layoutSaving = $state(false);
+
+  const NARROW_QUERY = '(max-width: 767px)';
+  let isNarrow = $state(false);
+  let drawerOpen = $state(false);
+
+  let userGroups = $state([]);
+  let userGroupsLoaded = false;
 
   // Ticket rows for the active queue. Paging uses the same page/page_size
   // contract the /items endpoint returns, so the list's Pagination component
@@ -95,18 +105,20 @@
   let searchDebouncing = $state(false);
   let searchTimer = null;
 
-  // Queue authoring dialog.
   let editorOpen = $state(false);
   let editorQueueId = $state(null);
+  let editorBuiltin = $state(null);
   let editorName = $state('');
   let editorQl = $state('');
   let editorFilterState = $state(null);
+  let editorDescription = $state('');
+  let editorGroupId = $state('');
+  let editorVisibleGroupIds = $state([]);
   let editorInvalid = $state(false);
   let editorSaving = $state(false);
 
-  // Collection metadata gates management in a collection context; workspace
-  // scope mirrors the board-configuration admin gate.
-  let collection = $state(null);
+  let groupEditorOpen = $state(false);
+  let groupEditorGroup = $state(null);
 
   // Reference data from the shared workspace store.
   let workspace = $derived(workspaceDataStore.workspace);
@@ -128,16 +140,35 @@
   let currentUser = $derived(authStore.currentUser);
   let canEdit = $derived(workspacePermissions.canEdit(workspaceId));
   let canConfigureColumns = $derived(workspacePermissions.canAdminWorkspace(workspaceId));
-  let canManage = $derived.by(() => {
-    if (collectionId) {
-      return Boolean(
-        collection &&
-          collection.created_by != null &&
-          String(collection.created_by) === String(currentUser?.id)
-      );
-    }
-    return workspacePermissions.canAdminWorkspace(workspaceId);
-  });
+
+  const PREFERENCES_VIEW = 'queues';
+  let favorites = $derived(
+    collectionPreferences.viewStateValue(workspaceId, collectionId, PREFERENCES_VIEW, 'favorites') ?? []
+  );
+  let collapsedSections = $derived(
+    collectionPreferences.viewStateValue(workspaceId, collectionId, PREFERENCES_VIEW, 'collapsed') ?? []
+  );
+
+  let groupOptions = $derived([
+    { value: '', label: t('supportQueue.noGroup') },
+    ...queueGroups.map((group) => ({ value: String(group.id), label: group.name })),
+  ]);
+  let activeVisibleGroupNames = $derived(
+    (activeQueue?.visible_group_ids ?? []).map(
+      (id) => userGroupName(userGroups.find((group) => group.id === id)) || `#${id}`
+    )
+  );
+  let editorUserGroups = $derived(
+    userGroups.filter((group) => group.is_active !== false || editorVisibleGroupIds.includes(group.id))
+  );
+
+  function userGroupName(group) {
+    return group?.name || group?.group_name || '';
+  }
+
+  let editorReady = $derived(
+    editorBuiltin ? !editorSaving : Boolean(editorName.trim() && editorQl.trim()) && !editorInvalid && !editorSaving
+  );
 
   // The queue renders list-view rows, so it reuses the list view's configurable
   // columns (board_configurations.list_columns). Assignee and updated keep the
@@ -161,16 +192,6 @@
 
   const styles = useGradientStyles();
 
-  // Queue tabs reuse the tree's glass button treatment so labels and counts
-  // stay legible over custom gradient backgrounds. The active tab keeps the
-  // design system's highlight as an overlay on top of the glass surface.
-  function queueTabStyle(isActive) {
-    const base = `${styles.glassStyle(12)} ${styles.glassTextStyle}`;
-    return isActive
-      ? `${base} font-weight: var(--ds-weight-medium); background-image: linear-gradient(var(--ctx-active-bg, transparent), var(--ctx-active-bg, transparent));`
-      : base;
-  }
-
   function handleSearchInput() {
     if (searchTimer) clearTimeout(searchTimer);
     searchDebouncing = true;
@@ -189,15 +210,8 @@
     if (searchTimer) clearTimeout(searchTimer);
   });
 
-  // Built-in presets are addressed by their stable key; custom queues by id.
-  function queueRef(entry) {
-    return entry.builtin ? entry.key : String(entry.id);
-  }
-
-  function queuesPath() {
-    if (collectionId) return `/collections/${collectionId}/queues`;
-    const key = workspaceDataStore.workspace?.key;
-    return key ? `/workspaces/${key}/queues` : null;
+  function workspaceKey() {
+    return workspaceDataStore.workspace?.key ?? null;
   }
 
   // A workspace-scoped list already has these option sets in the shared
@@ -207,18 +221,6 @@
     () => workspaceId,
     () => ({ statuses, users, milestones, iterations, projects })
   );
-
-  async function loadCollection() {
-    if (!collectionId) {
-      collection = null;
-      return;
-    }
-    try {
-      collection = await collections.get(collectionId, readOptions);
-    } catch (error) {
-      collection = null;
-    }
-  }
 
   // Reuses the list view's column configuration so both views stay in sync.
   async function loadBoardConfiguration() {
@@ -267,10 +269,10 @@
     try {
       await workspaceDataStore.initialize(workspaceId);
       if (readController.signal.aborted) return;
-      const path = queuesPath();
-      if (!path) throw new Error('workspace bootstrap unavailable');
-      queues = (await fetchV2Data(path, readOptions)) ?? [];
+      if (!collectionId && !workspaceKey()) throw new Error('workspace bootstrap unavailable');
+      const layout = await queuesApi.layout(workspaceKey(), collectionId, readOptions);
       if (readController.signal.aborted) return;
+      applyLayout(layout);
       resolveActiveRef();
     } catch (error) {
       if (readController.signal.aborted) return;
@@ -280,6 +282,13 @@
     }
   }
 
+  function applyLayout(layout) {
+    queueGroups = layout?.groups ?? [];
+    queues = layout?.queues ?? [];
+    hiddenBuiltins = layout?.hidden_builtins ?? [];
+    canManage = layout?.can_manage === true;
+  }
+
   // Keep the selected queue when it still exists; otherwise honor the deep
   // link, then fall back to the unassigned preset, then the first queue.
   function resolveActiveRef() {
@@ -287,9 +296,49 @@
     if (activeRef && refs.includes(activeRef)) return;
     if (queue && refs.includes(queue)) {
       activeRef = queue;
+      revealQueue(queues.find((entry) => queueRef(entry) === queue));
       return;
     }
     activeRef = refs.includes('unassigned') ? 'unassigned' : (refs[0] ?? '');
+  }
+
+  function revealQueue(entry) {
+    if (entry?.group_id == null) return;
+    const key = groupSectionKey(entry.group_id);
+    if (collapsedSections.includes(key)) {
+      patchPreferences({ collapsed: collapsedSections.filter((candidate) => candidate !== key) });
+    }
+  }
+
+  function patchPreferences(patch) {
+    collectionPreferences.patchViewState(workspaceId, collectionId, PREFERENCES_VIEW, patch);
+  }
+
+  function toggleFavorite(entry) {
+    const key = favoriteKey(entry);
+    patchPreferences({
+      favorites: favorites.includes(key) ? favorites.filter((candidate) => candidate !== key) : [...favorites, key],
+    });
+  }
+
+  function toggleCollapsed(sectionKey) {
+    patchPreferences({
+      collapsed: collapsedSections.includes(sectionKey)
+        ? collapsedSections.filter((candidate) => candidate !== sectionKey)
+        : [...collapsedSections, sectionKey],
+    });
+  }
+
+  async function ensureUserGroups() {
+    if (userGroupsLoaded) return;
+    userGroupsLoaded = true;
+    try {
+      const list = await userGroupsApi.getAll();
+      userGroups = Array.isArray(list) ? list : (list?.data ?? []);
+    } catch (error) {
+      userGroupsLoaded = false;
+      surfaceError(error, { context: 'supportQueue.userGroups' });
+    }
   }
 
   async function loadItems({ page = currentPage, limit = itemsPerPage, search = searchQuery.trim() } = {}) {
@@ -357,6 +406,7 @@
   );
 
   function selectQueue(ref) {
+    drawerOpen = false;
     if (ref === activeRef) return;
     activeRef = ref;
     clearSelection();
@@ -493,20 +543,40 @@
 
   // ===== Queue management =====
 
-  function openCreate() {
+  function resetEditor() {
     editorQueueId = null;
+    editorBuiltin = null;
     editorName = '';
     editorQl = '';
     editorFilterState = null;
+    editorDescription = '';
+    editorGroupId = '';
+    editorVisibleGroupIds = [];
     editorInvalid = false;
+  }
+
+  function openCreate() {
+    resetEditor();
+    void ensureUserGroups();
     editorOpen = true;
   }
 
   function openEdit(entry) {
+    resetEditor();
+    void ensureUserGroups();
+    editorGroupId = entry.group_id == null ? '' : String(entry.group_id);
+    editorVisibleGroupIds = [...(entry.visible_group_ids ?? [])];
+    if (entry.builtin) {
+      editorBuiltin = entry;
+      editorName = entry.name;
+      editorOpen = true;
+      return;
+    }
     editorQueueId = entry.id;
     editorName = entry.name;
     editorQl = entry.ql;
     editorFilterState = entry.filter_state ?? null;
+    editorDescription = entry.description ?? '';
     // Block Save until the builder validates saved rows; an unvalidated saved
     // filter must not be re-saved unchanged. A raw-QL-only queue has no rows
     // for the builder to validate.
@@ -535,26 +605,38 @@
     editorInvalid = invalid === true || validationPending === true;
   }
 
+  function toggleEditorVisibleGroup(groupId, checked) {
+    editorVisibleGroupIds = checked
+      ? [...new Set([...editorVisibleGroupIds, groupId])]
+      : editorVisibleGroupIds.filter((id) => id !== groupId);
+  }
+
   async function saveEditor() {
-    if (!editorName.trim() || !editorQl.trim() || editorInvalid || editorSaving) return;
+    if (!editorReady) return;
     editorSaving = true;
-    const body = JSON.stringify({
-      name: editorName.trim(),
-      ql_query: editorQl,
-      filter_state: editorFilterState,
-    });
+    const placement = {
+      group_id: editorGroupId === '' ? null : Number(editorGroupId),
+      visible_group_ids: editorVisibleGroupIds,
+    };
     try {
-      if (editorQueueId) {
-        await fetchV2Data(`/queues/${editorQueueId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/merge-patch+json' },
-          body,
-        });
+      if (editorBuiltin) {
+        await queuesApi.updateBuiltin(workspaceKey(), collectionId, editorBuiltin.key, placement);
         successToast(t('supportQueue.updated'));
       } else {
-        const path = queuesPath();
-        await fetchV2Data(path, { method: 'POST', body });
-        successToast(t('supportQueue.created'));
+        const body = {
+          name: editorName.trim(),
+          ql_query: editorQl,
+          filter_state: editorFilterState,
+          description: editorDescription.trim() || null,
+          ...placement,
+        };
+        if (editorQueueId) {
+          await queuesApi.update(editorQueueId, body);
+          successToast(t('supportQueue.updated'));
+        } else {
+          await queuesApi.create(workspaceKey(), collectionId, body);
+          successToast(t('supportQueue.created'));
+        }
       }
       editorOpen = false;
       await refreshQueuesAndItems();
@@ -574,7 +656,7 @@
     });
     if (!confirmed) return;
     try {
-      await fetchV2Data(`/queues/${entry.id}`, { method: 'DELETE' });
+      await queuesApi.remove(entry.id);
       successToast(t('supportQueue.deleted'));
       await refreshQueuesAndItems();
     } catch (error) {
@@ -582,98 +664,84 @@
     }
   }
 
-  async function dismissBuiltin(entry) {
-    const path = queuesPath();
+  async function setBuiltinHidden(key, hidden) {
     try {
-      await fetchV2Data(`${path}/builtins/${encodeURIComponent(entry.key)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ hidden: true }),
-      });
-      successToast(t('supportQueue.builtinRemoved'));
+      await queuesApi.updateBuiltin(workspaceKey(), collectionId, key, { hidden });
+      successToast(hidden ? t('supportQueue.builtinRemoved') : t('supportQueue.builtinRestored'));
       await refreshQueuesAndItems();
     } catch (error) {
       errorToast(error?.message || t('supportQueue.saveFailed'));
     }
   }
 
-  async function moveQueue(entry, direction) {
-    const custom = queues.filter((item) => !item.builtin);
-    const index = custom.findIndex((item) => item.id === entry.id);
-    const target = direction === 'left' ? index - 1 : index + 1;
-    if (index < 0 || target < 0 || target >= custom.length) return;
-    const reordered = [...custom];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  async function changeLayout(sections) {
+    if (layoutSaving) return;
+    const previous = { groups: queueGroups, queues };
+    const next = applySections(sections);
+    queueGroups = next.groups;
+    queues = next.queues;
+    layoutSaving = true;
     try {
-      await fetchV2Data(`${queuesPath()}/order`, {
-        method: 'PUT',
-        body: JSON.stringify({ ids: reordered.map((item) => item.id) }),
-      });
-      await refreshQueuesAndItems();
+      applyLayout(await queuesApi.saveLayout(workspaceKey(), collectionId, layoutPayload(sections)));
     } catch (error) {
-      errorToast(error?.message || t('supportQueue.saveFailed'));
+      queueGroups = previous.groups;
+      queues = previous.queues;
+      errorToast(error?.message || t('supportQueue.layoutSaveFailed'));
+    } finally {
+      layoutSaving = false;
     }
   }
 
-  function queueMenuItems(entry) {
-    if (entry.builtin) {
-      return [
-        {
-          id: 'remove-builtin',
-          type: 'regular',
-          icon: EyeOff,
-          title: t('supportQueue.removeBuiltin'),
-          testid: `support-queue-remove-builtin-${entry.key}`,
-          onClick: () => dismissBuiltin(entry),
-        },
-      ];
+  function openCreateGroup() {
+    groupEditorGroup = null;
+    groupEditorOpen = true;
+  }
+
+  function openEditGroup(group) {
+    groupEditorGroup = group;
+    groupEditorOpen = true;
+  }
+
+  async function saveGroup(data) {
+    try {
+      if (groupEditorGroup) {
+        await queueGroupsApi.update(groupEditorGroup.id, data);
+        successToast(t('supportQueue.groupUpdated'));
+      } else {
+        await queueGroupsApi.create(workspaceKey(), collectionId, data);
+        successToast(t('supportQueue.groupCreated'));
+      }
+      await loadQueues();
+      return true;
+    } catch (error) {
+      errorToast(error?.message || t('supportQueue.groupSaveFailed'));
+      return false;
     }
-    const custom = queues.filter((item) => !item.builtin);
-    const index = custom.findIndex((item) => item.id === entry.id);
-    return [
-      {
-        id: 'edit',
-        type: 'regular',
-        icon: Pencil,
-        title: t('supportQueue.edit'),
-        testid: 'support-queue-edit',
-        onClick: () => openEdit(entry),
-      },
-      {
-        id: 'move-left',
-        type: 'regular',
-        icon: ArrowLeft,
-        title: t('supportQueue.moveLeft'),
-        disabled: index <= 0,
-        testid: 'support-queue-move-left',
-        onClick: () => moveQueue(entry, 'left'),
-      },
-      {
-        id: 'move-right',
-        type: 'regular',
-        icon: ArrowRight,
-        title: t('supportQueue.moveRight'),
-        disabled: index === custom.length - 1,
-        testid: 'support-queue-move-right',
-        onClick: () => moveQueue(entry, 'right'),
-      },
-      { type: 'divider' },
-      {
-        id: 'delete',
-        type: 'regular',
-        icon: Trash2,
-        title: t('supportQueue.delete'),
-        color: 'var(--ds-text-danger)',
-        hoverClass: 'hover-danger',
-        testid: 'support-queue-delete',
-        onClick: () => removeQueue(entry),
-      },
-    ];
+  }
+
+  async function removeGroup(group) {
+    const confirmed = await confirm({
+      title: t('supportQueue.deleteGroup'),
+      message: t('supportQueue.deleteGroupConfirm', { name: group.name }),
+      confirmText: t('common.delete'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await queueGroupsApi.remove(group.id);
+      successToast(t('supportQueue.groupDeleted'));
+      await loadQueues();
+    } catch (error) {
+      errorToast(error?.message || t('supportQueue.groupSaveFailed'));
+    }
   }
 
   onMount(() => {
-    void loadCollection();
     void loadBoardConfiguration();
-    void loadQueues().then(() => loadItems({ page: 1 }));
+    void loadQueues().then(() => {
+      if (queues.some((entry) => entry.visible_group_ids?.length)) void ensureUserGroups();
+      return loadItems({ page: 1 });
+    });
     void workspaceDataStore.initialize(workspaceId);
     teamsApi
       .getAll()
@@ -683,332 +751,458 @@
       .catch(() => {
         teams = [];
       });
+    const narrowQuery = window.matchMedia(NARROW_QUERY);
+    const syncNarrow = () => {
+      isNarrow = narrowQuery.matches;
+      if (!isNarrow) drawerOpen = false;
+    };
+    syncNarrow();
+    narrowQuery.addEventListener('change', syncNarrow);
+    return () => narrowQuery.removeEventListener('change', syncNarrow);
   });
 </script>
+
+{#snippet queuePanel()}
+  {#if loadingQueues}
+    <div class="flex items-center gap-2 p-4" data-testid="support-queue-panel-loading">
+      <Spinner class="w-4 h-4" />
+    </div>
+  {:else}
+    <QueueSidebar
+      {workspaceId}
+      groups={queueGroups}
+      {queues}
+      {hiddenBuiltins}
+      {activeRef}
+      {canManage}
+      {favorites}
+      collapsed={collapsedSections}
+      onselect={selectQueue}
+      ontogglefavorite={toggleFavorite}
+      ontogglecollapsed={toggleCollapsed}
+      onlayoutchange={changeLayout}
+      oncreatequeue={openCreate}
+      oncreategroup={openCreateGroup}
+      oneditqueue={openEdit}
+      ondeletequeue={removeQueue}
+      onhidebuiltin={(entry) => setBuiltinHidden(entry.key, true)}
+      onrestorebuiltin={(builtin) => setBuiltinHidden(builtin.key, false)}
+      oneditgroup={openEditGroup}
+      ondeletegroup={removeGroup}
+    />
+  {/if}
+{/snippet}
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && drawerOpen) drawerOpen = false;
+  }}
+/>
 
 <StaticViewBackground
   backgroundStyle={styles.stationaryBackgroundStyle}
   contextVars={styles.contextVars}
   fullWidth
   rootClass="h-full"
-  contentClass="flex h-full flex-col"
+  contentClass="flex h-full"
   testid="support-queue-view"
 >
-  <!-- Chrome stays at viewport width; only the table canvas scrolls, so wide
-       column sets pan under a toolbar that is always reachable (like the board). -->
-  <div class="flex-shrink-0 px-6 pt-3">
-    <div class="mb-6">
-      <ViewHeader
-        viewName={t('supportQueue.title')}
-        itemCount={activeQueueCount}
-        shownCount={loadingItems ? null : items.length}
-      />
-    </div>
+  {#if !isNarrow}
+    <aside
+      class="flex h-full w-64 flex-shrink-0 flex-col border-r"
+      style="{styles.cardStyle(12)} {styles.glassTextStyle}"
+      data-testid="support-queue-sidebar"
+    >
+      {@render queuePanel()}
+    </aside>
+  {/if}
 
-    {#if !loadingQueues}
-      <div class="flex flex-wrap items-center gap-2 mb-3" role="tablist" data-testid="support-queue-tabs">
-        {#each queues as entry (queueRef(entry))}
-          <div
-            class="flex items-center rounded-md border transition-colors"
-            style={queueTabStyle(queueRef(entry) === activeRef)}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={queueRef(entry) === activeRef}
-              class="px-3 py-1.5 text-sm whitespace-nowrap"
-              data-testid={`support-queue-tab-${queueRef(entry)}`}
-              onclick={() => selectQueue(queueRef(entry))}
-            >
-              {entry.name}
-              <Badge
-                size="xs"
-                variant="neutral"
-                class="ml-1.5"
-                style="background-color: var(--ctx-badge-bg, var(--ds-background-neutral)); color: var(--ds-text); backdrop-filter: var(--ctx-backdrop, none);"
-                data-testid={`support-queue-count-${queueRef(entry)}`}
-              >
-                {entry.count}
-              </Badge>
-            </button>
-            {#if canManage && queueRef(entry) === activeRef}
-              <DropdownMenu
-                triggerText=""
-                triggerIcon={MoreHorizontal}
-                iconOnly
-                triggerClass="p-1.5 rounded action-btn transition-colors"
-                triggerLabel={t('supportQueue.queueActions')}
-                triggerTooltip={t('supportQueue.queueActions')}
-                triggerTestid={`support-queue-menu-${queueRef(entry)}`}
-                items={appendFragmentMenu(queueMenuItems(entry),'workspace.queue.actions',{workspaceId,queue:activeRef,canEdit:canManage})}
-              />
-            {/if}
-          </div>
-        {/each}
-
-        {#if canManage}
-          <!-- shortcut-guard-exempt: contextual queue-tab action; no global shortcut. -->
+  <div class="flex h-full min-w-0 flex-1 flex-col">
+    <div class="flex-shrink-0 px-6 pt-3">
+      <div class="mb-6 flex items-start gap-2">
+        {#if isNarrow}
           <Button
             variant="ghost"
             size="small"
-            icon={Plus}
-            dataTestid="support-queue-add"
-            onclick={openCreate}
+            icon={PanelLeft}
+            dataTestid="support-queue-open-panel"
+            onclick={() => (drawerOpen = true)}
           >
-            {t('supportQueue.add')}
+            {t('supportQueue.panelTitle')}
           </Button>
         {/if}
-      </div>
-
-      <div class="flex items-center justify-between gap-4 mb-4">
-        <SearchInput
-          bind:value={searchQuery}
-          placeholder={t('common.search')}
-          dataTestid="support-queue-search-input"
-          on_input={handleSearchInput}
-        />
-        <ColumnSelector
-          columns={listColumns}
-          {customFieldDefinitions}
-          canConfigure={canConfigureColumns}
-          testId="queue-column-selector-trigger"
-          onchange={handleColumnChange}
-        />
-      </div>
-
-      {#if searchDebouncing}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" data-testid="support-queue-search-status">
-          {t('common.searching')}
-        </p>
-      {/if}
-
-    {#if selectedIds.size > 0}
-      <div
-        class="flex flex-wrap items-center gap-2 mb-3 px-3 py-2 rounded-md border"
-        style="border-color: var(--ctx-border, var(--ds-border)); background-color: var(--ctx-surface, var(--ds-background-neutral)); backdrop-filter: var(--ctx-backdrop, none);"
-        data-testid="support-queue-bulk-bar"
-      >
-        <span class="text-sm" style="color: var(--ds-text);">{t('supportQueue.bulkBar', { n: selectedIds.size })}</span>
-        <Button
-          variant="ghost"
-          size="small"
-          style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
-          dataTestid="support-queue-bulk-assign-me"
-          disabled={bulkRunning}
-          onclick={bulkAssignToMe}
-        >
-          {t('supportQueue.bulkAssignMe')}
-        </Button>
-        <div class="w-56" data-testid="support-queue-bulk-team-picker">
-          <TeamPicker
-            bind:value={bulkTeamId}
-            teams={teams}
-            placeholder={t('supportQueue.bulkAssignTeam')}
-            searchTestid="support-queue-bulk-team-search"
-            menuTestid="support-queue-bulk-team-menu"
-            disabled={bulkRunning}
+        <div class="min-w-0 flex-1">
+          <ViewHeader
+            viewName={activeQueue?.name || t('supportQueue.title')}
+            itemCount={activeQueueCount}
+            shownCount={loadingItems ? null : items.length}
+            marginClass="mb-1"
           />
-        </div>
-        <Button
-          variant="ghost"
-          size="small"
-          style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
-          dataTestid="support-queue-bulk-team-apply"
-          disabled={bulkRunning || !bulkTeamId}
-          onclick={bulkAssignToTeam}
-        >
-          {t('supportQueue.bulkApplyTeam')}
-        </Button>
-        <div class="w-48" data-testid="support-queue-bulk-status-picker">
-          <Select
-            id="support-queue-bulk-status"
-            bind:value={bulkStatusId}
-            options={statusOptions}
-            placeholder={t('supportQueue.bulkTransition')}
-            ariaLabel={t('supportQueue.bulkTransition')}
-          />
-        </div>
-        <Button
-          variant="ghost"
-          size="small"
-          style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
-          dataTestid="support-queue-bulk-status-apply"
-          disabled={bulkRunning || !bulkStatusId}
-          onclick={bulkTransition}
-        >
-          {t('supportQueue.bulkApplyStatus')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="small"
-          style="color: var(--ds-text-danger);"
-          dataTestid="support-queue-bulk-delete"
-          disabled={bulkRunning}
-          onclick={bulkDelete}
-        >
-          {t('supportQueue.bulkDelete')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="small"
-          style="color: var(--ds-text);"
-          dataTestid="support-queue-bulk-clear"
-          onclick={clearSelection}
-        >
-          {t('supportQueue.bulkClear')}
-        </Button>
-      </div>
-      {/if}
-    {/if}
-  </div>
-
-  <div
-    bind:this={queueScrollElement}
-    class="min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto overscroll-contain"
-    data-testid="support-queue-canvas"
-  >
-    <div class="px-6 pb-6 min-w-fit">
-      {#if loadingQueues}
-        <div class="flex items-center gap-2 py-8" data-testid="support-queue-loading">
-          <Spinner class="w-4 h-4" />
-          <span style="color: var(--ctx-text-subtle, var(--ds-text-subtle));">{t('supportQueue.loading')}</span>
-        </div>
-      {:else if loadingItems}
-        <div class="flex items-center gap-2 py-8">
-          <Spinner class="w-4 h-4" />
-        </div>
-      {:else if activeQueue?.invalid}
-        <div class="flex flex-col items-center gap-3 py-8" data-testid="support-queue-invalid">
-          <EmptyState title={t('supportQueue.invalidFilter')} description={t('supportQueue.invalidFilterDescription')} />
-          {#if canManage}
-            <Button
-              variant="secondary"
-              size="small"
-              dataTestid="support-queue-invalid-repair"
-              onclick={() => openEdit(activeQueue)}
-            >
-              {t('supportQueue.repairFilter')}
-            </Button>
+          {#if activeQueue?.description || activeQueue?.visible_group_ids?.length}
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" data-testid="support-queue-details">
+              {#if activeQueue.description}
+                <span data-testid="support-queue-description">{activeQueue.description}</span>
+              {/if}
+              {#if activeQueue.visible_group_ids?.length}
+                <span class="inline-flex items-center gap-1" data-testid="support-queue-visibility">
+                  <Lock class="w-3.5 h-3.5" />
+                  {t('supportQueue.visibleToList', { groups: activeVisibleGroupNames.join(', ') })}
+                </span>
+              {/if}
+            </div>
           {/if}
         </div>
-      {:else if items.length === 0}
-        <div data-testid="support-queue-empty">
-          <EmptyState title={t('supportQueue.empty')} description={t('supportQueue.emptyDescription')} />
-        </div>
-      {:else}
-        <div class="rounded-xl border shadow-sm overflow-hidden" style="{styles.tableStyle(12)} border-color: var(--ctx-border, var(--ds-border));" data-testid="support-queue-table">
-          <TableHeaderBar
-            columns={gridTemplateColumns}
-            minWidth={gridMinWidth}
-            style={styles.tableHeaderStyle}
-          >
-            <div></div>
-            {#each listColumns as column (column.field_identifier)}
-              <div data-testid={`support-queue-header-${column.field_identifier}`}>{columnLabel(column)}</div>
-            {/each}
-            <div>{t('common.actions')}</div>
-          </TableHeaderBar>
+      </div>
 
-          <div bind:this={queueListElement} style="overflow-anchor: none;">
-            <VirtualRows {items} getKey={collectionItemRowKey} listElement={queueListElement}
-              scrollElement={queueScrollElement} layoutRevision={gridTemplateColumns}
-              identity={`queue:${loadedQueryScope}:${currentPage}:${itemsPerPage}`}
-            >
-            {#snippet row(item, virtual)}
-              <WorkItemListRow
-                virtualRow={virtual}
-                deferred={false}
-                {item}
-                columns={listColumns}
-                {gridTemplateColumns}
-                {gridMinWidth}
-                {workspace}
-                canEdit={canEdit && item.workspace_id === Number(workspaceId)}
-                {statuses}
-                {statusCategories}
-                {priorities}
-                {milestones}
-                {iterations}
-                {users}
-                {projects}
-                {itemTypes}
-                {customFieldDefinitions}
-                actions={buildItemActions(item)}
-                onitemUpdated={handleItemUpdated}
-                onupdateError={handleUpdateError}
-                rowTestid={`support-queue-row-${item.id}`}
-              >
-                {#snippet leading(row)}
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(row.id)}
-                    aria-label={t('collections.toggleSelection')}
-                    data-testid={`support-queue-item-checkbox-${row.id}`}
-                    onmousedown={preventRangeTextSelection}
-                    onclick={(event) => {
-                      selection.handleSelectionClick(row.id, event);
-                      event.currentTarget.checked = selection.selectedIdSet.has(row.id);
-                    }}
-                  />
-                {/snippet}
-              </WorkItemListRow>
-            {/snippet}
-            </VirtualRows>
-          </div>
-        </div>
+      {#if !loadingQueues}
 
-        {#if itemsPagination && itemsPagination.total_items > 0 && items.length > 0}
-          <WorkItemListFooter
-            pagination={itemsPagination}
-            itemCount={items.length}
-            onpageChange={handlePageChange}
-            onpageSizeChange={handlePageSizeChange}
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <SearchInput
+            bind:value={searchQuery}
+            placeholder={t('common.search')}
+            dataTestid="support-queue-search-input"
+            on_input={handleSearchInput}
           />
+          <ColumnSelector
+            columns={listColumns}
+            {customFieldDefinitions}
+            canConfigure={canConfigureColumns}
+            testId="queue-column-selector-trigger"
+            onchange={handleColumnChange}
+          />
+        </div>
+
+        {#if searchDebouncing}
+          <p class="-mt-2 mb-4 text-sm" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" data-testid="support-queue-search-status">
+            {t('common.searching')}
+          </p>
+        {/if}
+
+      {#if selectedIds.size > 0}
+        <div
+          class="flex flex-wrap items-center gap-2 mb-3 px-3 py-2 rounded-md border"
+          style="border-color: var(--ctx-border, var(--ds-border)); background-color: var(--ctx-surface, var(--ds-background-neutral)); backdrop-filter: var(--ctx-backdrop, none);"
+          data-testid="support-queue-bulk-bar"
+        >
+          <span class="text-sm" style="color: var(--ds-text);">{t('supportQueue.bulkBar', { n: selectedIds.size })}</span>
+          <Button
+            variant="ghost"
+            size="small"
+            style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
+            dataTestid="support-queue-bulk-assign-me"
+            disabled={bulkRunning}
+            onclick={bulkAssignToMe}
+          >
+            {t('supportQueue.bulkAssignMe')}
+          </Button>
+          <div class="w-56" data-testid="support-queue-bulk-team-picker">
+            <TeamPicker
+              bind:value={bulkTeamId}
+              teams={teams}
+              placeholder={t('supportQueue.bulkAssignTeam')}
+              searchTestid="support-queue-bulk-team-search"
+              menuTestid="support-queue-bulk-team-menu"
+              disabled={bulkRunning}
+            />
+          </div>
+          <Button
+            variant="ghost"
+            size="small"
+            style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
+            dataTestid="support-queue-bulk-team-apply"
+            disabled={bulkRunning || !bulkTeamId}
+            onclick={bulkAssignToTeam}
+          >
+            {t('supportQueue.bulkApplyTeam')}
+          </Button>
+          <div class="w-48" data-testid="support-queue-bulk-status-picker">
+            <Select
+              id="support-queue-bulk-status"
+              bind:value={bulkStatusId}
+              options={statusOptions}
+              placeholder={t('supportQueue.bulkTransition')}
+              ariaLabel={t('supportQueue.bulkTransition')}
+            />
+          </div>
+          <Button
+            variant="ghost"
+            size="small"
+            style="border-color: var(--ctx-border, var(--ds-border)); color: var(--ds-text);"
+            dataTestid="support-queue-bulk-status-apply"
+            disabled={bulkRunning || !bulkStatusId}
+            onclick={bulkTransition}
+          >
+            {t('supportQueue.bulkApplyStatus')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="small"
+            style="color: var(--ds-text-danger);"
+            dataTestid="support-queue-bulk-delete"
+            disabled={bulkRunning}
+            onclick={bulkDelete}
+          >
+            {t('supportQueue.bulkDelete')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="small"
+            style="color: var(--ds-text);"
+            dataTestid="support-queue-bulk-clear"
+            onclick={clearSelection}
+          >
+            {t('supportQueue.bulkClear')}
+          </Button>
+        </div>
         {/if}
       {/if}
     </div>
+
+    <div
+      bind:this={queueScrollElement}
+      class="min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto overscroll-contain"
+      data-testid="support-queue-canvas"
+    >
+      <div class="px-6 pb-6 min-w-fit">
+        {#if loadingQueues}
+          <div class="flex items-center gap-2 py-8" data-testid="support-queue-loading">
+            <Spinner class="w-4 h-4" />
+            <span style="color: var(--ctx-text-subtle, var(--ds-text-subtle));">{t('supportQueue.loading')}</span>
+          </div>
+        {:else if loadingItems}
+          <div class="flex items-center gap-2 py-8">
+            <Spinner class="w-4 h-4" />
+          </div>
+        {:else if activeQueue?.invalid}
+          <div class="flex flex-col items-center gap-3 py-8" data-testid="support-queue-invalid">
+            <EmptyState title={t('supportQueue.invalidFilter')} description={t('supportQueue.invalidFilterDescription')} />
+            {#if canManage}
+              <Button
+                variant="secondary"
+                size="small"
+                dataTestid="support-queue-invalid-repair"
+                onclick={() => openEdit(activeQueue)}
+              >
+                {t('supportQueue.repairFilter')}
+              </Button>
+            {/if}
+          </div>
+        {:else if items.length === 0}
+          <div data-testid="support-queue-empty">
+            <EmptyState title={t('supportQueue.empty')} description={t('supportQueue.emptyDescription')} />
+          </div>
+        {:else}
+          <div class="rounded-xl border shadow-sm overflow-hidden" style="{styles.tableStyle(12)} border-color: var(--ctx-border, var(--ds-border));" data-testid="support-queue-table">
+            <TableHeaderBar
+              columns={gridTemplateColumns}
+              minWidth={gridMinWidth}
+              style={styles.tableHeaderStyle}
+            >
+              <div></div>
+              {#each listColumns as column (column.field_identifier)}
+                <div data-testid={`support-queue-header-${column.field_identifier}`}>{columnLabel(column)}</div>
+              {/each}
+              <div>{t('common.actions')}</div>
+            </TableHeaderBar>
+
+            <div bind:this={queueListElement} style="overflow-anchor: none;">
+              <VirtualRows {items} getKey={collectionItemRowKey} listElement={queueListElement}
+                scrollElement={queueScrollElement} layoutRevision={gridTemplateColumns}
+                identity={`queue:${loadedQueryScope}:${currentPage}:${itemsPerPage}`}
+              >
+              {#snippet row(item, virtual)}
+                <WorkItemListRow
+                  virtualRow={virtual}
+                  deferred={false}
+                  {item}
+                  columns={listColumns}
+                  {gridTemplateColumns}
+                  {gridMinWidth}
+                  {workspace}
+                  canEdit={canEdit && item.workspace_id === Number(workspaceId)}
+                  {statuses}
+                  {statusCategories}
+                  {priorities}
+                  {milestones}
+                  {iterations}
+                  {users}
+                  {projects}
+                  {itemTypes}
+                  {customFieldDefinitions}
+                  actions={buildItemActions(item)}
+                  onitemUpdated={handleItemUpdated}
+                  onupdateError={handleUpdateError}
+                  rowTestid={`support-queue-row-${item.id}`}
+                >
+                  {#snippet leading(row)}
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(row.id)}
+                      aria-label={t('collections.toggleSelection')}
+                      data-testid={`support-queue-item-checkbox-${row.id}`}
+                      onmousedown={preventRangeTextSelection}
+                      onclick={(event) => {
+                        selection.handleSelectionClick(row.id, event);
+                        event.currentTarget.checked = selection.selectedIdSet.has(row.id);
+                      }}
+                    />
+                  {/snippet}
+                </WorkItemListRow>
+              {/snippet}
+              </VirtualRows>
+            </div>
+          </div>
+
+          {#if itemsPagination && itemsPagination.total_items > 0 && items.length > 0}
+            <WorkItemListFooter
+              pagination={itemsPagination}
+              itemCount={items.length}
+              onpageChange={handlePageChange}
+              onpageSizeChange={handlePageSizeChange}
+            />
+          {/if}
+        {/if}
+      </div>
+    </div>
   </div>
 </StaticViewBackground>
+
+{#if isNarrow && drawerOpen}
+  <div class="fixed inset-0 z-50 flex" data-testid="support-queue-drawer">
+    <button
+      type="button"
+      class="absolute inset-0 cursor-default"
+      style="background-color: var(--ds-glass-backdrop);"
+      aria-label={t('supportQueue.closePanel')}
+      onclick={() => (drawerOpen = false)}
+    ></button>
+    <aside
+      class="relative flex h-full w-72 max-w-[85vw] flex-col shadow-xl bg-ds-surface-overlay text-ds-text"
+    >
+      <div class="flex justify-end px-2 pt-2">
+        <button
+          type="button"
+          class="rounded p-1 action-btn"
+          aria-label={t('supportQueue.closePanel')}
+          title={t('supportQueue.closePanel')}
+          data-testid="support-queue-close-panel"
+          onclick={() => (drawerOpen = false)}
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+      <div class="min-h-0 flex-1">
+        {@render queuePanel()}
+      </div>
+    </aside>
+  </div>
+{/if}
 
 <Modal
   bind:isOpen={editorOpen}
   onclose={closeEditor}
   onSubmit={saveEditor}
-  submitDisabled={!editorName.trim() || !editorQl.trim() || editorInvalid || editorSaving}
+  submitDisabled={!editorReady}
   maxWidth="max-w-2xl"
 >
   <div class="p-6" data-testid="support-queue-editor">
-    <h2 class="text-lg font-medium mb-4" style="color: var(--ds-text);">
-      {editorQueueId ? t('supportQueue.edit') : t('supportQueue.add')}
+    <h2 class="text-lg mb-4 text-ds-text" style="font-weight: var(--ds-weight-medium);">
+      {#if editorBuiltin}
+        {t('supportQueue.editBuiltinTitle', { name: editorBuiltin.name })}
+      {:else}
+        {editorQueueId ? t('supportQueue.edit') : t('supportQueue.add')}
+      {/if}
     </h2>
-    <label class="block text-sm mb-1" for="queue-editor-name" style="color: var(--ds-text-subtle);">
-      {t('supportQueue.nameLabel')}
-    </label>
-    <Input
-      id="queue-editor-name"
-      dataTestid="queue-editor-name"
-      bind:value={editorName}
-      placeholder={t('supportQueue.namePlaceholder')}
-      class="mb-4"
-    />
-    <span class="block text-sm mb-1" style="color: var(--ds-text-subtle);">
-      {t('supportQueue.filterLabel')}
-    </span>
-    <QlFilterBuilder
-      qlQuery={editorQl}
-      filterState={editorFilterState}
-      testIdPrefix="queue-editor-builder"
-      onchange={handleEditorChange}
-    />
+    {#if editorBuiltin}
+      <p class="text-sm mb-4 text-ds-text-subtle" data-testid="queue-editor-builtin-hint">
+        {t('supportQueue.builtinEditHint')}
+      </p>
+    {:else}
+      <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-name">
+        {t('supportQueue.nameLabel')}
+      </label>
+      <Input
+        id="queue-editor-name"
+        dataTestid="queue-editor-name"
+        bind:value={editorName}
+        placeholder={t('supportQueue.namePlaceholder')}
+        class="mb-4"
+      />
+      <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-description">
+        {t('supportQueue.descriptionLabel')}
+      </label>
+      <Textarea
+        id="queue-editor-description"
+        data-testid="queue-editor-description"
+        bind:value={editorDescription}
+        rows={2}
+        placeholder={t('supportQueue.descriptionPlaceholder')}
+        class="mb-4"
+      />
+    {/if}
+
+    <div class="grid gap-4 mb-4 sm:grid-cols-2">
+      <div>
+        <label class="block text-sm mb-1 text-ds-text-subtle" for="queue-editor-group">
+          {t('supportQueue.groupLabel')}
+        </label>
+        <Select
+          id="queue-editor-group"
+          dataTestid="queue-editor-group"
+          bind:value={editorGroupId}
+          options={groupOptions}
+          ariaLabel={t('supportQueue.groupLabel')}
+        />
+      </div>
+      <div>
+        <span class="block text-sm mb-1 text-ds-text-subtle">{t('supportQueue.visibleToLabel')}</span>
+        <div
+          class="max-h-36 overflow-y-auto rounded-md border px-2 py-1.5 border-ds-border"
+          role="group"
+          aria-label={t('supportQueue.visibleToLabel')}
+          data-testid="queue-editor-visible-to"
+        >
+          {#each editorUserGroups as group (group.id)}
+            <Checkbox
+              size="small"
+              class="w-full py-0.5"
+              checked={editorVisibleGroupIds.includes(group.id)}
+              label={userGroupName(group)}
+              dataTestid={`queue-editor-visible-group-${group.id}`}
+              onchange={(checked) => toggleEditorVisibleGroup(group.id, checked)}
+            />
+          {:else}
+            <span class="text-xs text-ds-text-subtle">{t('supportQueue.noUserGroups')}</span>
+          {/each}
+        </div>
+        <p class="mt-1 text-xs text-ds-text-subtle">
+          {editorVisibleGroupIds.length ? t('supportQueue.visibleToHintRestricted') : t('supportQueue.visibleToHintEveryone')}
+        </p>
+      </div>
+    </div>
+
+    {#if !editorBuiltin}
+      <span class="block text-sm mb-1 text-ds-text-subtle">
+        {t('supportQueue.filterLabel')}
+      </span>
+      <QlFilterBuilder
+        qlQuery={editorQl}
+        filterState={editorFilterState}
+        testIdPrefix="queue-editor-builder"
+        onchange={handleEditorChange}
+      />
+    {/if}
     <DialogFooter
       onCancel={closeEditor}
       onConfirm={saveEditor}
       confirmLabel={t('common.save')}
       cancelTestid="queue-editor-cancel"
       confirmTestid="queue-editor-save"
-      disabled={!editorName.trim() || !editorQl.trim() || editorInvalid}
+      disabled={!editorReady}
       loading={editorSaving}
       showKeyboardHint={true}
     />
   </div>
 </Modal>
+
+<QueueGroupEditor bind:isOpen={groupEditorOpen} group={groupEditorGroup} onsave={saveGroup} />

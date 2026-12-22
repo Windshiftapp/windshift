@@ -8332,6 +8332,169 @@
         ],
         "type": "object"
       },
+      "GetCollectionsCollectionIdQueuesLayoutResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "can_manage": {
+                "description": "The can manage value.",
+                "type": "boolean"
+              },
+              "groups": {
+                "description": "The groups value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "description": "The color value.",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "The total value.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hidden_builtins": {
+                "description": "The hidden builtins value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "queues": {
+                "description": "The queues value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "builtin": {
+                      "description": "The builtin value.",
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "description": "The count value.",
+                      "type": "integer"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "filter_state": {
+                      "description": "The filter state value.",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "description": "The group id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "group_name": {
+                      "description": "The group name value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "invalid": {
+                      "description": "The invalid value.",
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "ql": {
+                      "description": "The ql value.",
+                      "type": "string"
+                    },
+                    "visible_group_ids": {
+                      "description": "The visible group ids value.",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "builtin",
+                    "count",
+                    "id",
+                    "name",
+                    "position",
+                    "ql",
+                    "visible_group_ids"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "can_manage",
+              "groups",
+              "hidden_builtins",
+              "queues"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetCollectionsCollectionIdQueuesResult": {
         "additionalProperties": false,
         "properties": {
@@ -8354,6 +8517,15 @@
                 "filter_state": {
                   "description": "The filter state value.",
                   "nullable": true,
+                  "type": "string"
+                },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
                   "type": "string"
                 },
                 "id": {
@@ -8379,6 +8551,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -8387,7 +8566,8 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
@@ -56521,6 +56701,169 @@
         ],
         "type": "object"
       },
+      "GetWorkspacesWorkspaceKeyQueuesLayoutResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "can_manage": {
+                "description": "The can manage value.",
+                "type": "boolean"
+              },
+              "groups": {
+                "description": "The groups value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "description": "The color value.",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "The total value.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hidden_builtins": {
+                "description": "The hidden builtins value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "queues": {
+                "description": "The queues value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "builtin": {
+                      "description": "The builtin value.",
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "description": "The count value.",
+                      "type": "integer"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "filter_state": {
+                      "description": "The filter state value.",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "description": "The group id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "group_name": {
+                      "description": "The group name value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "invalid": {
+                      "description": "The invalid value.",
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "ql": {
+                      "description": "The ql value.",
+                      "type": "string"
+                    },
+                    "visible_group_ids": {
+                      "description": "The visible group ids value.",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "builtin",
+                    "count",
+                    "id",
+                    "name",
+                    "position",
+                    "ql",
+                    "visible_group_ids"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "can_manage",
+              "groups",
+              "hidden_builtins",
+              "queues"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetWorkspacesWorkspaceKeyQueuesResult": {
         "additionalProperties": false,
         "properties": {
@@ -56543,6 +56886,15 @@
                 "filter_state": {
                   "description": "The filter state value.",
                   "nullable": true,
+                  "type": "string"
+                },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
                   "type": "string"
                 },
                 "id": {
@@ -56568,6 +56920,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -56576,7 +56935,8 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
@@ -64860,13 +65220,89 @@
         ],
         "type": "object"
       },
+      "PatchQueueGroupsGroupIdPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "The color value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchQueueGroupsGroupIdResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "The color value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "position": {
+                "description": "The position value.",
+                "type": "integer"
+              },
+              "total": {
+                "description": "The total value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "position",
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PatchQueuesQueueIdPayload": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
           "filter_state": {
             "description": "The filter state value.",
             "nullable": true,
             "type": "string"
+          },
+          "group_id": {
+            "description": "The group id value.",
+            "nullable": true,
+            "type": "integer"
           },
           "name": {
             "description": "The name value.",
@@ -64875,6 +65311,14 @@
           "ql_query": {
             "description": "The ql query value.",
             "type": "string"
+          },
+          "visible_group_ids": {
+            "description": "The visible group ids value.",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
@@ -64906,6 +65350,15 @@
                 "nullable": true,
                 "type": "string"
               },
+              "group_id": {
+                "description": "The group id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "group_name": {
+                "description": "The group name value.",
+                "type": "string"
+              },
               "id": {
                 "description": "The id value.",
                 "type": "integer"
@@ -64929,6 +65382,13 @@
               "ql": {
                 "description": "The ql value.",
                 "type": "string"
+              },
+              "visible_group_ids": {
+                "description": "The visible group ids value.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -64937,7 +65397,8 @@
               "id",
               "name",
               "position",
-              "ql"
+              "ql",
+              "visible_group_ids"
             ],
             "type": "object"
           }
@@ -74478,13 +74939,89 @@
         ],
         "type": "object"
       },
+      "PostCollectionsCollectionIdQueueGroupsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "The color value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PostCollectionsCollectionIdQueueGroupsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "The color value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "position": {
+                "description": "The position value.",
+                "type": "integer"
+              },
+              "total": {
+                "description": "The total value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "position",
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostCollectionsCollectionIdQueuesPayload": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
           "filter_state": {
             "description": "The filter state value.",
             "nullable": true,
             "type": "string"
+          },
+          "group_id": {
+            "description": "The group id value.",
+            "nullable": true,
+            "type": "integer"
           },
           "name": {
             "description": "The name value.",
@@ -74493,6 +75030,14 @@
           "ql_query": {
             "description": "The ql query value.",
             "type": "string"
+          },
+          "visible_group_ids": {
+            "description": "The visible group ids value.",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
@@ -74524,6 +75069,15 @@
                 "nullable": true,
                 "type": "string"
               },
+              "group_id": {
+                "description": "The group id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "group_name": {
+                "description": "The group name value.",
+                "type": "string"
+              },
               "id": {
                 "description": "The id value.",
                 "type": "integer"
@@ -74547,6 +75101,13 @@
               "ql": {
                 "description": "The ql value.",
                 "type": "string"
+              },
+              "visible_group_ids": {
+                "description": "The visible group ids value.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -74555,7 +75116,8 @@
               "id",
               "name",
               "position",
-              "ql"
+              "ql",
+              "visible_group_ids"
             ],
             "type": "object"
           }
@@ -105608,13 +106170,89 @@
         ],
         "type": "object"
       },
+      "PostWorkspacesWorkspaceKeyQueueGroupsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "The color value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PostWorkspacesWorkspaceKeyQueueGroupsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "The color value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "position": {
+                "description": "The position value.",
+                "type": "integer"
+              },
+              "total": {
+                "description": "The total value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "position",
+              "total"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostWorkspacesWorkspaceKeyQueuesPayload": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "description": "The description value.",
+            "nullable": true,
+            "type": "string"
+          },
           "filter_state": {
             "description": "The filter state value.",
             "nullable": true,
             "type": "string"
+          },
+          "group_id": {
+            "description": "The group id value.",
+            "nullable": true,
+            "type": "integer"
           },
           "name": {
             "description": "The name value.",
@@ -105623,6 +106261,14 @@
           "ql_query": {
             "description": "The ql query value.",
             "type": "string"
+          },
+          "visible_group_ids": {
+            "description": "The visible group ids value.",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
@@ -105654,6 +106300,15 @@
                 "nullable": true,
                 "type": "string"
               },
+              "group_id": {
+                "description": "The group id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "group_name": {
+                "description": "The group name value.",
+                "type": "string"
+              },
               "id": {
                 "description": "The id value.",
                 "type": "integer"
@@ -105677,6 +106332,13 @@
               "ql": {
                 "description": "The ql value.",
                 "type": "string"
+              },
+              "visible_group_ids": {
+                "description": "The visible group ids value.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -105685,7 +106347,8 @@
               "id",
               "name",
               "position",
-              "ql"
+              "ql",
+              "visible_group_ids"
             ],
             "type": "object"
           }
@@ -106917,14 +107580,25 @@
       "PutCollectionsCollectionIdQueuesBuiltinsBuiltinKeyPayload": {
         "additionalProperties": false,
         "properties": {
+          "group_id": {
+            "description": "The group id value.",
+            "nullable": true,
+            "type": "integer"
+          },
           "hidden": {
             "description": "The hidden value.",
+            "nullable": true,
             "type": "boolean"
+          },
+          "visible_group_ids": {
+            "description": "The visible group ids value.",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
-        "required": [
-          "hidden"
-        ],
         "type": "object"
       },
       "PutCollectionsCollectionIdQueuesBuiltinsBuiltinKeyResult": {
@@ -106951,6 +107625,15 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
+                  "type": "string"
+                },
                 "id": {
                   "description": "The id value.",
                   "type": "integer"
@@ -106974,6 +107657,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -106982,11 +107672,239 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
             "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PutCollectionsCollectionIdQueuesLayoutPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "description": "The groups value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "queues": {
+                  "description": "The queues value.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "description": "The id value.",
+                        "type": "integer"
+                      },
+                      "key": {
+                        "description": "The key value.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "queues"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ungrouped": {
+            "description": "The ungrouped value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "key": {
+                  "description": "The key value.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups",
+          "ungrouped"
+        ],
+        "type": "object"
+      },
+      "PutCollectionsCollectionIdQueuesLayoutResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "can_manage": {
+                "description": "The can manage value.",
+                "type": "boolean"
+              },
+              "groups": {
+                "description": "The groups value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "description": "The color value.",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "The total value.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hidden_builtins": {
+                "description": "The hidden builtins value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "queues": {
+                "description": "The queues value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "builtin": {
+                      "description": "The builtin value.",
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "description": "The count value.",
+                      "type": "integer"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "filter_state": {
+                      "description": "The filter state value.",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "description": "The group id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "group_name": {
+                      "description": "The group name value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "invalid": {
+                      "description": "The invalid value.",
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "ql": {
+                      "description": "The ql value.",
+                      "type": "string"
+                    },
+                    "visible_group_ids": {
+                      "description": "The visible group ids value.",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "builtin",
+                    "count",
+                    "id",
+                    "name",
+                    "position",
+                    "ql",
+                    "visible_group_ids"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "can_manage",
+              "groups",
+              "hidden_builtins",
+              "queues"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -107034,6 +107952,15 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
+                  "type": "string"
+                },
                 "id": {
                   "description": "The id value.",
                   "type": "integer"
@@ -107057,6 +107984,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -107065,7 +107999,8 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
@@ -109557,14 +110492,25 @@
       "PutWorkspacesWorkspaceKeyQueuesBuiltinsBuiltinKeyPayload": {
         "additionalProperties": false,
         "properties": {
+          "group_id": {
+            "description": "The group id value.",
+            "nullable": true,
+            "type": "integer"
+          },
           "hidden": {
             "description": "The hidden value.",
+            "nullable": true,
             "type": "boolean"
+          },
+          "visible_group_ids": {
+            "description": "The visible group ids value.",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
-        "required": [
-          "hidden"
-        ],
         "type": "object"
       },
       "PutWorkspacesWorkspaceKeyQueuesBuiltinsBuiltinKeyResult": {
@@ -109591,6 +110537,15 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
+                  "type": "string"
+                },
                 "id": {
                   "description": "The id value.",
                   "type": "integer"
@@ -109614,6 +110569,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -109622,11 +110584,239 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
             "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PutWorkspacesWorkspaceKeyQueuesLayoutPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "description": "The groups value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "queues": {
+                  "description": "The queues value.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "description": "The id value.",
+                        "type": "integer"
+                      },
+                      "key": {
+                        "description": "The key value.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "queues"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ungrouped": {
+            "description": "The ungrouped value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "key": {
+                  "description": "The key value.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups",
+          "ungrouped"
+        ],
+        "type": "object"
+      },
+      "PutWorkspacesWorkspaceKeyQueuesLayoutResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "can_manage": {
+                "description": "The can manage value.",
+                "type": "boolean"
+              },
+              "groups": {
+                "description": "The groups value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "description": "The color value.",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "The total value.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "position",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hidden_builtins": {
+                "description": "The hidden builtins value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "queues": {
+                "description": "The queues value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "builtin": {
+                      "description": "The builtin value.",
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "description": "The count value.",
+                      "type": "integer"
+                    },
+                    "description": {
+                      "description": "The description value.",
+                      "type": "string"
+                    },
+                    "filter_state": {
+                      "description": "The filter state value.",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "description": "The group id value.",
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "group_name": {
+                      "description": "The group name value.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "invalid": {
+                      "description": "The invalid value.",
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "description": "The key value.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name value.",
+                      "type": "string"
+                    },
+                    "position": {
+                      "description": "The position value.",
+                      "type": "integer"
+                    },
+                    "ql": {
+                      "description": "The ql value.",
+                      "type": "string"
+                    },
+                    "visible_group_ids": {
+                      "description": "The visible group ids value.",
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "builtin",
+                    "count",
+                    "id",
+                    "name",
+                    "position",
+                    "ql",
+                    "visible_group_ids"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "can_manage",
+              "groups",
+              "hidden_builtins",
+              "queues"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -109674,6 +110864,15 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "group_id": {
+                  "description": "The group id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "group_name": {
+                  "description": "The group name value.",
+                  "type": "string"
+                },
                 "id": {
                   "description": "The id value.",
                   "type": "integer"
@@ -109697,6 +110896,13 @@
                 "ql": {
                   "description": "The ql value.",
                   "type": "string"
+                },
+                "visible_group_ids": {
+                  "description": "The visible group ids value.",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -109705,7 +110911,8 @@
                 "id",
                 "name",
                 "position",
-                "ql"
+                "ql",
+                "visible_group_ids"
               ],
               "type": "object"
             },
@@ -116733,6 +117940,82 @@
         ]
       }
     },
+    "/collections/{collection_id}/queue-groups": {
+      "post": {
+        "description": "Create a collection support queue group. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "postCollectionsCollectionIdQueueGroups",
+        "parameters": [
+          {
+            "description": "The collection identifier.",
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCollectionsCollectionIdQueueGroupsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCollectionsCollectionIdQueueGroupsResult"
+                }
+              }
+            },
+            "description": "Create a collection support queue group response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a collection support queue group",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
+        ]
+      }
+    },
     "/collections/{collection_id}/queues": {
       "get": {
         "description": "List collection support queues. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -116866,7 +118149,7 @@
     },
     "/collections/{collection_id}/queues/builtins/{builtin_key}": {
       "put": {
-        "description": "Hide or restore a built-in collection queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "description": "Change a built-in collection queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
         "operationId": "putCollectionsCollectionIdQueuesBuiltinsBuiltinKey",
         "parameters": [
           {
@@ -116909,7 +118192,7 @@
                 }
               }
             },
-            "description": "Hide or restore a built-in collection queue response."
+            "description": "Change a built-in collection queue response."
           },
           "400": {
             "$ref": "#/components/responses/InvalidRequestError"
@@ -116941,7 +118224,138 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Hide or restore a built-in collection queue",
+        "summary": "Change a built-in collection queue",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
+        ]
+      }
+    },
+    "/collections/{collection_id}/queues/layout": {
+      "get": {
+        "description": "Get the collection support queue panel. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "operationId": "getCollectionsCollectionIdQueuesLayout",
+        "parameters": [
+          {
+            "description": "The collection identifier.",
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCollectionsCollectionIdQueuesLayoutResult"
+                }
+              }
+            },
+            "description": "Get the collection support queue panel response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get the collection support queue panel",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "put": {
+        "description": "Save the collection support queue panel layout. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "putCollectionsCollectionIdQueuesLayout",
+        "parameters": [
+          {
+            "description": "The collection identifier.",
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutCollectionsCollectionIdQueuesLayoutPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutCollectionsCollectionIdQueuesLayoutResult"
+                }
+              }
+            },
+            "description": "Save the collection support queue panel layout response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Save the collection support queue panel layout",
         "tags": [
           "Work items"
         ],
@@ -129258,6 +130672,139 @@
         ],
         "x-required-scopes": [
           "items:read"
+        ]
+      }
+    },
+    "/queue-groups/{group_id}": {
+      "delete": {
+        "description": "Delete a support queue group. The server verifies resource ownership and deletion preconditions before removing the resource.",
+        "operationId": "deleteQueueGroupsGroupId",
+        "parameters": [
+          {
+            "description": "The queue group identifier.",
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request completed successfully with no response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete a support queue group",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
+        ]
+      },
+      "patch": {
+        "description": "Update a support queue group. The operation uses JSON Merge Patch: omitted fields remain unchanged and documented nullable fields accept null. Unknown fields are rejected.",
+        "operationId": "patchQueueGroupsGroupId",
+        "parameters": [
+          {
+            "description": "The queue group identifier.",
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchQueueGroupsGroupIdPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchQueueGroupsGroupIdResult"
+                }
+              }
+            },
+            "description": "Update a support queue group response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update a support queue group",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
         ]
       }
     },
@@ -150004,6 +151551,82 @@
         ]
       }
     },
+    "/workspaces/{workspace_key}/queue-groups": {
+      "post": {
+        "description": "Create a support queue group. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "postWorkspacesWorkspaceKeyQueueGroups",
+        "parameters": [
+          {
+            "description": "The workspace key.",
+            "in": "path",
+            "name": "workspace_key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostWorkspacesWorkspaceKeyQueueGroupsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostWorkspacesWorkspaceKeyQueueGroupsResult"
+                }
+              }
+            },
+            "description": "Create a support queue group response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a support queue group",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
+        ]
+      }
+    },
     "/workspaces/{workspace_key}/queues": {
       "get": {
         "description": "List support queue presets. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -150137,7 +151760,7 @@
     },
     "/workspaces/{workspace_key}/queues/builtins/{builtin_key}": {
       "put": {
-        "description": "Hide or restore a built-in queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "description": "Change a built-in queue. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
         "operationId": "putWorkspacesWorkspaceKeyQueuesBuiltinsBuiltinKey",
         "parameters": [
           {
@@ -150180,7 +151803,7 @@
                 }
               }
             },
-            "description": "Hide or restore a built-in queue response."
+            "description": "Change a built-in queue response."
           },
           "400": {
             "$ref": "#/components/responses/InvalidRequestError"
@@ -150212,7 +151835,138 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Hide or restore a built-in queue",
+        "summary": "Change a built-in queue",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "collections:write"
+        ]
+      }
+    },
+    "/workspaces/{workspace_key}/queues/layout": {
+      "get": {
+        "description": "Get the support queue panel. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "operationId": "getWorkspacesWorkspaceKeyQueuesLayout",
+        "parameters": [
+          {
+            "description": "The workspace key.",
+            "in": "path",
+            "name": "workspace_key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetWorkspacesWorkspaceKeyQueuesLayoutResult"
+                }
+              }
+            },
+            "description": "Get the support queue panel response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get the support queue panel",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "put": {
+        "description": "Save the support queue panel layout. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body.",
+        "operationId": "putWorkspacesWorkspaceKeyQueuesLayout",
+        "parameters": [
+          {
+            "description": "The workspace key.",
+            "in": "path",
+            "name": "workspace_key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutWorkspacesWorkspaceKeyQueuesLayoutPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutWorkspacesWorkspaceKeyQueuesLayoutResult"
+                }
+              }
+            },
+            "description": "Save the support queue panel layout response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Save the support queue panel layout",
         "tags": [
           "Work items"
         ],

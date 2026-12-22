@@ -69,6 +69,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"deleteMilestonesMilestoneIdPageLinksLinkId":                                     AuditRecorder,
 	"deletePrioritiesPriorityId":                                                     AuditService,
 	"deleteQueuesQueueId":                                                            AuditService,
+	"deleteQueueGroupsGroupId":                                                       AuditService,
 	"deleteScreensScreenId":                                                          AuditService,
 	"deleteStatusCategoriesCategoryId":                                               AuditService,
 	"deleteStatusesStatusId":                                                         AuditService,
@@ -143,6 +144,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"patchMilestonesMilestoneIdCommentsCommentId":                                    AuditRecorder,
 	"patchPrioritiesPriorityId":                                                      AuditService,
 	"patchQueuesQueueId":                                                             AuditService,
+	"patchQueueGroupsGroupId":                                                        AuditService,
 	"patchScreensScreenId":                                                           AuditService,
 	"patchStatusCategoriesCategoryId":                                                AuditService,
 	"patchStatusesStatusId":                                                          AuditService,
@@ -202,6 +204,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"postCollectionCategories":                                     AuditService,
 	"postCollections":                                              AuditService,
 	"postCollectionsCollectionIdQueues":                            AuditService,
+	"postCollectionsCollectionIdQueueGroups":                       AuditService,
 	"postCollectionsCollectionIdTestCoverageConfig":                AuditService,
 	"postCommentsBatch":                                            AuditService,
 	"postCommentsCommentIdReactions":                               AuditService,
@@ -322,6 +325,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"postWorkspacesWorkspaceIdTicketsImportStart":                  AuditService,
 	"postWorkspacesWorkspaceIdTicketsImportUpload":                 AuditService,
 	"postWorkspacesWorkspaceKeyQueues":                             AuditService,
+	"postWorkspacesWorkspaceKeyQueueGroups":                        AuditService,
 	"putAdminObjectTranslationsObjectTypeObjectIdFieldLocale":      AuditRecorder,
 	"putAssetSetsAssetSetIdEveryoneRole":                           AuditService,
 	"putAssetSetsAssetSetIdPortalAccess":                           AuditService,
@@ -329,6 +333,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"putCollectionsCollectionIdBoardConfiguration":                 AuditService,
 	"putCollectionsCollectionIdQueuesBuiltinsBuiltinKey":           AuditService,
 	"putCollectionsCollectionIdQueuesOrder":                        AuditService,
+	"putCollectionsCollectionIdQueuesLayout":                       AuditService,
 	"putCustomFieldsSettings":                                      AuditService,
 	"putHierarchyLevelsHierarchyLevelId":                           AuditService,
 	"putItemsItemIdLabels":                                         AuditService,
@@ -348,6 +353,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"putWorkspacesWorkspaceIdSlaWarningThresholdsThresholdId":      AuditRecorder,
 	"putWorkspacesWorkspaceKeyQueuesBuiltinsBuiltinKey":            AuditService,
 	"putWorkspacesWorkspaceKeyQueuesOrder":                         AuditService,
+	"putWorkspacesWorkspaceKeyQueuesLayout":                        AuditService,
 	// Branch and pull-request creation are external provider side effects plus
 	// derived link rows; the cookie surface records no central audit event for
 	// them either, and the item change stream announces the new links.

@@ -4975,6 +4975,74 @@ END $$;
 		ApplySQLite:   applySQLiteApprovalTriggerNullable,
 		Postgres:      `ALTER TABLE approval_requests ALTER COLUMN triggered_by_user_id DROP NOT NULL`,
 	},
+	{
+		Version: "20261219_queue_groups",
+		Name:    "Group support queues and limit them to user groups",
+		// SQLite accepts ADD COLUMN with REFERENCES because the new column
+		// defaults to NULL, so queues needs no table rebuild here.
+		CheckSQLite:   sqliteIndexCheck("idx_queue_visible_groups_group"),
+		CheckPostgres: pgIndexCheck("idx_queue_visible_groups_group"),
+		SQLite: `
+			CREATE TABLE IF NOT EXISTS queue_groups (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				workspace_id INTEGER,
+				collection_id INTEGER,
+				name TEXT NOT NULL,
+				description TEXT,
+				color TEXT,
+				position INTEGER NOT NULL DEFAULT 0,
+				created_by INTEGER,
+				created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
+				FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE CASCADE,
+				FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+			);
+			CREATE INDEX IF NOT EXISTS idx_queue_groups_workspace_scope ON queue_groups(workspace_id, collection_id, position);
+			CREATE INDEX IF NOT EXISTS idx_queue_groups_collection_scope ON queue_groups(collection_id, position);
+			ALTER TABLE queues ADD COLUMN group_id INTEGER REFERENCES queue_groups(id) ON DELETE SET NULL;
+			ALTER TABLE queues ADD COLUMN description TEXT;
+			CREATE INDEX IF NOT EXISTS idx_queues_group ON queues(group_id, position);
+			CREATE TABLE IF NOT EXISTS queue_visible_groups (
+				queue_id INTEGER NOT NULL,
+				group_id INTEGER NOT NULL,
+				PRIMARY KEY (queue_id, group_id),
+				FOREIGN KEY (queue_id) REFERENCES queues(id) ON DELETE CASCADE,
+				FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE
+			);
+			CREATE INDEX IF NOT EXISTS idx_queue_visible_groups_group ON queue_visible_groups(group_id);
+		`,
+		Postgres: `
+			CREATE TABLE IF NOT EXISTS queue_groups (
+				id BIGSERIAL PRIMARY KEY,
+				workspace_id BIGINT,
+				collection_id BIGINT,
+				name TEXT NOT NULL,
+				description TEXT,
+				color TEXT,
+				position INTEGER NOT NULL DEFAULT 0,
+				created_by BIGINT,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+				FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
+				FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE CASCADE,
+				FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+			);
+			CREATE INDEX IF NOT EXISTS idx_queue_groups_workspace_scope ON queue_groups(workspace_id, collection_id, position);
+			CREATE INDEX IF NOT EXISTS idx_queue_groups_collection_scope ON queue_groups(collection_id, position);
+			ALTER TABLE queues ADD COLUMN IF NOT EXISTS group_id BIGINT REFERENCES queue_groups(id) ON DELETE SET NULL;
+			ALTER TABLE queues ADD COLUMN IF NOT EXISTS description TEXT;
+			CREATE INDEX IF NOT EXISTS idx_queues_group ON queues(group_id, position);
+			CREATE TABLE IF NOT EXISTS queue_visible_groups (
+				queue_id BIGINT NOT NULL,
+				group_id INTEGER NOT NULL,
+				PRIMARY KEY (queue_id, group_id),
+				FOREIGN KEY (queue_id) REFERENCES queues(id) ON DELETE CASCADE,
+				FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE
+			);
+			CREATE INDEX IF NOT EXISTS idx_queue_visible_groups_group ON queue_visible_groups(group_id);
+		`,
+	},
 }
 
 const userItemActivityRecencyIndexes = `
