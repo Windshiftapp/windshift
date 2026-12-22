@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -2331,6 +2332,7 @@ type jiraAttachmentDownload struct {
 	storedFilename string
 	mimeType       string
 	fileSize       int64
+	thumbnailPath  string
 	err            error
 }
 
@@ -2394,6 +2396,7 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 						MimeType:         mimeType,
 						OriginalFilename: originalFilename,
 					}
+					h.addMissingJiraThumbnail(ctx, previousMapping.WindshiftID, mimeType)
 					progress.ImportedAttachments++
 					continue
 				}
@@ -2413,6 +2416,9 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		download := downloads[i]
 		download.storedPath, download.storedFilename, download.mimeType, download.fileSize, download.err =
 			h.storeJiraAttachment(ctx, download.attachment, client)
+		if download.err == nil {
+			download.thumbnailPath = h.createJiraThumbnail(ctx, download.storedPath, download.mimeType)
+		}
 	})
 
 	for _, download := range downloads {
@@ -2448,6 +2454,8 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 			MimeType:         download.mimeType,
 			FileSize:         download.fileSize,
 			UploadedBy:       uploadedBy,
+			HasThumbnail:     download.thumbnailPath != "",
+			ThumbnailPath:    download.thumbnailPath,
 			IsInternal:       internalIDs[attachment.ID],
 		})
 		if err != nil {
@@ -2500,6 +2508,77 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		}
 	}
 	return mediaRefs, nil
+}
+
+// maxJiraThumbnailSourceBytes bounds the image file read into memory for a preview.
+const maxJiraThumbnailSourceBytes = 50 << 20
+
+// createJiraThumbnail stores a preview of an imported image, as a regular
+// upload does, and returns its path. It returns "" when the file is not a
+// raster image or no preview can be made; the attachment is kept either way.
+func (h *JiraImportHandler) createJiraThumbnail(ctx context.Context, storedPath, mimeType string) string {
+	if !strings.HasPrefix(mimeType, "image/") || mimeType == "image/svg+xml" {
+		return ""
+	}
+	h.thumbnailMu.Lock()
+	defer h.thumbnailMu.Unlock()
+
+	thumbnailPath, err := h.storeJiraThumbnail(ctx, storedPath)
+	if err != nil {
+		slog.Warn("Failed to create Jira attachment thumbnail",
+			slog.String("component", "jira"),
+			slog.String("path", storedPath),
+			slog.Any("error", err))
+		return ""
+	}
+	return thumbnailPath
+}
+
+// storeJiraThumbnail reads a stored image and saves its preview next to it.
+func (h *JiraImportHandler) storeJiraThumbnail(ctx context.Context, storedPath string) (string, error) {
+	source, err := h.storage.Open(ctx, storedPath)
+	if err != nil {
+		return "", fmt.Errorf("open image: %w", err)
+	}
+	defer func() { _ = source.Close() }()
+
+	if source.Size() > maxJiraThumbnailSourceBytes {
+		return "", fmt.Errorf("image is larger than %d bytes", maxJiraThumbnailSourceBytes)
+	}
+	data, err := io.ReadAll(source)
+	if err != nil {
+		return "", fmt.Errorf("read image: %w", err)
+	}
+	thumbnail, err := services.GenerateAttachmentThumbnailJPEG(data)
+	if err != nil {
+		return "", fmt.Errorf("generate thumbnail: %w", err)
+	}
+	thumbnailPath := h.storage.Path(uuid.New().String() + ".thumb.jpg")
+	if err := h.storage.Put(ctx, thumbnailPath, bytes.NewReader(thumbnail), int64(len(thumbnail)), "image/jpeg"); err != nil {
+		return "", fmt.Errorf("store thumbnail: %w", err)
+	}
+	return thumbnailPath, nil
+}
+
+// addMissingJiraThumbnail gives a previously imported image the preview that
+// earlier imports did not create.
+func (h *JiraImportHandler) addMissingJiraThumbnail(ctx context.Context, attachmentID int, mimeType string) {
+	attachmentSvc := services.NewAttachmentService(h.db)
+	details, err := attachmentSvc.GetAttachmentDetails(attachmentID)
+	if err != nil || details.ThumbnailPath != "" {
+		return
+	}
+	thumbnailPath := h.createJiraThumbnail(ctx, details.FilePath, mimeType)
+	if thumbnailPath == "" {
+		return
+	}
+	if err := attachmentSvc.SetThumbnail(attachmentID, thumbnailPath); err != nil {
+		_ = h.storage.Remove(ctx, thumbnailPath)
+		slog.Warn("Failed to save Jira attachment thumbnail",
+			slog.String("component", "jira"),
+			slog.Int("attachment_id", attachmentID),
+			slog.Any("error", err))
+	}
 }
 
 func jiraNoAttachmentMediaRefs() (map[string]jira.MediaAttachment, error) {

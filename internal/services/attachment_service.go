@@ -204,6 +204,17 @@ func (s *AttachmentService) CreateRecord(params CreateAttachmentParams) (int64, 
 	return attachmentID, nil
 }
 
+// SetThumbnail records the stored preview of an existing attachment.
+func (s *AttachmentService) SetThumbnail(attachmentID int, thumbnailPath string) error {
+	if _, err := s.db.ExecWrite(
+		"UPDATE attachments SET has_thumbnail = ?, thumbnail_path = ? WHERE id = ?",
+		true, thumbnailPath, attachmentID,
+	); err != nil {
+		return fmt.Errorf("failed to set attachment thumbnail: %w", err)
+	}
+	return nil
+}
+
 // AttachmentHistoryActor identifies who performed an attachment lifecycle
 // event: the uploading user (internal uploads), the acting portal customer
 // (portal/public-form uploads), or neither for system-initiated deletes.
