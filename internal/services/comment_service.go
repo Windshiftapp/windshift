@@ -417,12 +417,16 @@ func (s *CommentService) UpdateImported(params UpdateImportedCommentParams) erro
 }
 
 // ReplaceImportedContent swaps an imported comment's source without changing its
-// timestamps or notifying anyone. It reports false when the content no longer
-// equals previous.
+// timestamps or notifying anyone. It skips invalid replacements and comments
+// that no longer match the original source.
 func (s *CommentService) ReplaceImportedContent(commentID int, previous, content string) (bool, error) {
+	if err := validateCommentSource(content); err != nil {
+		slog.Warn("Skipping imported comment rewrite", slog.Int("comment_id", commentID), slog.Any("error", err))
+		return false, nil
+	}
 	var itemID int
 	err := s.db.QueryRowWrite(`UPDATE comments SET content = ? WHERE id = ? AND content = ? RETURNING item_id`,
-		normalizeImportedCommentSource(content), commentID, previous).Scan(&itemID)
+		content, commentID, previous).Scan(&itemID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
