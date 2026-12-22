@@ -2531,6 +2531,13 @@ func sniffAttachmentMimeType(f *os.File) (string, error) {
 	return http.DetectContentType(head[:n]), nil
 }
 
+const (
+	// maxStoredFilenameBytes is the longest path component common filesystems accept.
+	maxStoredFilenameBytes = 255
+	// maxStoredExtensionBytes separates a real extension from text after a dot.
+	maxStoredExtensionBytes = 16
+)
+
 var errJiraAttachmentRead = errors.New("read Jira attachment response")
 
 // jiraAttachmentReader distinguishes interrupted response bodies from local
@@ -2558,6 +2565,23 @@ func copyJiraAttachment(ctx context.Context, client jira.Client, attachment jira
 	return written, nil
 }
 
+// jiraStoredFilename builds a unique stored name from a Jira file name. A name
+// that would not fit in one path component is shortened, keeping its extension;
+// the attachment record still carries the full original name.
+func jiraStoredFilename(original string) string {
+	name := filepath.Base(original)
+	prefix := uuid.New().String() + "_"
+	limit := maxStoredFilenameBytes - len(prefix)
+	if len(name) <= limit {
+		return prefix + name
+	}
+	ext := filepath.Ext(name)
+	if len(ext) > maxStoredExtensionBytes {
+		ext = ""
+	}
+	return prefix + strings.ToValidUTF8(name[:limit-len(ext)], "") + ext
+}
+
 // storeJiraAttachment downloads attachment, streams it to a temp file, sniffs
 // the MIME type, and stores it through the configured blob backend. The temp
 // file is always removed. Returns the stored path, stored filename, detected
@@ -2565,7 +2589,7 @@ func copyJiraAttachment(ctx context.Context, client jira.Client, attachment jira
 func (h *JiraImportHandler) storeJiraAttachment(ctx context.Context, attachment jira.JiraAttachment, client jira.Client) (storedPath, storedFilename, mimeType string, size int64, err error) {
 	// Stream to a local temp file so a large attachment never has to fit in
 	// memory; the blob store then consumes the file.
-	tmp, err := os.CreateTemp("", "windshift-jira-attachment-*")
+	tmp, err := h.storage.CreateStagingFile()
 	if err != nil {
 		return "", "", "", 0, fmt.Errorf("create staging file: %w", err)
 	}
@@ -2598,7 +2622,7 @@ func (h *JiraImportHandler) storeJiraAttachment(ctx context.Context, attachment 
 		return "", "", "", 0, fmt.Errorf("detect content type: %w", err)
 	}
 
-	storedFilename = fmt.Sprintf("%s_%s", uuid.New().String(), filepath.Base(attachment.Filename))
+	storedFilename = jiraStoredFilename(attachment.Filename)
 	storedPath = h.storage.Path(storedFilename)
 	if err := h.storage.Put(ctx, storedPath, tmp, written, mimeType); err != nil {
 		return "", "", "", 0, fmt.Errorf("store: %w", err)
