@@ -1661,34 +1661,73 @@ func (h *JiraImportHandler) completeIssueWatchers(ctx context.Context, issue *ji
 	}
 }
 
+// jiraSubresourcePageSize is how many comments or worklogs each request asks
+// Jira for.
+const jiraSubresourcePageSize = 100
+
+// completeIssueComments loads every comment when the issue embeds only some of
+// them.
 func (h *JiraImportHandler) completeIssueComments(ctx context.Context, issue *jira.JiraIssue, client jira.Client) error {
 	container := issue.Fields.Comment
 	if container == nil || container.Total <= len(container.Comments) {
 		return nil
 	}
-	maxResults := container.MaxResults
-	if maxResults <= 0 {
-		maxResults = 100
+	var err error
+	container.Comments, container.Total, err = loadJiraPages(container.Comments, container.Total,
+		func(comment jira.JiraComment) string { return comment.ID },
+		func(startAt int) ([]jira.JiraComment, int, error) {
+			page, err := client.GetIssueComments(ctx, issue.Key, startAt, jiraSubresourcePageSize)
+			if err != nil || page == nil {
+				return nil, 0, err
+			}
+			return page.Comments, page.Total, nil
+		})
+	if err != nil {
+		return fmt.Errorf("fetch comments: %w", err)
 	}
-	comments := append([]jira.JiraComment{}, container.Comments...)
-	for startAt := len(comments); startAt < container.Total; startAt = len(comments) {
-		page, err := client.GetIssueComments(ctx, issue.Key, startAt, maxResults)
-		if err != nil {
-			// Keep the pages already fetched and report the incomplete fetch.
-			container.Comments = comments
-			return fmt.Errorf("fetch comments page startAt=%d: %w", startAt, err)
-		}
-		if page == nil || len(page.Comments) == 0 {
-			container.Comments = comments
-			return fmt.Errorf("comments page startAt=%d returned no rows before total %d", startAt, container.Total)
-		}
-		comments = append(comments, page.Comments...)
-		if page.Total > 0 {
-			container.Total = page.Total
-		}
-	}
-	container.Comments = comments
 	return nil
+}
+
+// loadJiraPages reads every row of a paginated issue subresource. The rows Jira
+// Cloud embeds in an issue are not the first ones its endpoints return, so
+// paging starts at zero instead of after the embedded rows. The offset advances
+// by the rows received, not by the new ones, so repeated rows cannot stall it.
+// When a page fails, the rows already fetched and the embedded ones are returned
+// together with the error.
+func loadJiraPages[T any](embedded []T, total int, id func(T) string, fetch func(startAt int) ([]T, int, error)) (rows []T, currentTotal int, err error) {
+	for startAt := 0; startAt < total; {
+		page, pageTotal, err := fetch(startAt)
+		if err != nil {
+			return mergeJiraRows(rows, embedded, id), total, fmt.Errorf("page startAt=%d: %w", startAt, err)
+		}
+		if len(page) == 0 {
+			return mergeJiraRows(rows, embedded, id), total, fmt.Errorf("page startAt=%d returned no rows before total %d", startAt, total)
+		}
+		rows = mergeJiraRows(rows, page, id)
+		startAt += len(page)
+		if pageTotal > 0 {
+			total = pageTotal
+		}
+	}
+	return rows, total, nil
+}
+
+// mergeJiraRows appends the incoming rows whose id is not in existing yet. Rows
+// without an id are always kept because they cannot be matched.
+func mergeJiraRows[T any](existing, incoming []T, id func(T) string) []T {
+	seen := make(map[string]bool, len(existing)+len(incoming))
+	for _, row := range existing {
+		seen[id(row)] = true
+	}
+	for _, row := range incoming {
+		rowID := id(row)
+		if rowID != "" && seen[rowID] {
+			continue
+		}
+		seen[rowID] = true
+		existing = append(existing, row)
+	}
+	return existing
 }
 
 func (h *JiraImportHandler) annotateJiraServiceDeskCommentVisibility(ctx context.Context, issue *jira.JiraIssue, client jira.Client) error {
@@ -1718,60 +1757,27 @@ func (h *JiraImportHandler) annotateJiraServiceDeskCommentVisibility(ctx context
 	return nil
 }
 
+// completeIssueWorklogs loads every worklog when the issue embeds only some of
+// them.
 func (h *JiraImportHandler) completeIssueWorklogs(ctx context.Context, issue *jira.JiraIssue, client jira.Client) error {
 	container := issue.Fields.Worklog
 	if container == nil || container.Total <= len(container.Worklogs) {
 		return nil
 	}
-	maxResults := container.MaxResults
-	if maxResults <= 0 {
-		maxResults = 100
-	}
-	worklogs := append([]jira.JiraWorklog{}, container.Worklogs...)
-	for startAt := len(worklogs); startAt < container.Total; startAt = len(worklogs) {
-		page, err := client.GetIssueWorklogs(ctx, issue.Key, startAt, maxResults)
-		if err != nil {
-			// Keep the pages already fetched and report the incomplete fetch.
-			container.Worklogs = worklogs
-			return fmt.Errorf("fetch worklogs page startAt=%d: %w", startAt, err)
-		}
-		if page == nil || len(page.Worklogs) == 0 {
-			container.Worklogs = worklogs
-			return fmt.Errorf("worklogs page startAt=%d returned no rows before total %d", startAt, container.Total)
-		}
-		// Data Center ignores startAt and returns the complete worklog list, so
-		// the page can repeat rows already embedded on the issue. Deduplicate by
-		// source worklog id instead of appending duplicates.
-		worklogs = mergeJiraWorklogs(worklogs, page.Worklogs)
-		if page.Total > 0 {
-			container.Total = page.Total
-		}
-	}
-	container.Worklogs = worklogs
-	return nil
-}
-
-// mergeJiraWorklogs merges incoming worklogs into existing, keeping the first
-// occurrence of each source worklog id and preserving order. Worklogs without
-// an id are always appended because they cannot be correlated.
-func mergeJiraWorklogs(existing, incoming []jira.JiraWorklog) []jira.JiraWorklog {
-	seen := make(map[string]bool, len(existing))
-	for _, worklog := range existing {
-		if worklog.ID != "" {
-			seen[worklog.ID] = true
-		}
-	}
-	merged := existing
-	for _, worklog := range incoming {
-		if worklog.ID != "" {
-			if seen[worklog.ID] {
-				continue
+	var err error
+	container.Worklogs, container.Total, err = loadJiraPages(container.Worklogs, container.Total,
+		func(worklog jira.JiraWorklog) string { return worklog.ID },
+		func(startAt int) ([]jira.JiraWorklog, int, error) {
+			page, err := client.GetIssueWorklogs(ctx, issue.Key, startAt, jiraSubresourcePageSize)
+			if err != nil || page == nil {
+				return nil, 0, err
 			}
-			seen[worklog.ID] = true
-		}
-		merged = append(merged, worklog)
+			return page.Worklogs, page.Total, nil
+		})
+	if err != nil {
+		return fmt.Errorf("fetch worklogs: %w", err)
 	}
-	return merged
+	return nil
 }
 
 type jiraImportWorkflowGroup struct {
