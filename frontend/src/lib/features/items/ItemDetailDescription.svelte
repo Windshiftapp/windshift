@@ -62,6 +62,7 @@
   } = $props();
 
   let milkdownEditor = $state(null);
+  let attachmentList = $state(null);
   let showActionsMenu = $state(false);
   let actionsMenuRef = $state(null);
 
@@ -104,8 +105,20 @@
     return !!event.target?.closest?.('a[href], button, input, textarea, select');
   }
 
+  function previewDescriptionImage(event) {
+    if (isInteractiveTarget(event)) return false;
+    const image = event.target?.closest?.('img');
+    const id = Number(image?.getAttribute('src')?.match(/^\/api\/(?:v2\/)?attachments\/(\d+)\//)?.[1]);
+    if (!id) return false;
+    attachmentList?.openLightbox(
+      attachments.find((attachment) => attachment.id === id)
+        ?? { id, original_filename: image.alt || 'image', mime_type: 'image/*' }
+    );
+    return true;
+  }
+
   function handleDescriptionClick(event) {
-    if (isInteractiveTarget(event)) return;
+    if (previewDescriptionImage(event) || isInteractiveTarget(event)) return;
     startEditingDescription();
   }
 
@@ -172,7 +185,7 @@
         onkeydown={handleDescriptionKeydown}
         role="button"
         tabindex="0"
-        class="description-hover text-start rounded cursor-pointer transition-colors duration-150"
+        class="description-content description-hover text-start rounded cursor-pointer transition-colors duration-150"
         dir="auto"
         style="color: var(--ds-text);"
         title={t('items.clickToEditDescription')}
@@ -182,7 +195,9 @@
       </div>
     {:else}
       <div
-        class="text-start rounded"
+        onclick={previewDescriptionImage}
+        role="presentation"
+        class="description-content text-start rounded"
         dir="auto"
         style="color: var(--ds-text);"
         data-testid="item-description-display"
@@ -314,6 +329,7 @@
   <!-- Attachments & Diagrams list -->
   <div class="mt-4">
     <AttachmentDiagramList
+      bind:this={attachmentList}
       fragmentContext={personal ? null : itemContext(item, canEdit)}
       canDelete={canEdit}
       {attachments}
@@ -341,6 +357,9 @@
   .description-hover:hover,
   .description-empty:hover {
     background-color: var(--ds-background-neutral-hovered);
+  }
+  .description-content :global(img[src^="/api/"]) {
+    cursor: zoom-in;
   }
   .action-btn {
     overflow: hidden;

@@ -49,6 +49,10 @@
     }
   }
 
+  export function openLightbox(attachment) {
+    lightbox = attachment;
+  }
+
   function closeLightbox() {
     lightbox = null;
   }
