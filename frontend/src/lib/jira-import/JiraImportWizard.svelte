@@ -357,7 +357,7 @@
     </div>
 
     <!-- Step indicator -->
-    <div class="px-6 w-full py-3 border-b overflow-x-auto" style="border-color: var(--ds-border);">
+    <div class="px-6 w-full shrink-0 py-3 border-b overflow-x-auto" style="border-color: var(--ds-border);">
       <Stepper
         {steps}
         currentStep={currentStep + 1}
