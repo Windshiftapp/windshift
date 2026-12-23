@@ -112,14 +112,14 @@ func (d ProxyTrustDiagnostics) ProxyTrust() (ProxyTrustStatus, error) {
 
 	if len(d.InvalidProxies) > 0 {
 		ignored := strings.Join(d.InvalidProxies, ", ")
-		note := "These ADDITIONAL_PROXIES entries are not literal IPv4/IPv6 addresses and are ignored: " + ignored + ". "
+		note := "These ADDITIONAL_PROXIES entries are not valid IP addresses or CIDR ranges and are ignored: " + ignored + ". "
 		switch {
 		case !d.UseProxy:
 			note += "Proxy mode is disabled, so no forwarded headers are trusted."
 		case d.Strict:
-			note += "Strict trust trusts only loopback and the parsed addresses above."
+			note += "Strict trust trusts only loopback and the parsed entries above."
 		default:
-			note += "Legacy trust still trusts every private, loopback, and link-local peer in addition to the parsed addresses above."
+			note += "Legacy trust still trusts every private, loopback, and link-local peer in addition to the parsed entries above."
 		}
 		if status.Hint == "" {
 			status.Hint = note

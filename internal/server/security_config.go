@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"windshift/internal/config"
+	"windshift/internal/utils"
 )
 
 // DiagnosticLevel indicates the severity of a security diagnostic.
@@ -35,13 +36,14 @@ type ResolvedSecurityConfig struct {
 	// ProxyTrustMode is the normalized trust mode (legacy or strict).
 	ProxyTrustMode string
 	// StrictProxyTrust is true when ProxyTrustMode is strict.
-	StrictProxyTrust  bool
-	AllowedHosts      string
-	AllowedPort       string
-	Scheme            string
-	BaseURL           string
-	AdditionalProxies []net.IP
-	Diagnostics       []SecurityDiagnostic
+	StrictProxyTrust    bool
+	AllowedHosts        string
+	AllowedPort         string
+	Scheme              string
+	BaseURL             string
+	AdditionalProxies   []net.IP
+	AdditionalProxyNets []*net.IPNet
+	Diagnostics         []SecurityDiagnostic
 }
 
 // ResolveSecurityConfig analyzes the provided Config and returns a fully resolved
@@ -175,14 +177,17 @@ func ResolveSecurityConfig(cfg Config) (*ResolvedSecurityConfig, error) {
 			if part == "" {
 				continue
 			}
-			ip := net.ParseIP(part)
-			if ip == nil {
+			ip, network := utils.ParseTrustedProxy(part)
+			switch {
+			case ip != nil:
+				r.AdditionalProxies = append(r.AdditionalProxies, ip)
+			case network != nil:
+				r.AdditionalProxyNets = append(r.AdditionalProxyNets, network)
+			default:
 				r.addDiag(DiagWarn, "INVALID_PROXY_IP",
-					fmt.Sprintf("Could not parse additional proxy IP %q — it will be ignored.", part),
-					"Use valid IPv4 or IPv6 addresses (e.g. 10.0.0.1, ::1).")
-				continue
+					fmt.Sprintf("Could not use additional proxy %q — it will be ignored.", part),
+					"Use valid IPv4 or IPv6 addresses or CIDR ranges (e.g. 10.0.0.1, ::1, 10.0.0.0/24). A /0 range is not accepted.")
 			}
-			r.AdditionalProxies = append(r.AdditionalProxies, ip)
 		}
 	}
 
@@ -194,7 +199,7 @@ func ResolveSecurityConfig(cfg Config) (*ResolvedSecurityConfig, error) {
 			r.addDiag(DiagInfo, "PROXY_TRUST_STRICT",
 				"Strict proxy trust is enabled: only loopback and ADDITIONAL_PROXIES may supply forwarding headers.",
 				"List every reverse proxy address in ADDITIONAL_PROXIES. An unlisted proxy is treated as the client, so its clients share one address and lose Secure-cookie/HSTS detection.")
-			if len(r.AdditionalProxies) == 0 {
+			if len(r.AdditionalProxies) == 0 && len(r.AdditionalProxyNets) == 0 {
 				r.addDiag(DiagWarn, "PROXY_TRUST_STRICT_NO_PROXIES",
 					"Strict proxy trust is enabled but ADDITIONAL_PROXIES is empty, so only loopback is trusted.",
 					"If a reverse proxy reaches Windshift over a private network address, add that address to ADDITIONAL_PROXIES or its clients will be attributed to the proxy.")

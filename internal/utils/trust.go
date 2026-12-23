@@ -33,15 +33,20 @@ type TrustPolicy struct {
 	// UseProxy enables forwarded-header trust at all. When false, the socket
 	// peer is always the client.
 	UseProxy bool
-	// Strict trusts only loopback and Additional. When false, every private,
-	// loopback, or link-local peer is trusted.
+	// Strict trusts only loopback, Additional and AdditionalNets. When false,
+	// every private, loopback, or link-local peer is trusted as well.
 	Strict bool
 	// Additional holds explicitly trusted proxy addresses. They are trusted in
 	// both modes. Only entries that parsed as a literal IP are present.
 	Additional []net.IP
-	// InvalidAdditional holds the raw ADDITIONAL_PROXIES entries that were not
-	// literal IP addresses and were therefore ignored. Admin diagnostics reports
-	// them so an operator does not believe an unparsed token is trusted.
+	// AdditionalNets holds explicitly trusted proxy networks, listed in CIDR
+	// notation. They are trusted in both modes, for proxies whose address
+	// changes within a known range.
+	AdditionalNets []*net.IPNet
+	// InvalidAdditional holds the raw ADDITIONAL_PROXIES entries that were
+	// neither an IP address nor a usable CIDR range and were therefore ignored.
+	// Admin diagnostics reports them so an operator does not believe an unparsed
+	// token is trusted.
 	InvalidAdditional []string
 	// Observer, when non-nil, records private peers that are not configured
 	// proxies so administrators can see whether the deployment is affected and
@@ -59,22 +64,47 @@ func NewTrustPolicy(useProxy, strict bool, additionalProxies []string, observer 
 		if trimmed == "" {
 			continue
 		}
-		if ip := net.ParseIP(trimmed); ip != nil {
+		ip, network := ParseTrustedProxy(trimmed)
+		switch {
+		case ip != nil:
 			policy.Additional = append(policy.Additional, ip)
-			continue
+		case network != nil:
+			policy.AdditionalNets = append(policy.AdditionalNets, network)
+		default:
+			policy.InvalidAdditional = append(policy.InvalidAdditional, trimmed)
 		}
-		policy.InvalidAdditional = append(policy.InvalidAdditional, trimmed)
 	}
 	return policy
 }
 
+// ParseTrustedProxy parses one ADDITIONAL_PROXIES entry, which is either an IP
+// address or a CIDR range. At most one result is non-nil; both are nil when the
+// entry is invalid. A /0 range is invalid because it would trust every peer and
+// let any client choose its own resolved IP.
+func ParseTrustedProxy(entry string) (net.IP, *net.IPNet) {
+	if ip := net.ParseIP(entry); ip != nil {
+		return ip, nil
+	}
+	_, network, err := net.ParseCIDR(entry)
+	if err != nil {
+		return nil, nil
+	}
+	if ones, _ := network.Mask.Size(); ones == 0 {
+		return nil, nil
+	}
+	return nil, network
+}
+
 // ConfiguredProxies returns the effective parsed allowlist as canonical
-// address strings. Tokens that did not parse are not included; they are
+// address and CIDR strings. Tokens that did not parse are not included; they are
 // reported separately as InvalidAdditional.
 func (p TrustPolicy) ConfiguredProxies() []string {
-	out := make([]string, 0, len(p.Additional))
+	out := make([]string, 0, len(p.Additional)+len(p.AdditionalNets))
 	for _, ip := range p.Additional {
 		out = append(out, ip.String())
+	}
+	for _, network := range p.AdditionalNets {
+		out = append(out, network.String())
 	}
 	return out
 }
@@ -107,10 +137,16 @@ func (p TrustPolicy) IsTrusted(ip net.IP) bool {
 	return p.isConfiguredProxy(ip)
 }
 
-// isConfiguredProxy reports whether ip is explicitly listed in Additional.
+// isConfiguredProxy reports whether ip is explicitly listed in Additional or
+// belongs to one of AdditionalNets.
 func (p TrustPolicy) isConfiguredProxy(ip net.IP) bool {
 	for _, trusted := range p.Additional {
 		if ip.Equal(trusted) {
+			return true
+		}
+	}
+	for _, network := range p.AdditionalNets {
+		if network.Contains(ip) {
 			return true
 		}
 	}

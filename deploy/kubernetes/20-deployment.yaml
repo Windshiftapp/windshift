@@ -60,7 +60,7 @@ spec:
             # Diagnostics -> Proxy trust reports it.
             - name: PROXY_TRUST_MODE
               value: "strict"
-            # Comma-separated literal IPv4/IPv6 proxy addresses (no CIDR).
+            # Comma-separated IPv4/IPv6 proxy addresses or CIDR ranges.
             # - name: ADDITIONAL_PROXIES
             #   value: "10.0.0.11,10.0.0.12"
             - name: SSO_SECRET

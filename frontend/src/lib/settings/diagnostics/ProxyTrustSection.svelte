@@ -56,14 +56,14 @@
   const invalidProxies = $derived(data?.invalid_proxies ?? []);
   const invalidMessage = $derived.by(() => {
     if (!invalidProxies.length) return '';
-    const base = `These ADDITIONAL_PROXIES entries are not literal IPv4/IPv6 addresses and are ignored: ${invalidProxies.join(', ')}.`;
+    const base = `These ADDITIONAL_PROXIES entries are not valid IP addresses or CIDR ranges and are ignored: ${invalidProxies.join(', ')}.`;
     if (!data?.use_proxy) {
       return `${base} Proxy mode is disabled, so no forwarded headers are trusted.`;
     }
     if (strict) {
-      return `${base} Strict trust trusts only loopback and the parsed addresses above.`;
+      return `${base} Strict trust trusts only loopback and the parsed entries above.`;
     }
-    return `${base} Legacy trust still trusts every private, loopback, and link-local peer in addition to the parsed addresses above.`;
+    return `${base} Legacy trust still trusts every private, loopback, and link-local peer in addition to the parsed entries above.`;
   });
 </script>
 
