@@ -64148,12 +64148,11 @@
         "properties": {
           "color": {
             "description": "The color value.",
-            "nullable": true,
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
             "description": "The name value.",
-            "nullable": true,
             "type": "string"
           }
         },
@@ -67872,12 +67871,11 @@
         "properties": {
           "color": {
             "description": "The color value.",
-            "nullable": true,
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
             "description": "The name value.",
-            "nullable": true,
             "type": "string"
           }
         },
@@ -93116,6 +93114,7 @@
         "properties": {
           "color": {
             "description": "The color value.",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
@@ -93124,7 +93123,6 @@
           }
         },
         "required": [
-          "color",
           "name"
         ],
         "type": "object"
@@ -100553,6 +100551,7 @@
         "properties": {
           "color": {
             "description": "The color value.",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
@@ -100561,7 +100560,6 @@
           }
         },
         "required": [
-          "color",
           "name"
         ],
         "type": "object"

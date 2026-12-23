@@ -24,6 +24,20 @@ func NewLabelRepository(db database.Database) *LabelRepository {
 
 const labelColumns = "id, name, color, created_at, updated_at"
 
+type storedLabelColor string
+
+func (color *storedLabelColor) Scan(src any) error {
+	var value sql.NullString
+	if err := value.Scan(src); err != nil {
+		return err
+	}
+	if !models.IsHexColor(value.String) {
+		value.String = models.DefaultLabelColor
+	}
+	*color = storedLabelColor(value.String)
+	return nil
+}
+
 // ListAll returns the global label catalog ordered by name.
 func (r *LabelRepository) ListAll() ([]models.Label, error) {
 	rows, err := r.db.Query("SELECT " + labelColumns + " FROM labels ORDER BY name")
@@ -55,7 +69,7 @@ func (r *LabelRepository) ListAllWithUsage() ([]models.LabelUsage, error) {
 	labels := []models.LabelUsage{}
 	for rows.Next() {
 		var label models.LabelUsage
-		if err := rows.Scan(&label.ID, &label.Name, &label.Color,
+		if err := rows.Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color),
 			&label.CreatedAt, &label.UpdatedAt, &label.ItemCount); err != nil {
 			return nil, fmt.Errorf("scan label usage: %w", err)
 		}
@@ -73,7 +87,7 @@ func (r *LabelRepository) GetByID(id int) (*models.Label, error) {
 	err := r.db.QueryRow(
 		"SELECT "+labelColumns+" FROM labels WHERE id = ?",
 		id,
-	).Scan(&label.ID, &label.Name, &label.Color, &label.CreatedAt, &label.UpdatedAt)
+	).Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color), &label.CreatedAt, &label.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -113,8 +127,8 @@ func (r *LabelRepository) Create(name, color string) (int64, time.Time, error) {
 	return id, now, nil
 }
 
-// Update overwrites a label's name and color.
-func (r *LabelRepository) Update(id int, name, color string) error {
+// Update changes only the supplied fields of a label.
+func (r *LabelRepository) Update(id int, name, color *string) error {
 	tx, err := r.db.Begin()
 	if err != nil {
 		return fmt.Errorf("begin update label %d: %w", id, err)
@@ -123,7 +137,7 @@ func (r *LabelRepository) Update(id int, name, color string) error {
 
 	now := time.Now()
 	_, err = tx.Exec(
-		"UPDATE labels SET name = ?, color = ?, updated_at = ? WHERE id = ?",
+		"UPDATE labels SET name = COALESCE(?, name), color = COALESCE(?, color), updated_at = ? WHERE id = ?",
 		name, color, now, id,
 	)
 	if err != nil {
@@ -426,7 +440,7 @@ func (r *LabelRepository) LoadForItemsContext(ctx context.Context, items []model
 	for rows.Next() {
 		var itemID int
 		var label models.Label
-		if err := rows.Scan(&itemID, &label.ID, &label.Name, &label.Color,
+		if err := rows.Scan(&itemID, &label.ID, &label.Name, (*storedLabelColor)(&label.Color),
 			&label.CreatedAt, &label.UpdatedAt); err != nil {
 			return fmt.Errorf("scan label: %w", err)
 		}
@@ -448,7 +462,7 @@ func scanLabels(rows *sql.Rows) ([]models.Label, error) {
 	labels := []models.Label{}
 	for rows.Next() {
 		var label models.Label
-		if err := rows.Scan(&label.ID, &label.Name, &label.Color,
+		if err := rows.Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color),
 			&label.CreatedAt, &label.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan label: %w", err)
 		}

@@ -9,6 +9,11 @@
   import EntityManagerPage from './EntityManagerPage.svelte';
 
   let form = $state({ name: '', color: '#3b82f6' });
+  let original = $state(null);
+  const changes = $derived({
+    ...(form.name !== original?.name && { name: form.name }),
+    ...(form.color !== original?.color && { color: form.color }),
+  });
 
   const columns = [
     { key: 'name', label: t('common.name'), slot: 'name', sortable: true },
@@ -29,10 +34,12 @@
   ];
 
   function openCreate() {
+    original = null;
     form = { name: '', color: '#3b82f6' };
   }
 
   function openEdit(label) {
+    original = label;
     form = { name: label.name, color: label.color };
   }
 
@@ -65,7 +72,7 @@
   {columns}
   load={labelCatalog.getAll}
   create={() => labelCatalog.create(form)}
-  update={(id) => labelCatalog.update(id, form)}
+  update={(id) => labelCatalog.update(id, changes)}
   remove={(label) => labelCatalog.delete(label.id)}
   onOpenCreate={openCreate}
   onOpenEdit={openEdit}
@@ -73,7 +80,7 @@
   rowTestid={(label) => `label-row-${label.id}`}
   createTitle={t('settings.labels.addLabel')}
   editTitle={t('settings.labels.editLabel')}
-  submitDisabled={() => !form.name.trim()}
+  submitDisabled={() => !form.name.trim() || Object.keys(changes).length === 0}
   onError={handleError}
   cellSnippets={{ name: labelNameCell, color: labelColorCell }}
   formFields={labelFields}

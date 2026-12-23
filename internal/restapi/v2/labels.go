@@ -37,12 +37,12 @@ type labelUsageDTO struct {
 
 type labelCreateRequest struct {
 	Name  string `json:"name"`
-	Color string `json:"color"`
+	Color string `json:"color,omitempty" pattern:"^(#[0-9a-fA-F]{6})?$"`
 }
 
 type labelPatchRequest struct {
-	Name  Optional[string] `json:"name"`
-	Color Optional[string] `json:"color"`
+	Name  Optional[string] `json:"name" nullable:"false"`
+	Color Optional[string] `json:"color" nullable:"false" pattern:"^(#[0-9a-fA-F]{6})?$"`
 }
 
 type labelIDsRequest struct {
@@ -355,7 +355,7 @@ func labelMutationError(err error) error {
 		return newError(http.StatusNotFound, "not_found", "Label was not found")
 	case errors.Is(err, repository.ErrDuplicateEntry):
 		return newError(http.StatusConflict, "conflict", "Label already exists")
-	case errors.Is(err, services.ErrLabelNameRequired), errors.Is(err, services.ErrLabelIDRequired):
+	case errors.Is(err, services.ErrLabelNameRequired), errors.Is(err, services.ErrLabelIDRequired), errors.Is(err, services.ErrLabelColorInvalid):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		return internalError(err)

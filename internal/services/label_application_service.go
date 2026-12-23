@@ -13,11 +13,10 @@ import (
 	"windshift/internal/sanitize"
 )
 
-const defaultLabelColor = "#3B82F6"
-
 var (
 	ErrLabelNameRequired = errors.New("label name is required")
 	ErrLabelIDRequired   = errors.New("label ID is required")
+	ErrLabelColorInvalid = errors.New("label color must be a six-digit hex value (#RRGGBB)")
 )
 
 // LabelUpdate describes the optional fields accepted by label updates.
@@ -57,14 +56,25 @@ func (s *LabelApplicationService) Get(id int) (*models.Label, error) {
 	return s.labels.GetByID(id)
 }
 
+func labelWriteColor(color string) (string, error) {
+	if color == "" {
+		return models.DefaultLabelColor, nil
+	}
+	if !models.IsHexColor(color) {
+		return "", ErrLabelColorInvalid
+	}
+	return color, nil
+}
+
 // Create validates and creates a global label.
 func (s *LabelApplicationService) Create(actor AuditActor, name, color string) (*models.Label, error) {
 	name = sanitize.ShortIdentifier.Sanitize(name)
 	if name == "" {
 		return nil, ErrLabelNameRequired
 	}
-	if color == "" {
-		color = defaultLabelColor
+	color, err := labelWriteColor(color)
+	if err != nil {
+		return nil, err
 	}
 
 	id, _, err := s.labels.Create(name, color)
@@ -81,27 +91,26 @@ func (s *LabelApplicationService) Create(actor AuditActor, name, color string) (
 
 // Update validates and applies a partial global-label update.
 func (s *LabelApplicationService) Update(actor AuditActor, id int, update LabelUpdate) (*models.Label, error) {
-	existing, err := s.labels.GetByID(id)
-	if err != nil {
+	if _, err := s.labels.GetByID(id); err != nil {
 		return nil, err
 	}
 
-	name := existing.Name
 	if update.Name != nil {
-		name = sanitize.ShortIdentifier.Sanitize(*update.Name)
+		name := sanitize.ShortIdentifier.Sanitize(*update.Name)
 		if name == "" {
 			return nil, ErrLabelNameRequired
 		}
+		update.Name = &name
 	}
-	color := existing.Color
 	if update.Color != nil {
-		color = *update.Color
-		if color == "" {
-			color = defaultLabelColor
+		color, err := labelWriteColor(*update.Color)
+		if err != nil {
+			return nil, err
 		}
+		update.Color = &color
 	}
 
-	if err := s.labels.Update(id, name, color); err != nil {
+	if err := s.labels.Update(id, update.Name, update.Color); err != nil {
 		return nil, err
 	}
 
