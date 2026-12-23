@@ -218,11 +218,35 @@ function parseQuery(search) {
   return query;
 }
 
+function currentRoutePath() {
+  return window.history.state?.routePath ?? toLogical(window.location.pathname);
+}
+
+/**
+ * Show another path in the address bar without leaving the current route. The
+ * history entry remembers the route, so Back, Forward, and reload restore it.
+ *
+ * @param {string} path
+ */
+export function setDisplayPath(path) {
+  const routePath = currentRoutePath();
+  const externalPath = toExternal(path);
+  if (externalPath === window.location.pathname) return;
+  window.history.replaceState(
+    { ...window.history.state, routePath },
+    '',
+    externalPath + window.location.search + window.location.hash
+  );
+  currentLocationKey = window.location.pathname + window.location.search;
+  currentHistoryState = window.history.state;
+}
+
 export function navigate(path, { replace = false } = {}) {
   const logicalPath = toLogical(path);
   const externalPath = toExternal(logicalPath);
   const currentURL = window.location.pathname + window.location.search;
-  if (externalPath === currentURL) {
+  const currentRouteURL = toExternal(currentRoutePath()) + window.location.search;
+  if (externalPath === currentURL || externalPath === currentRouteURL) {
     if (currentLocationKey !== currentURL) updateRoute();
     return;
   }
@@ -287,7 +311,7 @@ export function matchRoute(path) {
 }
 
 function updateRoute() {
-  let path = toLogical(window.location.pathname);
+  let path = currentRoutePath();
   const search = window.location.search;
 
   const legacyAgentSettings = path.match(/^\/workspaces\/([^/]+)\/settings\/coding-agents$/);

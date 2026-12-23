@@ -855,6 +855,9 @@ func (s *ItemApplicationService) GetByKey(ctx context.Context, userID int, works
 
 func (s *ItemApplicationService) GetByKeyWithOptions(ctx context.Context, userID int, workspaceKey string, itemNumber int, options ItemReadOptions) (*models.Item, error) {
 	id, err := s.items.FindIDByKeyAndNumber(workspaceKey, itemNumber)
+	if errors.Is(err, repository.ErrNotFound) {
+		id, err = s.items.FindIDByMovedKey(workspaceKey, itemNumber)
+	}
 	if err != nil {
 		return nil, err
 	}

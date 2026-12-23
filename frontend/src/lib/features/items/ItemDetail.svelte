@@ -9,7 +9,7 @@
   import { items as itemsApi } from '../../api/items.js';
   import TransitionScreenModal from '../../dialogs/TransitionScreenModal.svelte';
   import { ai } from '../../api/ai.js';
-  import { navigate, currentRoute } from '../../router.js';
+  import { navigate, currentRoute, setDisplayPath } from '../../router.js';
   import { publicBaseURL } from '../../runtime/contextPath.js';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
   import { itemDetailStore } from '../../stores/itemDetailStore.svelte.js';
@@ -95,6 +95,16 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   const canEdit = $derived(workspacePermissions.canEdit(itemWorkspaceId));
   const canCreate = $derived(workspacePermissions.canCreate(itemWorkspaceId));
   let workspace = $derived(itemDetailStore.workspace);
+  const keyPath = $derived.by(() => {
+    const key = item?.workspace_key || workspace?.key;
+    return key && item?.workspace_item_number ? `/item/${key}-${item.workspace_item_number}` : null;
+  });
+
+  $effect(() => {
+    const { path, params } = $currentRoute;
+    if (isModal || !keyPath || !path.startsWith('/workspaces/')) return;
+    if (String(params.itemId) === String(item?.id)) setDisplayPath(keyPath);
+  });
 
   useDocumentTitle(() => {
     if (!item?.workspace_item_number) return '';
@@ -1200,7 +1210,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       description: 'Copy a shareable link to this work item',
       keywords: ['copy', 'link', 'share', 'url'],
       action: async () => {
-        const url = `${publicBaseURL()}/workspaces/${workspaceId}/items/${itemId}`;
+        const url = `${publicBaseURL()}${keyPath ?? `/workspaces/${workspaceId}/items/${itemId}`}`;
         const ok = await copyToClipboard(url);
         if (ok) successToast(t('items.itemLinkCopied'));
         else errorToast(t('items.failedToCopyToClipboard'));
