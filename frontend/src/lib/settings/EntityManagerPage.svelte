@@ -5,6 +5,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Button from '../components/Button.svelte';
   import DataTable from '../components/DataTable.svelte';
+  import SearchInput from '../components/SearchInput.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
   import EntityFormModal from './EntityFormModal.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
@@ -33,6 +34,9 @@
    *   emptyMessage?: string,
    *   emptyDescription?: string,
    *   emptyIcon?: any,
+   *   searchText?: ((item: any) => string) | null,
+   *   searchPlaceholder?: string,
+   *   searchTestid?: string,
    *   columns?: any[],
    *   load: () => Promise<any[]>,
    *   create?: () => Promise<any>,
@@ -80,6 +84,9 @@
     emptyMessage = '',
     emptyDescription = '',
     emptyIcon = icon,
+    searchText = null,
+    searchPlaceholder = '',
+    searchTestid = undefined,
     columns = [],
     load,
     create = undefined,
@@ -121,6 +128,14 @@
   let error = $state(null);
   let showForm = $state(false);
   let editingItem = $state(null);
+  let searchQuery = $state('');
+
+  const visibleItems = $derived.by(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!searchText || query === '') return items;
+    return items.filter((item) => searchText(item).toLowerCase().includes(query));
+  });
+  const hasNoMatches = $derived(items.length > 0 && visibleItems.length === 0);
 
   function reportError(err, phase, item = editingItem) {
     // Returning false lets the scaffold fall back to its own error banner.
@@ -268,12 +283,23 @@
   <div class="error" data-testid={errorTestid}>{error}</div>
 {/if}
 
+{#if searchText}
+  <div class="mb-6">
+    <SearchInput
+      bind:value={searchQuery}
+      placeholder={searchPlaceholder}
+      class="max-w-md"
+      dataTestid={searchTestid}
+    />
+  </div>
+{/if}
+
 <DataTable
   {columns}
-  data={items}
+  data={visibleItems}
   keyField="id"
-  {emptyMessage}
-  {emptyDescription}
+  emptyMessage={hasNoMatches ? t('search.noSearchResults') : emptyMessage}
+  emptyDescription={hasNoMatches ? '' : emptyDescription}
   {emptyIcon}
   rowAttrs={resolvedRowAttrs}
   actionItems={resolvedActionItems}

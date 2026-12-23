@@ -45,6 +45,13 @@ func (s *LabelApplicationService) List() ([]models.Label, error) {
 	return s.labels.ListAll()
 }
 
+// ListWithUsage returns the global label catalog with item assignment counts.
+// The counts span every workspace, so callers must restrict them to system
+// administrators.
+func (s *LabelApplicationService) ListWithUsage() ([]models.LabelUsage, error) {
+	return s.labels.ListAllWithUsage()
+}
+
 // Get returns one global label.
 func (s *LabelApplicationService) Get(id int) (*models.Label, error) {
 	return s.labels.GetByID(id)

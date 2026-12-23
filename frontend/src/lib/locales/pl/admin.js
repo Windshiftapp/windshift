@@ -98,6 +98,10 @@ export default {
         title: 'Priorytety',
         description: 'Konfiguruj poziomy priorytetów z ikonami i kolorami',
       },
+      labels: {
+        title: 'Etykiety',
+        description: 'Zarządzaj etykietami elementów wspólnymi dla wszystkich przestrzeni roboczych',
+      },
       contactLevels: {
         title: 'Poziomy kontaktów',
         description: 'Zarządzaj poziomami kontaktów portalu używanymi do udostępniania zgłoszeń w organizacji',
@@ -834,6 +838,19 @@ export default {
         childOf: { name: 'Podrzędny wobec', description: 'Alternatywna relacja hierarchii' },
         page: { name: 'Strona', description: 'Element pracy odwołuje się do strony wiedzy' },
       },
+    },
+
+    labels: {
+      subtitle: 'Zmieniaj nazwy i kolory etykiet wspólnych dla wszystkich przestrzeni roboczych oraz je usuwaj',
+      addLabel: 'Dodaj etykietę',
+      editLabel: 'Edytuj etykietę',
+      usage: 'Elementy',
+      searchPlaceholder: 'Szukaj etykiet...',
+      namePlaceholder: 'np. Backend',
+      empty: 'Nie znaleziono etykiet. Utwórz pierwszą etykietę, aby porządkować elementy.',
+      alreadyExists: 'Etykieta o nazwie „{name}” już istnieje.',
+      confirmDelete: 'Usunąć etykietę „{name}”? Tej operacji nie można cofnąć.',
+      confirmDeleteInUse: 'Usunąć etykietę „{name}”? Zostanie usunięta ze wszystkich elementów, które jej używają ({count}). Tej operacji nie można cofnąć.',
     },
 
     // Kategorie statusów

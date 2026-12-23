@@ -100,6 +100,10 @@ export default {
         title: 'Priorités',
         description: 'Configurer les niveaux de priorité avec icônes et couleurs',
       },
+      labels: {
+        title: 'Libellés',
+        description: 'Gérer les libellés d’éléments partagés par tous les espaces de travail',
+      },
       configurationSets: { title: 'Ensembles de configuration', description: 'Gérer les ensembles de configuration' },
       statuses: {
         title: 'Statuts',
@@ -785,6 +789,19 @@ export default {
         childOf: { name: 'Enfant de', description: 'Relation hiérarchique alternative' },
         page: { name: 'Page', description: 'L\'élément fait référence à une page de connaissances' },
       },
+    },
+
+    labels: {
+      subtitle: 'Renommer, recolorer et supprimer les libellés partagés par tous les espaces de travail',
+      addLabel: 'Ajouter un libellé',
+      editLabel: 'Modifier le libellé',
+      usage: 'Éléments',
+      searchPlaceholder: 'Rechercher des libellés...',
+      namePlaceholder: 'ex. Backend',
+      empty: 'Aucun libellé trouvé. Créez votre premier libellé pour organiser les éléments.',
+      alreadyExists: 'Un libellé nommé « {name} » existe déjà.',
+      confirmDelete: 'Supprimer le libellé « {name} » ? Cette action est irréversible.',
+      confirmDeleteInUse: 'Supprimer le libellé « {name} » ? Il sera retiré de tous les éléments qui l’utilisent ({count}). Cette action est irréversible.',
     },
 
     // Status Categories

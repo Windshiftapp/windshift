@@ -350,6 +350,7 @@ type objectLocalizer interface {
 }
 
 type labelApplication interface {
+	ListWithUsage() ([]models.LabelUsage, error)
 	Create(services.AuditActor, string, string) (*models.Label, error)
 	Update(services.AuditActor, int, services.LabelUpdate) (*models.Label, error)
 	Delete(services.AuditActor, int) error
@@ -1442,6 +1443,14 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("limit", "Maximum number of matches.", 100, 20))
 	case "GET /time/projects", "GET /workspaces/{workspace_id}/time-projects":
 		upsertParameter(route, stringQuery("status", "Restricts time projects to one status."))
+	case "GET /labels":
+		route.Description = "Lists the global label catalog in name order with the number of items each label is assigned to across all workspaces. Merged items are not counted. Requires system administrator permission."
+	case "POST /labels":
+		route.Description += " Labels are shared by every workspace. Requires system administrator permission."
+	case "PATCH /labels/{label_id}":
+		route.Description += " Labels are shared by every workspace, so a new name or color applies to every item the label is assigned to. Requires system administrator permission."
+	case "DELETE /labels/{label_id}":
+		route.Description += " Labels are shared by every workspace, so the label is also removed from every item it is assigned to. Requires system administrator permission."
 	case "GET /link-types":
 		upsertParameter(route, booleanQuery("include_inactive", "Whether inactive link types are included.", false))
 	case "GET /links/batch":

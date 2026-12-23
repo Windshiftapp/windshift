@@ -72,6 +72,7 @@ export default {
         "title": "우선순위",
         "description": "아이콘과 색상으로 우선순위 수준 설정"
       },
+      "labels": { "title": "라벨", "description": "모든 워크스페이스가 공유하는 작업 라벨 관리" },
       "configurationSets": {
         "title": "구성 집합",
         "description": "구성 집합 관리"
@@ -742,6 +743,18 @@ export default {
           "description": "작업이 지식 페이지를 참조함"
         }
       }
+    },
+    "labels": {
+      "subtitle": "모든 워크스페이스가 공유하는 라벨의 이름과 색상을 변경하거나 삭제",
+      "addLabel": "라벨 추가",
+      "editLabel": "라벨 편집",
+      "usage": "작업",
+      "searchPlaceholder": "라벨 검색...",
+      "namePlaceholder": "예: 백엔드",
+      "empty": "라벨이 없습니다. 작업을 정리하려면 첫 라벨을 만드세요.",
+      "alreadyExists": "이름이 “{name}”인 라벨이 이미 있습니다.",
+      "confirmDelete": "라벨 “{name}”을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.",
+      "confirmDeleteInUse": "라벨 “{name}”을(를) 삭제하시겠습니까? 이 라벨을 사용하는 모든 작업({count})에서 제거됩니다. 되돌릴 수 없습니다."
     },
     "statusCategories": {
       "title": "상태 카테고리",

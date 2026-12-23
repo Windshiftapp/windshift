@@ -10,3 +10,9 @@ type Label struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+// LabelUsage is a global label together with the number of items it is assigned to.
+type LabelUsage struct {
+	Label
+	ItemCount int `json:"item_count"`
+}

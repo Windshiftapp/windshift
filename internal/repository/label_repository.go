@@ -35,6 +35,38 @@ func (r *LabelRepository) ListAll() ([]models.Label, error) {
 	return scanLabels(rows)
 }
 
+// ListAllWithUsage returns the global label catalog ordered by name, with the
+// number of items each label is assigned to across all workspaces. Merged items
+// are left out of the count, as in every other item total.
+func (r *LabelRepository) ListAllWithUsage() ([]models.LabelUsage, error) {
+	rows, err := r.db.Query(`
+		SELECT l.id, l.name, l.color, l.created_at, l.updated_at, COUNT(i.id)
+		FROM labels l
+		LEFT JOIN item_labels il ON il.label_id = l.id
+		LEFT JOIN items i ON i.id = il.item_id AND i.merged_into_item_id IS NULL
+		GROUP BY l.id, l.name, l.color, l.created_at, l.updated_at
+		ORDER BY LOWER(l.name), l.id
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list labels with usage: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	labels := []models.LabelUsage{}
+	for rows.Next() {
+		var label models.LabelUsage
+		if err := rows.Scan(&label.ID, &label.Name, &label.Color,
+			&label.CreatedAt, &label.UpdatedAt, &label.ItemCount); err != nil {
+			return nil, fmt.Errorf("scan label usage: %w", err)
+		}
+		labels = append(labels, label)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list labels with usage: %w", err)
+	}
+	return labels, nil
+}
+
 // GetByID loads a single label by its primary key. Returns ErrNotFound when missing.
 func (r *LabelRepository) GetByID(id int) (*models.Label, error) {
 	var label models.Label
