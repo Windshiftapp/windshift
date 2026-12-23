@@ -870,6 +870,7 @@ func (s *Server) initialize() error {
 		logger.NewAuditor(s.db),
 	)
 	incidentService := services.NewIncidentService(s.db, onCallRepo, itemRepo, onCallService, teamRepo, s.notificationService)
+	incidentService.SetEmailSender(smtpSender)
 	teamHandler := handlers.NewTeamHandler(teamRepo, leaveRepo, repository.NewSLARepository(s.db), permService, logger.NewAuditor(s.db))
 	leaveHandler := handlers.NewLeaveHandler(leaveRepo, repository.NewUserRepository(s.db), permService)
 	onCallHandler := handlers.NewOnCallHandler(onCallRepo, teamRepo, itemRepo, onCallService, incidentService, permService, logger.NewAuditor(s.db))
@@ -1207,6 +1208,7 @@ func (s *Server) initialize() error {
 	eventCoordinator.SetActivityTracker(s.activityTracker)
 	eventCoordinator.SetWebhookDispatcher(webhookSender)
 	incidentService.SetWebhookDispatcher(webhookSender)
+	s.actionService.SetIncidentService(incidentService)
 	eventCoordinator.SetActionService(s.actionService)
 	eventCoordinator.SetMagicLinkService(magicLinkService)
 	s.actionService.SetEventCoordinator(eventCoordinator)
@@ -2187,6 +2189,8 @@ func (s *Server) initialize() error {
 		JiraCSV:                      jiracsv.New(s.db, importScratch, workspaceAppService, itemHandler.ItemCreationService()),
 		OperatorControls:             services.NewOperatorControlsService(s.db, attachmentStorage),
 		Notifications:                notificationHandler,
+		OnCall:                       onCallRepo,
+		Incidents:                    incidentService,
 		Diagnostics:                  proxyTrustDiagnostics,
 		SessionMiddleware:            authMiddleware.OptionalAuth,
 		SearchAllowed:                s.searchLimiter.AllowRequest,

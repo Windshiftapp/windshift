@@ -690,7 +690,8 @@ func validateWebhookConfig(config *models.ChannelConfig) error {
 	}
 	for _, event := range config.WebhookSubscribedEvents {
 		switch event {
-		case "item.created", "item.updated", "item.deleted", "item.assigned", "status.changed":
+		case "item.created", "item.updated", "item.deleted", "item.assigned", "status.changed",
+			"incident.triggered", "incident.acknowledged", "incident.resolved":
 		default:
 			return fmt.Errorf("unsupported automatic webhook event %q", event)
 		}

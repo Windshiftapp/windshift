@@ -1,4 +1,4 @@
-import { fetchAPI } from './core.js';
+import { fetchAPI, fetchV2Data } from './core.js';
 
 export const onCallSchedules = {
   listForTeam: (teamId) => fetchAPI(`/teams/${teamId}/on-call/schedules`),
@@ -68,5 +68,29 @@ export const onCallSchedules = {
     fetchAPI(`/on-call/swap-requests/${swapId}`, {
       method: 'PUT',
       body: JSON.stringify(data),
+    }),
+};
+
+export const escalationPolicies = {
+  listForTeam: (teamId) => fetchV2Data(`/teams/${teamId}/on-call/escalation-policies`),
+  get: (policyId) => fetchV2Data(`/on-call/escalation-policies/${policyId}`),
+  createForTeam: (teamId, data) =>
+    fetchV2Data(`/teams/${teamId}/on-call/escalation-policies`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (policyId, data) =>
+    fetchV2Data(`/on-call/escalation-policies/${policyId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  delete: (policyId) =>
+    fetchV2Data(`/on-call/escalation-policies/${policyId}`, {
+      method: 'DELETE',
+    }),
+  setRules: (policyId, rules) =>
+    fetchV2Data(`/on-call/escalation-policies/${policyId}/rules`, {
+      method: 'PUT',
+      body: JSON.stringify({ rules }),
     }),
 };

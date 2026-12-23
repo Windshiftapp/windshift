@@ -163,6 +163,7 @@ export default {
     incidentAckedBy: 'Acknowledged by',
     incidentResolvedBy: 'Resolved by',
     incidentRepeat: 'Escalation pass',
+    incidentHistory: 'Incident history',
     incidentActionFailed: 'Incident action failed',
     incidentResponderRequired: 'You are not on call for this incident',
     sla: {

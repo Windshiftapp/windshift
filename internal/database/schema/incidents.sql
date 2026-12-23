@@ -5,6 +5,7 @@
 CREATE TABLE IF NOT EXISTS incidents (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	item_id INTEGER NOT NULL,
+	team_id INTEGER,
 	status TEXT NOT NULL DEFAULT 'triggered',   -- triggered | acknowledged | resolved
 	urgency TEXT NOT NULL DEFAULT 'high',        -- high | low
 	source TEXT NOT NULL DEFAULT 'manual',       -- manual | automation | webhook | item
@@ -17,15 +18,19 @@ CREATE TABLE IF NOT EXISTS incidents (
 	escalation_step INTEGER NOT NULL DEFAULT 0,
 	escalation_repeat_count INTEGER NOT NULL DEFAULT 0,
 	next_escalation_at DATETIME,
+	dedup_key TEXT,
+	snoozed_until DATETIME,
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE,
+	FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL,
 	FOREIGN KEY (escalation_policy_id) REFERENCES on_call_escalation_policies(id) ON DELETE SET NULL,
 	FOREIGN KEY (acknowledged_by) REFERENCES users(id) ON DELETE SET NULL,
 	FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_incidents_item_id ON incidents(item_id);
+CREATE INDEX IF NOT EXISTS idx_incidents_team_id ON incidents(team_id);
 CREATE INDEX IF NOT EXISTS idx_incidents_status ON incidents(status);
 CREATE INDEX IF NOT EXISTS idx_incidents_escalation_policy_id ON incidents(escalation_policy_id);
 CREATE INDEX IF NOT EXISTS idx_incidents_next_escalation ON incidents(next_escalation_at)
@@ -33,6 +38,8 @@ CREATE INDEX IF NOT EXISTS idx_incidents_next_escalation ON incidents(next_escal
 -- One open incident per item; history rows accumulate once resolved.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_incidents_open_item ON incidents(item_id)
 	WHERE status = 'triggered';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_incidents_item_dedup ON incidents(item_id, dedup_key)
+	WHERE dedup_key IS NOT NULL;
 
 ALTER TABLE items ADD COLUMN incident_id INTEGER REFERENCES incidents(id) ON DELETE SET NULL;
 -- One incident row can never be linked to two items.

@@ -11450,6 +11450,159 @@
         ],
         "type": "object"
       },
+      "GetIncidentsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "acknowledged_at": {
+                  "description": "The acknowledged at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "acknowledged_by": {
+                  "description": "The acknowledged by value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "acknowledged_by_name": {
+                  "description": "The acknowledged by name value.",
+                  "type": "string"
+                },
+                "can_respond": {
+                  "description": "The can respond value.",
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "description": "The created at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "dedup_key": {
+                  "description": "The dedup key value.",
+                  "type": "string"
+                },
+                "escalation_policy_id": {
+                  "description": "The escalation policy id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "escalation_repeat_count": {
+                  "description": "The escalation repeat count value.",
+                  "type": "integer"
+                },
+                "escalation_step": {
+                  "description": "The escalation step value.",
+                  "type": "integer"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "item_id": {
+                  "description": "The item id value.",
+                  "type": "integer"
+                },
+                "item_key": {
+                  "description": "The item key value.",
+                  "type": "string"
+                },
+                "item_title": {
+                  "description": "The item title value.",
+                  "type": "string"
+                },
+                "next_escalation_at": {
+                  "description": "The next escalation at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "policy_name": {
+                  "description": "The policy name value.",
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "description": "The resolved at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "resolved_by": {
+                  "description": "The resolved by value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "resolved_by_name": {
+                  "description": "The resolved by name value.",
+                  "type": "string"
+                },
+                "snoozed_until": {
+                  "description": "The snoozed until value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "source": {
+                  "description": "The source value.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "The status value.",
+                  "type": "string"
+                },
+                "team_id": {
+                  "description": "The team id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "team_name": {
+                  "description": "The team name value.",
+                  "type": "string"
+                },
+                "triggered_at": {
+                  "description": "The triggered at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "description": "The updated at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "urgency": {
+                  "description": "The urgency value.",
+                  "type": "string"
+                },
+                "workspace_id": {
+                  "description": "The workspace id value.",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "created_at",
+                "escalation_repeat_count",
+                "escalation_step",
+                "id",
+                "item_id",
+                "source",
+                "status",
+                "triggered_at",
+                "updated_at",
+                "urgency"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetItemDiagramsDiagramIdResult": {
         "additionalProperties": false,
         "properties": {
@@ -11889,9 +12042,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -11946,6 +12107,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -13021,9 +13188,17 @@
                                 "description": "The acknowledged by name value.",
                                 "type": "string"
                               },
+                              "can_respond": {
+                                "description": "The can respond value.",
+                                "type": "boolean"
+                              },
                               "created_at": {
                                 "description": "The created at value.",
                                 "format": "date-time",
+                                "type": "string"
+                              },
+                              "dedup_key": {
+                                "description": "The dedup key value.",
                                 "type": "string"
                               },
                               "escalation_policy_id": {
@@ -13078,6 +13253,12 @@
                               },
                               "resolved_by_name": {
                                 "description": "The resolved by name value.",
+                                "type": "string"
+                              },
+                              "snoozed_until": {
+                                "description": "The snoozed until value.",
+                                "format": "date-time",
+                                "nullable": true,
                                 "type": "string"
                               },
                               "source": {
@@ -14403,9 +14584,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -14460,6 +14649,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -15899,9 +16094,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -15956,6 +16159,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -17131,9 +17340,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -17188,6 +17405,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -18158,9 +18381,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -18215,6 +18446,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -19229,9 +19466,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -19286,6 +19531,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -20373,9 +20624,17 @@
                         "description": "The acknowledged by name value.",
                         "type": "string"
                       },
+                      "can_respond": {
+                        "description": "The can respond value.",
+                        "type": "boolean"
+                      },
                       "created_at": {
                         "description": "The created at value.",
                         "format": "date-time",
+                        "type": "string"
+                      },
+                      "dedup_key": {
+                        "description": "The dedup key value.",
                         "type": "string"
                       },
                       "escalation_policy_id": {
@@ -20430,6 +20689,12 @@
                       },
                       "resolved_by_name": {
                         "description": "The resolved by name value.",
+                        "type": "string"
+                      },
+                      "snoozed_until": {
+                        "description": "The snoozed until value.",
+                        "format": "date-time",
+                        "nullable": true,
                         "type": "string"
                       },
                       "source": {
@@ -22861,6 +23126,310 @@
         ],
         "type": "object"
       },
+      "GetItemsItemIdIncidentResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "GetItemsItemIdIncidentsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "acknowledged_at": {
+                  "description": "The acknowledged at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "acknowledged_by": {
+                  "description": "The acknowledged by value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "acknowledged_by_name": {
+                  "description": "The acknowledged by name value.",
+                  "type": "string"
+                },
+                "can_respond": {
+                  "description": "The can respond value.",
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "description": "The created at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "dedup_key": {
+                  "description": "The dedup key value.",
+                  "type": "string"
+                },
+                "escalation_policy_id": {
+                  "description": "The escalation policy id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "escalation_repeat_count": {
+                  "description": "The escalation repeat count value.",
+                  "type": "integer"
+                },
+                "escalation_step": {
+                  "description": "The escalation step value.",
+                  "type": "integer"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "item_id": {
+                  "description": "The item id value.",
+                  "type": "integer"
+                },
+                "item_key": {
+                  "description": "The item key value.",
+                  "type": "string"
+                },
+                "item_title": {
+                  "description": "The item title value.",
+                  "type": "string"
+                },
+                "next_escalation_at": {
+                  "description": "The next escalation at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "policy_name": {
+                  "description": "The policy name value.",
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "description": "The resolved at value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "resolved_by": {
+                  "description": "The resolved by value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "resolved_by_name": {
+                  "description": "The resolved by name value.",
+                  "type": "string"
+                },
+                "snoozed_until": {
+                  "description": "The snoozed until value.",
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "source": {
+                  "description": "The source value.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "The status value.",
+                  "type": "string"
+                },
+                "team_id": {
+                  "description": "The team id value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "team_name": {
+                  "description": "The team name value.",
+                  "type": "string"
+                },
+                "triggered_at": {
+                  "description": "The triggered at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "description": "The updated at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "urgency": {
+                  "description": "The urgency value.",
+                  "type": "string"
+                },
+                "workspace_id": {
+                  "description": "The workspace id value.",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "created_at",
+                "escalation_repeat_count",
+                "escalation_step",
+                "id",
+                "item_id",
+                "source",
+                "status",
+                "triggered_at",
+                "updated_at",
+                "urgency"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetItemsItemIdLabelsResult": {
         "additionalProperties": false,
         "properties": {
@@ -23658,9 +24227,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -23715,6 +24292,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -24897,9 +25480,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -24954,6 +25545,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -26866,9 +27463,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -26923,6 +27528,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -27918,9 +28529,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -27975,6 +28594,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -31347,6 +31972,179 @@
         ],
         "type": "object"
       },
+      "GetOnCallEscalationPoliciesPolicyIdResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "created_by": {
+                "description": "The created by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "created_by_name": {
+                "description": "The created by name value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "is_active": {
+                "description": "The is active value.",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "repeat_count": {
+                "description": "The repeat count value.",
+                "type": "integer"
+              },
+              "rules": {
+                "description": "The rules value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "description": "The created at value.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "escalation_delay_minutes": {
+                      "description": "The escalation delay minutes value.",
+                      "type": "integer"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "notification_rules": {
+                      "description": "The notification rules value.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "created_at": {
+                            "description": "The created at value.",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "delay_minutes": {
+                            "description": "The delay minutes value.",
+                            "type": "integer"
+                          },
+                          "escalation_rule_id": {
+                            "description": "The escalation rule id value.",
+                            "type": "integer"
+                          },
+                          "id": {
+                            "description": "The id value.",
+                            "type": "integer"
+                          },
+                          "notification_type": {
+                            "description": "The notification type value.",
+                            "type": "string"
+                          },
+                          "repeat_count": {
+                            "description": "The repeat count value.",
+                            "type": "integer"
+                          },
+                          "repeat_interval_minutes": {
+                            "description": "The repeat interval minutes value.",
+                            "nullable": true,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "delay_minutes",
+                          "escalation_rule_id",
+                          "id",
+                          "notification_type",
+                          "repeat_count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "policy_id": {
+                      "description": "The policy id value.",
+                      "type": "integer"
+                    },
+                    "step_order": {
+                      "description": "The step order value.",
+                      "type": "integer"
+                    },
+                    "target_id": {
+                      "description": "The target id value.",
+                      "type": "integer"
+                    },
+                    "target_name": {
+                      "description": "The target name value.",
+                      "type": "string"
+                    },
+                    "target_type": {
+                      "description": "The target type value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created_at",
+                    "escalation_delay_minutes",
+                    "id",
+                    "policy_id",
+                    "step_order",
+                    "target_id",
+                    "target_type"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "created_at",
+              "description",
+              "id",
+              "is_active",
+              "name",
+              "repeat_count",
+              "team_id",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetOpenapi.jsonResult": {
         "additionalProperties": {
           "description": "Arbitrary JSON extension value."
@@ -33298,6 +34096,181 @@
           "summary",
           "timezone",
           "to"
+        ],
+        "type": "object"
+      },
+      "GetTeamsTeamIdOnCallEscalationPoliciesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "description": "The created at value.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "created_by": {
+                  "description": "The created by value.",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "created_by_name": {
+                  "description": "The created by name value.",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "The description value.",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "is_active": {
+                  "description": "The is active value.",
+                  "type": "boolean"
+                },
+                "name": {
+                  "description": "The name value.",
+                  "type": "string"
+                },
+                "repeat_count": {
+                  "description": "The repeat count value.",
+                  "type": "integer"
+                },
+                "rules": {
+                  "description": "The rules value.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "created_at": {
+                        "description": "The created at value.",
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "escalation_delay_minutes": {
+                        "description": "The escalation delay minutes value.",
+                        "type": "integer"
+                      },
+                      "id": {
+                        "description": "The id value.",
+                        "type": "integer"
+                      },
+                      "notification_rules": {
+                        "description": "The notification rules value.",
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "created_at": {
+                              "description": "The created at value.",
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "delay_minutes": {
+                              "description": "The delay minutes value.",
+                              "type": "integer"
+                            },
+                            "escalation_rule_id": {
+                              "description": "The escalation rule id value.",
+                              "type": "integer"
+                            },
+                            "id": {
+                              "description": "The id value.",
+                              "type": "integer"
+                            },
+                            "notification_type": {
+                              "description": "The notification type value.",
+                              "type": "string"
+                            },
+                            "repeat_count": {
+                              "description": "The repeat count value.",
+                              "type": "integer"
+                            },
+                            "repeat_interval_minutes": {
+                              "description": "The repeat interval minutes value.",
+                              "nullable": true,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "created_at",
+                            "delay_minutes",
+                            "escalation_rule_id",
+                            "id",
+                            "notification_type",
+                            "repeat_count"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "policy_id": {
+                        "description": "The policy id value.",
+                        "type": "integer"
+                      },
+                      "step_order": {
+                        "description": "The step order value.",
+                        "type": "integer"
+                      },
+                      "target_id": {
+                        "description": "The target id value.",
+                        "type": "integer"
+                      },
+                      "target_name": {
+                        "description": "The target name value.",
+                        "type": "string"
+                      },
+                      "target_type": {
+                        "description": "The target type value.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "created_at",
+                      "escalation_delay_minutes",
+                      "id",
+                      "policy_id",
+                      "step_order",
+                      "target_id",
+                      "target_type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "team_id": {
+                  "description": "The team id value.",
+                  "type": "integer"
+                },
+                "team_name": {
+                  "description": "The team name value.",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "description": "The updated at value.",
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "created_at",
+                "description",
+                "id",
+                "is_active",
+                "name",
+                "repeat_count",
+                "team_id",
+                "updated_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -48555,9 +49528,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -48612,6 +49593,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -51193,9 +52180,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -51250,6 +52245,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -52264,9 +53265,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -52321,6 +53330,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -53408,9 +54423,17 @@
                         "description": "The acknowledged by name value.",
                         "type": "string"
                       },
+                      "can_respond": {
+                        "description": "The can respond value.",
+                        "type": "boolean"
+                      },
                       "created_at": {
                         "description": "The created at value.",
                         "format": "date-time",
+                        "type": "string"
+                      },
+                      "dedup_key": {
+                        "description": "The dedup key value.",
                         "type": "string"
                       },
                       "escalation_policy_id": {
@@ -53465,6 +54488,12 @@
                       },
                       "resolved_by_name": {
                         "description": "The resolved by name value.",
+                        "type": "string"
+                      },
+                      "snoozed_until": {
+                        "description": "The snoozed until value.",
+                        "format": "date-time",
+                        "nullable": true,
                         "type": "string"
                       },
                       "source": {
@@ -55723,9 +56752,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -55780,6 +56817,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -61928,9 +62971,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -61985,6 +63036,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -63159,9 +64216,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -63216,6 +64281,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -78724,6 +79795,187 @@
         ],
         "type": "object"
       },
+      "PostIncidentsIntakePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "dedup_key": {
+            "description": "The dedup key value.",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "The item id value.",
+            "type": "integer"
+          },
+          "policy_id": {
+            "description": "The policy id value.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "source": {
+            "description": "The source value.",
+            "type": "string"
+          },
+          "urgency": {
+            "description": "The urgency value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "type": "object"
+      },
+      "PostIncidentsIntakeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostItemScmLinksLinkIdCreatePrPayload": {
         "additionalProperties": false,
         "properties": {
@@ -79271,9 +80523,17 @@
                             "description": "The acknowledged by name value.",
                             "type": "string"
                           },
+                          "can_respond": {
+                            "description": "The can respond value.",
+                            "type": "boolean"
+                          },
                           "created_at": {
                             "description": "The created at value.",
                             "format": "date-time",
+                            "type": "string"
+                          },
+                          "dedup_key": {
+                            "description": "The dedup key value.",
                             "type": "string"
                           },
                           "escalation_policy_id": {
@@ -79328,6 +80588,12 @@
                           },
                           "resolved_by_name": {
                             "description": "The resolved by name value.",
+                            "type": "string"
+                          },
+                          "snoozed_until": {
+                            "description": "The snoozed until value.",
+                            "format": "date-time",
+                            "nullable": true,
                             "type": "string"
                           },
                           "source": {
@@ -80323,9 +81589,17 @@
                       "description": "The acknowledged by name value.",
                       "type": "string"
                     },
+                    "can_respond": {
+                      "description": "The can respond value.",
+                      "type": "boolean"
+                    },
                     "created_at": {
                       "description": "The created at value.",
                       "format": "date-time",
+                      "type": "string"
+                    },
+                    "dedup_key": {
+                      "description": "The dedup key value.",
                       "type": "string"
                     },
                     "escalation_policy_id": {
@@ -80380,6 +81654,12 @@
                     },
                     "resolved_by_name": {
                       "description": "The resolved by name value.",
+                      "type": "string"
+                    },
+                    "snoozed_until": {
+                      "description": "The snoozed until value.",
+                      "format": "date-time",
+                      "nullable": true,
                       "type": "string"
                     },
                     "source": {
@@ -81568,9 +82848,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -81625,6 +82913,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -82732,9 +84026,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -82789,6 +84091,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -83841,9 +85149,17 @@
                             "description": "The acknowledged by name value.",
                             "type": "string"
                           },
+                          "can_respond": {
+                            "description": "The can respond value.",
+                            "type": "boolean"
+                          },
                           "created_at": {
                             "description": "The created at value.",
                             "format": "date-time",
+                            "type": "string"
+                          },
+                          "dedup_key": {
+                            "description": "The dedup key value.",
                             "type": "string"
                           },
                           "escalation_policy_id": {
@@ -83898,6 +85214,12 @@
                           },
                           "resolved_by_name": {
                             "description": "The resolved by name value.",
+                            "type": "string"
+                          },
+                          "snoozed_until": {
+                            "description": "The snoozed until value.",
+                            "format": "date-time",
+                            "nullable": true,
                             "type": "string"
                           },
                           "source": {
@@ -85023,9 +86345,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -85080,6 +86410,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -86188,9 +87524,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -86245,6 +87589,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -87093,6 +88443,804 @@
         ],
         "type": "object"
       },
+      "PostItemsItemIdIncidentAcknowledgePayload": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentAcknowledgeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "policy_id": {
+            "description": "The policy id value.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "urgency": {
+            "description": "The urgency value.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentResolvePayload": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentResolveResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentSnoozePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "description": "The until value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentSnoozeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentUnacknowledgePayload": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "PostItemsItemIdIncidentUnacknowledgeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "acknowledged_at": {
+                "description": "The acknowledged at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "acknowledged_by": {
+                "description": "The acknowledged by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "acknowledged_by_name": {
+                "description": "The acknowledged by name value.",
+                "type": "string"
+              },
+              "can_respond": {
+                "description": "The can respond value.",
+                "type": "boolean"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "dedup_key": {
+                "description": "The dedup key value.",
+                "type": "string"
+              },
+              "escalation_policy_id": {
+                "description": "The escalation policy id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "escalation_repeat_count": {
+                "description": "The escalation repeat count value.",
+                "type": "integer"
+              },
+              "escalation_step": {
+                "description": "The escalation step value.",
+                "type": "integer"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "item_id": {
+                "description": "The item id value.",
+                "type": "integer"
+              },
+              "item_key": {
+                "description": "The item key value.",
+                "type": "string"
+              },
+              "item_title": {
+                "description": "The item title value.",
+                "type": "string"
+              },
+              "next_escalation_at": {
+                "description": "The next escalation at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "policy_name": {
+                "description": "The policy name value.",
+                "type": "string"
+              },
+              "resolved_at": {
+                "description": "The resolved at value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "resolved_by": {
+                "description": "The resolved by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "resolved_by_name": {
+                "description": "The resolved by name value.",
+                "type": "string"
+              },
+              "snoozed_until": {
+                "description": "The snoozed until value.",
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "description": "The source value.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The status value.",
+                "type": "string"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "triggered_at": {
+                "description": "The triggered at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "urgency": {
+                "description": "The urgency value.",
+                "type": "string"
+              },
+              "workspace_id": {
+                "description": "The workspace id value.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "can_respond",
+              "created_at",
+              "escalation_repeat_count",
+              "escalation_step",
+              "id",
+              "item_id",
+              "source",
+              "status",
+              "triggered_at",
+              "updated_at",
+              "urgency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostItemsItemIdLabelsPayload": {
         "additionalProperties": false,
         "properties": {
@@ -87743,9 +89891,17 @@
                         "description": "The acknowledged by name value.",
                         "type": "string"
                       },
+                      "can_respond": {
+                        "description": "The can respond value.",
+                        "type": "boolean"
+                      },
                       "created_at": {
                         "description": "The created at value.",
                         "format": "date-time",
+                        "type": "string"
+                      },
+                      "dedup_key": {
+                        "description": "The dedup key value.",
                         "type": "string"
                       },
                       "escalation_policy_id": {
@@ -87800,6 +89956,12 @@
                       },
                       "resolved_by_name": {
                         "description": "The resolved by name value.",
+                        "type": "string"
+                      },
+                      "snoozed_until": {
+                        "description": "The snoozed until value.",
+                        "format": "date-time",
+                        "nullable": true,
                         "type": "string"
                       },
                       "source": {
@@ -89542,9 +91704,17 @@
                         "description": "The acknowledged by name value.",
                         "type": "string"
                       },
+                      "can_respond": {
+                        "description": "The can respond value.",
+                        "type": "boolean"
+                      },
                       "created_at": {
                         "description": "The created at value.",
                         "format": "date-time",
+                        "type": "string"
+                      },
+                      "dedup_key": {
+                        "description": "The dedup key value.",
                         "type": "string"
                       },
                       "escalation_policy_id": {
@@ -89599,6 +91769,12 @@
                       },
                       "resolved_by_name": {
                         "description": "The resolved by name value.",
+                        "type": "string"
+                      },
+                      "snoozed_until": {
+                        "description": "The snoozed until value.",
+                        "format": "date-time",
+                        "nullable": true,
                         "type": "string"
                       },
                       "source": {
@@ -90718,9 +92894,17 @@
                     "description": "The acknowledged by name value.",
                     "type": "string"
                   },
+                  "can_respond": {
+                    "description": "The can respond value.",
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "description": "The created at value.",
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "dedup_key": {
+                    "description": "The dedup key value.",
                     "type": "string"
                   },
                   "escalation_policy_id": {
@@ -90775,6 +92959,12 @@
                   },
                   "resolved_by_name": {
                     "description": "The resolved by name value.",
+                    "type": "string"
+                  },
+                  "snoozed_until": {
+                    "description": "The snoozed until value.",
+                    "format": "date-time",
+                    "nullable": true,
                     "type": "string"
                   },
                   "source": {
@@ -91838,9 +94028,17 @@
                           "description": "The acknowledged by name value.",
                           "type": "string"
                         },
+                        "can_respond": {
+                          "description": "The can respond value.",
+                          "type": "boolean"
+                        },
                         "created_at": {
                           "description": "The created at value.",
                           "format": "date-time",
+                          "type": "string"
+                        },
+                        "dedup_key": {
+                          "description": "The dedup key value.",
                           "type": "string"
                         },
                         "escalation_policy_id": {
@@ -91895,6 +94093,12 @@
                         },
                         "resolved_by_name": {
                           "description": "The resolved by name value.",
+                          "type": "string"
+                        },
+                        "snoozed_until": {
+                          "description": "The snoozed until value.",
+                          "format": "date-time",
+                          "nullable": true,
                           "type": "string"
                         },
                         "source": {
@@ -96131,6 +98335,207 @@
               "id",
               "is_default",
               "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PostTeamsTeamIdOnCallEscalationPoliciesPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "The description value.",
+            "type": "string"
+          },
+          "is_active": {
+            "description": "The is active value.",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          },
+          "repeat_count": {
+            "description": "The repeat count value.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "name",
+          "repeat_count"
+        ],
+        "type": "object"
+      },
+      "PostTeamsTeamIdOnCallEscalationPoliciesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "created_by": {
+                "description": "The created by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "created_by_name": {
+                "description": "The created by name value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "is_active": {
+                "description": "The is active value.",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "repeat_count": {
+                "description": "The repeat count value.",
+                "type": "integer"
+              },
+              "rules": {
+                "description": "The rules value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "description": "The created at value.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "escalation_delay_minutes": {
+                      "description": "The escalation delay minutes value.",
+                      "type": "integer"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "notification_rules": {
+                      "description": "The notification rules value.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "created_at": {
+                            "description": "The created at value.",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "delay_minutes": {
+                            "description": "The delay minutes value.",
+                            "type": "integer"
+                          },
+                          "escalation_rule_id": {
+                            "description": "The escalation rule id value.",
+                            "type": "integer"
+                          },
+                          "id": {
+                            "description": "The id value.",
+                            "type": "integer"
+                          },
+                          "notification_type": {
+                            "description": "The notification type value.",
+                            "type": "string"
+                          },
+                          "repeat_count": {
+                            "description": "The repeat count value.",
+                            "type": "integer"
+                          },
+                          "repeat_interval_minutes": {
+                            "description": "The repeat interval minutes value.",
+                            "nullable": true,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "delay_minutes",
+                          "escalation_rule_id",
+                          "id",
+                          "notification_type",
+                          "repeat_count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "policy_id": {
+                      "description": "The policy id value.",
+                      "type": "integer"
+                    },
+                    "step_order": {
+                      "description": "The step order value.",
+                      "type": "integer"
+                    },
+                    "target_id": {
+                      "description": "The target id value.",
+                      "type": "integer"
+                    },
+                    "target_name": {
+                      "description": "The target name value.",
+                      "type": "string"
+                    },
+                    "target_type": {
+                      "description": "The target type value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created_at",
+                    "escalation_delay_minutes",
+                    "id",
+                    "policy_id",
+                    "step_order",
+                    "target_id",
+                    "target_type"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "created_at",
+              "description",
+              "id",
+              "is_active",
+              "name",
+              "repeat_count",
+              "team_id",
+              "updated_at"
             ],
             "type": "object"
           }
@@ -107367,6 +109772,295 @@
               "type": "object"
             },
             "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PutOnCallEscalationPoliciesPolicyIdPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "The description value.",
+            "type": "string"
+          },
+          "is_active": {
+            "description": "The is active value.",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          },
+          "repeat_count": {
+            "description": "The repeat count value.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "name",
+          "repeat_count"
+        ],
+        "type": "object"
+      },
+      "PutOnCallEscalationPoliciesPolicyIdResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "description": "The created at value.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "created_by": {
+                "description": "The created by value.",
+                "nullable": true,
+                "type": "integer"
+              },
+              "created_by_name": {
+                "description": "The created by name value.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "is_active": {
+                "description": "The is active value.",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "repeat_count": {
+                "description": "The repeat count value.",
+                "type": "integer"
+              },
+              "rules": {
+                "description": "The rules value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "description": "The created at value.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "escalation_delay_minutes": {
+                      "description": "The escalation delay minutes value.",
+                      "type": "integer"
+                    },
+                    "id": {
+                      "description": "The id value.",
+                      "type": "integer"
+                    },
+                    "notification_rules": {
+                      "description": "The notification rules value.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "created_at": {
+                            "description": "The created at value.",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "delay_minutes": {
+                            "description": "The delay minutes value.",
+                            "type": "integer"
+                          },
+                          "escalation_rule_id": {
+                            "description": "The escalation rule id value.",
+                            "type": "integer"
+                          },
+                          "id": {
+                            "description": "The id value.",
+                            "type": "integer"
+                          },
+                          "notification_type": {
+                            "description": "The notification type value.",
+                            "type": "string"
+                          },
+                          "repeat_count": {
+                            "description": "The repeat count value.",
+                            "type": "integer"
+                          },
+                          "repeat_interval_minutes": {
+                            "description": "The repeat interval minutes value.",
+                            "nullable": true,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "delay_minutes",
+                          "escalation_rule_id",
+                          "id",
+                          "notification_type",
+                          "repeat_count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "policy_id": {
+                      "description": "The policy id value.",
+                      "type": "integer"
+                    },
+                    "step_order": {
+                      "description": "The step order value.",
+                      "type": "integer"
+                    },
+                    "target_id": {
+                      "description": "The target id value.",
+                      "type": "integer"
+                    },
+                    "target_name": {
+                      "description": "The target name value.",
+                      "type": "string"
+                    },
+                    "target_type": {
+                      "description": "The target type value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created_at",
+                    "escalation_delay_minutes",
+                    "id",
+                    "policy_id",
+                    "step_order",
+                    "target_id",
+                    "target_type"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "team_id": {
+                "description": "The team id value.",
+                "type": "integer"
+              },
+              "team_name": {
+                "description": "The team name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "created_at",
+              "description",
+              "id",
+              "is_active",
+              "name",
+              "repeat_count",
+              "team_id",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "PutOnCallEscalationPoliciesPolicyIdRulesPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "description": "The rules value.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "escalation_delay_minutes": {
+                  "description": "The escalation delay minutes value.",
+                  "type": "integer"
+                },
+                "notification_rules": {
+                  "description": "The notification rules value.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "delay_minutes": {
+                        "description": "The delay minutes value.",
+                        "type": "integer"
+                      },
+                      "notification_type": {
+                        "description": "The notification type value.",
+                        "type": "string"
+                      },
+                      "repeat_count": {
+                        "description": "The repeat count value.",
+                        "type": "integer"
+                      },
+                      "repeat_interval_minutes": {
+                        "description": "The repeat interval minutes value.",
+                        "nullable": true,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "delay_minutes",
+                      "notification_type",
+                      "repeat_count"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "step_order": {
+                  "description": "The step order value.",
+                  "type": "integer"
+                },
+                "target_id": {
+                  "description": "The target id value.",
+                  "type": "integer"
+                },
+                "target_type": {
+                  "description": "The target type value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "escalation_delay_minutes",
+                "step_order",
+                "target_id",
+                "target_type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      },
+      "PutOnCallEscalationPoliciesPolicyIdRulesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
@@ -119386,6 +122080,111 @@
         ]
       }
     },
+    "/incidents": {
+      "get": {
+        "description": "List active or historical incidents visible to the caller's teams.",
+        "operationId": "getIncidents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetIncidentsResult"
+                }
+              }
+            },
+            "description": "List incidents response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List incidents",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      }
+    },
+    "/incidents/intake": {
+      "post": {
+        "description": "Trigger an incident from automation or webhook intake with optional deduplication.",
+        "operationId": "postIncidentsIntake",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostIncidentsIntakePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostIncidentsIntakeResult"
+                }
+              }
+            },
+            "description": "Intake incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Intake incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
     "/item-diagrams/{diagram_id}": {
       "delete": {
         "description": "Delete item diagram. The server verifies resource ownership and deletion preconditions before removing the resource.",
@@ -123081,6 +125880,498 @@
           }
         ],
         "summary": "Get item history",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      }
+    },
+    "/items/{item_id}/incident": {
+      "get": {
+        "description": "Return the work item's current incident and responder access.",
+        "operationId": "getItemsItemIdIncident",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetItemsItemIdIncidentResult"
+                }
+              }
+            },
+            "description": "Get item incident response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "post": {
+        "description": "Trigger pager state for a work item using its team's policy.",
+        "operationId": "postItemsItemIdIncident",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdIncidentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdIncidentResult"
+                }
+              }
+            },
+            "description": "Declare item incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Declare item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/acknowledge": {
+      "post": {
+        "description": "Acknowledge the item's active incident and stop escalation.",
+        "operationId": "postItemsItemIdIncidentAcknowledge",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdIncidentAcknowledgePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdIncidentAcknowledgeResult"
+                }
+              }
+            },
+            "description": "Acknowledge item incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Acknowledge item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/resolve": {
+      "post": {
+        "description": "Resolve the item's active incident and release its incident pointer.",
+        "operationId": "postItemsItemIdIncidentResolve",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdIncidentResolvePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdIncidentResolveResult"
+                }
+              }
+            },
+            "description": "Resolve item incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Resolve item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/snooze": {
+      "post": {
+        "description": "Pause paging for the item's incident until the supplied timestamp.",
+        "operationId": "postItemsItemIdIncidentSnooze",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdIncidentSnoozePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdIncidentSnoozeResult"
+                }
+              }
+            },
+            "description": "Snooze item incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Snooze item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/unacknowledge": {
+      "post": {
+        "description": "Return the item's incident to triggered and re-arm escalation.",
+        "operationId": "postItemsItemIdIncidentUnacknowledge",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostItemsItemIdIncidentUnacknowledgePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostItemsItemIdIncidentUnacknowledgeResult"
+                }
+              }
+            },
+            "description": "Unacknowledge item incident response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Unacknowledge item incident",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/items/{item_id}/incidents": {
+      "get": {
+        "description": "Return all incident rows recorded for a work item.",
+        "operationId": "getItemsItemIdIncidents",
+        "parameters": [
+          {
+            "description": "The item id.",
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetItemsItemIdIncidentsResult"
+                }
+              }
+            },
+            "description": "List item incident history response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List item incident history",
         "tags": [
           "Work items"
         ],
@@ -128246,6 +131537,261 @@
         ]
       }
     },
+    "/on-call/escalation-policies/{policy_id}": {
+      "delete": {
+        "description": "Delete an escalation policy that has no active incidents.",
+        "operationId": "deleteOnCallEscalationPoliciesPolicyId",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request completed successfully with no response body."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete escalation policy",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      },
+      "get": {
+        "description": "Return an escalation policy with its rules.",
+        "operationId": "getOnCallEscalationPoliciesPolicyId",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOnCallEscalationPoliciesPolicyIdResult"
+                }
+              }
+            },
+            "description": "Get escalation policy response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get escalation policy",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "put": {
+        "description": "Update escalation policy metadata and active state.",
+        "operationId": "putOnCallEscalationPoliciesPolicyId",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutOnCallEscalationPoliciesPolicyIdPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutOnCallEscalationPoliciesPolicyIdResult"
+                }
+              }
+            },
+            "description": "Update escalation policy response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update escalation policy",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/on-call/escalation-policies/{policy_id}/rules": {
+      "put": {
+        "description": "Replace the ordered escalation chain for a policy.",
+        "operationId": "putOnCallEscalationPoliciesPolicyIdRules",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutOnCallEscalationPoliciesPolicyIdRulesPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutOnCallEscalationPoliciesPolicyIdRulesResult"
+                }
+              }
+            },
+            "description": "Set escalation policy rules response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Set escalation policy rules",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
     "/openapi.json": {
       "get": {
         "description": "Get the API v2 OpenAPI document. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -130622,6 +134168,137 @@
         ],
         "x-required-scopes": [
           "items:read"
+        ]
+      }
+    },
+    "/teams/{team_id}/on-call/escalation-policies": {
+      "get": {
+        "description": "List on-call escalation policies for a team.",
+        "operationId": "getTeamsTeamIdOnCallEscalationPolicies",
+        "parameters": [
+          {
+            "description": "The team id.",
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTeamsTeamIdOnCallEscalationPoliciesResult"
+                }
+              }
+            },
+            "description": "List team escalation policies response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List team escalation policies",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "post": {
+        "description": "Create an on-call escalation policy for a team.",
+        "operationId": "postTeamsTeamIdOnCallEscalationPolicies",
+        "parameters": [
+          {
+            "description": "The team id.",
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTeamsTeamIdOnCallEscalationPoliciesPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostTeamsTeamIdOnCallEscalationPoliciesResult"
+                }
+              }
+            },
+            "description": "Create team escalation policy response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create team escalation policy",
+        "tags": [
+          "People"
+        ],
+        "x-required-scopes": [
+          "items:write"
         ]
       }
     },

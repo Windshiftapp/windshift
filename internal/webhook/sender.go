@@ -66,16 +66,20 @@ const (
 )
 
 var supportedAutomaticEvents = map[string]bool{
-	"item.created":   true,
-	"item.updated":   true,
-	"item.deleted":   true,
-	"item.assigned":  true,
-	"status.changed": true,
+	"item.created":          true,
+	"item.updated":          true,
+	"item.deleted":          true,
+	"item.assigned":         true,
+	"status.changed":        true,
+	"incident.triggered":    true,
+	"incident.acknowledged": true,
+	"incident.resolved":     true,
 }
 
 type dispatchJob struct {
-	event string
-	item  models.Item
+	event    string
+	item     models.Item
+	incident json.RawMessage
 }
 
 // DispatchStats is a snapshot of the bounded automatic webhook pipeline.
@@ -218,7 +222,7 @@ func (w *WebhookSender) dispatchQueuedEvent(job dispatchJob) {
 		return
 	}
 	for _, webhook := range webhooks {
-		if err := w.sendWebhookPayload(ctx, webhook, job.event, job.item.ID, itemJSON); err != nil {
+		if err := w.sendWebhookPayload(ctx, webhook, job.event, job.item.ID, itemJSON, job.incident); err != nil {
 			logger.Get().Warn("Webhook delivery failed", "error", err, "event", job.event, "item_id", job.item.ID, "channel_id", webhook.ChannelID)
 		}
 	}
@@ -331,6 +335,7 @@ type WebhookPayload struct {
 	Timestamp time.Time       `json:"timestamp"`
 	WebhookID int             `json:"webhook_id"`
 	Item      json.RawMessage `json:"item"`
+	Incident  json.RawMessage `json:"incident,omitempty"`
 }
 
 // WebhookConfig represents a webhook configuration from the channels table
@@ -379,6 +384,34 @@ func (w *WebhookSender) DispatchEvent(event string, item *models.Item) {
 			"queue_capacity", cap(w.dispatchQueue),
 			"rejected_total", w.rejected.Load(),
 		)
+	}
+}
+
+// DispatchIncidentEvent admits an incident lifecycle webhook with incident
+// metadata alongside the item snapshot.
+func (w *WebhookSender) DispatchIncidentEvent(event string, item *models.Item, incident *models.Incident) {
+	if item == nil {
+		return
+	}
+	var incidentJSON json.RawMessage
+	if incident != nil {
+		incidentJSON, _ = json.Marshal(incident)
+	}
+	now := time.Now()
+	job := dispatchJob{event: event, item: *item, incident: incidentJSON}
+	w.dispatchMu.RLock()
+	defer w.dispatchMu.RUnlock()
+	if !w.accepting {
+		w.rejected.Add(1)
+		return
+	}
+	select {
+	case w.dispatchQueue <- job:
+		w.enqueued.Add(1)
+		w.oldestEventNS.CompareAndSwap(0, now.UnixNano())
+	default:
+		w.rejected.Add(1)
+		logger.Get().Warn("Webhook event queue full; event rejected", "event", event, "item_id", item.ID, "queue_capacity", cap(w.dispatchQueue))
 	}
 }
 
@@ -633,7 +666,11 @@ func (w *WebhookSender) observeDeliveryLatency(elapsed time.Duration) {
 
 // sendWebhookPayload sends one already-hydrated item payload to a configured
 // URL or plugin. Hydration happens once per event, not once per destination.
-func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook WebhookConfig, event string, itemID int, itemJSON json.RawMessage) error {
+func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook WebhookConfig, event string, itemID int, itemJSON json.RawMessage, incidentOptional ...json.RawMessage) error {
+	var incidentJSON json.RawMessage
+	if len(incidentOptional) > 0 {
+		incidentJSON = incidentOptional[0]
+	}
 	deliveryStart := time.Now()
 	defer func() { w.observeDeliveryLatency(time.Since(deliveryStart)) }()
 
@@ -662,6 +699,7 @@ func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook We
 		Timestamp: time.Now().UTC(),
 		WebhookID: webhook.ChannelID,
 		Item:      itemJSON,
+		Incident:  incidentJSON,
 	}
 
 	payloadBytes, err := json.Marshal(payload)
@@ -868,7 +906,7 @@ func (w *WebhookSender) TriggerManually(ctx context.Context, webhookID, itemID i
 	if err != nil {
 		return fmt.Errorf("serialize webhook item: %w", err)
 	}
-	if err := w.sendWebhookPayload(ctx, webhook, "manual", item.ID, itemJSON); err != nil {
+	if err := w.sendWebhookPayload(ctx, webhook, "manual", item.ID, itemJSON, nil); err != nil {
 		return fmt.Errorf("webhook delivery failed: %w", err)
 	}
 	return nil

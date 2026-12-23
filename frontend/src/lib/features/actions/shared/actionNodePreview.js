@@ -517,6 +517,16 @@ export function buildNodePreview({ type, config, triggerType }, editorData = {},
       row('maxSteps', String(Number(c.max_steps) > 0 ? Math.min(Number(c.max_steps), 50) : 10));
       output();
       break;
+    case 'manage_incident':
+      row('action', c.action || 'trigger');
+      if (!c.action || c.action === 'trigger') {
+        if (c.policy_id) row('policy', `#${text(c.policy_id)}`);
+        row('urgency', c.urgency || 'high');
+        if (c.dedup_key) row('dedupKey', c.dedup_key);
+      }
+      if (c.action === 'snooze')
+        row('minutes', String(Number(c.snooze_minutes) > 0 ? c.snooze_minutes : 60));
+      break;
     case 'notify_customer':
       row('message', c.message || p('notConfigured'));
       row('subject', c.subject || p('ticketSubject'));

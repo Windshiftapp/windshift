@@ -200,6 +200,10 @@
         <span class="text-xs flex-shrink-0" style="color: var(--ds-text-subtle);">{formattedTimestamp}</span>
       {/if}
 
+      {#if item.incident_id}
+        <Lozenge color="red" text={t('items.incident')} dataTestid={`work-item-incident-${item.id}`} />
+      {/if}
+
       <!-- Status Badge -->
       {#if showStatus && status}
         <Lozenge text={objectDisplayName(status, 'status')} customBg={statusColor} />

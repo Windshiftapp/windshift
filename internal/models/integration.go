@@ -949,6 +949,8 @@ const (
 	// the triggering item (WI-2596). The node binds a ready Coding profile and
 	// passes the triggering PR's immutable base/head revisions to the runner.
 	ActionNodeRunCodingAgent ActionNodeType = "run_coding_agent"
+	// ActionNodeManageIncident triggers or transitions pager state on the current item.
+	ActionNodeManageIncident ActionNodeType = "manage_incident"
 )
 
 // IsIterator reports whether this node type fans out — i.e. the engine must
@@ -1474,6 +1476,16 @@ type ExecuteScriptNodeConfig struct {
 	OutputVariable string `json:"output_variable,omitempty"`
 	TimeoutMs      int    `json:"timeout_ms,omitempty"`
 	MaxAPICalls    int    `json:"max_api_calls,omitempty"`
+}
+
+// ManageIncidentNodeConfig configures a manage_incident node. PolicyID and
+// DedupKey are used when Action is trigger.
+type ManageIncidentNodeConfig struct {
+	Action        string `json:"action"` // trigger | acknowledge | unacknowledge | resolve | snooze
+	PolicyID      *int   `json:"policy_id,omitempty"`
+	Urgency       string `json:"urgency,omitempty"`
+	DedupKey      string `json:"dedup_key,omitempty"`
+	SnoozeMinutes int    `json:"snooze_minutes,omitempty"`
 }
 
 // NotifyUserNodeConfig configures a notify_user node

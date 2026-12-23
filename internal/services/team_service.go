@@ -73,6 +73,52 @@ func (s *TeamService) GetResolvedMembersForAssignment(teamID int, skipOnLeave, u
 	return uniqueSortedInts(result), nil
 }
 
+// ResolvePagingTarget resolves an explicit user escalation target against
+// current team membership and leave. A user on leave pages their substitute
+// when the substitute is not also on leave; departed members resolve to nobody.
+func (s *TeamService) ResolvePagingTarget(teamID, userID int) ([]int, error) {
+	if s.teamRepo == nil {
+		return []int{userID}, nil
+	}
+	member, err := s.teamRepo.IsTeamMember(teamID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !member {
+		admin, err := s.teamRepo.IsTeamAdmin(teamID, userID)
+		if err != nil {
+			return nil, err
+		}
+		if !admin {
+			return nil, nil
+		}
+	}
+	members, err := s.teamRepo.GetResolvedMembers(teamID)
+	if err != nil {
+		return nil, err
+	}
+	for _, candidate := range members {
+		if candidate.UserID != userID {
+			continue
+		}
+		if !candidate.IsOnLeave {
+			return []int{userID}, nil
+		}
+		if candidate.SubstituteID == nil || s.leaveRepo == nil {
+			return nil, nil
+		}
+		substituteOnLeave, _, err := s.leaveRepo.IsUserOnLeave(*candidate.SubstituteID)
+		if err != nil {
+			return nil, err
+		}
+		if substituteOnLeave {
+			return nil, nil
+		}
+		return []int{*candidate.SubstituteID}, nil
+	}
+	return []int{userID}, nil
+}
+
 // GetNextRoundRobinAssignee determines the next user to assign to based on round-robin
 // rotation among eligible team members.
 func (s *TeamService) GetNextRoundRobinAssignee(actionNodeID, teamID int, skipOnLeave, useSubstitutes bool) (int, error) {

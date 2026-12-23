@@ -417,6 +417,15 @@ func (h *OnCallHandler) DeleteSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	referenced, err := h.onCallRepo.EscalationRuleReferencesSchedule(schedule.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if referenced {
+		respondConflict(w, r, "schedule is referenced by an escalation policy; remove the rule before deleting")
+		return
+	}
 
 	if err := h.onCallRepo.DeleteSchedule(schedule.ID); err != nil {
 		respondInternalError(w, r, err)
@@ -839,10 +848,25 @@ func (h *OnCallHandler) CreatePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.RepeatCount == 0 {
+		req.RepeatCount = 1
+	}
+	if req.RepeatCount < 1 || req.RepeatCount > 100 {
+		respondValidationError(w, r, "repeat_count must be between 1 and 100")
+		return
+	}
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
 	user, _ := RequireAuth(w, r)
 
-	id, err := h.onCallRepo.CreatePolicy(teamID, req.Name, req.Description, req.RepeatCount, user.ID)
+	id, err := h.onCallRepo.CreatePolicy(teamID, req.Name, req.Description, req.RepeatCount, isActive, user.ID)
 	if err != nil {
+		if errors.Is(err, repository.ErrDuplicateEntry) {
+			respondConflict(w, r, "team already has an active escalation policy")
+			return
+		}
 		respondInternalError(w, r, err)
 		return
 	}
@@ -901,6 +925,47 @@ func (h *OnCallHandler) teamOnCallUsersValid(teamID int, userIDs []int) (bool, e
 		}
 	}
 	return true, nil
+}
+
+// validateEscalationRules checks ordering, timing bounds, and notification
+// rule vocabulary before replacing a policy's chain.
+func validateEscalationRules(rules []models.EscalationRuleInput) error {
+	if len(rules) > 50 {
+		return fmt.Errorf("a policy may have at most 50 escalation rules")
+	}
+	seenSteps := make(map[int]bool, len(rules))
+	for i, rule := range rules {
+		if rule.StepOrder < 0 || seenSteps[rule.StepOrder] {
+			return fmt.Errorf("rule %d: step_order must be a unique non-negative integer", i+1)
+		}
+		seenSteps[rule.StepOrder] = true
+		if rule.EscalationDelayMinutes < 0 || rule.EscalationDelayMinutes > 525600 {
+			return fmt.Errorf("rule %d: escalation_delay_minutes must be between 0 and 525600", i+1)
+		}
+		if len(rule.NotificationRules) > 20 {
+			return fmt.Errorf("rule %d: at most 20 notification rules are allowed", i+1)
+		}
+		for j, nr := range rule.NotificationRules {
+			switch nr.NotificationType {
+			case "in_app", "email", "webhook":
+			default:
+				return fmt.Errorf("rule %d notification %d: notification_type must be in_app, email, or webhook", i+1, j+1)
+			}
+			if nr.DelayMinutes < 0 || nr.DelayMinutes > 525600 {
+				return fmt.Errorf("rule %d notification %d: delay_minutes is out of range", i+1, j+1)
+			}
+			if nr.RepeatCount < 0 || nr.RepeatCount > 100 {
+				return fmt.Errorf("rule %d notification %d: repeat_count must be between 0 and 100", i+1, j+1)
+			}
+			if nr.RepeatIntervalMinutes != nil && (*nr.RepeatIntervalMinutes < 0 || *nr.RepeatIntervalMinutes > 525600) {
+				return fmt.Errorf("rule %d notification %d: repeat_interval_minutes is out of range", i+1, j+1)
+			}
+			if nr.RepeatCount > 1 && (nr.RepeatIntervalMinutes == nil || *nr.RepeatIntervalMinutes == 0) {
+				return fmt.Errorf("rule %d notification %d: repeat_interval_minutes is required when repeat_count > 1", i+1, j+1)
+			}
+		}
+	}
+	return nil
 }
 
 // validateEscalationRuleTargets rejects rule targets that fall outside the
@@ -966,12 +1031,35 @@ func (h *OnCallHandler) UpdatePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.RepeatCount == 0 {
+		req.RepeatCount = policy.RepeatCount
+	}
+	if req.RepeatCount < 1 || req.RepeatCount > 100 {
+		respondValidationError(w, r, "repeat_count must be between 1 and 100")
+		return
+	}
+
 	isActive := policy.IsActive
 	if req.IsActive != nil {
 		isActive = *req.IsActive
 	}
+	if policy.IsActive && !isActive {
+		count, err := h.onCallRepo.CountOpenIncidentsForPolicy(policy.ID)
+		if err != nil {
+			respondInternalError(w, r, err)
+			return
+		}
+		if count > 0 {
+			respondConflict(w, r, "policy has active incidents; resolve them before deactivating")
+			return
+		}
+	}
 
 	if err := h.onCallRepo.UpdatePolicy(policy.ID, req.Name, req.Description, req.RepeatCount, isActive); err != nil {
+		if errors.Is(err, repository.ErrDuplicateEntry) {
+			respondConflict(w, r, "team already has an active escalation policy")
+			return
+		}
 		respondInternalError(w, r, err)
 		return
 	}
@@ -984,6 +1072,15 @@ func (h *OnCallHandler) UpdatePolicy(w http.ResponseWriter, r *http.Request) {
 func (h *OnCallHandler) DeletePolicy(w http.ResponseWriter, r *http.Request) {
 	policy, ok := h.resolvePolicy(w, r, "id")
 	if !ok {
+		return
+	}
+	count, err := h.onCallRepo.CountOpenIncidentsForPolicy(policy.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if count > 0 {
+		respondConflict(w, r, "policy has active incidents; resolve them before deleting")
 		return
 	}
 
@@ -1008,8 +1105,21 @@ func (h *OnCallHandler) SetRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := validateEscalationRules(req.Rules); err != nil {
+		respondValidationError(w, r, err.Error())
+		return
+	}
 	if err := h.validateEscalationRuleTargets(policy, req.Rules); err != nil {
 		respondValidationError(w, r, err.Error())
+		return
+	}
+	count, err := h.onCallRepo.CountOpenIncidentsForPolicy(policy.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if count > 0 {
+		respondConflict(w, r, "policy has active incidents; resolve them before changing its rules")
 		return
 	}
 
@@ -1037,6 +1147,21 @@ func (h *OnCallHandler) ListIncidents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		policyID = &parsed
+	}
+	status := r.URL.Query().Get("status")
+	filterStatus := status
+	activeOnly := true
+	switch status {
+	case "", "active", "open":
+		filterStatus = ""
+	case "all":
+		filterStatus = ""
+		activeOnly = false
+	case "resolved", "triggered", "acknowledged":
+		activeOnly = false
+	default:
+		respondValidationError(w, r, "status must be active, all, triggered, acknowledged, or resolved")
+		return
 	}
 
 	allTeams, err := h.permissionService.HasGlobalPermissionContext(r.Context(), user.ID, models.PermissionTeamsManage)
@@ -1066,7 +1191,8 @@ func (h *OnCallHandler) ListIncidents(w http.ResponseWriter, r *http.Request) {
 
 	incidents, err := h.onCallRepo.ListIncidents(repository.IncidentFilter{
 		PolicyID:     policyID,
-		ActiveOnly:   true,
+		Status:       filterStatus,
+		ActiveOnly:   activeOnly,
 		TeamIDs:      teamIDs,
 		WorkspaceIDs: workspaceIDs,
 		AllTeams:     allTeams,
@@ -1074,6 +1200,12 @@ func (h *OnCallHandler) ListIncidents(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
+	}
+	for i := range incidents {
+		canRespond, err := h.canRespondToIncident(user.ID, &incidents[i])
+		if err == nil {
+			incidents[i].CanRespond = canRespond
+		}
 	}
 	respondJSONOK(w, incidents)
 }
@@ -1157,10 +1289,10 @@ func (h *OnCallHandler) TriggerIncident(w http.ResponseWriter, r *http.Request) 
 		req = decoded
 	}
 
-	incident, err := h.incidentService.Trigger(itemID, req.PolicyID, req.Urgency, "manual")
+	incident, err := h.incidentService.TriggerWithDedup(itemID, req.PolicyID, req.Urgency, "manual", nil, user.ID)
 	if err != nil {
 		switch {
-		case errors.Is(err, services.ErrIncidentItemTeamRequired), errors.Is(err, services.ErrIncidentPolicyUnknown):
+		case errors.Is(err, services.ErrIncidentItemTeamRequired), errors.Is(err, services.ErrIncidentPolicyUnknown), errors.Is(err, services.ErrIncidentPolicyInactive):
 			respondValidationError(w, r, err.Error())
 		case errors.Is(err, services.ErrIncidentAlreadyOpen):
 			respondConflict(w, r, err.Error())
@@ -1220,7 +1352,7 @@ func (h *OnCallHandler) UnacknowledgeIncident(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if err := h.incidentService.Unacknowledge(incident.ID); err != nil {
+	if err := h.incidentService.Unacknowledge(incident.ID, user.ID); err != nil {
 		if errors.Is(err, services.ErrIncidentResolved) || errors.Is(err, services.ErrIncidentConflict) || errors.Is(err, services.ErrIncidentNotAcknowledged) {
 			respondConflict(w, r, err.Error())
 			return
@@ -1252,6 +1384,93 @@ func (h *OnCallHandler) ResolveIncident(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	respondJSONOK(w, h.reloadItemIncident(incident))
+}
+
+// ListItemIncidents returns one item's incident history for workspace viewers
+// or responders on the incident team.
+func (h *OnCallHandler) ListItemIncidents(w http.ResponseWriter, r *http.Request) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
+		return
+	}
+	itemID, ok := requireIDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	item, err := h.itemRepo.FindByIDWithDetails(itemID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			respondNotFound(w, r, "Item")
+			return
+		}
+		respondInternalError(w, r, err)
+		return
+	}
+	allowed, err := h.permissionService.HasWorkspacePermission(user.ID, item.WorkspaceID, models.PermissionItemView)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if !allowed {
+		if item.TeamID == nil {
+			respondForbidden(w, r)
+			return
+		}
+		responder, err := h.hasTeamOnCallViewAccess(user.ID, *item.TeamID)
+		if err != nil {
+			respondInternalError(w, r, err)
+			return
+		}
+		if !responder {
+			respondForbidden(w, r)
+			return
+		}
+	}
+	incidents, err := h.onCallRepo.ListItemIncidentHistory(itemID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	for i := range incidents {
+		canRespond, err := h.canRespondToIncident(user.ID, &incidents[i])
+		if err == nil {
+			incidents[i].CanRespond = canRespond
+		}
+	}
+	respondJSONOK(w, incidents)
+}
+
+// SnoozeIncident pauses paging for the item's current incident.
+func (h *OnCallHandler) SnoozeIncident(w http.ResponseWriter, r *http.Request) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
+		return
+	}
+	incident, ok := h.itemIncident(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireResponderShip(w, r, user, incident) {
+		return
+	}
+	req, ok := decodeJSON[models.IncidentSnoozeRequest](w, r)
+	if !ok {
+		return
+	}
+	until, err := time.Parse(time.RFC3339, req.Until)
+	if err != nil {
+		respondValidationError(w, r, "until must be a valid RFC3339 timestamp")
+		return
+	}
+	if err := h.incidentService.Snooze(incident.ID, until); err != nil {
+		if errors.Is(err, services.ErrIncidentResolved) || errors.Is(err, services.ErrIncidentConflict) {
+			respondConflict(w, r, err.Error())
+			return
+		}
+		respondValidationError(w, r, err.Error())
+		return
+	}
 	respondJSONOK(w, h.reloadItemIncident(incident))
 }
 

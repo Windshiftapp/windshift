@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,8 +20,22 @@ type IncidentService struct {
 	items         *repository.ItemRepository
 	onCall        *OnCallService
 	teams         *repository.TeamRepository
+	teamService   *TeamService
 	notifications *NotificationService
 	webhooks      WebhookDispatcher
+	emailSender   IncidentEmailSender
+}
+
+// IncidentEmailSender sends immediate paging email without waiting for the
+// notification digest. The SMTP sender in server bootstrap implements it.
+type IncidentEmailSender interface {
+	SendBatchedNotificationsContext(ctx context.Context, userEmail, userName, locale, timezone string, notifications []models.Notification) error
+	IsSMTPConfigured() bool
+}
+
+// SetEmailSender wires immediate email delivery for notification_type=email.
+func (s *IncidentService) SetEmailSender(sender IncidentEmailSender) {
+	s.emailSender = sender
 }
 
 // SetWebhookDispatcher wires the workspace webhook dispatcher used by
@@ -40,7 +55,7 @@ func NewIncidentService(
 	teams *repository.TeamRepository,
 	notifications *NotificationService,
 ) *IncidentService {
-	return &IncidentService{
+	svc := &IncidentService{
 		db:            db,
 		incidents:     incidents,
 		items:         items,
@@ -48,6 +63,10 @@ func NewIncidentService(
 		teams:         teams,
 		notifications: notifications,
 	}
+	if db != nil && teams != nil {
+		svc.teamService = NewTeamService(db, teams, repository.NewLeaveRepository(db))
+	}
+	return svc
 }
 
 var (
@@ -65,14 +84,36 @@ var (
 	// ErrIncidentConflict is returned when a concurrent transition made the
 	// requested lifecycle change unsafe to apply.
 	ErrIncidentConflict = errors.New("incident changed state concurrently")
+	// ErrIncidentPolicyInactive is returned when an explicit policy is inactive.
+	ErrIncidentPolicyInactive = errors.New("escalation policy is not active")
 )
 
 // Trigger creates a triggered incident for the item and points the item at it.
 // policyID overrides the item team's active escalation policy when supplied.
 func (s *IncidentService) Trigger(itemID int, policyID *int, urgency, source string) (*models.Incident, error) {
+	return s.TriggerWithDedup(itemID, policyID, urgency, source, nil)
+}
+
+// TriggerWithDedup creates an incident once per dedupKey. Repeat deliveries
+// return the original incident so webhook retries and automation replays are
+// idempotent.
+func (s *IncidentService) TriggerWithDedup(itemID int, policyID *int, urgency, source string, dedupKey *string, actorIDs ...int) (*models.Incident, error) {
+	actorID := 0
+	if len(actorIDs) > 0 {
+		actorID = actorIDs[0]
+	}
 	item, err := s.items.FindByIDWithDetails(itemID)
 	if err != nil {
 		return nil, err
+	}
+	if dedupKey != nil && *dedupKey != "" {
+		existing, err := s.incidents.GetIncidentByDedupKey(itemID, *dedupKey)
+		if err == nil {
+			return existing, nil
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return nil, err
+		}
 	}
 
 	policy, err := s.resolvePolicy(item, policyID)
@@ -95,8 +136,18 @@ func (s *IncidentService) Trigger(itemID int, policyID *int, urgency, source str
 		source = "manual"
 	}
 
-	incidentID, err := s.incidents.CreateIncident(itemID, &policy.ID, urgency, source)
+	incidentID, err := s.incidents.CreateIncident(itemID, item.TeamID, &policy.ID, urgency, source, dedupKey)
 	if err != nil {
+		if errors.Is(err, repository.ErrDuplicateEntry) {
+			if dedupKey != nil && *dedupKey != "" {
+				if prior, lookupErr := s.incidents.GetIncidentByDedupKey(itemID, *dedupKey); lookupErr == nil {
+					return prior, nil
+				}
+			}
+			if open, lookupErr := s.incidents.GetIncidentForItem(itemID); lookupErr == nil && open.Status != "resolved" {
+				return nil, ErrIncidentAlreadyOpen
+			}
+		}
 		return nil, err
 	}
 
@@ -105,7 +156,21 @@ func (s *IncidentService) Trigger(itemID int, policyID *int, urgency, source str
 		slog.Warn("incident escalation: initial step failed",
 			slog.String("component", "oncall"), slog.Int("incident_id", incidentID), slog.Any("error", err))
 	}
+	s.recordIncidentHistory(itemID, actorID, "", "triggered")
+	PublishItemChange(itemID)
 	return s.incidents.GetIncidentByID(incidentID)
+}
+
+func (s *IncidentService) recordIncidentHistory(itemID, userID int, oldStatus, newStatus string) {
+	if s.db == nil || itemID <= 0 || userID <= 0 {
+		return
+	}
+	_ = database.WithTx(s.db, func(tx database.Tx) error {
+		return s.items.RecordHistory(tx, repository.HistoryEntry{
+			ItemID: itemID, UserID: userID, FieldName: "incident_status",
+			OldValue: oldStatus, NewValue: newStatus, ChangedAt: time.Now(),
+		})
+	})
 }
 
 // processTriggered notifies the first escalation step and arms the deadline for
@@ -146,6 +211,9 @@ func (s *IncidentService) AdvanceDue(incidentID int) error {
 		return err
 	}
 	if incident.Status != "triggered" || incident.NextEscalationAt == nil || incident.NextEscalationAt.After(time.Now()) {
+		return nil
+	}
+	if incident.SnoozedUntil != nil && incident.SnoozedUntil.After(time.Now()) {
 		return nil
 	}
 
@@ -211,7 +279,7 @@ func (s *IncidentService) enterStep(incident *models.Incident, rule models.OnCal
 		return err
 	}
 
-	userIDs, err := s.resolveTargets(rule)
+	userIDs, err := s.resolveTargets(incident, rule)
 	if err != nil {
 		return err
 	}
@@ -267,9 +335,21 @@ func (s *IncidentService) scheduleNotification(incident *models.Incident, rule m
 
 // dispatchNotification delivers one notification-rule send.
 func (s *IncidentService) dispatchNotification(incident *models.Incident, rule models.OnCallEscalationRule, nr models.OnCallNotificationRule, userIDs []int) error {
-	if nr.NotificationType == "webhook" {
-		return s.dispatchIncidentWebhook(incident.ItemID)
+	switch nr.NotificationType {
+	case "webhook":
+		return s.dispatchIncidentWebhook(incident)
+	case "email":
+		return s.dispatchIncidentNotification(incident, rule, userIDs, true)
+	case "in_app", "":
+		return s.dispatchIncidentNotification(incident, rule, userIDs, false)
+	default:
+		slog.Warn("incident escalation: unknown notification type",
+			slog.String("component", "oncall"), slog.Int("incident_id", incident.ID), slog.String("type", nr.NotificationType))
+		return nil
 	}
+}
+
+func (s *IncidentService) dispatchIncidentNotification(incident *models.Incident, rule models.OnCallEscalationRule, userIDs []int, immediateEmail bool) error {
 	if s.notifications == nil {
 		return nil
 	}
@@ -281,17 +361,14 @@ func (s *IncidentService) dispatchNotification(incident *models.Incident, rule m
 	}
 	title := fmt.Sprintf("Incident: %s", incident.ItemTitle)
 	message := fmt.Sprintf("%s is triggered and needs an acknowledgement", incident.ItemKey)
-	// System scope so the page is visible to responders who have no workspace
-	// role; recipients are resolved from the policy, not workspace membership.
-	// System scope forbids workspace provenance, so the item link travels in
-	// the action URL only.
 	itemID := incident.ItemID
-	_, _, err := s.notifications.notifyUsersAtURL(
+	actionURL := itemActionURL(incident.WorkspaceID, incident.ItemID)
+	stored, _, err := s.notifications.notifyUsersAtURL(
 		userIDs, 0, directNotificationSpec{
 			Type:               "incident",
 			Title:              title,
 			Message:            message,
-			ActionURL:          itemActionURL(incident.WorkspaceID, incident.ItemID),
+			ActionURL:          actionURL,
 			AuthorizationScope: models.NotificationScopeSystem,
 			SourceType:         "incident",
 			SourceID:           &itemID,
@@ -303,20 +380,56 @@ func (s *IncidentService) dispatchNotification(incident *models.Incident, rule m
 			},
 		}, nil,
 	)
-	return err
+	if err != nil || !immediateEmail || s.emailSender == nil || !s.emailSender.IsSMTPConfigured() || len(stored) == 0 {
+		return err
+	}
+	byUser := make(map[int][]models.Notification)
+	for _, notification := range stored {
+		byUser[notification.UserID] = append(byUser[notification.UserID], notification)
+	}
+	for userID, notifications := range byUser {
+		var email, first, last, lang, tz string
+		if queryErr := s.db.QueryRow(`
+			SELECT COALESCE(email, ''), COALESCE(first_name, ''), COALESCE(last_name, ''),
+			       COALESCE(language, ''), COALESCE(timezone, '')
+			FROM users WHERE id = ?
+		`, userID).Scan(&email, &first, &last, &lang, &tz); queryErr != nil || email == "" {
+			continue
+		}
+		if sendErr := s.emailSender.SendBatchedNotificationsContext(context.Background(), email, first+" "+last, lang, tz, notifications); sendErr != nil {
+			slog.Warn("incident escalation: immediate email failed", slog.String("component", "oncall"), slog.Int("incident_id", incident.ID), slog.Int("user_id", userID), slog.Any("error", sendErr))
+			continue
+		}
+		ids := make([]int, 0, len(notifications))
+		for _, notification := range notifications {
+			ids = append(ids, notification.ID)
+		}
+		_ = s.notifications.MarkNotificationsSent(ids)
+	}
+	return nil
 }
 
 // dispatchIncidentWebhook emits an incident event through the workspace's
 // configured outbound webhooks.
-func (s *IncidentService) dispatchIncidentWebhook(itemID int) error {
+func (s *IncidentService) dispatchIncidentWebhook(incident *models.Incident) error {
+	return s.dispatchIncidentLifecycleWebhook("incident.triggered", incident)
+}
+
+func (s *IncidentService) dispatchIncidentLifecycleWebhook(event string, incident *models.Incident) error {
 	if s.webhooks == nil {
 		return nil
 	}
-	item, err := s.items.FindByIDWithDetails(itemID)
+	item, err := s.items.FindByIDWithDetails(incident.ItemID)
 	if err != nil {
 		return err
 	}
-	s.webhooks.DispatchEvent("incident.triggered", item)
+	if dispatcher, ok := s.webhooks.(interface {
+		DispatchIncidentEvent(string, *models.Item, *models.Incident)
+	}); ok {
+		dispatcher.DispatchIncidentEvent(event, item, incident)
+		return nil
+	}
+	s.webhooks.DispatchEvent(event, item)
 	return nil
 }
 
@@ -350,7 +463,7 @@ func (s *IncidentService) DispatchDueNotification(stateID int) error {
 		return s.incidents.DeleteNotificationState(stateID)
 	}
 
-	userIDs, err := s.resolveTargets(*rule)
+	userIDs, err := s.resolveTargets(incident, *rule)
 	if err != nil {
 		return err
 	}
@@ -375,13 +488,29 @@ func (s *IncidentService) DispatchDueNotification(stateID int) error {
 	return s.incidents.DeleteNotificationState(stateID)
 }
 
-// resolveTargets maps an escalation step target to the users to page.
-func (s *IncidentService) resolveTargets(rule models.OnCallEscalationRule) ([]int, error) {
+// resolveTargets maps an escalation step target to current eligible users.
+func (s *IncidentService) resolveTargets(incident *models.Incident, rule models.OnCallEscalationRule) ([]int, error) {
+	if incident.TeamID == nil {
+		return nil, nil
+	}
 	switch rule.TargetType {
 	case "user":
+		if s.teamService != nil {
+			return s.teamService.ResolvePagingTarget(*incident.TeamID, rule.TargetID)
+		}
 		return []int{rule.TargetID}, nil
 	case "on_call_schedule":
 		if s.onCall == nil {
+			return nil, nil
+		}
+		schedule, err := s.incidents.GetScheduleByID(rule.TargetID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !schedule.IsActive || schedule.TeamID != *incident.TeamID {
 			return nil, nil
 		}
 		current, err := s.onCall.GetCurrentOnCall(rule.TargetID)
@@ -394,18 +523,14 @@ func (s *IncidentService) resolveTargets(rule models.OnCallEscalationRule) ([]in
 		}
 		return ids, nil
 	case "team":
-		if s.teams == nil {
+		if rule.TargetID != *incident.TeamID {
 			return nil, nil
 		}
-		members, err := s.teams.GetResolvedMembers(rule.TargetID)
-		if err != nil {
-			return nil, err
+		if s.teamService == nil {
+			return nil, nil
 		}
-		ids := make([]int, 0, len(members))
-		for _, member := range members {
-			ids = append(ids, member.UserID)
-		}
-		return ids, nil
+		members, _ := s.teamService.GetResolvedMembersForAssignment(rule.TargetID, true, true)
+		return members, nil
 	default:
 		return nil, nil
 	}
@@ -428,6 +553,9 @@ func (s *IncidentService) resolvePolicy(item *models.Item, policyID *int) (*mode
 		if policy.TeamID != *item.TeamID {
 			return nil, fmt.Errorf("%w: policy belongs to another team", ErrIncidentPolicyUnknown)
 		}
+		if !policy.IsActive {
+			return nil, ErrIncidentPolicyInactive
+		}
 		return policy, nil
 	}
 
@@ -445,6 +573,7 @@ func (s *IncidentService) resolvePolicy(item *models.Item, policyID *int) (*mode
 // conditional, so a resolve that commits first wins and the ack reports a
 // conflict instead of resurrecting terminal state.
 func (s *IncidentService) Acknowledge(incidentID, userID int) error {
+	before, _ := s.incidents.GetIncidentByID(incidentID)
 	affected, err := s.incidents.AcknowledgeIncident(incidentID, userID, time.Now())
 	if err != nil {
 		return err
@@ -460,13 +589,29 @@ func (s *IncidentService) Acknowledge(incidentID, userID int) error {
 		return ErrIncidentConflict
 	}
 	// Ack stops the page: drop any scheduled repeats.
-	return s.incidents.DeleteIncidentNotificationStates(incidentID)
+	if err := s.incidents.DeleteIncidentNotificationStates(incidentID); err != nil {
+		return err
+	}
+	if incident, err := s.incidents.GetIncidentByID(incidentID); err == nil {
+		oldStatus := "triggered"
+		if before != nil {
+			oldStatus = before.Status
+		}
+		s.recordIncidentHistory(incident.ItemID, userID, oldStatus, "acknowledged")
+		_ = s.dispatchIncidentLifecycleWebhook("incident.acknowledged", incident)
+		PublishItemChange(incident.ItemID)
+	}
+	return nil
 }
 
 // Unacknowledge returns an acknowledged incident to the triggered state and
 // re-arms escalation from the incident's current step, so paging and
 // scheduled notifications resume after an accidental ack.
-func (s *IncidentService) Unacknowledge(incidentID int) error {
+func (s *IncidentService) Unacknowledge(incidentID int, actorIDs ...int) error {
+	actorID := 0
+	if len(actorIDs) > 0 {
+		actorID = actorIDs[0]
+	}
 	affected, err := s.incidents.UnacknowledgeIncident(incidentID, time.Now())
 	if err != nil {
 		return err
@@ -489,7 +634,13 @@ func (s *IncidentService) Unacknowledge(incidentID int) error {
 	if err != nil {
 		return err
 	}
-	return s.resumeEscalation(incident)
+	err = s.resumeEscalation(incident)
+	if err == nil {
+		s.recordIncidentHistory(incident.ItemID, actorID, "acknowledged", "triggered")
+		_ = s.dispatchIncidentLifecycleWebhook("incident.triggered", incident)
+		PublishItemChange(incident.ItemID)
+	}
+	return err
 }
 
 // resumeEscalation re-delivers the incident's current step and re-arms the
@@ -536,6 +687,7 @@ func (s *IncidentService) resumeEscalation(incident *models.Incident) error {
 // Resolve ends the incident and releases the item's incident pointer.
 // Resolving an already-resolved incident is a no-op.
 func (s *IncidentService) Resolve(incidentID, userID int) error {
+	before, _ := s.incidents.GetIncidentByID(incidentID)
 	affected, err := s.incidents.ResolveIncident(incidentID, userID, time.Now())
 	if err != nil {
 		return err
@@ -546,5 +698,77 @@ func (s *IncidentService) Resolve(incidentID, userID int) error {
 		}
 		return nil
 	}
-	return s.incidents.DeleteIncidentNotificationStates(incidentID)
+	if err := s.incidents.DeleteIncidentNotificationStates(incidentID); err != nil {
+		return err
+	}
+	if incident, err := s.incidents.GetIncidentByID(incidentID); err == nil {
+		oldStatus := "triggered"
+		if before != nil {
+			oldStatus = before.Status
+		}
+		s.recordIncidentHistory(incident.ItemID, userID, oldStatus, "resolved")
+		_ = s.dispatchIncidentLifecycleWebhook("incident.resolved", incident)
+		PublishItemChange(incident.ItemID)
+	}
+	return nil
+}
+
+// Snooze pauses paging for an incident until the supplied time.
+func (s *IncidentService) Snooze(incidentID int, until time.Time) error {
+	if !until.After(time.Now()) {
+		return fmt.Errorf("snooze time must be in the future")
+	}
+	affected, err := s.incidents.SnoozeIncident(incidentID, until, time.Now())
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		incident, err := s.incidents.GetIncidentByID(incidentID)
+		if err != nil {
+			return err
+		}
+		if incident.Status == "resolved" {
+			return ErrIncidentResolved
+		}
+		return ErrIncidentConflict
+	}
+	if incident, err := s.incidents.GetIncidentByID(incidentID); err == nil {
+		PublishItemChange(incident.ItemID)
+	}
+	return nil
+}
+
+// AutoResolveIncidentForCompletedItem resolves an item's open incident when
+// the item enters a completed status category. It returns the incident ID when
+// one was resolved.
+func AutoResolveIncidentForCompletedItem(db database.Database, itemID, actorID int) (int, error) {
+	repo := repository.NewOnCallRepository(db)
+	incident, err := repo.GetIncidentForItem(itemID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if incident.Status == "resolved" {
+		return 0, nil
+	}
+	affected, err := repo.ResolveIncident(incident.ID, actorID, time.Now())
+	if err != nil {
+		return 0, err
+	}
+	if affected == 0 {
+		return 0, nil
+	}
+	if err := repo.DeleteIncidentNotificationStates(incident.ID); err != nil {
+		return incident.ID, err
+	}
+	_ = database.WithTx(db, func(tx database.Tx) error {
+		return repository.NewItemRepository(db).RecordHistory(tx, repository.HistoryEntry{
+			ItemID: itemID, UserID: actorID, FieldName: "incident_status",
+			OldValue: incident.Status, NewValue: "resolved", ChangedAt: time.Now(),
+		})
+	})
+	PublishItemChange(itemID)
+	return incident.ID, nil
 }

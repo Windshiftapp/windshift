@@ -53,7 +53,10 @@
     { id: 'item.updated', labelKey: 'channel.itemUpdated', categoryKey: 'channel.items' },
     { id: 'item.deleted', labelKey: 'channel.itemDeleted', categoryKey: 'channel.items' },
     { id: 'item.assigned', labelKey: 'channel.itemAssigned', categoryKey: 'channel.items' },
-    { id: 'status.changed', labelKey: 'channel.statusChanged', categoryKey: 'channel.items' }
+    { id: 'status.changed', labelKey: 'channel.statusChanged', categoryKey: 'channel.items' },
+    { id: 'incident.triggered', labelKey: 'channel.incidentTriggered', categoryKey: 'channel.items' },
+    { id: 'incident.acknowledged', labelKey: 'channel.incidentAcknowledged', categoryKey: 'channel.items' },
+    { id: 'incident.resolved', labelKey: 'channel.incidentResolved', categoryKey: 'channel.items' }
   ];
 
   function addWebhookHeader() {

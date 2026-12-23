@@ -46,17 +46,17 @@ const incidentSelectBody = `
 	SELECT inc.id, inc.item_id, inc.status, inc.urgency, inc.source,
 	       inc.escalation_policy_id, inc.triggered_at, inc.acknowledged_at, inc.acknowledged_by,
 	       inc.resolved_at, inc.resolved_by, inc.escalation_step, inc.escalation_repeat_count,
-	       inc.next_escalation_at, inc.created_at, inc.updated_at,
+	       inc.next_escalation_at, inc.dedup_key, inc.snoozed_until, inc.created_at, inc.updated_at,
 	       COALESCE(p.name, '') AS policy_name,
 	       i.title AS item_title,
 	       w.key || '-' || i.workspace_item_number AS item_key,
-	       i.workspace_id, i.team_id, COALESCE(t.name, '') AS team_name,
+	       i.workspace_id, inc.team_id, COALESCE(t.name, '') AS team_name,
 	       COALESCE(ack.first_name || ' ' || ack.last_name, '') AS acknowledged_by_name,
 	       COALESCE(res.first_name || ' ' || res.last_name, '') AS resolved_by_name
 	FROM incidents inc
 	JOIN items i ON i.id = inc.item_id
 	JOIN workspaces w ON w.id = i.workspace_id
-	LEFT JOIN teams t ON t.id = i.team_id
+	LEFT JOIN teams t ON t.id = inc.team_id
 	LEFT JOIN on_call_escalation_policies p ON p.id = inc.escalation_policy_id
 	LEFT JOIN users ack ON ack.id = inc.acknowledged_by
 	LEFT JOIN users res ON res.id = inc.resolved_by`
@@ -65,13 +65,13 @@ const incidentSelectBody = `
 func scanIncident(scanner rowScanner) (models.Incident, error) {
 	var inc models.Incident
 	var escalationPolicyID, acknowledgedBy, resolvedBy, teamID sql.NullInt64
-	var acknowledgedAt, resolvedAt, nextEscalationAt sql.NullTime
-	var acknowledgedByName, resolvedByName sql.NullString
+	var acknowledgedAt, resolvedAt, nextEscalationAt, snoozedUntil sql.NullTime
+	var acknowledgedByName, resolvedByName, dedupKey sql.NullString
 	err := scanner.Scan(
 		&inc.ID, &inc.ItemID, &inc.Status, &inc.Urgency, &inc.Source,
 		&escalationPolicyID, &inc.TriggeredAt, &acknowledgedAt, &acknowledgedBy,
 		&resolvedAt, &resolvedBy, &inc.EscalationStep, &inc.EscalationRepeatCount,
-		&nextEscalationAt, &inc.CreatedAt, &inc.UpdatedAt,
+		&nextEscalationAt, &dedupKey, &snoozedUntil, &inc.CreatedAt, &inc.UpdatedAt,
 		&inc.PolicyName, &inc.ItemTitle, &inc.ItemKey,
 		&inc.WorkspaceID, &teamID, &inc.TeamName,
 		&acknowledgedByName, &resolvedByName,
@@ -85,6 +85,8 @@ func scanIncident(scanner rowScanner) (models.Incident, error) {
 	inc.ResolvedAt = nullTimePtr(resolvedAt)
 	inc.ResolvedBy = nullIntPtr(resolvedBy)
 	inc.NextEscalationAt = nullTimePtr(nextEscalationAt)
+	inc.SnoozedUntil = nullTimePtr(snoozedUntil)
+	inc.DedupKey = dedupKey.String
 	inc.TeamID = nullIntPtr(teamID)
 	inc.AcknowledgedByName = acknowledgedByName.String
 	inc.ResolvedByName = resolvedByName.String
@@ -785,14 +787,17 @@ func (r *OnCallRepository) ListPoliciesForTeam(teamID int) ([]models.OnCallEscal
 	return policies, nil
 }
 
-func (r *OnCallRepository) CreatePolicy(teamID int, name, description string, repeatCount, createdBy int) (int, error) {
+func (r *OnCallRepository) CreatePolicy(teamID int, name, description string, repeatCount int, isActive bool, createdBy int) (int, error) {
 	now := time.Now()
 	var id int64
 	err := r.db.QueryRowWrite(`
 		INSERT INTO on_call_escalation_policies (team_id, name, description, repeat_count, is_active, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, true, ?, ?, ?) RETURNING id
-	`, teamID, name, description, repeatCount, createdBy, now, now).Scan(&id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+	`, teamID, name, description, repeatCount, isActive, createdBy, now, now).Scan(&id)
 	if err != nil {
+		if database.IsUniqueConstraintError(err) {
+			return 0, ErrDuplicateEntry
+		}
 		return 0, err
 	}
 	return int(id), nil
@@ -804,6 +809,9 @@ func (r *OnCallRepository) UpdatePolicy(id int, name, description string, repeat
 		UPDATE on_call_escalation_policies SET name = ?, description = ?, repeat_count = ?, is_active = ?, updated_at = ?
 		WHERE id = ?
 	`, name, description, repeatCount, isActive, now, id)
+	if err != nil && database.IsUniqueConstraintError(err) {
+		return ErrDuplicateEntry
+	}
 	return err
 }
 
@@ -819,7 +827,7 @@ func (r *OnCallRepository) GetEscalationRules(policyID int) ([]models.OnCallEsca
 		SELECT id, policy_id, step_order, escalation_delay_minutes, target_type, target_id, created_at
 		FROM on_call_escalation_rules
 		WHERE policy_id = ?
-		ORDER BY step_order
+		ORDER BY step_order, id
 	`, policyID)
 	if err != nil {
 		return nil, err
@@ -1045,14 +1053,17 @@ func (r *OnCallRepository) GetIncidentForItem(itemID int) (*models.Incident, err
 
 // CreateIncident inserts the incident and points the item at it atomically.
 // A partial unique index rejects a second open incident for the same item.
-func (r *OnCallRepository) CreateIncident(itemID int, policyID *int, urgency, source string) (int, error) {
+func (r *OnCallRepository) CreateIncident(itemID int, teamID, policyID *int, urgency, source string, dedupKey *string) (int, error) {
 	var incidentID int
 	err := database.WithTx(r.db, func(tx database.Tx) error {
 		if err := tx.QueryRow(`
-			INSERT INTO incidents (item_id, status, urgency, source, escalation_policy_id, triggered_at, created_at, updated_at)
-			VALUES (?, 'triggered', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+			INSERT INTO incidents (item_id, team_id, status, urgency, source, escalation_policy_id, dedup_key, triggered_at, created_at, updated_at)
+			VALUES (?, ?, 'triggered', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 			RETURNING id
-		`, itemID, urgency, source, policyID).Scan(&incidentID); err != nil {
+		`, itemID, teamID, urgency, source, policyID, dedupKey).Scan(&incidentID); err != nil {
+			if database.IsUniqueConstraintError(err) {
+				return ErrDuplicateEntry
+			}
 			return err
 		}
 		_, err := tx.Exec(
@@ -1065,6 +1076,69 @@ func (r *OnCallRepository) CreateIncident(itemID int, policyID *int, urgency, so
 		return 0, err
 	}
 	return incidentID, nil
+}
+
+// GetIncidentByDedupKey returns the prior intake incident for an item and key.
+func (r *OnCallRepository) GetIncidentByDedupKey(itemID int, dedupKey string) (*models.Incident, error) {
+	inc, err := scanIncident(r.db.QueryRow(
+		incidentSelectBody+" WHERE inc.item_id = ? AND inc.dedup_key = ?", itemID, dedupKey,
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &inc, nil
+}
+
+// SnoozeIncident pauses paging for an active incident until the given time.
+func (r *OnCallRepository) SnoozeIncident(id int, until, now time.Time) (int64, error) {
+	res, err := r.db.ExecWrite(`
+		UPDATE incidents SET snoozed_until = ?, updated_at = ?
+		WHERE id = ? AND status != 'resolved'
+	`, until, now, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// CountOpenIncidentsForTeam reports open incidents owned by a team.
+func (r *OnCallRepository) CountOpenIncidentsForTeam(teamID int) (int, error) {
+	var count int
+	err := r.db.QueryRow(`
+		SELECT COUNT(*) FROM incidents
+		WHERE team_id = ? AND status IN ('triggered', 'acknowledged')
+	`, teamID).Scan(&count)
+	return count, err
+}
+
+// CountOpenIncidentsForPolicy reports open incidents using an escalation policy.
+func (r *OnCallRepository) CountOpenIncidentsForPolicy(policyID int) (int, error) {
+	var count int
+	err := r.db.QueryRow(`
+		SELECT COUNT(*) FROM incidents
+		WHERE escalation_policy_id = ? AND status IN ('triggered', 'acknowledged')
+	`, policyID).Scan(&count)
+	return count, err
+}
+
+// EscalationRuleReferencesSchedule reports whether any rule targets a schedule.
+func (r *OnCallRepository) EscalationRuleReferencesSchedule(scheduleID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(`
+		SELECT EXISTS(
+			SELECT 1 FROM on_call_escalation_rules
+			WHERE target_type = 'on_call_schedule' AND target_id = ?
+		)
+	`, scheduleID).Scan(&exists)
+	return exists, err
+}
+
+// ListItemIncidentHistory returns all incidents for one item, newest first.
+func (r *OnCallRepository) ListItemIncidentHistory(itemID int) ([]models.Incident, error) {
+	return r.ListIncidents(IncidentFilter{ItemID: &itemID, AllTeams: true})
 }
 
 // AcknowledgeIncident records the ack handshake and stops escalation. The
@@ -1161,9 +1235,10 @@ func (r *OnCallRepository) FindDueIncidentIDs(now time.Time, limit int) ([]int, 
 	rows, err := r.db.Query(`
 		SELECT id FROM incidents
 		WHERE status = 'triggered' AND next_escalation_at IS NOT NULL AND next_escalation_at <= ?
+		  AND (snoozed_until IS NULL OR snoozed_until <= ?)
 		ORDER BY next_escalation_at
 		LIMIT ?
-	`, now, limit)
+	`, now, now, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1203,11 +1278,14 @@ func (r *OnCallRepository) FindDueNotificationStateIDs(now time.Time, limit int)
 		limit = 50
 	}
 	rows, err := r.db.Query(`
-		SELECT id FROM incident_notification_state
-		WHERE next_notification_at <= ?
-		ORDER BY next_notification_at
+		SELECT s.id FROM incident_notification_state s
+		JOIN incidents inc ON inc.id = s.incident_id
+		WHERE s.next_notification_at <= ?
+		  AND inc.status = 'triggered'
+		  AND (inc.snoozed_until IS NULL OR inc.snoozed_until <= ?)
+		ORDER BY s.next_notification_at
 		LIMIT ?
-	`, now, limit)
+	`, now, now, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1330,17 +1408,10 @@ func (r *OnCallRepository) ListIncidents(filter IncidentFilter) ([]models.Incide
 		args = append(args, *filter.ItemID)
 	}
 	if !filter.AllTeams {
-		query += " AND i.team_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.TeamIDs)), ",") + ")"
+		query += " AND inc.team_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.TeamIDs)), ",") + ")"
 		for _, teamID := range filter.TeamIDs {
 			args = append(args, teamID)
 		}
-	}
-	if len(filter.WorkspaceIDs) == 0 {
-		return []models.Incident{}, nil
-	}
-	query += " AND i.workspace_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.WorkspaceIDs)), ",") + ")"
-	for _, workspaceID := range filter.WorkspaceIDs {
-		args = append(args, workspaceID)
 	}
 
 	query += " ORDER BY inc.triggered_at DESC, inc.id DESC"
