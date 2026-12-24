@@ -96,3 +96,17 @@ func (r *ItemRepository) ListProgressItems(ctx context.Context, params ItemListP
 	}
 	return out, more, nil
 }
+
+// CountMilestoneItems counts the items ListProgressItems returns for a milestone
+// and how many of them are in a completed status category. It starts from the
+// milestone's item links, so SQLite does not walk every item in workspaceIDs.
+func (r *ItemRepository) CountMilestoneItems(ctx context.Context, milestoneID int, workspaceIDs []int) (total, completed int, err error) {
+	whereClause, args := r.buildWhereClause(ItemListParams{WorkspaceIDs: workspaceIDs})
+	query := "SELECT COUNT(*), COALESCE(SUM(CASE WHEN COALESCE(sc.is_completed, FALSE) = TRUE THEN 1 ELSE 0 END), 0) " +
+		ItemListFilterFromClause() +
+		" JOIN item_milestones im ON im.item_id = i.id AND im.milestone_id = ? " + whereClause
+	if err := r.db.QueryRowContext(ctx, query, append([]any{milestoneID}, args...)...).Scan(&total, &completed); err != nil {
+		return 0, 0, fmt.Errorf("count milestone items: %w", err)
+	}
+	return total, completed, nil
+}

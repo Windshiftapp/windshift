@@ -418,7 +418,7 @@ func (h *HomepageHandler) upcomingMilestoneProgress(workspaceIDs []int, today ti
 
 	results := make([]MilestoneProgress, 0, len(milestoneIDs))
 	for _, milestoneID := range milestoneIDs {
-		report, err := h.planningService.GetMilestoneProgress(milestoneID, workspaceIDs)
+		report, err := h.planningService.GetMilestoneProgressCounts(milestoneID, workspaceIDs)
 		if err != nil {
 			return nil, err
 		}
