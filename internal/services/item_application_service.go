@@ -771,7 +771,7 @@ type ItemReference struct {
 func (s *ItemApplicationService) VisibleItem(ctx context.Context, userID int, reference ItemReference) (itemID, workspaceID int, err error) {
 	itemID = reference.ID
 	if itemID == 0 {
-		itemID, err = s.items.FindIDByKeyAndNumber(reference.WorkspaceKey, reference.ItemNumber)
+		itemID, err = s.items.ResolveItemReadKey(reference.WorkspaceKey, reference.ItemNumber)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -854,10 +854,7 @@ func (s *ItemApplicationService) GetByKey(ctx context.Context, userID int, works
 }
 
 func (s *ItemApplicationService) GetByKeyWithOptions(ctx context.Context, userID int, workspaceKey string, itemNumber int, options ItemReadOptions) (*models.Item, error) {
-	id, err := s.items.FindIDByKeyAndNumber(workspaceKey, itemNumber)
-	if errors.Is(err, repository.ErrNotFound) {
-		id, err = s.items.FindIDByMovedKey(workspaceKey, itemNumber)
-	}
+	id, err := s.items.ResolveItemReadKey(workspaceKey, itemNumber)
 	if err != nil {
 		return nil, err
 	}

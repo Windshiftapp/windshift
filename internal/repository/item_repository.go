@@ -1638,11 +1638,13 @@ func (r *ItemRepository) FindIDByKeyAndNumber(workspaceKey string, itemNumber in
 	return id, nil
 }
 
-// FindIDByMovedKey resolves the KEY-NUMBER reference an item had before it moved
-// to another workspace. The reservation of a deleted item resolves to nothing.
-func (r *ItemRepository) FindIDByMovedKey(workspaceKey string, itemNumber int) (int, error) {
-	var id int
-	err := r.db.QueryRow(`
+// ResolveItemReadKey prefers a current key and follows moves only for reads.
+func (r *ItemRepository) ResolveItemReadKey(workspaceKey string, itemNumber int) (int, error) {
+	id, err := r.FindIDByKeyAndNumber(workspaceKey, itemNumber)
+	if !errors.Is(err, ErrNotFound) {
+		return id, err
+	}
+	err = r.db.QueryRow(`
 		SELECT i.id
 		FROM item_key_reservations k
 		JOIN workspaces w ON k.workspace_id = w.id

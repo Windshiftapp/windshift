@@ -280,11 +280,12 @@ export function updateQueryParams(updates, { push = false } = {}) {
     }
   }
   const qs = params.toString();
-  const path = toExternal(toLogical(window.location.pathname) + (qs ? `?${qs}` : ''));
+  const path = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
   if (push) {
-    window.history.pushState({}, '', path);
+    const routePath = window.history.state?.routePath;
+    window.history.pushState(routePath ? { routePath } : {}, '', path);
   } else {
-    window.history.replaceState({}, '', path);
+    window.history.replaceState(window.history.state, '', path);
   }
   updateRoute();
 }

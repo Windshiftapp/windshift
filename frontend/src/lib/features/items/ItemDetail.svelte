@@ -9,7 +9,8 @@
   import { items as itemsApi } from '../../api/items.js';
   import TransitionScreenModal from '../../dialogs/TransitionScreenModal.svelte';
   import { ai } from '../../api/ai.js';
-  import { navigate, currentRoute, setDisplayPath } from '../../router.js';
+  import { navigate, currentRoute, setDisplayPath, updateQueryParams } from '../../router.js';
+  import { formatItemKey } from '../../utils/itemKey.js';
   import { publicBaseURL } from '../../runtime/contextPath.js';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
   import { itemDetailStore } from '../../stores/itemDetailStore.svelte.js';
@@ -95,21 +96,21 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   const canEdit = $derived(workspacePermissions.canEdit(itemWorkspaceId));
   const canCreate = $derived(workspacePermissions.canCreate(itemWorkspaceId));
   let workspace = $derived(itemDetailStore.workspace);
-  const keyPath = $derived.by(() => {
-    const key = item?.workspace_key || workspace?.key;
-    return key && item?.workspace_item_number ? `/item/${key}-${item.workspace_item_number}` : null;
-  });
+  const resolvedKey = $derived(formatItemKey({
+    workspace_key: item?.workspace_key || (workspace?.id === item?.workspace_id ? workspace?.key : null),
+    workspace_item_number: item?.workspace_item_number,
+  }));
+  const itemKey = $derived(resolvedKey ?? `ITEM-${item?.workspace_item_number}`);
+  const keyPath = $derived(resolvedKey ? `/item/${resolvedKey}` : null);
 
   $effect(() => {
-    const { path, params } = $currentRoute;
-    if (isModal || !keyPath || !path.startsWith('/workspaces/')) return;
+    const { view, path, params } = $currentRoute;
+    if (isModal || !keyPath || view !== 'item-detail' || !path.startsWith('/workspaces/')) return;
     if (String(params.itemId) === String(item?.id)) setDisplayPath(keyPath);
   });
 
   useDocumentTitle(() => {
     if (!item?.workspace_item_number) return '';
-    const k = item.workspace_key || workspace?.key;
-    const itemKey = k ? `${k}-${item.workspace_item_number}` : `ITEM-${item.workspace_item_number}`;
     return `${itemKey} ${item.title || ''}`;
   });
 
@@ -423,14 +424,9 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   }
 
   async function handleCopyKey() {
-    const key = `${item.workspace_key || workspace?.key || 'WORK'}-${item.workspace_item_number}`;
-    const ok = await copyToClipboard(key);
+    const ok = await copyToClipboard(itemKey);
     if (!ok) console.error('[handleCopyKey] Failed to copy key to clipboard');
-    else showCopySuccess(key);
-  }
-
-  function showCopySuccess(key) {
-    successToast(`${item?.workspace_key || workspace?.key || 'WORK'}-${item?.workspace_item_number}`, t('toast.copied'));
+    else successToast(itemKey, t('toast.copied'));
   }
   
   async function handleSaveField(detail) {
@@ -499,8 +495,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     // route here would replace it with the full-page view. Only the full-page
     // detail needs to mirror the active tab into the URL.
     if (isModal) return;
-    const url = `/workspaces/${workspaceId}/items/${itemId}${tab !== 'comments' ? `?tab=${tab}` : ''}`;
-    navigate(url, { replace: detail.replace === true });
+    updateQueryParams({ tab: tab === 'comments' ? null : tab }, { push: detail.replace !== true });
   }
   
   function handleCreateSubIssue() {
@@ -741,9 +736,9 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       const copiedItem = await itemDetailStore.copyItem();
 
       // Show clickable success toast that navigates to the copied item
-      const itemKey = (() => { const k = copiedItem.workspace_key || workspace?.key; return k ? `${k}-${copiedItem.workspace_item_number}` : `ITEM-${copiedItem.workspace_item_number}`; })();
+      const copiedKey = formatItemKey(copiedItem) ?? formatItemKey({ workspace_key: workspace?.key || 'ITEM', workspace_item_number: copiedItem.workspace_item_number });
       addToast({
-        title: t('items.itemCopiedAs', { key: itemKey }),
+        title: t('items.itemCopiedAs', { key: copiedKey }),
         message: t('items.clickToViewCopied'),
         variant: 'success',
         duration: 15000,
@@ -1137,7 +1132,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       return;
     }
 
-    const itemKey = (() => { const k = item.workspace_key || workspace?.key; return k ? `${k}-${item.workspace_item_number}` : `ITEM-${item.workspace_item_number}`; })();
     const commands = [];
 
     // Add Link command
@@ -1307,7 +1301,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     }
 
     if (canonicalizeKeyRoute && !isModal && resolvedItem?.id && resolvedItem.workspace_id) {
-      const suffix = tab !== 'comments' ? `?tab=${tab}` : '';
+      const suffix = window.location.search + window.location.hash;
       navigate(`/workspaces/${resolvedItem.workspace_id}/items/${resolvedItem.id}${suffix}`, { replace: true });
     }
 
