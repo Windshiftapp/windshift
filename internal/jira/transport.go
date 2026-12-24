@@ -331,10 +331,21 @@ func jiraAttachmentHTTPClient(apiClient *http.Client, timeout time.Duration) *ht
 		timeout = 5 * time.Minute
 	}
 	return &http.Client{
-		Transport:     apiClient.Transport,
-		CheckRedirect: apiClient.CheckRedirect,
-		Jar:           apiClient.Jar,
-		Timeout:       timeout,
+		Transport: apiClient.Transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("too many Jira attachment redirects")
+			}
+			if req.URL.Scheme != via[0].URL.Scheme || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+				req.Header.Del("Authorization")
+			}
+			if apiClient.CheckRedirect != nil {
+				return apiClient.CheckRedirect(req, via)
+			}
+			return nil
+		},
+		Jar:     apiClient.Jar,
+		Timeout: timeout,
 	}
 }
 

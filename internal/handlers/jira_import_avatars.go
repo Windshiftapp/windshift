@@ -13,12 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"windshift/internal/jira"
 	"windshift/internal/jiraimport"
 	"windshift/internal/services"
 	"windshift/internal/utils"
 
-	_ "golang.org/x/image/webp"
 	"uuid"
+
+	_ "golang.org/x/image/webp"
 )
 
 const (
@@ -100,14 +102,21 @@ func (h *JiraImportHandler) importUserAvatar(ctx context.Context, avatar jiraimp
 		return err
 	}
 
-	return h.importJiraAvatar(ctx, avatar.URL, "avatar", &avatar.UserID, func(_ int, localURL string) (bool, error) {
+	return h.importJiraAvatar(ctx, avatar.URL, nil, "avatar", &avatar.UserID, func(_ int, localURL string) (bool, error) {
 		return h.imports.ReplaceUserAvatarURL(avatar.UserID, avatar.URL, localURL)
 	})
 }
 
 // importJiraAvatar removes the attachment and its blob unless the owner accepts it.
-func (h *JiraImportHandler) importJiraAvatar(ctx context.Context, source, kind string, uploader *int, attach func(int, string) (bool, error)) error {
-	data, mimeType, err := h.downloadJiraAvatar(ctx, source)
+func (h *JiraImportHandler) importJiraAvatar(ctx context.Context, source string, site jira.Client, kind string, uploader *int, attach func(int, string) (bool, error)) error {
+	ctx, cancel := context.WithTimeout(ctx, jiraAvatarTimeout)
+	defer cancel()
+	body, err := h.openJiraAvatar(ctx, source, site)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = body.Close() }()
+	data, mimeType, err := readJiraAvatar(body)
 	if err != nil {
 		return err
 	}
@@ -141,29 +150,36 @@ func (h *JiraImportHandler) importJiraAvatar(ctx context.Context, source, kind s
 	return nil
 }
 
-// downloadJiraAvatar fetches an avatar without the Jira credential: the avatar
-// service is public and lives outside the Jira site.
-func (h *JiraImportHandler) downloadJiraAvatar(ctx context.Context, avatarURL string) (data []byte, mimeType string, err error) {
+// openJiraAvatar uses the authenticated client only for a verified site URL.
+func (h *JiraImportHandler) openJiraAvatar(ctx context.Context, avatarURL string, site jira.Client) (io.ReadCloser, error) {
+	if site != nil {
+		body, _, err := site.DownloadAttachment(ctx, "", avatarURL)
+		return body, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, avatarURL, http.NoBody)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	resp, err := h.avatarClient.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", errJiraAvatarHostUnreachable, err)
+		return nil, fmt.Errorf("%w: %w", errJiraAvatarHostUnreachable, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("download avatar: unexpected status %d", resp.StatusCode)
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("download avatar: unexpected status %d", resp.StatusCode)
 	}
-	data, err = io.ReadAll(io.LimitReader(resp.Body, jiraAvatarMaxBytes+1))
+	return resp.Body, nil
+}
+
+func readJiraAvatar(body io.Reader) ([]byte, string, error) {
+	data, err := io.ReadAll(io.LimitReader(body, jiraAvatarMaxBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("download avatar: %w", err)
 	}
 	if len(data) > jiraAvatarMaxBytes {
 		return nil, "", fmt.Errorf("download avatar: larger than %d bytes", jiraAvatarMaxBytes)
 	}
-	mimeType = http.DetectContentType(data)
+	mimeType := http.DetectContentType(data)
 	if jiraAvatarExtensions[mimeType] == "" {
 		return nil, "", fmt.Errorf("download avatar: unsupported content type %q", mimeType)
 	}

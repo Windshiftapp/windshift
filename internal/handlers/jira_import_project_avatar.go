@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"windshift/internal/jira"
-	"windshift/internal/services"
 )
 
 // importProjectAvatar stores a Jira project's icon as the avatar of the
@@ -24,69 +23,36 @@ func (h *JiraImportHandler) importProjectAvatar(
 	if err != nil {
 		return fmt.Errorf("load project: %w", err)
 	}
-	avatarURL, err := jiraProjectAvatarURL(project.AvatarURLs["48x48"])
-	if err != nil || avatarURL == "" {
-		return err
+	raw := project.AvatarURLs["48x48"]
+	if raw == "" {
+		return nil
 	}
-
-	const filename = "project-avatar.png"
-	storedPath, storedFilename, mimeType, size, err := h.storeJiraAttachment(
-		ctx, jira.JiraAttachment{Filename: filename, Content: avatarURL}, client)
-	if err != nil {
-		return err
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return errors.New("invalid project avatar URL")
 	}
-	if !strings.HasPrefix(mimeType, "image/") {
-		h.removeUnrecordedJiraFiles(ctx, storedPath)
-		return fmt.Errorf("unsupported content type %q", mimeType)
+	if hosted, _ := jiraHostedAvatar(raw); hosted {
+		client = nil
+	} else {
+		instance, err := h.imports.JobInstanceURL(jobID)
+		if err != nil {
+			return err
+		}
+		site, err := url.Parse(instance)
+		if err != nil || site.Scheme != u.Scheme || !strings.EqualFold(site.Host, u.Host) {
+			return errors.New("project avatar outside the Jira site")
+		}
 	}
 
 	var uploadedBy *int
 	if createdByUserID > 0 {
 		uploadedBy = &createdByUserID
 	}
-	attachments := services.NewAttachmentService(h.db)
-	attachmentID, err := attachments.CreateRecord(services.CreateAttachmentParams{
-		EntityType:       "workspace_avatar",
-		Filename:         storedFilename,
-		OriginalFilename: filename,
-		FilePath:         storedPath,
-		MimeType:         mimeType,
-		FileSize:         size,
-		UploadedBy:       uploadedBy,
-		Category:         "workspace_avatar",
-	})
-	if err != nil {
-		h.removeUnrecordedJiraFiles(ctx, storedPath)
-		return err
-	}
-	if err := h.recordMapping(jobID, "attachment", "project-avatar:"+projectKey, projectKey, int(attachmentID), nil); err != nil {
-		_, deleteErr := attachments.DeleteRecord(int(attachmentID))
-		h.removeUnrecordedJiraFiles(ctx, storedPath)
-		return errors.Join(err, deleteErr)
-	}
-
-	avatar := fmt.Sprintf("/api/attachments/%d/download", attachmentID)
-	_, err = services.NewWorkspaceService(h.db).Update(services.UpdateWorkspaceParams{
-		ID:        workspaceID,
-		AvatarURL: services.NullableUpdate[string]{Present: true, Value: &avatar},
-	})
-	return err
-}
-
-// jiraProjectAvatarURL asks Jira for the largest PNG variant of a project icon.
-// Jira serves its built-in icons as SVG by default, which workspace avatars do
-// not accept.
-func jiraProjectAvatarURL(raw string) (string, error) {
-	if raw == "" {
-		return "", nil
-	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "", fmt.Errorf("parse project avatar URL: %w", err)
-	}
 	query := u.Query()
 	query.Set("format", "png")
 	query.Set("size", "xlarge")
 	u.RawQuery = query.Encode()
-	return u.String(), nil
+	return h.importJiraAvatar(ctx, u.String(), client, "workspace_avatar", uploadedBy, func(id int, avatar string) (bool, error) {
+		return h.imports.SetProjectAvatar(jobID, projectKey, workspaceID, id, avatar)
+	})
 }
