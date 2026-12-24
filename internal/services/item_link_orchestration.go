@@ -447,17 +447,7 @@ func linkedItemIDs(links []CreateItemLinkParams) []int {
 // verified view access and the item workspace, avoiding a duplicate workspace
 // lookup.
 func (s *ItemLinkService) ListLinksForAuthorizedItem(userID, itemID int) (outgoing, incoming []models.ItemLink, err error) {
-	outgoing, err = s.getLinksPrepared("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", "item", itemID)
-	if err != nil {
-		return nil, nil, err
-	}
-	incoming, err = s.getLinksPrepared("target_type = ? AND target_id = ?", "item", itemID)
-	if err != nil {
-		return nil, nil, err
-	}
-	outgoing = s.FilterLinksForUser(userID, outgoing)
-	incoming = s.filterLinksForUser(userID, incoming, true)
-	return outgoing, incoming, nil
+	return s.listAuthorizedEntityLinks(userID, "item", itemID)
 }
 
 func (s *ItemLinkService) ListLinksForEntityWithChecks(userID int, entityType string, entityID int) (outgoing, incoming []models.ItemLink, err error) {
@@ -468,11 +458,20 @@ func (s *ItemLinkService) ListLinksForEntityWithChecks(userID int, entityType st
 		return nil, nil, err
 	}
 
-	outgoing, err = s.getLinksPrepared("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", entityType, entityID)
+	return s.listAuthorizedEntityLinks(userID, entityType, entityID)
+}
+
+const (
+	outgoingEntityLinks = "source_type = ? AND source_id = ? AND il.custom_field_id IS NULL"
+	incomingEntityLinks = "target_type = ? AND target_id = ?"
+)
+
+func (s *ItemLinkService) listAuthorizedEntityLinks(userID int, entityType string, entityID int) (outgoing, incoming []models.ItemLink, err error) {
+	outgoing, err = s.getLinksWhere(outgoingEntityLinks, entityType, entityID)
 	if err != nil {
 		return nil, nil, err
 	}
-	incoming, err = s.getLinksPrepared("target_type = ? AND target_id = ?", entityType, entityID)
+	incoming, err = s.getLinksWhere(incomingEntityLinks, entityType, entityID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1221,35 +1220,19 @@ func (s *ItemLinkService) FilterPageLinksByACL(userID int, links []models.ItemLi
 }
 
 func (s *ItemLinkService) getLinksWhere(whereClause string, args ...any) ([]models.ItemLink, error) {
+	switch whereClause {
+	case outgoingEntityLinks, incomingEntityLinks:
+		return scanItemLinks(database.QueryPrepared(context.Background(), s.db, itemLinksWhereQuery(whereClause), args...))
+	}
 	return getLinksWhere(s.db, whereClause, args...)
 }
 
-// getLinksPrepared is getLinksWhere for a fixed filter, so its plan is reused.
-func (s *ItemLinkService) getLinksPrepared(whereClause string, args ...any) ([]models.ItemLink, error) {
-	rows, err := database.QueryPrepared(context.Background(), s.db, itemLinksWhereQuery(whereClause), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanItemLinks(rows)
-}
-
 func getLinksWhere(db itemLinkQuerier, whereClause string, args ...any) ([]models.ItemLink, error) {
-	rows, err := db.Query(itemLinksWhereQuery(whereClause), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanItemLinks(rows)
+	return scanItemLinks(db.Query(itemLinksWhereQuery(whereClause), args...))
 }
 
 func getLinksWhereContext(ctx context.Context, db database.Database, whereClause string, args ...any) ([]models.ItemLink, error) {
-	rows, err := db.QueryContext(ctx, itemLinksWhereQuery(whereClause), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanItemLinks(rows)
+	return scanItemLinks(db.QueryContext(ctx, itemLinksWhereQuery(whereClause), args...))
 }
 
 func itemLinksWhereQuery(whereClause string) string {
@@ -1309,7 +1292,11 @@ func itemLinksWhereQuery(whereClause string) string {
 	`
 }
 
-func scanItemLinks(rows *sql.Rows) ([]models.ItemLink, error) {
+func scanItemLinks(rows *sql.Rows, queryErr error) ([]models.ItemLink, error) {
+	if queryErr != nil {
+		return nil, queryErr
+	}
+	defer func() { _ = rows.Close() }()
 	var links []models.ItemLink
 	for rows.Next() {
 		var link models.ItemLink
