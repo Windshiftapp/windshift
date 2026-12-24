@@ -36,6 +36,7 @@ export const DATE_FORMATS = {
   nl: { date: '02-01-2006', dateTime: '02-01-2006, 15:04', time: '15:04' },
   uk: { date: '02.01.2006', dateTime: '02.01.2006, 15:04', time: '15:04' },
   ja: { date: '2006/1/2', dateTime: '2006/1/2 15:04', time: '15:04' },
+  tr: { date: '02.01.2006', dateTime: '02.01.2006 15:04', time: '15:04' },
 };
 
 /** Keys every locale entry must define. */
