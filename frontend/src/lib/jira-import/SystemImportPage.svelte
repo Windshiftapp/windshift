@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import StateDisplay from '../components/StateDisplay.svelte';
+  import { importPhaseLabel, importStatusLabel } from './importLabels.js';
   import { jiraImport } from './JiraImportStore.svelte.js';
   import { toHotkeyString, getShortcutDisplay } from '../utils/keyboardShortcuts.js';
   import JiraImportWizard from './JiraImportWizard.svelte';
@@ -177,17 +178,6 @@
       case 'queued': return Clock;
       default: return Clock;
     }
-  }
-
-  function statusLabel(status) {
-    const known = new Set(['completed', 'running', 'failed', 'data_deleted', 'queued']);
-    if (status === 'completed_with_errors') return t('jiraImport.import.completeWithErrors');
-    return known.has(status) ? t(`systemImport.statuses.${status}`) : status?.replaceAll('_', ' ');
-  }
-
-  function phaseLabel(phase) {
-    const known = new Set(['initializing', 'importing_project', 'completed', 'running']);
-    return known.has(phase) ? t(`systemImport.phases.${phase}`) : phase?.replaceAll('_', ' ');
   }
 
   function scopeLabel(scope) {
@@ -470,12 +460,12 @@
                       <StatusIcon size={16} style="color: {getStatusColor(job.status)};"
                                   class={job.status === 'running' ? 'animate-spin' : ''} />
                       <span data-testid="jira-import-history-status" class="text-sm capitalize" style="color: {getStatusColor(job.status)};">
-                        {statusLabel(job.status)}
+                        {importStatusLabel(job.status)}
                       </span>
                     </div>
                     {#if job.phase && job.status === 'running'}
                       <span class="text-xs mt-1 block" style="color: var(--ds-text-subtle);">
-                        {phaseLabel(job.phase)}
+                        {importPhaseLabel(job.phase)}
                       </span>
                     {/if}
                     {#if job.error_message}
@@ -542,7 +532,7 @@
       {#if csvHistoryError}<AlertBox variant="warning" message={csvHistoryError} />{/if}
       {#each csvHistory as job (job.id)}
         <div class="flex items-center justify-between gap-3 border-t border-ds-border py-3">
-          <span>{t('systemImport.csv.fileSource')} · {job.filename} · {statusLabel(job.status)}</span>
+          <span>{t('systemImport.csv.fileSource')} · {job.filename} · {importStatusLabel(job.status)}</span>
           <Button size="small" dataTestid={`jira-csv-history-${job.id}`} onclick={() => openCsv(job.id)}>{t('testing.viewResults')}</Button>
         </div>
       {/each}

@@ -7,6 +7,7 @@ export default {
     "hidePassword": "비밀번호 숨기기",
     "usernameRequired": "이메일 또는 사용자 이름이 필요합니다",
     "loginOptionsError": "SSO 옵션을 불러올 수 없습니다. 다시 시도하세요.",
+    "tooManyLoginAttempts": "로그인 시도 횟수가 너무 많습니다. {time}에 다시 시도하세요.",
     "passwordDisabled": "비밀번호 로그인이 비활성화되었습니다",
     "useSSO": "SSO로 로그인하세요.",
     "usePasskey": "패스키로 로그인하세요.",

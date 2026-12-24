@@ -360,53 +360,51 @@ type MediaResolution struct {
 	Markdown string
 }
 
-// MediaResolver maps an ADF media node's Jira attachment id (the `attrs.id`
-// Jira surfaces on `media` nodes, which is the same id as the issue's
-// attachment list) to a Windshift Markdown reference for that imported
-// attachment. Returning Resolved=false (or "" markdown) leaves the default
-// placeholder.
-type MediaResolver func(jiraAttachmentID string) MediaResolution
+// MediaReference identifies an ADF attachment by ID and optional alt text,
+// or a wiki attachment by filename alone.
+type MediaReference struct {
+	ID       string
+	Filename string
+}
 
-// NewMediaResolver builds a MediaResolver from a Jira attachment id →
-// Windshift MediaAttachment map. Images render inline as `![alt](/api/.../download)`;
-// everything else renders as a `[name](/api/.../download)` link. An unknown or
-// missing id yields an unresolved result so the caller keeps its placeholder.
-// The reference path is the same relative path Windshift's own attachment
-// upload endpoints document (`/api/attachments/{id}/download`).
-//
-// Data Center wiki bodies name files instead of carrying a media id, so the
-// resolver also matches on filename. A filename only identifies a file when it
-// is unique among the issue's attachments; duplicated names stay unresolved so
-// the converter keeps its placeholder rather than linking an arbitrary file.
-func NewMediaResolver(refs map[string]MediaAttachment) MediaResolver {
-	byFilename := make(map[string]MediaAttachment, len(refs))
-	ambiguous := make(map[string]struct{})
-	for _, ref := range refs {
-		name := strings.TrimSpace(ref.OriginalFilename)
+// MediaLookup selects at most one Jira attachment for both visibility and rendering.
+type MediaLookup func(MediaReference) string
+
+// NewMediaLookup indexes the complete issue before downloads. A failed download
+// must not make a duplicate filename unique or redirect a known attachment ID.
+func NewMediaLookup(attachments []JiraAttachment) MediaLookup {
+	ids := make(map[string]bool, len(attachments))
+	byFilename := make(map[string]string, len(attachments))
+	for _, attachment := range attachments {
+		ids[attachment.ID] = true
+		name := strings.TrimSpace(attachment.Filename)
 		if name == "" {
 			continue
 		}
 		if _, seen := byFilename[name]; seen {
-			ambiguous[name] = struct{}{}
+			byFilename[name] = ""
 			continue
 		}
-		byFilename[name] = ref
+		byFilename[name] = attachment.ID
 	}
-
-	return func(jiraAttachmentID string) MediaResolution {
-		if refs == nil {
-			return MediaResolution{}
+	return func(media MediaReference) string {
+		if media.ID != "" && ids[media.ID] {
+			return media.ID
 		}
-		ref, ok := refs[jiraAttachmentID]
-		if !ok || ref.ID == 0 {
-			name := strings.TrimSpace(jiraAttachmentID)
-			if _, duplicated := ambiguous[name]; duplicated {
-				return MediaResolution{}
-			}
-			ref, ok = byFilename[name]
-			if !ok || ref.ID == 0 {
-				return MediaResolution{}
-			}
+		return byFilename[strings.TrimSpace(media.Filename)]
+	}
+}
+
+// MediaResolver renders an imported attachment as Markdown.
+type MediaResolver func(MediaReference) MediaResolution
+
+// Resolver joins the original Jira lookup with the successfully imported files.
+func (lookup MediaLookup) Resolver(refs map[string]MediaAttachment) MediaResolver {
+	return func(media MediaReference) MediaResolution {
+		id := lookup(media)
+		ref := refs[id]
+		if id == "" || ref.ID == 0 {
+			return MediaResolution{}
 		}
 		href := fmt.Sprintf("/api/attachments/%d/download", ref.ID)
 		alt := ref.OriginalFilename
@@ -538,9 +536,9 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 	case "inlineCard", "blockCard":
 		return convertADFCard(nodeMap)
 	case "mediaSingle", "mediaGroup":
-		return convertADFContent(nodeMap, mentionResolver, mediaResolver)
+		return strings.TrimSpace(convertADFContent(nodeMap, mentionResolver, mediaResolver)) + "\n\n"
 	case "media":
-		return convertADFMedia(nodeMap, mediaResolver)
+		return convertADFMedia(nodeMap, mediaResolver) + "\n\n"
 	case "expand", "nestedExpand":
 		return convertADFExpand(nodeMap, mentionResolver, mediaResolver)
 	case "status":
@@ -754,15 +752,8 @@ func convertADFMedia(nodeMap map[string]any, mediaResolver MediaResolver) string
 	if !ok {
 		return "[media]"
 	}
-	// `media` nodes reference an attachment by its Jira attachment id (the same
-	// id the issue's attachment list carries). Resolve it to the imported
-	// attachment's download link when the importer has one; otherwise keep the
-	// lossy placeholder so the reference isn't silently dropped.
-	id, _ := attrs["id"].(string)
-	if mediaResolver != nil && id != "" {
-		if res := mediaResolver(id); res.Resolved && res.Markdown != "" {
-			return res.Markdown
-		}
+	if resolution := adfMediaReference(attrs).Resolve(mediaResolver); resolution.Resolved {
+		return resolution.Markdown
 	}
 	alt := firstADFAttrString(attrs, "alt", "id", "type")
 	if alt == "" {
@@ -782,33 +773,46 @@ func IsADFDocument(value any) bool {
 	return nodeType == "doc"
 }
 
-// CollectADFMediaIDs returns every Jira attachment id referenced by `media`
-// nodes in an ADF document. Callers use it to decide which imported
-// attachments are linked from a body a portal customer can see.
-func CollectADFMediaIDs(adf any) map[string]bool {
-	ids := make(map[string]bool)
-	collectADFMediaIDs(adf, ids)
-	return ids
+func adfMediaReference(attrs map[string]any) MediaReference {
+	id := firstADFAttrString(attrs, "id")
+	if id == "" {
+		return MediaReference{}
+	}
+	return MediaReference{ID: id, Filename: firstADFAttrString(attrs, "alt")}
 }
 
-func collectADFMediaIDs(node any, ids map[string]bool) {
-	switch typed := node.(type) {
+// Resolve looks up the imported attachment by id and then by file name. An
+// unresolved result means the caller keeps its placeholder, so the reference is
+// not silently dropped.
+func (r MediaReference) Resolve(mediaResolver MediaResolver) MediaResolution {
+	if mediaResolver == nil {
+		return MediaResolution{}
+	}
+	return mediaResolver(r)
+}
+
+// CollectADFMedia returns every file referenced by `media` nodes in an ADF
+// document. Callers use it to decide which imported attachments are linked from
+// a body a portal customer can see.
+func CollectADFMedia(adf any) []MediaReference {
+	switch typed := adf.(type) {
 	case []any:
+		var references []MediaReference
 		for _, child := range typed {
-			collectADFMediaIDs(child, ids)
+			references = append(references, CollectADFMedia(child)...)
 		}
+		return references
 	case map[string]any:
+		references := CollectADFMedia(typed["content"])
 		if nodeType, _ := typed["type"].(string); nodeType == "media" {
-			if attrs, ok := typed["attrs"].(map[string]any); ok {
-				if id, _ := attrs["id"].(string); id != "" {
-					ids[id] = true
-				}
+			attrs, _ := typed["attrs"].(map[string]any)
+			if reference := adfMediaReference(attrs); reference.ID != "" {
+				references = append(references, reference)
 			}
 		}
-		if content, ok := typed["content"].([]any); ok {
-			collectADFMediaIDs(content, ids)
-		}
+		return references
 	}
+	return nil
 }
 
 func convertADFExpand(nodeMap map[string]any, mentionResolver MentionResolver, mediaResolver MediaResolver) string {

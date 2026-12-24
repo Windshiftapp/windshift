@@ -111,6 +111,7 @@
   function setPopoverSurface(surface, open) {
     if (open) {
       onSurfaceChange(surface);
+      if (surface === 'workspaces') void workspacesStore.load({ force: true });
     } else if (activeSurface === surface) {
       onSurfaceChange(null);
     }

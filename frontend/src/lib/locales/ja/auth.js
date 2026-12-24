@@ -7,6 +7,7 @@ export default {
     usernameRequired: 'メールアドレスまたはユーザー名を入力してください',
     loginOptionsError:
       'シングルサインオンのオプションを読み込めませんでした。もう一度お試しください。',
+    tooManyLoginAttempts: 'ログインの試行回数が多すぎます。{time}にもう一度お試しください。',
     passwordDisabled: 'パスワードでのログインは無効です',
     useSSO: 'シングルサインオン（SSO）でサインインしてください。',
     usePasskey: 'パスキーでサインインしてください。',

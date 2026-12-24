@@ -10,6 +10,7 @@ export default {
     hidePassword: 'Nascondi password',
     usernameRequired: 'Email o nome utente obbligatorio',
     loginOptionsError: 'Impossibile caricare le opzioni SSO. Riprova.',
+    tooManyLoginAttempts: 'Troppi tentativi di accesso. Riprova {time}.',
     passwordDisabled: 'L’accesso con password è disabilitato',
     useSSO: 'Usa il Single Sign-On (SSO) per accedere.',
     usePasskey: 'Usa una passkey per accedere.',
