@@ -580,6 +580,11 @@ export default {
       action_set_actor: { name: 'Définir l’acteur de l’action', description: 'Peut exécuter une action en tant qu’autre utilisateur, y compris entre espaces de travail' },
       teams_manage: { name: 'Gérer les équipes', description: 'Peut créer, modifier et supprimer des équipes' },
       public_board_manage: { name: 'Gérer les tableaux publics', description: 'Peut rendre des collections publiques et configurer le partage de tableaux publics' },
+      page_view: { name: 'Afficher les pages', description: 'Peut consulter les pages de connaissances d’un espace de travail' },
+      page_create: { name: 'Créer des pages', description: 'Peut créer des pages de connaissances dans un espace de travail' },
+      page_edit: { name: 'Modifier des pages', description: 'Peut modifier des pages de connaissances dans un espace de travail' },
+      page_delete: { name: 'Supprimer des pages', description: 'Peut supprimer ou archiver des pages de connaissances dans un espace de travail' },
+      page_admin: { name: 'Administrer les pages', description: 'Peut gérer les autorisations des pages et restaurer leurs versions' },
     },
   },
   securitySettings: {

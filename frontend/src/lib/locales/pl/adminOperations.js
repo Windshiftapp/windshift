@@ -608,6 +608,11 @@ export default withEnglishAdminOperations({
       action_set_actor: { name: 'Ustawianie wykonawcy akcji', description: 'Może uruchomić akcję jako inny użytkownik, również między przestrzeniami roboczymi' },
       teams_manage: { name: 'Zarządzanie zespołami', description: 'Może tworzyć, edytować i usuwać zespoły' },
       public_board_manage: { name: 'Zarządzanie publicznymi tablicami', description: 'Może upubliczniać kolekcje i konfigurować udostępnianie publicznych tablic' },
+      page_view: { name: 'Wyświetlanie stron', description: 'Może wyświetlać strony wiedzy w przestrzeni roboczej' },
+      page_create: { name: 'Tworzenie stron', description: 'Może tworzyć strony wiedzy w przestrzeni roboczej' },
+      page_edit: { name: 'Edytowanie stron', description: 'Może edytować strony wiedzy w przestrzeni roboczej' },
+      page_delete: { name: 'Usuwanie stron', description: 'Może usuwać lub archiwizować strony wiedzy w przestrzeni roboczej' },
+      page_admin: { name: 'Administrowanie stronami', description: 'Może zarządzać uprawnieniami stron i przywracać ich wersje' },
     },
   },
   securitySettings: {
