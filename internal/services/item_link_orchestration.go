@@ -447,11 +447,11 @@ func linkedItemIDs(links []CreateItemLinkParams) []int {
 // verified view access and the item workspace, avoiding a duplicate workspace
 // lookup.
 func (s *ItemLinkService) ListLinksForAuthorizedItem(userID, itemID int) (outgoing, incoming []models.ItemLink, err error) {
-	outgoing, err = s.getLinksWhere("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", "item", itemID)
+	outgoing, err = s.getLinksPrepared("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", "item", itemID)
 	if err != nil {
 		return nil, nil, err
 	}
-	incoming, err = s.getLinksWhere("target_type = ? AND target_id = ?", "item", itemID)
+	incoming, err = s.getLinksPrepared("target_type = ? AND target_id = ?", "item", itemID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -468,11 +468,11 @@ func (s *ItemLinkService) ListLinksForEntityWithChecks(userID int, entityType st
 		return nil, nil, err
 	}
 
-	outgoing, err = s.getLinksWhere("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", entityType, entityID)
+	outgoing, err = s.getLinksPrepared("source_type = ? AND source_id = ? AND il.custom_field_id IS NULL", entityType, entityID)
 	if err != nil {
 		return nil, nil, err
 	}
-	incoming, err = s.getLinksWhere("target_type = ? AND target_id = ?", entityType, entityID)
+	incoming, err = s.getLinksPrepared("target_type = ? AND target_id = ?", entityType, entityID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1222,6 +1222,16 @@ func (s *ItemLinkService) FilterPageLinksByACL(userID int, links []models.ItemLi
 
 func (s *ItemLinkService) getLinksWhere(whereClause string, args ...any) ([]models.ItemLink, error) {
 	return getLinksWhere(s.db, whereClause, args...)
+}
+
+// getLinksPrepared is getLinksWhere for a fixed filter, so its plan is reused.
+func (s *ItemLinkService) getLinksPrepared(whereClause string, args ...any) ([]models.ItemLink, error) {
+	rows, err := database.QueryPrepared(context.Background(), s.db, itemLinksWhereQuery(whereClause), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	return scanItemLinks(rows)
 }
 
 func getLinksWhere(db itemLinkQuerier, whereClause string, args ...any) ([]models.ItemLink, error) {
