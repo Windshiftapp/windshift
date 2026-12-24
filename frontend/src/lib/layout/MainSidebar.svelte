@@ -1,7 +1,6 @@
 <script>
   import FragmentLinks from '../components/FragmentLinks.svelte';
   import { onMount } from 'svelte';
-  import { homepage } from '../api/misc.js';
   import { currentRoute, isWorkspaceRoute } from '../router.js';
   import { permissionStore } from '../stores/permissions.svelte.js';
   import { uiStore } from '../stores/ui.svelte.js';
@@ -51,22 +50,10 @@
   async function loadRecentWorkspaceOrder() {
     try {
       const onHomepage = $currentRoute.view === 'homepage' || $currentRoute.path === '/';
-      const data = await (onHomepage
-        ? homepageStore.getSnapshot()
-        : homepage.getRecentWorkspaces());
-      const visits = Array.isArray(data?.recent_workspaces) ? data.recent_workspaces : [];
-      recentWorkspaceIds = visits
-        .filter((visit) => visit?.workspace_id)
-        .sort((left, right) => visitedAt(right) - visitedAt(left))
-        .map((visit) => visit.workspace_id);
+      recentWorkspaceIds = await homepageStore.getRecentWorkspaceIds(onHomepage);
     } catch (error) {
       console.error('Failed to load recent workspaces:', error);
     }
-  }
-
-  function visitedAt(visit) {
-    const timestamp = Date.parse(visit?.last_visited ?? '');
-    return Number.isNaN(timestamp) ? 0 : timestamp;
   }
 
   // Resolve the visit order before the menu is first opened. Loading it in

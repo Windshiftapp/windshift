@@ -13249,6 +13249,22 @@
         ]
       }
     },
+    "/users/me/recent-workspaces": {
+      "get": {
+        "description": ". Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
+        "parameters": [],
+        "responses": {
+          "401": {},
+          "403": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "",
+        "tags": [
+          ""
+        ]
+      }
+    },
     "/users/me/workspace-alerts": {
       "get": {
         "description": "List current user workspace alerting. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",

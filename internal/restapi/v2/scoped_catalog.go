@@ -15,6 +15,7 @@ import (
 )
 
 type catalogReader interface {
+	RecentWorkspaceIDs(userID int) ([]int, error)
 	ListWorkspaces(int, services.CatalogPageParams) ([]models.Workspace, int, error)
 	ListWorkspaceTemplates(context.Context, int) ([]models.WorkspaceTemplateSummary, error)
 	GetWorkspace(userID, workspaceID int) (*models.Workspace, error)
@@ -48,6 +49,17 @@ type itemTemplateApplication interface {
 
 func registerScopedCatalogRoutes(builder *routeBuilder, catalog catalogReader, workspaces workspaceApplication, templates itemTemplateApplication, localizer objectLocalizer) {
 	builder.Page("/workspaces", AuthAuthenticated, []string{"workspaces:read"}, listWorkspaces(catalog))
+	builder.SessionRead("/users/me/recent-workspaces", func(r *http.Request) ([]int, error) {
+		user, err := principal(r)
+		if err != nil {
+			return nil, err
+		}
+		ids, err := catalog.RecentWorkspaceIDs(user.ID)
+		if err != nil {
+			return nil, internalError(err)
+		}
+		return ids, nil
+	})
 	builder.JSON(http.MethodPost, "/workspaces", http.StatusCreated, false, AuthAuthenticated, []string{"workspaces:write"}, createWorkspace(workspaces))
 	builder.Read("/workspace-templates", AuthAuthenticated, []string{"workspaces:read"}, listWorkspaceTemplates(catalog))
 	builder.Read("/workspaces/{workspace_id}", AuthAuthenticated, []string{"workspaces:read"}, getWorkspace(catalog))

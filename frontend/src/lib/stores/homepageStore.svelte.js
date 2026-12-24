@@ -4,6 +4,7 @@
  * Centralizes dashboard data, activity, and UI state.
  */
 import { homepage } from '../api/misc.js';
+import { workspaces } from '../api/workspaces.js';
 import {
   getDashboardResizeBounds,
   moveDashboardWidget,
@@ -430,14 +431,24 @@ class HomepageStore {
 
   // === Data Loading ===
 
+  _freshSnapshot() {
+    return this._snapshot && Date.now() - this._snapshotFetchedAt <= HOMEPAGE_SNAPSHOT_REUSE_MS;
+  }
+
+  async getRecentWorkspaceIds(onHomepage) {
+    if (!onHomepage && !this._loadPromise && !this._freshSnapshot()) {
+      return workspaces.getRecentIds();
+    }
+    const snapshot = await (this._loadPromise ?? this.getSnapshot());
+    return (snapshot?.recent_workspaces ?? []).map((visit) => visit.workspace_id);
+  }
+
   /**
    * Return the current route snapshot, sharing an in-flight request between
    * widgets. Live refreshes call loadDashboardData(), which always replaces it.
    */
   async getSnapshot() {
-    const snapshotFresh =
-      this._snapshot && Date.now() - this._snapshotFetchedAt <= HOMEPAGE_SNAPSHOT_REUSE_MS;
-    if (snapshotFresh) return this._snapshot;
+    if (this._freshSnapshot()) return this._snapshot;
     return this._fetchDashboardData({ force: Boolean(this._snapshot) });
   }
 

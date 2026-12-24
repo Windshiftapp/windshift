@@ -41,6 +41,7 @@ type CatalogReadService struct {
 	labels         *LabelApplicationService
 	templates      *ItemTemplateService
 	activity       *ActivityTracker
+	permissions    *PermissionService
 	access         CatalogAccess
 	screens        *ScreenProvisioningService
 }
@@ -51,7 +52,7 @@ func NewCatalogReadService(db database.Database, permissions *PermissionService,
 		workspaces: NewWorkspaceService(db), workspaceRepo: repository.NewWorkspaceRepository(db),
 		workflows: NewWorkflowService(db), statuses: NewStatusService(db), users: NewUserReadService(db),
 		workspaceUsers: NewWorkspaceUserResolver(db, permissions), labels: NewLabelApplicationService(db),
-		templates: NewItemTemplateService(db), activity: activity, access: access,
+		templates: NewItemTemplateService(db), activity: activity, access: access, permissions: permissions,
 		screens: NewScreenProvisioningService(db),
 	}
 }
@@ -125,6 +126,31 @@ func (s *CatalogReadService) ListWorkspaces(userID int, page CatalogPageParams) 
 	return workspaces, total, nil
 }
 
+// RecentWorkspaceIDs returns the caller's visible visits in recency order.
+func (s *CatalogReadService) RecentWorkspaceIDs(userID int) ([]int, error) {
+	if s.activity == nil || s.permissions == nil {
+		return nil, errors.New("workspace activity unavailable")
+	}
+	activity, err := s.activity.userActivity(userID, true)
+	if err != nil {
+		return nil, err
+	}
+	visible, err := s.permissions.AccessibleWorkspaceIDs(userID)
+	if err != nil {
+		return nil, err
+	}
+	return VisibleWorkspaceVisitIDs(activity.WorkspaceVisits, visible), nil
+}
+
+// VisibleWorkspaceVisitIDs keeps the visit order for both the dashboard and sidebar.
+func VisibleWorkspaceVisitIDs(visits []WorkspaceVisit, visible []int) []int {
+	ids := make([]int, len(visits))
+	for i, visit := range visits {
+		ids[i] = visit.WorkspaceID
+	}
+	return intersectIDs(ids, visible)
+}
+
 // intersectIDs returns the available ids that appear in requested, in the
 // available order. Requested ids absent from available are omitted.
 func intersectIDs(available, requested []int) []int {
@@ -132,7 +158,7 @@ func intersectIDs(available, requested []int) []int {
 	for _, id := range requested {
 		wanted[id] = struct{}{}
 	}
-	result := make([]int, 0, len(requested))
+	result := make([]int, 0, min(len(available), len(requested)))
 	for _, id := range available {
 		if _, ok := wanted[id]; ok {
 			result = append(result, id)
