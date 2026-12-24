@@ -2,6 +2,7 @@ import { derived, writable } from 'svelte/store';
 import { auth } from '../api/auth.js';
 import { setAPIRequestSessionKey } from '../api/core.js';
 import { resetSLAState } from '../features/sla/slaState.js';
+import { deriveLoginError } from '../utils/loginUtils.js';
 import { setProfileTimezone } from './calendar.svelte.js';
 import { clearStores, getStoreValue } from './storeUtils.js';
 import { workspacesStore } from './workspaces.svelte.js';
@@ -233,8 +234,9 @@ function createAuthStore() {
         clearStores(user, session);
         isAuthenticated.set(false);
         loading.set(false);
-        error.set(err.message || 'Login failed');
-        return { success: false, message: err.message || 'Login failed' };
+        const message = deriveLoginError(err);
+        error.set(message);
+        return { success: false, message };
       }
     },
 

@@ -10,6 +10,7 @@ export default {
     hidePassword: 'Passwort verbergen',
     usernameRequired: 'E-Mail oder Benutzername ist erforderlich',
     loginOptionsError: 'Single-Sign-On-Optionen konnten nicht geladen werden. Bitte erneut versuchen.',
+    tooManyLoginAttempts: 'Zu viele Anmeldeversuche. Bitte versuchen Sie es {time} erneut.',
     passwordDisabled: 'Passwortanmeldung ist deaktiviert',
     useSSO: 'Bitte melde dich per Single Sign-On (SSO) an.',
     usePasskey: 'Bitte melde dich mit einem Passkey an.',

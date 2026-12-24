@@ -201,6 +201,13 @@
 }
 
 /* Base styles */
+
+/* Stops bounce and swipe navigation in the desktop app. Set on the root because
+   `contain` on the page scrollers also blocks panning a pinch-zoomed page. */
+html:has(.desktop-app-shell) {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   padding: 0;

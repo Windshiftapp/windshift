@@ -31,7 +31,7 @@ GOVULNCHECK_VERSION := 1.3.0
 DEADCODE_VERSION := 0.45.0
 OAPI_CODEGEN_VERSION := 2.5.0
 OAPI_RUNTIME_VERSION := 1.1.1
-NODE_VERSION := 26.14.0
+NODE_VERSION := 26.15.1
 NPM_VERSION := 11.21.3
 
 # Build pinned tools with this module's Go toolchain. `go install pkg@version`

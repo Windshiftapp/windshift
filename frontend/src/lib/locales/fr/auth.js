@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Masquer le mot de passe',
     usernameRequired: 'L’adresse e-mail ou le nom d’utilisateur est requis',
     loginOptionsError: 'Impossible de charger les options SSO. Veuillez réessayer.',
+    tooManyLoginAttempts: 'Trop de tentatives de connexion. Veuillez réessayer {time}.',
     passwordDisabled: 'La connexion par mot de passe est désactivée',
     useSSO: 'Veuillez utiliser l’authentification unique (SSO).',
     usePasskey: 'Veuillez utiliser une clé d’accès pour vous connecter.',

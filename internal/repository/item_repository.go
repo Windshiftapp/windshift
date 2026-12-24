@@ -381,10 +381,10 @@ func (r *ItemRepository) FindByIDWithDetailsContext(ctx context.Context, id int)
 
 // itemDetailsSelectBody is the shared joined projection for single and batch
 // loaders. Callers append the WHERE clause and use scanItemDetailsRow.
-const itemDetailsSelectBody = `
+var itemDetailsSelectBody = `
 	SELECT i.id, i.workspace_id, i.workspace_item_number, i.item_type_id, i.title, i.description,
 	       i.status_id, i.priority_id, i.due_date, i.start_date, i.end_date, i.is_task, i.iteration_id,
-	       i.project_id, i.inherit_project, i.time_project_id, i.assignee_id, i.creator_id, i.custom_field_values,
+	       i.project_id, i.inherit_project, i.time_project_id, i.assignee_id, i.creator_id, i.reporter_id, i.custom_field_values,
 	       i.virtual_field_data,
 	       i.parent_id, i.story_points, i.estimate_minutes, i.frac_index, i.created_at, i.updated_at,
 	       i.creator_portal_customer_id, i.contact_email, i.contact_name, i.channel_id, i.request_type_id,
@@ -397,8 +397,11 @@ const itemDetailsSelectBody = `
 	       p.workspace_item_number as parent_workspace_item_number,
 	       assignee.first_name || ' ' || assignee.last_name as assignee_name, assignee.email as assignee_email, assignee.avatar_url as assignee_avatar,
 	       creator.first_name || ' ' || creator.last_name as creator_name, creator.email as creator_email,
+	       reporter.first_name || ' ' || reporter.last_name as reporter_name, reporter.email as reporter_email, reporter.avatar_url as reporter_avatar,
 	       pri.name as priority_name, COALESCE(pri.builtin_key, '') as priority_builtin_key, pri.icon as priority_icon, pri.color as priority_color,
 	       s.name as status_name, COALESCE(s.builtin_key, '') as status_builtin_key,
+	       COALESCE(` + cql.CurrentStatusTransitionAtExpr("") + `, i.created_at) as status_since,
+	       COALESCE(sc.is_completed, FALSE) as status_is_completed,
 	       it.name as item_type_name, COALESCE(it.builtin_key, '') as item_type_builtin_key, COALESCE(it.icon, '') as item_type_icon, COALESCE(it.color, '') as item_type_color,
 	       i.related_work_item_id,
 	       rw.title as related_work_item_title,
@@ -418,8 +421,10 @@ const itemDetailsSelectBody = `
 	LEFT JOIN items p ON i.parent_id = p.id
 	LEFT JOIN users assignee ON i.assignee_id = assignee.id
 	LEFT JOIN users creator ON i.creator_id = creator.id
+	LEFT JOIN users reporter ON i.reporter_id = reporter.id
 	LEFT JOIN priorities pri ON i.priority_id = pri.id
 	LEFT JOIN statuses s ON i.status_id = s.id
+	LEFT JOIN status_categories sc ON s.category_id = sc.id
 	LEFT JOIN item_types it ON i.item_type_id = it.id
 	LEFT JOIN items rw ON i.related_work_item_id = rw.id
 	LEFT JOIN workspaces rw_ws ON rw.workspace_id = rw_ws.id
@@ -434,15 +439,17 @@ func scanItemDetailsRow(scanner rowScanner) (models.Item, bool, error) {
 	var customFieldValuesJSON sql.NullString
 	var virtualFieldDataJSON sql.NullString
 	var itemTypeID, parentID, statusID, iterationID, projectID, priorityID sql.NullInt64
-	var assigneeID, creatorID, timeProjectID sql.NullInt64
+	var assigneeID, creatorID, reporterID, timeProjectID sql.NullInt64
 	var dueDate, startDate, endDate sql.NullTime
 	var workspaceActive bool
 
 	var projectName, iterationName, timeProjectName, parentTitle sql.NullString
 	var parentWorkspaceItemNumber sql.NullInt64
 	var assigneeName, assigneeEmail, assigneeAvatar, creatorName, creatorEmail sql.NullString
+	var reporterName, reporterEmail, reporterAvatar sql.NullString
 	var priorityName, priorityBuiltinKey, priorityIcon, priorityColor sql.NullString
-	var statusName, statusBuiltinKey sql.NullString
+	var statusName, statusBuiltinKey, statusSince sql.NullString
+	var statusCompleted bool
 	var itemTypeName, itemTypeBuiltinKey, itemTypeIcon, itemTypeColor sql.NullString
 	var relatedWorkItemID sql.NullInt64
 	var relatedWorkItemTitle, relatedWorkItemWorkspaceKey sql.NullString
@@ -461,15 +468,16 @@ func scanItemDetailsRow(scanner rowScanner) (models.Item, bool, error) {
 	err := scanner.Scan(
 		&item.ID, &item.WorkspaceID, &item.WorkspaceItemNumber, &itemTypeID, &item.Title, &item.Description,
 		&statusID, &priorityID, &dueDate, &startDate, &endDate, &item.IsTask, &iterationID,
-		&projectID, &item.InheritProject, &timeProjectID, &assigneeID, &creatorID, &customFieldValuesJSON,
+		&projectID, &item.InheritProject, &timeProjectID, &assigneeID, &creatorID, &reporterID, &customFieldValuesJSON,
 		&virtualFieldDataJSON,
 		&parentID, &storyPoints, &estimateMinutes, &item.FracIndex, &item.CreatedAt, &item.UpdatedAt,
 		&creatorPortalCustomerID, &contactEmail, &contactName, &channelID, &requestTypeID,
 		&item.WorkspaceName, &item.WorkspaceKey, &workspaceActive,
 		&iterationName, &item.IterationStatus, &item.IterationStartDate, &projectName, &timeProjectName, &parentTitle, &parentWorkspaceItemNumber,
 		&assigneeName, &assigneeEmail, &assigneeAvatar, &creatorName, &creatorEmail,
+		&reporterName, &reporterEmail, &reporterAvatar,
 		&priorityName, &priorityBuiltinKey, &priorityIcon, &priorityColor,
-		&statusName, &statusBuiltinKey,
+		&statusName, &statusBuiltinKey, &statusSince, &statusCompleted,
 		&itemTypeName, &itemTypeBuiltinKey, &itemTypeIcon, &itemTypeColor,
 		&relatedWorkItemID,
 		&relatedWorkItemTitle,
@@ -499,6 +507,7 @@ func scanItemDetailsRow(scanner rowScanner) (models.Item, bool, error) {
 	assignNullableInt(&item.TimeProjectID, timeProjectID)
 	assignNullableInt(&item.AssigneeID, assigneeID)
 	assignNullableInt(&item.CreatorID, creatorID)
+	assignNullableInt(&item.ReporterID, reporterID)
 
 	assignNullableInt(&item.CreatorPortalCustomerID, creatorPortalCustomerID)
 	assignNullableString(&item.ContactEmail, contactEmail)
@@ -524,12 +533,16 @@ func scanItemDetailsRow(scanner rowScanner) (models.Item, bool, error) {
 	assignNullableString(&item.AssigneeAvatar, assigneeAvatar)
 	assignNullableString(&item.CreatorName, creatorName)
 	assignNullableString(&item.CreatorEmail, creatorEmail)
+	assignNullableString(&item.ReporterName, reporterName)
+	assignNullableString(&item.ReporterEmail, reporterEmail)
+	assignNullableString(&item.ReporterAvatar, reporterAvatar)
 	assignNullableString(&item.PriorityName, priorityName)
 	assignNullableString(&item.PriorityBuiltinKey, priorityBuiltinKey)
 	assignNullableString(&item.PriorityIcon, priorityIcon)
 	assignNullableString(&item.PriorityColor, priorityColor)
 	assignNullableString(&item.StatusName, statusName)
 	assignNullableString(&item.StatusBuiltinKey, statusBuiltinKey)
+	assignStatusSince(&item, statusSince, statusCompleted)
 	assignNullableString(&item.ItemTypeName, itemTypeName)
 	assignNullableString(&item.ItemTypeBuiltinKey, itemTypeBuiltinKey)
 	assignNullableString(&item.ItemTypeIcon, itemTypeIcon)

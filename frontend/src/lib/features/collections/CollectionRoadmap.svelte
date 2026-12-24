@@ -1166,7 +1166,7 @@
     contextVars={styles.contextVars}
     class="h-screen flex flex-col overflow-hidden {isResizingPanel ? 'roadmap-dragging' : ''}"
     contentClass="p-6 flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden"
-    rootStyle="width: 100%; min-width: 0; max-width: 100%; overscroll-behavior: none;"
+    rootStyle="width: 100%; min-width: 0; max-width: 100%;"
     testid="roadmap-view"
   >
       <!-- Header -->
@@ -1759,14 +1759,6 @@
   .tree-scroll::-webkit-scrollbar-thumb {
     background-color: var(--ds-border);
     border-radius: 4px;
-  }
-
-  /* Prevent scroll chaining / overscroll navigation */
-  .timeline-scroll {
-    overscroll-behavior: contain;
-  }
-  .tree-scroll {
-    overscroll-behavior-y: contain;
   }
 
   /* Resize handle highlight */

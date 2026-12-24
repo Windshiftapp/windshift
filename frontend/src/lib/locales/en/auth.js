@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Hide password',
     usernameRequired: 'Email or username is required',
     loginOptionsError: 'Unable to load Single Sign-On options. Please retry.',
+    tooManyLoginAttempts: 'Too many login attempts. Please try again {time}.',
     passwordDisabled: 'Password login is disabled',
     useSSO: 'Please use Single Sign-On (SSO) to sign in.',
     usePasskey: 'Please use a passkey to sign in.',
