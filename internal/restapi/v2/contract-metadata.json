@@ -5927,6 +5927,41 @@
         ]
       }
     },
+    "/incidents": {
+      "get": {
+        "description": "List active or historical incidents visible to the caller's teams.",
+        "parameters": [],
+        "responses": {
+          "401": {},
+          "403": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List incidents",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/incidents/intake": {
+      "post": {
+        "description": "Trigger an incident from automation or webhook intake with optional deduplication.",
+        "parameters": [],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Intake incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
     "/item-diagrams/{diagram_id}": {
       "delete": {
         "description": "Delete item diagram. The server verifies resource ownership and deletion preconditions before removing the resource.",
@@ -7954,6 +7989,215 @@
           "500": {}
         },
         "summary": "Get item history",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incident": {
+      "get": {
+        "description": "Return the work item's current incident and responder access.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Get item incident",
+        "tags": [
+          "Work items"
+        ]
+      },
+      "post": {
+        "description": "Trigger pager state for a work item using its team's policy.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Declare item incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/acknowledge": {
+      "post": {
+        "description": "Acknowledge the item's active incident and stop escalation.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Acknowledge item incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/resolve": {
+      "post": {
+        "description": "Resolve the item's active incident and release its incident pointer.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Resolve item incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/snooze": {
+      "post": {
+        "description": "Pause paging for the item's incident until the supplied timestamp.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Snooze item incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incident/unacknowledge": {
+      "post": {
+        "description": "Return the item's incident to triggered and re-arm escalation.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Unacknowledge item incident",
+        "tags": [
+          "Work items"
+        ]
+      }
+    },
+    "/items/{item_id}/incidents": {
+      "get": {
+        "description": "Return all incident rows recorded for a work item.",
+        "parameters": [
+          {
+            "Name": "item_id",
+            "In": "path",
+            "Description": "The item id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List item incident history",
         "tags": [
           "Work items"
         ]
@@ -10605,6 +10849,120 @@
         ]
       }
     },
+    "/on-call/escalation-policies/{policy_id}": {
+      "delete": {
+        "description": "Delete an escalation policy that has no active incidents.",
+        "parameters": [
+          {
+            "Name": "policy_id",
+            "In": "path",
+            "Description": "The policy id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Delete escalation policy",
+        "tags": [
+          "People"
+        ]
+      },
+      "get": {
+        "description": "Return an escalation policy with its rules.",
+        "parameters": [
+          {
+            "Name": "policy_id",
+            "In": "path",
+            "Description": "The policy id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Get escalation policy",
+        "tags": [
+          "People"
+        ]
+      },
+      "put": {
+        "description": "Update escalation policy metadata and active state.",
+        "parameters": [
+          {
+            "Name": "policy_id",
+            "In": "path",
+            "Description": "The policy id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Update escalation policy",
+        "tags": [
+          "People"
+        ]
+      }
+    },
+    "/on-call/escalation-policies/{policy_id}/rules": {
+      "put": {
+        "description": "Replace the ordered escalation chain for a policy.",
+        "parameters": [
+          {
+            "Name": "policy_id",
+            "In": "path",
+            "Description": "The policy id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Set escalation policy rules",
+        "tags": [
+          "People"
+        ]
+      }
+    },
     "/openapi.json": {
       "get": {
         "description": "Get the API v2 OpenAPI document. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",
@@ -11819,6 +12177,63 @@
         "summary": "Get the support metrics aggregate",
         "tags": [
           "Work items"
+        ]
+      }
+    },
+    "/teams/{team_id}/on-call/escalation-policies": {
+      "get": {
+        "description": "List on-call escalation policies for a team.",
+        "parameters": [
+          {
+            "Name": "team_id",
+            "In": "path",
+            "Description": "The team id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "List team escalation policies",
+        "tags": [
+          "People"
+        ]
+      },
+      "post": {
+        "description": "Create an on-call escalation policy for a team.",
+        "parameters": [
+          {
+            "Name": "team_id",
+            "In": "path",
+            "Description": "The team id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "413": {},
+          "415": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Create team escalation policy",
+        "tags": [
+          "People"
         ]
       }
     },

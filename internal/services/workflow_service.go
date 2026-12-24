@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -687,6 +688,12 @@ func (s *WorkflowService) PerformTransition(
 		NoOp:        false,
 	}
 
+	oldCompleted, newCompleted, completedErr := workflowStatusCompletedPair(s.db, oldStatusID, req.ToStatusID)
+	if completedErr == nil && newCompleted && !oldCompleted {
+		if _, resolveErr := AutoResolveIncidentForCompletedItem(s.db, req.ItemID, req.ActorUserID); resolveErr != nil {
+			slog.Warn("failed to auto-resolve incident for completed item", slog.String("component", "oncall"), slog.Int("item_id", req.ItemID), slog.Any("error", resolveErr))
+		}
+	}
 	approvalService.notifyTransition(ctx, canceled, opened, req.ActorUserID, updated)
 	return result, nil
 }
@@ -803,6 +810,32 @@ func (s *WorkflowService) recordStatusLoop(ctx context.Context, itemRepo *reposi
 		}
 		return nil
 	})
+}
+
+func workflowStatusCompletedPair(db database.Database, oldStatusID, newStatusID int) (oldCompleted, newCompleted bool, err error) {
+	rows, err := db.Query(`
+		SELECT st.id, COALESCE(sc.is_completed, false)
+		FROM statuses st LEFT JOIN status_categories sc ON sc.id = st.category_id
+		WHERE st.id IN (?, ?)
+	`, oldStatusID, newStatusID)
+	if err != nil {
+		return false, false, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var statusID int
+		var completed bool
+		if err := rows.Scan(&statusID, &completed); err != nil {
+			return false, false, err
+		}
+		if statusID == oldStatusID {
+			oldCompleted = completed
+		}
+		if statusID == newStatusID {
+			newCompleted = completed
+		}
+	}
+	return oldCompleted, newCompleted, rows.Err()
 }
 
 // statusCompleted reports whether a status belongs to a completed category.

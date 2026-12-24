@@ -7,7 +7,7 @@
   import Text from '../../components/Text.svelte';
   import { formatAuthenticatedDateTime } from '../../utils/authenticatedDateFormatter.js';
   import { itemIncidents } from '../../api/incidents.js';
-  import { errorToast, successToast } from '../../stores/toasts.svelte.js';
+  import { errorToast, successToast, surfaceError } from '../../stores/toasts.svelte.js';
   import { t } from '../../stores/i18n.svelte.js';
 
   let {
@@ -19,9 +19,21 @@
   } = $props();
 
   let incident = $state(null);
+  let history = $state([]);
   let loading = $state(true);
   let busy = $state(false);
   let loadToken = 0;
+
+  async function loadHistory(id, token) {
+    try {
+      const result = await itemIncidents.listHistory(id);
+      if (token === loadToken) history = Array.isArray(result) ? result : [];
+    } catch (error) {
+      if (token === loadToken && error?.name !== 'AbortError' && error?.status !== 403) {
+        surfaceError(error, { silent: true, context: 'loadIncidentHistory' });
+      }
+    }
+  }
 
   async function load(id, token) {
     loading = true;
@@ -44,12 +56,19 @@
     const id = itemId;
     const token = ++loadToken;
     incident = null;
+    history = [];
     busy = false;
-    if (id == null || !item?.incident_id) {
+    if (id == null) {
       loading = false;
       return;
     }
+    if (!item?.incident_id) {
+      loading = false;
+      if (item?.team_id) loadHistory(id, token);
+      return;
+    }
     load(id, token);
+    loadHistory(id, token);
   });
 
   async function run(action, successMessage) {
@@ -88,6 +107,10 @@
     return run(() => itemIncidents.resolve(itemId), t('items.incidentResolved'));
   }
 
+  const pastIncidents = $derived(
+    history.filter((entry) => entry.id !== incident?.id)
+  );
+
   const canDeclare = $derived(
     canEdit && item?.team_id && teamHasActiveEscalationPolicy === true
   );
@@ -108,11 +131,10 @@
 </script>
 
 {#if loading}
-  <div class="mb-4 h-14 rounded animate-pulse" style="background-color: var(--ds-background-neutral);" data-testid="item-incident-loading"></div>
+  <div class="mb-4 h-14 rounded animate-pulse bg-ds-background-neutral" data-testid="item-incident-loading"></div>
 {:else if incident}
   <div
-    class="mb-4 rounded border p-3"
-    style="border-color: var(--ds-border); background-color: var(--ds-surface);"
+    class="mb-4 rounded border p-3 border-ds-border bg-ds-surface"
     data-testid="item-incident-panel"
     data-incident-status={incident.status}
   >
@@ -166,5 +188,24 @@
     <Button size="sm" variant="secondary" disabled={busy} onclick={declareIncident} dataTestid="item-incident-trigger">
       <Siren size={14} /> {t('items.incidentDeclare')}
     </Button>
+  </div>
+{/if}
+
+{#if pastIncidents.length > 0}
+  <div class="mb-4 rounded border p-3 border-ds-border bg-ds-surface" data-testid="item-incident-history">
+    <Text weight="medium" size="sm">{t('items.incidentHistory')}</Text>
+    <div class="mt-2 space-y-1">
+      {#each pastIncidents as entry (entry.id)}
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style="color: var(--ds-text-subtle);" data-testid="item-incident-history-row">
+          <Lozenge
+            color={entry.status === 'resolved' ? 'green' : entry.status === 'acknowledged' ? 'amber' : 'red'}
+            text={entry.status === 'resolved' ? t('items.incidentResolved') : entry.status === 'acknowledged' ? t('items.incidentAcknowledged') : t('items.incidentTriggered')}
+          />
+          <span>{formatTimestamp(entry.triggered_at)}</span>
+          {#if entry.policy_name}<span>{entry.policy_name}</span>{/if}
+          {#if entry.resolved_at}<span>{formatTimestamp(entry.resolved_at)}</span>{/if}
+        </div>
+      {/each}
+    </div>
   </div>
 {/if}

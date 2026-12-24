@@ -88,6 +88,7 @@ type ActionService struct {
 	wg             sync.WaitGroup
 
 	// Dependencies for action execution
+	incidentService     *IncidentService
 	notificationService *NotificationService
 	commentService      *CommentService
 	teamService         *TeamService
@@ -172,6 +173,11 @@ func NewActionService(db database.Database, config ActionServiceConfig, chainSto
 // SetNotificationService sets the notification service for notify_user actions
 func (as *ActionService) SetNotificationService(ns *NotificationService) {
 	as.notificationService = ns
+}
+
+// SetIncidentService wires incident paging into manage_incident nodes.
+func (as *ActionService) SetIncidentService(incidents *IncidentService) {
+	as.incidentService = incidents
 }
 
 // SetCredentialService wires the action credential service so HTTP capabilities
@@ -1060,6 +1066,8 @@ func (as *ActionService) executeNode(node *models.ActionNode, ctx *models.Execut
 		return as.executeAddComment(node, ctx, stepResult)
 	case models.ActionNodeNotifyUser:
 		return as.executeNotifyUser(node, ctx, stepResult)
+	case models.ActionNodeManageIncident:
+		return as.executeManageIncident(node, ctx, stepResult)
 	case models.ActionNodeCondition:
 		return as.executeCondition(node, ctx, stepResult)
 	case models.ActionNodeRoundRobinAssign:
@@ -2053,6 +2061,85 @@ func (as *ActionService) executeAddComment(node *models.ActionNode, ctx *models.
 	}
 
 	return nil
+}
+
+// executeManageIncident executes a manage_incident node against the current item.
+func (as *ActionService) executeManageIncident(node *models.ActionNode, ctx *models.ExecutionContext, stepResult *models.StepResult) error {
+	if as.incidentService == nil {
+		return fmt.Errorf("manage_incident: incidentService not wired")
+	}
+	if err := as.requireExecutionContextItemEdit(ctx); err != nil {
+		return fmt.Errorf("manage_incident: %w", err)
+	}
+	var config models.ManageIncidentNodeConfig
+	if err := json.Unmarshal([]byte(node.NodeConfig), &config); err != nil {
+		return fmt.Errorf("failed to parse manage_incident config: %w", err)
+	}
+	itemID := currentActionItemID(ctx)
+	if itemID == 0 {
+		return fmt.Errorf("manage_incident: no item in execution context")
+	}
+	var result any
+	switch config.Action {
+	case "trigger", "":
+		var policyID *int
+		if config.PolicyID != nil && *config.PolicyID > 0 {
+			policyID = config.PolicyID
+		}
+		var dedupKey *string
+		if strings.TrimSpace(config.DedupKey) != "" {
+			key := as.substituteVariables(config.DedupKey, ctx)
+			dedupKey = &key
+		}
+		incident, err := as.incidentService.TriggerWithDedup(itemID, policyID, config.Urgency, "automation", dedupKey, ctx.EffectiveActorID)
+		if err != nil {
+			return fmt.Errorf("manage_incident trigger failed: %w", err)
+		}
+		result = incident
+	case "acknowledge", "unacknowledge", "resolve", "snooze":
+		repo := repository.NewOnCallRepository(as.db)
+		incident, err := repo.GetIncidentForItem(itemID)
+		if err != nil {
+			return fmt.Errorf("manage_incident %s: %w", config.Action, err)
+		}
+		actorID := ctx.EffectiveActorID
+		switch config.Action {
+		case "acknowledge":
+			err = as.incidentService.Acknowledge(incident.ID, actorID)
+		case "unacknowledge":
+			err = as.incidentService.Unacknowledge(incident.ID, actorID)
+		case "resolve":
+			err = as.incidentService.Resolve(incident.ID, actorID)
+		case "snooze":
+			minutes := config.SnoozeMinutes
+			if minutes <= 0 {
+				minutes = 60
+			}
+			err = as.incidentService.Snooze(incident.ID, time.Now().Add(time.Duration(minutes)*time.Minute))
+		}
+		if err != nil {
+			return fmt.Errorf("manage_incident %s failed: %w", config.Action, err)
+		}
+		result = map[string]any{"incident_id": incident.ID, "action": config.Action}
+	default:
+		return fmt.Errorf("manage_incident: action must be trigger, acknowledge, unacknowledge, resolve, or snooze")
+	}
+	stepResult.Output = map[string]any{"incident": result}
+	return nil
+}
+
+// requireExecutionContextItemEdit enforces the actor's item.edit permission
+// on the current item when a permission service is wired.
+func (as *ActionService) requireExecutionContextItemEdit(ctx *models.ExecutionContext) error {
+	itemID := currentActionItemID(ctx)
+	if itemID == 0 {
+		return nil
+	}
+	item, err := as.itemRepo.FindByID(itemID)
+	if err != nil {
+		return err
+	}
+	return as.authorizeWorkspaceMutation(ctx.EffectiveActorID, item.WorkspaceID, models.PermissionItemEdit)
 }
 
 // executeNotifyUser executes a notify_user node

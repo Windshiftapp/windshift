@@ -126,6 +126,9 @@ func (s *NotificationAuthorizationSnapshot) Visible(notification models.Notifica
 	if !baseVisible {
 		return false, nil
 	}
+	if notification.SourceType == "incident" {
+		return s.incidentResponderVisible(notification)
+	}
 	requiresReference := notification.SourceType == models.EventItemLinked || notification.SourceType == models.EventItemUnlinked
 	hasReference := notification.ReferencedEntityType != "" || notification.ReferencedEntityID != nil ||
 		notification.ReferencedWorkspaceID != nil || notification.ReferencedWorkspacePermission != ""
@@ -136,6 +139,59 @@ func (s *NotificationAuthorizationSnapshot) Visible(notification models.Notifica
 		return false, nil
 	}
 	return s.referencedEntityVisible(notification)
+}
+
+// incidentResponderVisible rechecks current team responder eligibility so a
+// user removed from the on-call team stops seeing stored/digested pages.
+func (s *NotificationAuthorizationSnapshot) incidentResponderVisible(notification models.Notification) (bool, error) {
+	a := s.authorizer
+	if a == nil || a.db == nil {
+		return false, nil
+	}
+	itemID := notification.ItemID
+	if itemID == nil {
+		itemID = notification.SourceID
+	}
+	if itemID == nil || *itemID <= 0 {
+		return false, nil
+	}
+	if a.workspacePermissions != nil {
+		hasGlobal, err := a.workspacePermissions.HasGlobalPermission(s.userID, models.PermissionTeamsManage)
+		if err != nil {
+			return false, err
+		}
+		if hasGlobal {
+			return true, nil
+		}
+	}
+	var teamID sql.NullInt64
+	err := a.db.QueryRow(`
+		SELECT inc.team_id
+		FROM incidents inc
+		WHERE inc.item_id = ?
+		ORDER BY CASE WHEN inc.status IN ('triggered', 'acknowledged') THEN 0 ELSE 1 END, inc.id DESC
+		LIMIT 1
+	`, *itemID).Scan(&teamID)
+	if errors.Is(err, sql.ErrNoRows) || !teamID.Valid {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var member int
+	if err := a.db.QueryRow(`
+		SELECT COUNT(*) FROM (
+			SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ? AND role = 'admin'
+			UNION ALL
+			SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ?
+			UNION ALL
+			SELECT 1 FROM team_groups tg JOIN group_members gm ON gm.group_id = tg.group_id
+			WHERE tg.team_id = ? AND gm.user_id = ?
+		) AS access
+	`, teamID.Int64, s.userID, teamID.Int64, s.userID, teamID.Int64, s.userID).Scan(&member); err != nil {
+		return false, err
+	}
+	return member > 0, nil
 }
 
 func (s *NotificationAuthorizationSnapshot) assetVisible(notification models.Notification) (bool, error) {

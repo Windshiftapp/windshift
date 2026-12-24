@@ -288,6 +288,16 @@ func (h *TeamHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	openIncidents, err := h.teamRepo.CountOpenIncidentsForTeam(id)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if openIncidents > 0 {
+		respondConflict(w, r, fmt.Sprintf("team cannot be deleted while %d incident(s) are open", openIncidents))
+		return
+	}
+
 	err = h.teamRepo.Delete(id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {

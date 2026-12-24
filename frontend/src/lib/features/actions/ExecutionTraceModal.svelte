@@ -59,6 +59,7 @@
       'set_status': t('actions.nodes.setStatus'),
       'add_comment': t('actions.nodes.addComment'),
       'notify_user': t('actions.nodes.notifyUser'),
+      'manage_incident': t('actions.nodes.manageIncident'),
       'execute_script': t('actions.nodes.executeScript'),
       'run_coding_agent': t('actions.nodes.runCodingAgent'),
       'condition': t('actions.nodes.condition')

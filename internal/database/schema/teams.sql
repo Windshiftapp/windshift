@@ -188,6 +188,8 @@ CREATE TABLE IF NOT EXISTS on_call_escalation_policies (
 CREATE INDEX IF NOT EXISTS idx_on_call_escalation_policies_team_id ON on_call_escalation_policies(team_id);
 CREATE INDEX IF NOT EXISTS idx_on_call_escalation_policies_is_active ON on_call_escalation_policies(is_active);
 CREATE INDEX IF NOT EXISTS idx_on_call_escalation_policies_created_by ON on_call_escalation_policies(created_by);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_on_call_active_policy_team ON on_call_escalation_policies(team_id)
+	WHERE is_active = true;
 
 -- On-call escalation rules: individual steps in an escalation policy
 CREATE TABLE IF NOT EXISTS on_call_escalation_rules (

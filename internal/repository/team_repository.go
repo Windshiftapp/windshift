@@ -173,6 +173,16 @@ func (r *TeamRepository) Update(id int, name, description string, isActive bool,
 	return nil
 }
 
+// CountOpenIncidentsForTeam reports open incidents snapshotted to a team.
+func (r *TeamRepository) CountOpenIncidentsForTeam(teamID int) (int, error) {
+	var count int
+	err := r.db.QueryRow(`
+		SELECT COUNT(*) FROM incidents
+		WHERE team_id = ? AND status IN ('triggered', 'acknowledged')
+	`, teamID).Scan(&count)
+	return count, err
+}
+
 // Delete removes a team by ID
 func (r *TeamRepository) Delete(id int) error {
 	result, err := r.db.ExecWrite("DELETE FROM teams WHERE id = ?", id)

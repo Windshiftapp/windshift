@@ -794,6 +794,9 @@ type Deps struct {
 	SLAMetrics *services.SLAMetricService
 	// Notifications serves the authenticated caller's notification inbox.
 	Notifications notificationInbox
+	// OnCall and Incidents serve the incident paging surface.
+	OnCall    *repository.OnCallRepository
+	Incidents *services.IncidentService
 }
 
 // RegisterRoutes validates dependencies and mounts the canonical inventory twice.
@@ -1078,6 +1081,7 @@ func buildRoutes(deps Deps) []route {
 	registerSLAMetricRoutes(&builder, deps)
 	registerTicketImportRoutes(&builder, deps.TicketImport)
 	registerJiraCSVRoutes(&builder, deps)
+	registerIncidentRoutes(&builder, deps)
 	applyEmbeddedContractMetadata(builder.routes, contractMetadataJSON)
 	applyAuditSpecs(builder.routes)
 	return builder.routes

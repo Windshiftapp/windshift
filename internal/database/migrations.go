@@ -2319,11 +2319,18 @@ var Catalog = []Migration{
 		Version: "20261006_incident_state_hardening",
 		Name:    "Drop incidents.dedup_key and reference escalation rules from notification state",
 		CheckSQLite: `
-			SELECT CASE WHEN (SELECT COUNT(*) FROM pragma_table_info('incidents') WHERE name='dedup_key') = 0
+			SELECT CASE WHEN (
+				(SELECT COUNT(*) FROM pragma_table_info('incidents') WHERE name='dedup_key') = 1
+				AND (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='uq_incidents_item_dedup') = 1
+			) OR (
+				(SELECT COUNT(*) FROM pragma_table_info('incidents') WHERE name='dedup_key') = 0
 				AND (SELECT COUNT(*) FROM pragma_foreign_key_list('incident_notification_state') WHERE "table"='on_call_escalation_rules') > 0
-			THEN 1 ELSE 0 END`,
+			) THEN 1 ELSE 0 END`,
 		CheckPostgres: `
-			SELECT CASE WHEN NOT EXISTS (
+			SELECT CASE WHEN (
+				EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='incidents' AND column_name='dedup_key')
+				AND EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='i' AND c.relname='uq_incidents_item_dedup' AND n.nspname=current_schema())
+			) OR (NOT EXISTS (
 				SELECT 1 FROM information_schema.columns
 				WHERE table_schema = current_schema() AND table_name = 'incidents' AND column_name = 'dedup_key'
 			) AND EXISTS (
@@ -2334,11 +2341,12 @@ var Catalog = []Migration{
 				WHERE con.contype = 'f' AND n.nspname = current_schema()
 					AND child.relname = 'incident_notification_state'
 					AND parent.relname = 'on_call_escalation_rules'
-			) THEN 1 ELSE 0 END`,
+			)) THEN 1 ELSE 0 END`,
 		// Databases stamped before the constraint was renamed to match the
 		// fresh-schema default are restamped rather than rejected.
 		Superseded: []string{"f5adf8c7e589157ad5b7b2a254875f05d0d78382ce4997c43696d7f88293e8f2"},
 		SQLite: `
+			DROP INDEX IF EXISTS uq_incidents_item_dedup;
 			ALTER TABLE incidents DROP COLUMN dedup_key;
 			DELETE FROM incident_notification_state WHERE escalation_rule_id NOT IN (SELECT id FROM on_call_escalation_rules);
 			CREATE TABLE incident_notification_state_state_fk_rebuild (
@@ -2364,6 +2372,7 @@ var Catalog = []Migration{
 			CREATE INDEX idx_incident_notification_state_due ON incident_notification_state(next_notification_at);
 		`,
 		Postgres: `
+			DROP INDEX IF EXISTS uq_incidents_item_dedup;
 			ALTER TABLE incidents DROP COLUMN IF EXISTS dedup_key;
 			DELETE FROM incident_notification_state WHERE escalation_rule_id NOT IN (SELECT id FROM on_call_escalation_rules);
 			ALTER TABLE incident_notification_state DROP CONSTRAINT IF EXISTS incident_notification_state_escalation_rule_id_fkey;
@@ -4990,6 +4999,46 @@ END $$;
 		CheckPostgres: pgTableCheck("user_workspace_alert_optouts"),
 		SQLite:        userWorkspaceAlertOptoutsSchema,
 		Postgres:      userWorkspaceAlertOptoutsSchemaPostgres,
+	},
+	{
+		Version: "20261223_incident_ownership_and_policy",
+		Name:    "Snapshot incident team, dedupe intake, snooze, and enforce one active policy per team",
+		CheckSQLite: `SELECT CASE WHEN
+			(SELECT COUNT(*) FROM pragma_table_info('incidents') WHERE name IN ('team_id','dedup_key','snoozed_until')) = 3
+			AND (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='uq_on_call_active_policy_team') > 0
+			AND (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='uq_incidents_item_dedup') > 0
+			THEN 1 ELSE 0 END`,
+		CheckPostgres: `SELECT CASE WHEN
+			(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='incidents' AND column_name IN ('team_id','dedup_key','snoozed_until')) = 3
+			AND (SELECT COUNT(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='i' AND c.relname='uq_on_call_active_policy_team' AND n.nspname=current_schema()) > 0
+			AND (SELECT COUNT(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='i' AND c.relname='uq_incidents_item_dedup' AND n.nspname=current_schema()) > 0
+			THEN 1 ELSE 0 END`,
+		SQLite: `
+			ALTER TABLE incidents ADD COLUMN team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL;
+			ALTER TABLE incidents ADD COLUMN dedup_key TEXT;
+			ALTER TABLE incidents ADD COLUMN snoozed_until DATETIME;
+			UPDATE incidents SET team_id = (SELECT i.team_id FROM items i WHERE i.id = incidents.item_id) WHERE team_id IS NULL;
+			CREATE INDEX IF NOT EXISTS idx_incidents_team_id ON incidents(team_id);
+			CREATE UNIQUE INDEX IF NOT EXISTS uq_incidents_item_dedup ON incidents(item_id, dedup_key) WHERE dedup_key IS NOT NULL;
+			UPDATE on_call_escalation_policies SET is_active = false
+			WHERE is_active = true AND id NOT IN (
+				SELECT MIN(id) FROM on_call_escalation_policies WHERE is_active = true GROUP BY team_id
+			);
+			CREATE UNIQUE INDEX IF NOT EXISTS uq_on_call_active_policy_team ON on_call_escalation_policies(team_id) WHERE is_active = true;
+		`,
+		Postgres: `
+			ALTER TABLE incidents ADD COLUMN IF NOT EXISTS team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL;
+			ALTER TABLE incidents ADD COLUMN IF NOT EXISTS dedup_key TEXT;
+			ALTER TABLE incidents ADD COLUMN IF NOT EXISTS snoozed_until TIMESTAMPTZ;
+			UPDATE incidents SET team_id = (SELECT i.team_id FROM items i WHERE i.id = incidents.item_id) WHERE team_id IS NULL;
+			CREATE INDEX IF NOT EXISTS idx_incidents_team_id ON incidents(team_id);
+			CREATE UNIQUE INDEX IF NOT EXISTS uq_incidents_item_dedup ON incidents(item_id, dedup_key) WHERE dedup_key IS NOT NULL;
+			UPDATE on_call_escalation_policies SET is_active = false
+			WHERE is_active = true AND id NOT IN (
+				SELECT MIN(id) FROM on_call_escalation_policies WHERE is_active = true GROUP BY team_id
+			);
+			CREATE UNIQUE INDEX IF NOT EXISTS uq_on_call_active_policy_team ON on_call_escalation_policies(team_id) WHERE is_active = true;
+		`,
 	},
 }
 
