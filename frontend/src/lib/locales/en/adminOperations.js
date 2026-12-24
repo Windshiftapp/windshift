@@ -455,7 +455,7 @@ export default {
     itemCount_one: '{count} item',
     itemCount_other: '{count} items',
     statuses: { completed: 'Completed', running: 'Running', failed: 'Failed', data_deleted: 'Data deleted', queued: 'Queued' },
-    phases: { initializing: 'Initializing', importing_project: 'Importing project', completed: 'Completed', running: 'Running' },
+    phases: { admission_waiting: 'Waiting for a free slot', initializing: 'Initializing', importing_project: 'Importing project', completed: 'Completed', running: 'Running' },
     scopes: { workItems: 'Work items' },
     deleteData: 'Delete data',
     unavailable: 'Unavailable',

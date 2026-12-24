@@ -456,6 +456,7 @@ export default {
       "queued": "در صف"
     },
     "phases": {
+      "admission_waiting": "در انتظار جای خالی",
       "initializing": "مقدار دهی اولیه",
       "importing_project": "پروژه درون‌ریزی",
       "completed": "تکمیل شد",

@@ -453,7 +453,7 @@ export default {
     itemCount_one: '{count} élément',
     itemCount_other: '{count} éléments',
     statuses: { completed: 'Terminé', running: 'En cours', failed: 'Échoué', data_deleted: 'Données supprimées', queued: 'En attente' },
-    phases: { initializing: 'Initialisation', importing_project: 'Importation du projet', completed: 'Terminé', running: 'En cours' },
+    phases: { admission_waiting: 'En attente d’une place libre', initializing: 'Initialisation', importing_project: 'Importation du projet', completed: 'Terminé', running: 'En cours' },
     scopes: { workItems: 'Éléments de travail' },
     deleteData: 'Supprimer les données',
     unavailable: 'Indisponible',

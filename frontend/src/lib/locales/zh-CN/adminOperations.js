@@ -189,7 +189,7 @@ export default withEnglishAdminOperations({
     itemCount_one: '{count} 个事项',
     itemCount_other: '{count} 个事项',
     statuses: { completed: '已完成', running: '运行中', failed: '失败', data_deleted: '数据已删除', queued: '已排队' },
-    phases: { initializing: '正在初始化', importing_project: '正在导入项目', completed: '已完成', running: '运行中' },
+    phases: { admission_waiting: '正在等待空闲位置', initializing: '正在初始化', importing_project: '正在导入项目', completed: '已完成', running: '运行中' },
     scopes: { workItems: '工作项' },
     deleteData: '删除数据',
     unavailable: '不可用',

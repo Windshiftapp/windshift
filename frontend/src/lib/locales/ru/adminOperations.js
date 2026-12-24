@@ -459,7 +459,7 @@ export default {
     itemCount_many: '{count} элементов',
     itemCount_other: '{count} элемента',
     statuses: { completed: 'Завершён', running: 'Выполняется', failed: 'Ошибка', data_deleted: 'Данные удалены', queued: 'В очереди' },
-    phases: { initializing: 'Подготовка', importing_project: 'Импорт проекта', completed: 'Завершение', running: 'Выполнение' },
+    phases: { admission_waiting: 'Ожидание свободного места в очереди', initializing: 'Подготовка', importing_project: 'Импорт проекта', completed: 'Завершение', running: 'Выполнение' },
     scopes: { workItems: 'Рабочие элементы' },
     deleteData: 'Удалить данные',
     unavailable: 'Недоступно',

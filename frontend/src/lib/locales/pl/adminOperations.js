@@ -434,7 +434,7 @@ export default withEnglishAdminOperations({
     itemCount_many: '{count} elementów',
     itemCount_other: '{count} elementu',
     statuses: { completed: 'Zakończono', running: 'W toku', failed: 'Niepowodzenie', data_deleted: 'Dane usunięte', queued: 'W kolejce' },
-    phases: { initializing: 'Inicjalizacja', importing_project: 'Importowanie projektu', completed: 'Zakończono', running: 'W toku' },
+    phases: { admission_waiting: 'Oczekiwanie na wolne miejsce', initializing: 'Inicjalizacja', importing_project: 'Importowanie projektu', completed: 'Zakończono', running: 'W toku' },
     scopes: { workItems: 'Elementy pracy' },
     deleteData: 'Usuń dane',
     unavailable: 'Niedostępne',

@@ -462,7 +462,7 @@ export default {
     itemCount_many: '{count} елементів',
     itemCount_other: '{count} елемента',
     statuses: { completed: 'Завершено', running: 'Виконується', failed: 'Помилка', data_deleted: 'Дані видалено', queued: 'У черзі' },
-    phases: { initializing: 'Ініціалізація', importing_project: 'Імпорт проєкту', completed: 'Завершено', running: 'Виконується' },
+    phases: { admission_waiting: 'Очікування на вільне місце в черзі', initializing: 'Ініціалізація', importing_project: 'Імпорт проєкту', completed: 'Завершено', running: 'Виконується' },
     scopes: { workItems: 'Робочі елементи' },
     deleteData: 'Видалити дані',
     unavailable: 'Недоступно',

@@ -455,7 +455,7 @@ export default {
     itemCount_one: '{count} item',
     itemCount_other: '{count} items',
     statuses: { completed: 'Voltooid', running: 'Actief', failed: 'Mislukt', data_deleted: 'Gegevens verwijderd', queued: 'In wachtrij' },
-    phases: { initializing: 'Initialiseren', importing_project: 'Project importeren', completed: 'Voltooid', running: 'Actief' },
+    phases: { admission_waiting: 'Wachten op een vrije plek', initializing: 'Initialiseren', importing_project: 'Project importeren', completed: 'Voltooid', running: 'Actief' },
     scopes: { workItems: 'Werkitems' },
     deleteData: 'Gegevens verwijderen',
     unavailable: 'Niet beschikbaar',

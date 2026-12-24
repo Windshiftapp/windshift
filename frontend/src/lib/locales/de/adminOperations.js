@@ -293,7 +293,7 @@ export default withEnglishAdminOperations({
     itemCount_one: '{count} Vorgang',
     itemCount_other: '{count} Vorgänge',
     statuses: { completed: 'Abgeschlossen', running: 'Läuft', failed: 'Fehlgeschlagen', data_deleted: 'Daten gelöscht', queued: 'In Warteschlange' },
-    phases: { initializing: 'Wird initialisiert', importing_project: 'Projekt wird importiert', completed: 'Abgeschlossen', running: 'Läuft' },
+    phases: { admission_waiting: 'Warten auf einen freien Platz', initializing: 'Wird initialisiert', importing_project: 'Projekt wird importiert', completed: 'Abgeschlossen', running: 'Läuft' },
     scopes: { workItems: 'Vorgänge' },
     deleteData: 'Daten löschen',
     unavailable: 'Nicht verfügbar',
