@@ -99,6 +99,8 @@ export const removeCommentReaction = (commentId, reaction) =>
 
 // Attachments
 export const attachments = {
+  get: (attachmentId) => fetchV2Data(`/attachments/${attachmentId}`),
+
   getByItem: (itemId, params = {}) => {
     const { page, limit, ...requestOptions } = params;
     const searchParams = new URLSearchParams();

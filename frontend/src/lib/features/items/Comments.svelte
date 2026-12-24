@@ -5,7 +5,7 @@
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import ColorDot from '../../components/ColorDot.svelte';
-	import { createComment, deleteComment as deleteCommentApi, updateComment } from '../../api/misc.js';
+	import { attachments as attachmentsApi, createComment, deleteComment as deleteCommentApi, updateComment } from '../../api/misc.js';
 	import { authStore } from '../../stores/auth.svelte.js';
 	import { subscribeToNewNotifications } from '../../stores/notifications.js';
 	import { useEventListener } from 'runed';
@@ -29,6 +29,8 @@
 	import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
 	import CannedResponsePicker from '../support/CannedResponsePicker.svelte';
 	import CommentReactions from './CommentReactions.svelte';
+	import AttachmentDiagramList from '../assets/AttachmentDiagramList.svelte';
+	import { clickedAttachmentImage } from '../../utils/attachmentImage.js';
 
 	const COMMENT_PAGE_SIZE = 25;
 
@@ -42,6 +44,7 @@
 	let isSubmitting = $state(false);
 	let error = $state('');
 	let editorRef = $state(null);
+	let attachmentPreview = $state(null);
 	let isInternalComment = $state(false);
 	let hasMore = $state(false);
 	let isLoadingMore = $state(false);
@@ -61,6 +64,12 @@
 	const canEditOthersComments = $derived(workspacePermissions.canEditOthersComments(workspaceId));
 	// Reacting needs the comment permission (mirrors requireCommentPermission in the v2 API).
 	const canComment = $derived(Boolean(authStore.currentUser) && workspacePermissions.canComment(workspaceId));
+
+	async function previewCommentImage(event) {
+		const image = clickedAttachmentImage(event);
+		if (!image) return;
+		attachmentPreview?.openLightbox(await attachmentsApi.get(image.id).catch(() => image));
+	}
 
 	function setReactions(commentId, reactions) {
 		comments = comments.map((c) => (c.id === commentId ? { ...c, reactions } : c));
@@ -660,7 +669,13 @@
 							</div>
 						{:else}
 							<!-- Read Mode -->
-							<div class="comment-content text-sm" dir="auto" style="color: var(--ds-text);">
+							<div
+								onclick={previewCommentImage}
+								role="presentation"
+								class="comment-content text-sm"
+								dir="auto"
+								style="color: var(--ds-text);"
+							>
 								<MilkdownEditor content={comment.content} readonly={true} showToolbar={false} compact={true} {workspaceId} />
 							</div>
 							{#if comment.source !== 'approval'}
@@ -683,6 +698,8 @@
 			</div>
 		{/each}
 	</div>
+
+	<AttachmentDiagramList bind:this={attachmentPreview} />
 
 	<!-- Comment Form -->
 	{#if canComment}
@@ -756,3 +773,9 @@
 	</div>
 	{/if}
 </div>
+
+<style>
+	.comment-content :global(img[src^="/"]:is([src*="/api/attachments/"], [src*="/api/v2/attachments/"]):not(a img)) {
+		cursor: zoom-in;
+	}
+</style>
