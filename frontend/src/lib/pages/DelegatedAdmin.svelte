@@ -99,7 +99,7 @@
     </ScrollableSidebar>
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div bind:this={contentEl} class="delegated-admin-content min-w-0 flex-1 overflow-y-auto px-6 py-6 lg:px-16 lg:py-12">
+      <div bind:this={contentEl} class="delegated-admin-content route-content min-w-0 flex-1 overflow-y-auto px-6 py-6 lg:px-16 lg:py-12">
         {#if activeItem?.entry}
           <FragmentFrame entry={activeItem.entry} />
         {:else if activeItem}
