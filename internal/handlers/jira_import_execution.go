@@ -642,6 +642,11 @@ func (h *JiraImportHandler) setupJiraProject(
 		progress.FailedProjects++
 		return nil, false
 	}
+	if wsMapping.CreateNew {
+		if err := h.importProjectAvatar(ctx, jobID, projectKey, workspaceID, createdByUserID, client); err != nil {
+			slog.Warn("Failed to import Jira project avatar", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
+		}
+	}
 	if h.failOnMappingFailure(jobID, progress) {
 		return nil, false
 	}
