@@ -1623,14 +1623,15 @@ func (h *JiraImportHandler) importJiraIssueSubresources(ctx context.Context, im 
 	// Import attachments for this issue before comments/description media
 	// linking so the Jira attachment ids are mapped to Windshift attachments,
 	// letting ADF media nodes reference the imported files.
-	internalAttachmentIDs := jiraInternalAttachmentIDs(issue, rawDescription, im.jsmImport != nil)
+	lookup := jira.NewMediaLookup(issue.Fields.Attachment)
+	internalAttachmentIDs := jiraInternalAttachmentIDs(issue, rawDescription, im.jsmImport != nil, lookup)
 	mediaRefs, err := h.importAttachments(ctx, im.jobID, int(itemID), issue, im.userMap, im.client, internalAttachmentIDs, im.progress, forked)
 	if err != nil {
 		return fmt.Errorf("import Jira attachments: %w", err)
 	}
 	var mediaResolver jira.MediaResolver
 	if len(mediaRefs) > 0 {
-		mediaResolver = jira.NewMediaResolver(mediaRefs)
+		mediaResolver = lookup.Resolver(mediaRefs)
 	}
 
 	if unresolved := jiraUnresolvedMediaIDs(issue, rawDescription, mediaResolver); len(unresolved) > 0 {
@@ -2265,20 +2266,23 @@ func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaReso
 // Cloud bodies reference attachments by ADF media id and file name; Data Center
 // bodies are wiki strings that name files, so a filename only counts when it
 // identifies exactly one attachment. Everything unresolved stays internal.
-func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, serviceDeskImport bool) map[string]bool {
+func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, serviceDeskImport bool, lookup jira.MediaLookup) map[string]bool {
 	if !serviceDeskImport || issue == nil {
 		return nil
 	}
-	visibleMediaIDs := make(map[string]bool)
-	visibleFilenames := make(map[string]bool)
+	internal := make(map[string]bool)
+	for _, attachment := range issue.Fields.Attachment {
+		if attachment.ID != "" {
+			internal[attachment.ID] = true
+		}
+	}
 	collectVisible := func(body any) {
 		for _, media := range jira.CollectADFMedia(body) {
-			visibleMediaIDs[media.ID] = true
-			visibleFilenames[media.Filename] = true
+			delete(internal, lookup(media))
 		}
 		if text, ok := body.(string); ok {
 			for _, name := range jira.WikiReferencedFilenames(text) {
-				visibleFilenames[name] = true
+				delete(internal, lookup(jira.MediaReference{Filename: name}))
 			}
 		}
 	}
@@ -2292,29 +2296,6 @@ func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, servic
 		}
 	}
 
-	// A filename shared by several attachments cannot identify the file a
-	// customer sees, so it must not make any of them visible.
-	filenameCounts := make(map[string]int)
-	for _, attachment := range issue.Fields.Attachment {
-		if name := strings.TrimSpace(attachment.Filename); name != "" {
-			filenameCounts[name]++
-		}
-	}
-
-	internal := make(map[string]bool)
-	for _, attachment := range issue.Fields.Attachment {
-		if attachment.ID == "" {
-			continue
-		}
-		if visibleMediaIDs[attachment.ID] {
-			continue
-		}
-		name := strings.TrimSpace(attachment.Filename)
-		if name != "" && visibleFilenames[name] && filenameCounts[name] == 1 {
-			continue
-		}
-		internal[attachment.ID] = true
-	}
 	return internal
 }
 
