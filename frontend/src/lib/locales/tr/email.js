@@ -1,10 +1,3 @@
-/**
- * Transactional and notification email copy.
- *
- * Rendered by the Go backend (internal/i18n) via the `t` template function, so
- * the copy lives beside the UI catalogs and is covered by the same key and
- * placeholder parity checks. Placeholders use {name} syntax.
- */
 export default {
   email: {
     footer: {

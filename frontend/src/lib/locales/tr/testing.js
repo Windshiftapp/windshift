@@ -1,9 +1,3 @@
-/**
- * Testing module translations (English)
- * Contains translations for testing features including test cases, test runs,
- * test execution, test templates, test coverage reports, and test sets.
- */
-
 export default {
   testing: {
     title: 'Testler',
@@ -47,7 +41,6 @@ export default {
     totalRequirements: 'Toplam gereksinim',
     finishExecution: 'Çalıştırmayı bitir',
     testPlansSubtitle: 'Test senaryolarını çalıştırılabilir planlar hâlinde düzenleyin',
-    // Test Execution specific
     expandSidebar: 'Kenar çubuğunu genişlet',
     collapseSidebar: 'Kenar çubuğunu daralt',
     stepsProgress: '{completed}/{total} adım (%{percent})',
@@ -84,7 +77,6 @@ export default {
       'Bu test çalıştırması bitirilsin mi? Çalıştırma tamamlandı olarak işaretlenecek.',
     failedToFinish: 'Test çalıştırması bitirilemedi. Yeniden deneyin.',
     unknownItem: 'Bilinmeyen iş',
-    // Test Cases page
     addTestCase: 'Test senaryosu ekle',
     editTestCase: 'Test senaryosunu düzenle',
     deleteTestCaseConfirm:
@@ -120,7 +112,6 @@ export default {
     testCaseStepsInfo:
       'Test senaryosunu oluşturduktan sonra, testin net biçimde yürütülebilmesi için işlem, veri ve beklenen sonuç içeren test adımlarını tek tek ekleyebilirsiniz.',
     pressToOpenSteps: 'Adımları veya bir senaryoyu açmak için vurgulanan kodlardan birini yazın',
-    // Labels management
     manageLabels: 'Etiketleri yönet',
     clickLabelsToAssign: 'Bu test senaryosuna etiket atamak veya atanmış etiketi kaldırmak için etiketlere tıklayın',
     closeLabelsModal: 'Etiket penceresini kapat',
@@ -142,7 +133,6 @@ export default {
     labelsAssigned: '{count} etiket atandı',
     labelsAssigned_one: '{count} etiket atandı',
     labelsAssigned_other: '{count} etiket atandı',
-    // Test Steps page
     step: 'Adım',
     expectedResult: 'Beklenen sonuç',
     testStepsFor: 'Test adımları: {title}',
@@ -163,7 +153,6 @@ export default {
     dataPlaceholder: 'Girdi verisi veya test değerleri...',
     expectedPlaceholder: 'Beklenen sonuç...',
     closeImagePreview: 'Görsel önizlemesini kapat',
-    // Test Runs page
     testRunsSubtitle: 'Test planlarını çalıştırın ve sonuçları takip edin',
     selectPlanAndEnterName: 'Bir test planı seçin ve çalıştırma adı girin',
     createTestRunSubtitle: 'Bir test planından yeni bir test çalıştırması başlatın',
@@ -187,7 +176,6 @@ export default {
     noMilestone: 'Hedef yok',
     completed: 'Tamamlandı',
     inProgress: 'Devam ediyor',
-    // Test Templates page
     testRunTemplates: 'Test çalıştırması şablonları',
     testRunTemplatesSubtitle: 'Yeniden kullanılabilir test çalıştırması yapılandırmaları oluşturun',
     createTestRunTemplate: 'Test çalıştırması şablonu oluştur',
@@ -223,7 +211,6 @@ export default {
     testPlanDetails: 'Test planı ayrıntıları',
     templateNotFound: 'Şablon bulunamadı',
     backToTemplates: 'Şablonlara dön',
-    // Test Coverage Report
     testCoverageReport: 'Test kapsama raporu',
     testCoverageReportSubtitle: 'İşlerin test kapsamasını görüntüleyin',
     generateReport: 'Rapor oluştur',
@@ -248,7 +235,6 @@ export default {
     itemTypes: 'İş türleri',
     selectItemTypes: 'İş türlerini seç',
     allItemTypes: 'Tüm iş türleri',
-    // Test Sets page
     testSetsSubtitle: 'Test senaryolarını çalıştırılabilir planlar hâlinde düzenleyin',
     selectMilestone: 'Hedef seçin...',
     setName: 'Set adı',
@@ -269,7 +255,6 @@ export default {
     noTestCasesAssigned: 'Atanmış test senaryosu yok',
     useSearchToAddTestCases: 'Test senaryosu eklemek için yukarıdaki aramayı kullanın.',
     removeTestCase: 'Test senaryosunu kaldır',
-    // Test Reports page
     testReportsTitle: 'Test raporları',
     testReportsSubtitle: 'Test çalıştırma eğilimlerini ve sonuçlarını inceleyin',
     testRunReport: 'Test çalıştırması raporu',
@@ -327,7 +312,6 @@ export default {
     noFailuresToShow: 'Gösterilecek başarısızlık yok',
     noRequirementsFound: 'Gereksinim bulunamadı',
     noItemsMatchingRequirements: 'Yapılandırılmış gereksinim türlerine uyan iş yok',
-    // Test Run Detail page
     testResults: 'Test sonuçları',
     resultsSummary: 'Sonuç özeti',
     exportResults: 'Sonuçları dışa aktar',
@@ -349,7 +333,6 @@ export default {
     stepsNotExecuted: '{count} adım tek tek çalıştırılmadı',
     stepsNotExecuted_one: '{count} adım tek tek çalıştırılmadı',
     stepsNotExecuted_other: '{count} adım tek tek çalıştırılmadı',
-    // BDD test cases
     caseFormat: 'Senaryo biçimi',
     formatSteps: 'Adımlar',
     formatBDD: 'BDD (Gherkin)',

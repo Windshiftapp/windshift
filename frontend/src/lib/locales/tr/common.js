@@ -1,9 +1,4 @@
-/**
- * Turkish (tr) - Common translations
- * Includes: common, toast, errors, validation, placeholders, emptyStates
- */
 export default {
-  // Common UI elements
   common: {
     save: 'Kaydet',
     saveChanges: 'Değişiklikleri kaydet',
@@ -68,7 +63,6 @@ export default {
     share: 'Paylaş',
     open: 'Aç',
 
-    // Common labels
     id: 'ID',
     name: 'Ad',
     title: 'Başlık',
@@ -135,7 +129,6 @@ export default {
     default: 'Varsayılan',
     custom: 'Özel',
 
-    // Status indicators
     loading: 'Yükleniyor...',
     loadingSlow: 'Yavaş bağlantılarda bu biraz sürebilir.',
     skipToMainContent: 'Ana içeriğe geç',
@@ -150,18 +143,15 @@ export default {
     revoking: 'İptal ediliyor...',
     applying: 'Uygulanıyor...',
 
-    // Misc labels
     note: 'Not',
     unknown: 'Bilinmiyor',
 
-    // Pagination / load more
     loadMore: 'Daha fazla yükle',
     loadingMore: 'Devamı yükleniyor...',
     remaining: 'kaldı',
     showingOfTotal: '{total} kaydın {count} tanesi gösteriliyor',
     showingXofY: '{from}–{to} arası gösteriliyor (toplam {total})',
 
-    // Results
     noResults: 'Sonuç bulunamadı',
     noData: 'Veri yok',
     noItems: 'Kayıt yok',
@@ -169,17 +159,14 @@ export default {
     items: 'iş',
     empty: 'Boş',
 
-    // Requirements
     required: 'Zorunlu',
     optional: 'İsteğe bağlı',
 
-    // Confirmations
     areYouSure: 'Emin misiniz?',
     confirmDelete: 'Bunu silmek istediğinizden emin misiniz?',
     confirmAction: 'Devam etmek istediğinizden emin misiniz?',
     cannotUndo: 'Bu işlem geri alınamaz.',
 
-    // Time
     today: 'Bugün',
     yesterday: 'Dün',
     tomorrow: 'Yarın',
@@ -192,7 +179,6 @@ export default {
     notFound: 'Bulunamadı',
     workspace: 'Çalışma alanı',
 
-    // Additional common terms
     none: 'Yok',
     unknownUser: 'Bilinmeyen kullanıcı',
     selected: 'Seçili',
@@ -221,7 +207,6 @@ export default {
     ticketsComingSoon: 'İş yönetimi yakında geliyor',
   },
 
-  // Toast notifications
   toast: {
     success: 'Başarılı',
     error: 'Hata',
@@ -236,21 +221,17 @@ export default {
     layoutSaveFailed: 'Gösterge paneli değişiklikleri kaydedilemedi. Sayfa yeniden yüklendiğinde düzenlemeleriniz kaybolacak.',
   },
 
-  // Backend error codes
   errors: {
-    // Authentication errors
     UNAUTHORIZED: 'Kimlik doğrulaması gerekiyor. Giriş yapın.',
     AUTHENTICATION_REQUIRED: 'Kimlik doğrulaması gerekiyor. Giriş yapın.',
     INVALID_TOKEN: 'Oturumunuz geçersiz. Yeniden giriş yapın.',
     TOKEN_EXPIRED: 'Oturumunuzun süresi doldu. Yeniden giriş yapın.',
     INSUFFICIENT_PERMISSION: 'Bu işlemi yapma yetkiniz yok.',
 
-    // Validation errors
     VALIDATION_FAILED: 'Girdiğiniz bilgileri kontrol edip yeniden deneyin.',
     INVALID_INPUT: 'Girilen değer geçersiz.',
     MISSING_FIELD: 'Zorunlu alan eksik: {field}',
 
-    // Resource errors
     NOT_FOUND: 'İstenen kaynak bulunamadı.',
     ITEM_NOT_FOUND: 'İş bulunamadı.',
     WORKSPACE_NOT_FOUND: 'Çalışma alanı bulunamadı.',
@@ -258,18 +239,14 @@ export default {
     CONFLICT: 'Bu kaynak zaten var.',
     ALREADY_EXISTS: 'Bu tanımlayıcıya sahip bir kaynak zaten var.',
 
-    // Rate limiting
     RATE_LIMITED: 'Çok fazla istek gönderildi. Bekleyip yeniden deneyin.',
 
-    // Server errors
     INTERNAL_ERROR: 'Beklenmeyen bir hata oluştu. Daha sonra yeniden deneyin.',
     SERVICE_UNAVAILABLE: 'Hizmet geçici olarak kullanılamıyor.',
 
-    // Network errors
     NETWORK_ERROR: 'Ağ hatası. Bağlantınızı kontrol edin.',
     TIMEOUT: 'İstek zaman aşımına uğradı. Yeniden deneyin.',
 
-    // Generic
     UNKNOWN: 'Bilinmeyen bir hata oluştu.',
     generic: 'Bir sorun oluştu. Yeniden deneyin.',
     failedToCreate: 'Oluşturulamadı',
@@ -280,7 +257,6 @@ export default {
     failedToUpdate: 'Güncellenemedi',
   },
 
-  // Validation messages
   validation: {
     required: 'Bu alan zorunlu',
     requiredField: '{field} alanı zorunlu',
@@ -301,7 +277,6 @@ export default {
     fillRequired: 'Tüm zorunlu alanları doldurun',
   },
 
-  // Placeholders
   placeholders: {
     search: 'Ara...',
     searchUsers: 'Kullanıcı ara...',
@@ -320,7 +295,6 @@ export default {
     searchWorkItems: 'İş ara...',
   },
 
-  // Empty States
   emptyStates: {
     noData: 'Veri yok',
     noResults: 'Sonuç bulunamadı',

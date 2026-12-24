@@ -1,7 +1,3 @@
-/**
- * Turkish (tr) translations - Aggregated module
- */
-
 import { createLocale } from '../createLocale.js';
 import actions from './actions.js';
 import admin from './admin.js';

@@ -1,13 +1,7 @@
-/**
- * Admin locale strings (English)
- * Contains settings, roles, and permissions translations
- */
-
 export default {
   operatorControls: {
     restricted: 'Bu özellik, kurulumun işletmecisi tarafından yönetilir.',
   },
-  // Settings (merged from general and detailed settings sections)
   settings: {
     title: 'Ayarlar',
     subtitle: 'Uygulama ayarlarınızı yapılandırın',
@@ -46,7 +40,6 @@ export default {
       },
     },
 
-    // Instance-wide general configuration (site title and future fields)
     generalSettings: {
       title: 'Genel',
       subtitle: 'Kurulum genelindeki yapılandırma',
@@ -63,13 +56,11 @@ export default {
       saved: 'Genel ayarlar kaydedildi',
     },
 
-    // Admin settings
     admin: 'Yönetim',
     systemSettings: 'Sistem ayarları',
     organizationSettings: 'Kuruluş ayarları',
     workspaceSettings: 'Çalışma alanı ayarları',
 
-    // Admin panel group labels (for Admin.svelte)
     adminGroups: {
       general: 'Genel',
       contentStructure: 'İçerik ve yapı',
@@ -81,7 +72,6 @@ export default {
       system: 'Sistem',
     },
 
-    // Admin panel item labels and descriptions (for Admin.svelte)
     adminItems: {
       general: { title: 'Genel', description: 'Site başlığı gibi kurulum genelindeki yapılandırmalar' },
       customFields: { title: 'Özel alanlar', description: 'Özel alan tanımlarını yönetin' },
@@ -183,7 +173,6 @@ export default {
       },
     },
 
-    // Framework packs (system admin)
     featurePacks: {
       title: 'Çerçeve paketleri',
       subtitle:
@@ -218,7 +207,6 @@ export default {
       failed: 'Paket sorunsuz uygulanamadı',
     },
 
-    // Attachment Settings
     attachments: {
       title: 'Ek ayarları',
       subtitle: 'Dosya yükleme kısıtlamalarını ve eklerin depolanmasını yapılandırın',
@@ -258,7 +246,6 @@ export default {
       failedToSave: 'Ayarlar kaydedilemedi',
     },
 
-    // Group Manager
     groups: {
       title: 'Grup yönetimi',
       subtitle: 'Erişim denetimi için kullanıcı gruplarını ve üyelikleri yönetin',
@@ -305,7 +292,6 @@ export default {
       failedToLoadDetails: 'Grup ayrıntıları yüklenemedi',
     },
 
-    // Notification Settings
     notifications: {
       directMentionNotice: 'Bahsetmeler ilgili kişilere doğrudan bildirilir ve kural olarak yapılandırılamaz.',
       title: 'Bildirim ayarları',
@@ -352,7 +338,6 @@ export default {
       confirmDelete: '"{name}" silinsin mi? Bu işlem geri alınamaz.',
     },
 
-    // Configuration Sets
     configSets: {
       title: 'Yapılandırma setleri',
       subtitle:
@@ -440,7 +425,6 @@ export default {
         'Bu yapılandırma setini hangi çalışma alanlarının kullanacağını seçin. Bir çalışma alanı yalnızca bir yapılandırma setine bağlı olabilir.',
     },
 
-    // Permissions
     permissions: {
       title: 'Yetki yönetimi',
       subtitle: 'Kullanıcılar ve gruplar için genel yetkileri yönetin',
@@ -477,7 +461,6 @@ export default {
       failedToRevokePermissionFromGroup: 'Gruptan yetki geri alınamadı: ',
     },
 
-    // Permission Sets
     permissionSets: {
       title: 'Yetki setleri',
       subtitle: 'Yapılandırma setlerine atanabilen yetki paketlerini yönetin',
@@ -520,7 +503,6 @@ export default {
       searchAndSelectUser: 'Kullanıcı arayıp seçin...',
     },
 
-    // SCM Providers
     scmProviders: {
       title: 'SCM sağlayıcıları',
       subtitle: 'Depo ilişkilendirmek için GitHub, GitLab ve Gitea entegrasyonlarını yapılandırın.',
@@ -589,7 +571,6 @@ export default {
         'Uyarı: Hiç çalışma alanı seçilmedi. Bu sağlayıcıyı hiçbir çalışma alanı kullanamayacak.',
     },
 
-    // Security Settings
     security: {
       title: 'Güvenlik',
       subtitle: 'Güvenlikle ilgili ayarları ve özellik denetimlerini yönetin',
@@ -611,7 +592,6 @@ export default {
       failedToSave: 'Ayarlar kaydedilemedi',
     },
 
-    // SSO Settings
     sso: {
       title: 'Tek oturum açma (SSO)',
       subtitle: 'Tek oturum açma kimlik doğrulaması için kimlik sağlayıcılarını yapılandırın',
@@ -709,7 +689,6 @@ export default {
       failedToDelete: 'SSO sağlayıcısı silinemedi',
     },
 
-    // Channel Managers
     channelManagers: {
       title: 'Kanal yöneticileri',
       description: 'Bu kanalı yapılandırabilen ve yönetebilen kullanıcılar ve gruplar',
@@ -732,7 +711,6 @@ export default {
         'Kanal yöneticileri kanal ayarlarını yapılandırabilir, bağlantıları test edebilir ve kanala özgü ayarları yönetebilir. Genel yöneticiler her zaman tüm kanallara erişebilir.',
     },
 
-    // Connected Accounts
     connectedAccounts: {
       failedToLoad: 'Bağlı hesaplar yüklenemedi',
       failedToDisconnect: 'Hesabın bağlantısı kesilemedi',
@@ -753,7 +731,6 @@ export default {
         'Bağlı hesaplar, sizin adınıza dal ve PR oluşturmak için kullanılır. İşlemlerin doğru kişiye yazılması için her kullanıcı kendi hesabını bağlamalıdır.',
     },
 
-    // Email Templates
     emailTemplates: {
       title: 'E-posta şablonları',
       subtitle: "Windshift'in gönderdiği işlem e-postalarının konusunu ve gövdesini özelleştirin.",
@@ -806,7 +783,6 @@ export default {
       },
     },
 
-    // Link Types
     linkTypes: {
       addLinkType: 'İlişki türü ekle',
       editLinkType: 'İlişki türünü düzenle',
@@ -853,7 +829,6 @@ export default {
       confirmDeleteInUse: '“{name}” etiketi silinsin mi? Etiket, kullanıldığı tüm işlerden kaldırılır ({count}). Bu işlem geri alınamaz.',
     },
 
-    // Status Categories
     statusCategories: {
       title: 'Durum kategorileri',
       subtitle: 'İş akışı durumlarını düzenlemek için yeni durum kategorileri oluşturun',
@@ -878,7 +853,6 @@ export default {
       },
     },
 
-    // Item Types
     itemTypes: {
       title: 'İş türleri',
       subtitle: 'İş türlerini yönetin ve hiyerarşi düzeylerine atayın',
@@ -915,7 +889,6 @@ export default {
         'Düzeyi {fromLevel} yerine {toLevel} yapmak mevcut işleri taşımaz. Bundan sonraki üst ve alt iş seçenekleri {toLevel} numaralı düzeye göre hesaplanır; eski işlerin üst işini değiştirmeden önce kullanıcıların uyumlu bir iş türü seçmesi gerekebilir.',
     },
 
-    // Hierarchy Levels
     hierarchyLevels: {
       title: 'Hiyerarşi düzeyleri',
       subtitle: 'Sisteminizdeki hiyerarşi düzeylerini yönetin',
@@ -961,7 +934,6 @@ export default {
       },
     },
 
-    // Module Settings (Plugins)
     modules: {
       title: 'Modüller',
       subtitle: 'Sistem modüllerini etkinleştirin veya devre dışı bırakın, eklentileri yönetin',
@@ -1011,7 +983,6 @@ export default {
       failedToSave: 'Modül ayarları kaydedilemedi. Yeniden deneyin.',
     },
 
-    // AI Features Settings
     aiFeatures: {
       title: 'Yapay zekâ özellikleri',
       subtitle: 'Hangi yapay zekâ özelliklerinin açık olacağını yapılandırın ve belirli LLM bağlantıları atayın',
@@ -1079,7 +1050,6 @@ export default {
       validation: '1 ile 365 gün arasında bir tam sayı girin.',
     },
 
-    // Action Capabilities
     actionCapabilities: {
       title: 'Otomasyon yetenekleri',
       subtitle: 'Otomasyon adımları için hazırlanmış yetenekleri yönetin',
@@ -1161,7 +1131,6 @@ export default {
       loadFailed: 'Dile özel değerler yüklenemedi.',
     },
 
-    // Workspace Roles
     workspaceRoles: {
       readOnlyNote:
         'Çalışma alanı rolleri sistem tarafından tanımlanır ve düzenlenemez. Her rolde hangi yetkilerin bulunduğunu anlamak için başvuru niteliğindedir.',
@@ -1179,7 +1148,6 @@ export default {
       descriptionPlaceholder: 'Bu rolün neyi temsil ettiği (isteğe bağlı)',
     },
 
-    // Board Configuration
     boardConfig: {
       configureBoard: 'Panoyu yapılandır',
       columns: 'Sütunlar',
@@ -1253,7 +1221,6 @@ export default {
     },
   },
 
-  // Roles and Permissions
   roles: {
     title: 'Roller',
     subtitle: 'Rolleri ve erişim düzeylerini yönetin',
@@ -1276,7 +1243,6 @@ export default {
     cannotDeleteSystemRole: 'Sistem rolleri silinemez',
   },
 
-  // Portal contact levels (WI-1139)
   contactLevels: {
     title: 'İlgili kişi düzeyleri',
     subtitle: 'Kuruluş içinde talep paylaşımında kullanılan portal ilgili kişi düzeylerini yönetin',
@@ -1292,7 +1258,6 @@ export default {
     system: 'Sistem',
   },
 
-  // Permissions
   permissions: {
     title: 'Yetkiler',
     subtitle: 'Yetki setlerini yapılandırın',

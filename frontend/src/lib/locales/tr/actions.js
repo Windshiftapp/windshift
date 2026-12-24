@@ -1,6 +1,3 @@
-/**
- * Actions automation translations (English)
- */
 export default {
   actions: {
     title: 'Otomasyonlar',
@@ -26,7 +23,6 @@ export default {
     duplicateActorDenied:
       'Bu otomasyon başka bir kullanıcı adına çalıştığı için çoğaltmak “Otomasyonun kimin adına çalışacağını belirleme” yetkisi gerektirir.',
 
-    // Action templates (shipped automation blueprints)
     templates: {
       pickTitle: 'Otomasyon şablonu seçin',
       fromTemplate: 'Şablondan',
@@ -37,7 +33,6 @@ export default {
       apply: 'Uygula',
     },
 
-    // Trigger types
     trigger: {
       statusTransition: 'Durum geçişi',
       statusLoop: 'Durum döngüsü',
@@ -71,7 +66,6 @@ export default {
         'Bu otomasyonu yalnızca seçili rollerden en az birine sahip üyeler görebilir ve çalıştırabilir. Çalışma alanı yöneticileri her zaman erişebilir.',
     },
 
-    // Node types
     nodes: {
       trigger: 'Tetikleyici',
       setField: 'Alan değerini ayarla',
@@ -156,24 +150,20 @@ export default {
       schemaType: 'Şema türü: {type}', anyType: 'Herhangi bir tür', maxSteps: 'En fazla adım sayısı', maxAPICalls: 'En fazla API çağrısı',
     },
 
-    // Toast shown when the AI chat updates the open action via update_action.
     aiUpdated: 'Otomasyon yapay zekâ tarafından güncellendi',
 
-    // Actor override (run-as)
     runAs: 'Şu kullanıcı adına çalıştır',
     runAsTriggerUser: 'Tetikleyen kullanıcı adına çalıştır',
     runAsHint:
       'Otomasyon bu kullanıcının yetkileriyle yürütülür. Tetikleyen kişi adına çalışması için boş bırakın.',
     runAsReadonlyHint: 'Değiştirmek için “Otomasyonun kimin adına çalışacağını belirleme” yetkisi gerekir.',
 
-    // Node palette and tips
     addNodes: 'Düğüm ekle',
     tips: 'İpuçları',
     tipDragToConnect: 'Düğümleri bağlamak için tutamaçlardan sürükleyin',
     tipClickToEdit: 'Yapılandırmak için bir düğüme tıklayın',
     tipConditionBranches: 'Koşulların doğru/yanlış dalları vardır',
 
-    // Config panel
     nodeConfig: 'Düğüm yapılandırması',
     deleteNode: 'Düğümü sil',
     config: {
@@ -234,7 +224,6 @@ export default {
       noCodingAgents: 'Bu çalışma alanında hazır durumda kod ajanı yok.',
       runCodingAgentHint: 'Otomasyonu tetikleyen PR için salt okunur bir inceleme çalıştırır. Ajan push yapamaz, başka bir PR açamaz ve birleştiremez.',
       includeLink: 'İşe bağlantı ekle',
-      // Update Asset config
       sourceAssetField: 'İşteki varlık alanı',
       selectAssetField: 'Varlık alanı seçin...',
       sourceAssetFieldHint: 'Bağlı varlığı içeren alanı seçin',
@@ -260,7 +249,6 @@ export default {
       searchParent: 'Anahtar veya başlığa göre ara',
       invalidReference: 'Bir değer seçin veya pozitif bir ID girin.',
       invalidDate: 'Tarihi YYYY-AA-GG biçiminde girin.',
-      // Create Asset config
       assetSet: 'Varlık seti',
       selectAssetSet: 'Varlık seti seçin...',
       assetTitle: 'Varlık başlığı',
@@ -273,7 +261,6 @@ export default {
       selectStatusOptional: 'Durum seçin (isteğe bağlı)...',
       requiredField: 'Zorunlu',
       configureAssetCreation: 'Varlık oluşturmayı yapılandır...',
-      // Capability picker (HTTP, Docker, LLM nodes)
       capability: 'Yetenek',
       selectCapability: 'Yetenek seçin...',
       noCapabilitiesForWorkspace:
@@ -281,7 +268,6 @@ export default {
       configureRequest: 'HTTP isteğini yapılandır...',
       configureExtract: 'Yapay zekâ ile veri çıkarmayı yapılandır...',
       selectModelAndTools: 'Model ve araç seçin...',
-      // HTTP request node
       httpCapability: 'HTTP istemcisi yeteneği',
       httpMethod: 'Yöntem',
       urlTemplate: 'URL şablonu',
@@ -291,10 +277,8 @@ export default {
       addHeader: 'Üst bilgi ekle',
       headerName: 'Üst bilgi adı',
       headerValue: 'Değer',
-      // Container run node
       dockerCapability: 'Docker ortamı',
       timeoutSecs: 'Zaman aşımı (saniye)',
-      // AI nodes
       llmCapability: 'LLM bağlantısı',
       model: 'Model',
       tools: 'Araçlar',
@@ -317,20 +301,17 @@ export default {
       maxSteps: 'En fazla yineleme sayısı',
     },
 
-    // Recipients
     recipients: {
       assignee: 'Atanan',
       creator: 'Oluşturan',
       specific: 'Belirli kullanıcılar',
     },
 
-    // Condition
     condition: {
       true: 'Evet',
       false: 'Hayır',
     },
 
-    // Operators
     operators: {
       equals: 'Eşittir',
       notEquals: 'Eşit değildir',
@@ -342,7 +323,6 @@ export default {
       notContains: 'İçermez', startsWith: 'Şununla başlar', endsWith: 'Şununla biter', matches: 'Eşleşir (düzenli ifade)',
     },
 
-    // Execution logs
     logs: {
       title: 'Çalıştırma günlükleri',
       noLogs: 'Çalıştırma günlüğü yok',
@@ -359,7 +339,6 @@ export default {
       viewDetails: 'Ayrıntıları görüntüle',
     },
 
-    // Definition history (immutable revisions)
     history: {
       title: 'Tanım geçmişi',
       noRevisions: 'Tanım sürümü yok',
@@ -379,7 +358,6 @@ export default {
       triggerType: 'Tetikleyici',
     },
 
-    // Execution trace
     trace: {
       apiCalls: 'API çağrıları',
       consoleTruncated: 'Konsol çıktısı kısaltıldı',
@@ -399,7 +377,6 @@ export default {
       createAssetFailed: 'Varlık oluşturulamadı: {reason}',
     },
 
-    // Test/manual execution
     test: {
       title: 'Otomasyonu test et',
       description:
@@ -412,7 +389,6 @@ export default {
       executionQueued: 'Otomasyon çalıştırılmak üzere sıraya alındı',
     },
 
-    // Placeholder reference
     placeholders: {
       title: 'Kullanılabilir yer tutucular',
       description:

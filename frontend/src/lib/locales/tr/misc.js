@@ -1,10 +1,3 @@
-/**
- * Miscellaneous locale strings for Windshift
- * Contains: iterations, milestones, assets, personal, connections,
- * migration, migrationAssistant, setup, createModal, scm, organization,
- * fields, itemTypes, categories, members, configuration, audit, auditLog, projects
- */
-
 export default {
   jiraImport: {
     title: {
@@ -171,7 +164,6 @@ export default {
     fieldsButton: 'Alanlar',
     searchFields: 'Alan ara...',
     indexSettings: 'Dizin ayarları',
-    // Field types
     text: 'Metin',
     number: 'Sayı',
     date: 'Tarih',
@@ -181,7 +173,6 @@ export default {
     checkbox: 'Onay kutusu',
     user: 'Kullanıcı',
     url: 'URL',
-    // Field type hints
     milestoneHint:
       'Hedef alanları sistemdeki hedeflere otomatik olarak bağlanır. Kullanıcılar bu alanı doldururken mevcut hedeflerden seçim yapabilir.',
     dateHint:
@@ -215,7 +206,6 @@ export default {
     deleteWarning: 'Bu kategorideki öğeler kategorisiz kalır',
     selectCategory: 'Kategori seç',
     uncategorized: 'Kategorisiz',
-    // Category modal
     addNewCategory: 'Yeni kategori ekle',
     addCategory: 'Kategori ekle',
     categoryNamePlaceholder: 'Kategori adı...',
@@ -253,7 +243,6 @@ export default {
     iterations_one: '{count} dönem',
     iterations_other: '{count} dönem',
 
-    // Actions
     createIteration: 'Dönem oluştur',
     editIteration: 'Dönemi düzenle',
     updateIteration: 'Dönemi güncelle',
@@ -262,7 +251,6 @@ export default {
     completeIteration: 'Dönemi tamamla',
     start: 'Başlat',
 
-    // Listing
     noIterations: 'Dönem bulunamadı',
     allTypes: 'Tüm türler',
     manageTypes: 'Türleri yönet',
@@ -279,7 +267,6 @@ export default {
     pinnedGlobalsHint:
       'Boşken de görünür kalacak ortak dönemleri seçin. Eşleşen işi olanlar otomatik olarak görünür. Tamamlanan dönemler yukarıdaki ayarlara uyar.',
 
-    // Status
     status: {
       planned: 'Planlandı',
       active: 'Etkin',
@@ -291,7 +278,6 @@ export default {
     statusCompleted: 'Tamamlandı',
     statusCancelled: 'İptal edildi',
 
-    // Scope
     global: 'Ortak',
     local: 'Alana özel',
     thisWorkspace: 'Bu çalışma alanı',
@@ -304,7 +290,6 @@ export default {
     switchTo: 'Kapsamı değiştir: {scope}',
     scope: 'Kapsam',
 
-    // Time / progress
     daysOverdue: '{count} gün gecikti',
     endsToday: 'Bugün bitiyor',
     oneDayRemaining: '1 gün kaldı',
@@ -319,7 +304,6 @@ export default {
     ideal: 'İdeal',
     noBurndownData: 'Kalan iş grafiği için veri yok',
 
-    // Items in iteration
     noItems: 'İş yok',
     summary: 'Özet',
     totalItems: 'Toplam iş',
@@ -331,7 +315,6 @@ export default {
     noItemsAssigned: 'Atanmış iş yok',
     assignItemsHint: 'İlerlemeyi takip etmek için bu döneme işler atayın',
 
-    // Form fields
     iterationName: 'Dönem adı',
     iterationNamePlaceholder: 'örn. Sprint 1, Q1 2025, Sürüm 2.0',
     iterationDescriptionPlaceholder: 'Bu dönem için isteğe bağlı açıklama veya amaçlar',
@@ -340,7 +323,6 @@ export default {
     selectType: 'Tür seçin...',
     noType: 'Tür yok',
 
-    // Validation
     iterationNameRequired: 'Dönem adı zorunlu',
     startDateRequired: 'Başlangıç tarihi zorunlu',
     endDateRequired: 'Bitiş tarihi zorunlu',
@@ -348,14 +330,12 @@ export default {
     typeRequired: 'Dönem türü zorunlu',
     failedToSaveIteration: 'Dönem kaydedilemedi',
 
-    // Confirms / toasts
     confirmDelete: '"{name}" dönemi silinsin mi?',
     completeIterationConfirm: '"{name}" dönemi tamamlansın mı?',
     iterationStarted: '"{name}" dönemi başlatıldı',
     iterationCompleted: '"{name}" dönemi tamamlandı',
     activeScopeWarning: 'Etkin bir dönemin kapsamını değiştirmek önerilmez',
 
-    // Backlog complete-iteration dialog
     itemsDone: '{count} iş tamamlandı',
     itemsIncomplete: '{count} tamamlanmamış',
     allItemsDone: 'Tüm işler tamamlandı',
@@ -466,7 +446,6 @@ export default {
   },
 
   assets: {
-    // Asset Management
     title: 'Varlık yönetimi',
     subtitle: 'Varlık setlerini, türleri, kategorileri ve varlıkları yönetin',
     selectAssetSet: 'Varlık seti seç',
@@ -487,13 +466,11 @@ export default {
     preview: 'Önizleme',
     serialNumber: 'Seri numarası',
 
-    // Tabs
     types: 'Türler',
     categories: 'Kategoriler',
     permissions: 'Yetkiler',
     automations: 'Otomasyonlar',
 
-    // Asset Types
     newType: 'Yeni tür',
     createType: 'Tür oluştur',
     editType: 'Türü düzenle',
@@ -501,7 +478,6 @@ export default {
     noAssetTypesDesc: 'Varlıklarınızı sınıflandırmak için varlık türleri oluşturun.',
     assetType: 'Varlık türü',
 
-    // Asset Categories
     newCategory: 'Yeni kategori',
     createCategory: 'Kategori oluştur',
     editCategory: 'Kategoriyi düzenle',
@@ -510,7 +486,6 @@ export default {
     parentCategory: 'Üst kategori',
     noParent: 'Üst kategori yok (kök düzey)',
 
-    // Permissions
     assignRole: 'Rol ata',
     everyoneRole: 'Herkes rolü',
     everyoneRoleDesc: 'Tüm kullanıcıların varsayılan rolü. Kişiye özel atamalar bunun yerine geçer.',
@@ -519,7 +494,6 @@ export default {
     assignee: 'Atanan',
     role: 'Rol',
 
-    // Image preview
     failedToDownload: 'Dosya indirilemedi',
     hideFromCustomer: 'Müşteriden gizle',
     showToCustomer: 'Müşteriye göster',
@@ -540,12 +514,10 @@ export default {
   },
 
   personal: {
-    // Navigation
     myTasks: 'Görevlerim',
     reviews: 'Değerlendirmeler',
     weeklyCalendar: 'Haftalık takvim',
 
-    // Tasks
     personalTasks: 'Kişisel görevler',
     addPersonalTask: 'Kişisel görev ekle',
     noPersonalWorkspace: 'Kişisel alan bulunamadı',
@@ -559,7 +531,6 @@ export default {
     setDueDate: 'Son tarih belirle',
     comments: 'Yorumlar',
 
-    // Review
     personalReview: 'Kişisel değerlendirme',
     today: 'bugün',
     daily: 'Günlük',
@@ -572,31 +543,26 @@ export default {
     enterFocusMode: 'Odak moduna geç',
     saveReview: 'Değerlendirmeyi kaydet',
 
-    // Completed section
     completedToday: 'Bugün tamamlananlar',
     completedThisWeek: 'Bu hafta tamamlananlar',
     loadingCompletedItems: 'Tamamlanan işler yükleniyor...',
     noCompletedItemsDay: 'Bu gün için tamamlanan iş yok',
     noCompletedItemsWeek: 'Bu hafta için tamamlanan iş yok',
 
-    // Reflection section - Daily prompts
     reflection: 'Düşünceler',
     whatAccomplished: 'Bugün neler başardım?',
     whatWentWell: 'Bugün neler iyi gitti?',
     whatImprove: 'Yarın neyi daha iyi yapabilirim?',
 
-    // Reflection section - Weekly prompts
     weeklyAccomplishments: 'Bu hafta neler başardık?',
     weeklyChallenges: 'Hangi zorluklarla karşılaştık?',
     weeklyPriorities: 'Gelecek haftanın öncelikleri neler?',
 
-    // Reflection placeholders
     placeholderAccomplishments: 'Başlıca başarılarınızı anlatın...',
     placeholderWentWell: 'Neler iyi gitti ve neden...',
     placeholderImprovements: 'Geliştirilecek noktalar ve sonraki adımlar...',
     startWriting: 'Düşüncelerinizi yazmaya başlayın...',
   },
-
 
   connections: {
     title: 'Bağlantılar',
@@ -636,7 +602,6 @@ export default {
     title: 'Yapılandırma',
     searchConfigurationSets: 'Yapılandırma setlerinde ara...',
   },
-
 
   migrationAssistant: {
     configSetMigration: 'Yapılandırma seti taşıma',
@@ -789,21 +754,17 @@ export default {
     replace: 'Değiştir',
     keepDraft: 'Taslağı koru',
     noParentOption: 'Yeni iş (üst iş yok)',
-    // Type labels
     workItem: 'İş',
     team: 'Ekip',
     milestone: 'Hedef',
     workspace: 'Çalışma alanı',
     collection: 'Koleksiyon',
-    // Milestone status
     planning: 'Planlanıyor',
     inProgress: 'Devam ediyor',
     completed: 'Tamamlandı',
     cancelled: 'İptal edildi',
-    // Headers
     newChildItem: 'Yeni alt iş',
     new: 'Yeni',
-    // Placeholders
     issueTitle: 'İş başlığı',
     milestoneName: 'Hedef adı',
     workspaceName: '{type} adı',
@@ -819,7 +780,6 @@ export default {
     workspacePackTemplate: 'Yerleşik paket',
     workspacePackMeta: 'v{version} · yapılandırma seti + içerik',
     workspacePackError: 'Yerleşik paketler yüklenemedi',
-    // Field labels
     type: 'Tür',
     template: 'Şablon',
     priority: 'Öncelik',
@@ -835,18 +795,14 @@ export default {
     category: 'Kategori',
     noCategory: 'Kategori yok',
     parent: 'Üst iş',
-    // Validation
     fillRequiredFields: 'Zorunlu alanları doldurun:',
     selectWorkspaceFirst: 'Önce bir çalışma alanı seçin',
-    // Feedback
     createdPartialError:
       'İş oluşturuldu ancak tamamlanamadı: {error}. Yeniden denemek için Oluştur düğmesine tekrar basın.',
-    // Buttons
     create: 'Oluştur',
   },
 
   scm: {
-    // CreateBranchModal
     createBranch: 'Dal oluştur',
     createBranchFor: '{itemKey} için yeni bir dal oluşturun',
     repository: 'Depo',
@@ -862,7 +818,6 @@ export default {
     failedToLoadRepos: 'Depolar yüklenemedi',
     failedToCreateBranch: 'Dal oluşturulamadı',
 
-    // CreatePRFromBranchModal
     createPullRequest: 'PR oluştur',
     createMergeRequest: 'Birleştirme isteği oluştur',
     createPRFrom: 'Şu daldan PR oluştur: {branch}',
@@ -876,7 +831,6 @@ export default {
     failedToCreatePR: 'PR oluşturulamadı',
     noBranchLink: 'İlişkili dal belirtilmedi',
 
-    // AddSCMLinkModal
     linkDevResource: 'Geliştirme kaynağı ilişkilendir',
     linkDevResourceDesc: 'Bu işe bir PR, dal veya commit bağlayın',
     type: 'Tür',
@@ -890,7 +844,6 @@ export default {
     linking: 'İlişkilendiriliyor...',
     failedToCreateLink: 'İlişki oluşturulamadı',
 
-    // ItemSCMLinks component
     development: 'Geliştirme',
     linkExisting: 'Mevcut kaynağı ilişkilendir',
     failedToStartConnection: 'Bağlantı başlatılamadı',

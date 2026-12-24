@@ -1,8 +1,3 @@
-/**
- * Workflows locale module (English)
- * Contains translations for statuses, priorities, workflows, screens, and status categories
- */
-
 export default {
   statuses: {
     title: 'Durumlar',
@@ -50,7 +45,6 @@ export default {
     priorityCreated: 'Öncelik oluşturuldu',
     priorityUpdated: 'Öncelik güncellendi',
     priorityDeleted: 'Öncelik silindi',
-    // Common priority names
     critical: 'Kritik',
     high: 'Yüksek',
     medium: 'Orta',

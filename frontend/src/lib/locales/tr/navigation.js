@@ -1,8 +1,3 @@
-/**
- * Navigation and general UI translations for English locale
- * Contains: nav, commandPalette, dashboard, search, about, onboarding
- */
-
 export default {
   nav: {
     workspaces: 'Çalışma alanları',
@@ -78,9 +73,7 @@ export default {
       loading: 'Son işler yükleniyor...',
       backHint: 'geri dönmek için',
     },
-    // Command labels and descriptions
     commands: {
-      // Navigation
       workspaces: { label: 'Çalışma alanları', description: 'Proje çalışma alanlarını yönetin' },
       search: { label: 'Ara', description: 'İşlerde ve içeriklerde arayın' },
       dashboard: { label: 'Gösterge paneli', description: 'Analizleri ve raporları görüntüleyin' },
@@ -93,7 +86,6 @@ export default {
         description: 'Hız eğilimleri, çevrim süresi ve öngörü',
       },
 
-      // Test Management (labels aligned with workspace navigation)
       tests: { label: 'Testler', description: 'Test senaryolarını, planlarını ve çalıştırmalarını yönetin' },
       testCases: { label: 'Test senaryoları', description: 'Test senaryolarını görüntüleyin ve yönetin' },
       testPlans: { label: 'Test planları', description: 'Test planlarını görüntüleyin ve yönetin' },
@@ -113,7 +105,6 @@ export default {
         description: 'Çalıştırılmak üzere yeni bir test çalıştırması şablonu oluşturun',
       },
 
-      // Time Management
       timeTracking: { label: 'Süre takibi', description: 'Çalışma süresi kayıtlarını girin ve yönetin' },
       timeReports: {
         label: 'Süre raporları',
@@ -124,7 +115,6 @@ export default {
       startTimer: { label: 'Kronometreyi başlat', description: 'Mevcut işiniz için süre tutmaya başlayın' },
       stopTimer: { label: 'Kronometreyi durdur', description: 'Süre takibini durdurun' },
 
-      // Create Commands
       createWorkItem: { label: 'İş oluştur', description: 'Yeni bir iş veya görev oluşturun' },
       createWorkspace: { label: 'Çalışma alanı oluştur', description: 'Yeni bir proje çalışma alanı oluşturun' },
       createMilestone: { label: 'Hedef oluştur', description: 'Yeni bir proje hedefi oluşturun' },
@@ -133,7 +123,6 @@ export default {
         description: 'Yeni bir iş koleksiyonu oluşturun',
       },
 
-      // Admin Commands
       adminCustomFields: { label: 'Özel alanlar', description: 'Özel alan tanımlarını yönetin' },
       adminScreens: {
         label: 'Ekran yönetimi',
@@ -222,13 +211,11 @@ export default {
         description: 'İşlem e-postalarının konusunu ve gövdesini özelleştirin',
       },
 
-      // System Commands
       quitApp: {
         label: 'Uygulamadan çık',
         description: 'Uygulama sunucusunu güvenli biçimde kapatın',
       },
 
-      // Other
       portal: { label: 'Portal', description: 'Müşteri portalı yönetimi' },
       iterations: { label: 'Dönemler', description: 'Sprint planlama ve takibi' },
       createItem: { label: 'İş oluştur', description: 'Yeni bir iş oluşturun' },
@@ -238,7 +225,6 @@ export default {
       assets: { label: 'Varlıklar', description: 'Varlık setlerini ve varlıkları yönetin' },
       organizations: { label: 'Kuruluşlar', description: 'Müşteri kuruluşlarını yönetin' },
 
-      // Dynamic workspace commands
       goToWorkspace: { label: '{name} çalışma alanına git', description: '{name} çalışma alanını açın' },
       workspaceOverview: {
         label: '{name} genel bakış',

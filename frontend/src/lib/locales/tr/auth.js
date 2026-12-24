@@ -1,13 +1,3 @@
-/**
- * Authentication and User-related translations
- *
- * This module contains translations for:
- * - auth: Login, logout, password reset, and authentication flows
- * - users: User management, profiles, and account settings
- * - security: Security settings, API tokens, and credentials
- * - portalLogin: Portal-specific login interface
- */
-
 export default {
   auth: {
     signInWithPasskey: 'Geçiş anahtarıyla giriş yap',

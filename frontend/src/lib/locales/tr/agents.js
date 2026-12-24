@@ -1,5 +1,3 @@
-/** Workspace agents and Agent Studio. */
-
 export default {
   workspaceAgents: {
     prCommand: {

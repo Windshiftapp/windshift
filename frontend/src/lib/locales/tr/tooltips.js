@@ -1,7 +1,3 @@
-/**
- * Tooltip strings added with the frontend tooltip coverage pass.
- * Kept in one module per locale so the hints can be reviewed together.
- */
 export default {
   "agents": {
     "profileActions": 'Ajan işlemleri'

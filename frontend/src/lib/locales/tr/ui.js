@@ -1,13 +1,7 @@
-/**
- * UI-related translations for English locale
- * Contains: pickers, editors, dialogs, components, aria, layout, widgets, footer
- */
-
 export default {
   pickers: {
     selectStatus: 'Durum seçin',
     selectTeam: 'Ekip seçin',
-    // General
     select: 'Seçin',
     search: 'Ara',
     options: 'Seçenekler',
@@ -19,12 +13,10 @@ export default {
     startTypingToSearch: 'Aramak için yazmaya başlayın…',
     searchPages: 'Sayfalarda ara…',
 
-    // Asset Picker
     selectAsset: 'Varlık seçin',
     noTag: 'Etiket yok',
     showingOfTotal: '{total} sonucun {shown} tanesi gösteriliyor — aramak için yazın',
 
-    // User/Assignee Picker
     selectUser: 'Kullanıcı seçin',
     searchUsers: 'Kullanıcılarda ara...',
     users: 'Kullanıcılar',
@@ -38,31 +30,25 @@ export default {
     searchUser: 'Kullanıcı ara...',
     searchGroup: 'Grup ara...',
 
-    // Agent presence in assignment pickers (WI-272)
     agentOnline: 'Ajan çevrimiçi — atanan işleri etkin bir çalıştırıcı alacak',
     agentOffline: 'Ajan çevrimdışı — çalıştırıcı havuzunda etkin çalıştırıcı yok; atanan işler sırada bekleyecek',
     agentLocal: 'Ajan bu sunucuda çalışıyor',
     agentUnbound: 'Bu çalışma alanında ajan bağlantısı yok — atama bir çalıştırma başlatmaz',
 
-    // Group Picker
     selectGroup: 'Grup seçin',
 
-    // Category Picker
     selectCategories: 'Kategorileri seçin',
     removeCategory: 'Kategoriyi kaldır',
     categoriesSelected: '{count} kategori seçildi',
     searchCategories: 'Kategorilerde ara...',
     noCategoriesFound: 'Kategori bulunamadı',
 
-    // Collection Picker
     selectCollections: 'Koleksiyonları seçin',
 
-    // Workspace Picker
     selectWorkspaces: 'Çalışma alanlarını seçin',
     searchWorkspaces: 'Çalışma alanlarında ara...',
     noWorkspacesFound: 'Çalışma alanı bulunamadı',
 
-    // Configuration Set Picker
     selectConfigurationSet: 'Yapılandırma seti seçin',
     searchConfigurationSets: 'Yapılandırma setlerinde ara...',
     configurationSets: 'Yapılandırma setleri',
@@ -70,7 +56,6 @@ export default {
     defaultConfigurationDescription: 'Çalışma alanının varsayılan ayarlarını kullanır',
     noConfigurationSetsFound: 'Yapılandırma seti bulunamadı',
 
-    // Configuration Set Entity Picker
     entityAlreadyAssigned: '{label} zaten atanmış',
     itemType: 'İş türü',
     priorities: 'Öncelikler',
@@ -84,7 +69,6 @@ export default {
     inConfigSet: 'Yapılandırma setinde',
     searchEntities: '{entities} içinde ara...',
 
-    // Field Selector
     selectField: 'Alan seçin',
     searchFields: 'Alanlarda ara...',
     noFieldsFound: 'Alan bulunamadı',
@@ -152,7 +136,6 @@ export default {
       watchers: { name: 'Takip edenler', description: 'Bu işi takip eden kullanıcılar' },
     },
 
-    // Icon Selector
     iconAndColor: 'Simge ve renk',
     searchIcons: 'Simgelerde ara...',
     icons: 'Simgeler',
@@ -160,18 +143,15 @@ export default {
     icon: 'Simge',
     color: 'Renk',
 
-    // Label Combobox
     allLabels: 'Tüm etiketler',
     selectLabels: 'Etiketleri seçin',
     noLabelsFoundFor: '"{query}" için etiket bulunamadı',
     labelCommaNotAllowed: 'Etiket adları virgül içeremez',
 
-    // Mention Picker
     mentionUsers: 'Kullanıcılardan bahset',
     searching: 'Aranıyor...',
     noNotificationPersonalTask: 'Kişisel görevler bildirim göndermez',
 
-    // Milestone Combobox
     selectMilestone: 'Hedef seçin',
     selectMilestones: 'Hedefleri seçin',
     noMilestone: 'Hedef yok',
@@ -182,20 +162,16 @@ export default {
     noMilestonesFound: 'Hedef bulunamadı',
     showCompletedMilestones: 'Tamamlananları göster',
 
-    // Iteration Combobox
     selectIteration: 'Dönem seçin',
     noIteration: 'Dönem yok',
 
-    // Priority Picker
     selectPriority: 'Öncelik seçin',
     noPriority: 'Öncelik yok',
     loadingPriorities: 'Öncelikler yükleniyor...',
     noPrioritiesConfigured: 'Yapılandırılmış öncelik yok',
 
-    // Project Picker
     selectProject: 'Proje seçin',
 
-    // Repository Selector
     linkRepositories: 'Depoları bağla',
     selectRepositoriesFrom: '{provider} üzerinden depo seçin',
     searchRepositories: 'Depolarda ara...',
@@ -207,25 +183,18 @@ export default {
     linking: 'Bağlanıyor...',
     repositoriesSelected: '{count} depo seçildi',
 
-    // Role Picker
     selectRole: 'Rol seçin',
 
-    // Screen Picker
     selectScreen: 'Ekran seçin',
 
-    // Test Case Picker
     searchTestCases: 'Test senaryolarında ara...',
 
-    // Workflow Picker
     selectWorkflow: 'İş akışı seçin',
 
-    // Condition Set Picker
     selectConditionSet: 'Koşul seti seçin',
 
-    // Approval Set Picker
     selectApprovalSet: 'Onay seti seçin',
 
-    // Date Picker
     datePicker: {
       previousMonth: 'Önceki ay',
       nextMonth: 'Sonraki ay',
@@ -304,7 +273,6 @@ export default {
     close: 'Kapat',
     delete: 'Sil',
     update: 'Güncelle',
-    // Confirmation messages for confirm() dialogs
     confirmations: {
       deleteItem: '"{name}" silinsin mi? Bu işlem geri alınamaz.',
       deleteSection: 'Bu bölüm silinsin mi?',
@@ -336,7 +304,6 @@ export default {
       deleteScreen:
         '"{name}" ekranı silinsin mi? Bu işlem, bu ekranı kullanan tüm çalışma alanlarını etkiler.',
     },
-    // Alert messages for alert() dialogs
     alerts: {
       nameRequired: 'Ad zorunlu',
       pleaseSelectImage: 'Bir görsel dosyası seçin',
@@ -383,17 +350,14 @@ export default {
   },
 
   components: {
-    // Avatar component
     avatar: {
       defaultAlt: 'Avatar',
     },
 
-    // DataTable component
     dataTable: {
       showingRange: '{total} kaydın {start}–{end} arası gösteriliyor',
     },
 
-    // Diagram components
     diagram: {
       loading: 'Diyagramlar yükleniyor...',
       loadError: 'Diyagramlar yüklenemedi',
@@ -408,12 +372,10 @@ export default {
       unsavedChangesConfirm: 'Kaydedilmemiş değişiklikleriniz var. Kapatmak istediğinizden emin misiniz?',
     },
 
-    // ErrorState component
     errorState: {
       title: 'Bir sorun oluştu',
     },
 
-    // Pagination component
     pagination: {
       showingRange: '{total} kaydın {start}-{end} arası gösteriliyor',
       limitedTo: 'en fazla {max} öğe',
@@ -424,7 +386,6 @@ export default {
       pageOf: 'Sayfa {current} / {total}',
     },
 
-    // UserAvatar component
     userAvatar: {
       myWorkspace: 'Çalışma alanım',
       myWorkspaceSubtitle: 'Yapılacaklar ve notlar için kişisel alan',

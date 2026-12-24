@@ -1,8 +1,3 @@
-/**
- * Time tracking related translations for English locale
- * Includes: time, timeProject, timeProjectCategory sections
- */
-
 export default {
   time: {
     title: 'Süre takibi',
@@ -85,7 +80,6 @@ export default {
       saveSettings: 'Ayarları kaydet',
     },
 
-    // Timesheet
     timesheet: {
       title: 'Süre çizelgesi',
       subtitle: 'Haftalık süre çizelgesine genel bakış',
@@ -97,7 +91,6 @@ export default {
       showWeekends: 'Hafta sonları',
     },
 
-    // Onboarding
     onboarding: {
       title: 'Süre takibini kurun',
       subtitle: 'Başlamak için ilk müşteri kuruluşunuzu ve projenizi oluşturalım',
@@ -124,7 +117,6 @@ export default {
       completeSetup: 'Kurulumu tamamla',
     },
 
-    // Categories
     categories: {
       title: 'Proje kategorileri',
       subtitle: 'Daha kolay yönetim için projeleri kategorilere ayırın',
@@ -136,7 +128,6 @@ export default {
       confirmDelete: '"{name}" silinsin mi?',
     },
 
-    // Reports
     reports: {
       title: 'Raporlar',
       subtitle: 'Süre takibi verilerinizi inceleyin ve raporları dışa aktarın',
@@ -159,7 +150,6 @@ export default {
       noEntriesFound: 'Seçili filtrelere uyan süre kaydı bulunamadı.',
       totalTime: 'Toplam süre',
       entriesShown: '{count} kayıt gösteriliyor',
-      // Project reporting
       projectReports: 'Proje raporları',
       personal: 'Kişisel',
       project: 'Proje',
@@ -197,7 +187,6 @@ export default {
       savedReportDeleted: 'Rapor silindi'
     },
 
-    // Timer
     timer: {
       goToWorkItem: 'İşe git: {title}',
       expandTimer: 'Kronometreyi genişlet',
@@ -206,7 +195,6 @@ export default {
       workspace: 'Çalışma alanı',
     },
 
-    // Projects
     projects: {
       title: 'Projeler',
       subtitle: 'Tüm çalışma alanlarında süre takibi için ortak projeleri yönetin',
@@ -231,7 +219,6 @@ export default {
       hourlyRateOptional: 'Saatlik ücret (isteğe bağlı)',
     },
 
-    // Calendar
     calendar: {
       title: 'Haftalık takvim',
       itemCount: '{count} iş',
@@ -248,7 +235,6 @@ export default {
       failedToCreateTask: 'Görev oluşturulamadı',
     },
 
-    // Time Entry
     entry: {
       title: 'Süre kaydı',
       subtitle: 'Çalışma saatlerinizi girin ve süre kayıtlarını yönetin',
@@ -268,7 +254,6 @@ export default {
       worklogsTab: 'Süre kayıtları',
     },
 
-    // Organizations (formerly Customers)
     organizations: {
       title: 'Kuruluşlar',
       subtitle: 'Müşteri kuruluşlarınızı yönetin',
@@ -283,7 +268,6 @@ export default {
       confirmDelete: '"{name}" silinsin mi?',
     },
 
-    // Permissions
     permissions: {
       title: 'Proje yetkileri',
       managePermissions: 'Yetkileri yönet',

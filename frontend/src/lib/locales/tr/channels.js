@@ -21,7 +21,6 @@ export default {
     viewAll: 'Tüm bildirimleri gör',
     newCount: '{count} yeni bildirim',
     dismiss: 'Kapat',
-    // Email verification
     verifyEmail: 'E-posta adresinizi doğrulayın',
     verifyEmailDescription:
       'E-postanıza bir doğrulama bağlantısı gönderdik. Hesap kurulumunu tamamlamak için bağlantıya tıklayın.',
@@ -30,7 +29,6 @@ export default {
     resendEmail: 'E-postayı yeniden gönder',
     failedToSendVerification: 'Doğrulama e-postası gönderilemedi',
     error: 'Hata',
-    // Filter labels for NotificationsPage
     filters: {
       allTypes: 'Tüm türler',
       assignments: 'Atamalar',
@@ -119,7 +117,6 @@ export default {
     channelNameRequired: 'Kanal adı zorunludur',
     channelConfigCorrupted: 'Kanal yapılandırması bozuk olduğundan güvenle düzenlenemiyor. Bir yöneticiye başvurun.',
 
-    // Portal Configuration
     portalConfiguration: 'Portal yapılandırması',
     portalSlug: 'Portal kısa adı',
     portalSlugHelp: "URL'ye uygun tanımlayıcı",
@@ -148,7 +145,6 @@ export default {
     portalStatusDisplayStatusHelp: 'Müşteriler, iç adımlar dahil tüm iş akışı durumlarını görür.',
     portalStatusDisplayCategoryHelp: 'İç iş akışı adımları gizli kalır: müşteriler durum yerine durum kategorisini görür. Kategori adları ve renkleri Durum kategorileri bölümünden yönetilir.',
 
-    // Email toggle
     enableEmail: 'E-posta kanalını etkinleştir',
     emailIsActive: 'E-posta kanalı etkin ve e-postaları işliyor',
     emailIsInactive: 'E-posta kanalı şu anda kapalı',
@@ -160,7 +156,6 @@ export default {
     smtpIsInactive: 'SMTP şu anda kapalı',
     failedToLoad: 'Kanal yüklenemedi',
 
-    // Webhook Configuration
     webhookConfiguration: 'Webhook yapılandırması',
     webhookUrl: "Webhook URL'si",
     webhookUrlRequired: "Webhook URL'si zorunludur",
@@ -189,7 +184,6 @@ export default {
     sendingTestWebhook: "Test webhook'u gönderiliyor...",
     managedByPlugin: 'Bu webhook, {pluginName} eklentisi tarafından yönetiliyor.',
 
-    // Email Configuration
     emailConfiguration: 'E-posta yapılandırması',
     authenticationMethod: 'Kimlik doğrulama yöntemi',
     basicIMAP: 'Temel (IMAP)',
@@ -308,7 +302,6 @@ export default {
     intakeDeleted: 'Giriş noktası silindi',
     intakeDeleteFailed: 'Giriş noktası silinemedi',
     intakeLoadFailed: 'Giriş noktaları yüklenemedi',
-    // Form Channel Configuration
     openForm: 'Formu aç',
     formConfiguration: 'Herkese açık sayfa',
     formSlug: 'Herkese açık URL',
@@ -331,7 +324,6 @@ export default {
     comingSoon: '{type} kanallarının yapılandırması yakında',
     lastActivity: 'Son etkinlik',
 
-    // Webhook Events
     items: 'İşler',
     comments: 'Yorumlar',
     links: 'İlişkiler',
@@ -346,7 +338,6 @@ export default {
     itemLinked: 'İşe ilişki eklendi',
     itemUnlinked: 'İşten ilişki kaldırıldı',
 
-    // SMTP Configuration
     smtpConfiguration: 'SMTP yapılandırması',
     smtpHost: 'SMTP sunucusu',
     smtpHostRequired: 'SMTP sunucusu zorunludur',
@@ -379,7 +370,6 @@ export default {
     testEmailSent: 'Test e-postası gönderildi. Yapılandırma kaydedildi.',
     testEmailFailed: 'Test e-postası gönderilemedi',
 
-    // Processing Log
     customerReplies: 'Müşteri yanıtları',
     processingLog: 'İşleme günlüğü',
     emailLog: {
@@ -440,7 +430,6 @@ export default {
     workspaceFieldResolution: 'Çalışma alanındaki alanların belirlenmesi',
     bindingLocked: 'Oluşturulduktan sonra değiştirilemez. Değiştirmek için talep türünü silip yeniden oluşturun.',
 
-    // Magic link authentication
     signInTitle: 'Hesabınıza giriş yapın',
     signInDescription: 'Giriş bağlantısı almak için e-postanızı girin',
     enterEmail: 'E-posta adresinizi girin',
@@ -453,7 +442,6 @@ export default {
     linkExpiresIn: 'Bağlantı 15 dakika geçerlidir.',
     useAnotherEmail: 'Başka bir e-posta kullan',
 
-    // Magic link verification
     verifying: 'Bağlantınız doğrulanıyor...',
     pleaseWait: 'Girişiniz yapılırken bekleyin.',
     signInSuccess: 'Giriş yapıldı.',
@@ -461,26 +449,21 @@ export default {
     verificationFailed: 'Giriş yapılamadı',
     invalidLink: 'Giriş bağlantısı geçersiz veya eksik',
 
-    // Portal customer
     portalCustomer: 'Portal müşterisi',
 
-    // Loading states
     loading: 'Portal yükleniyor...',
     notFound: 'Portal bulunamadı',
     signInToAccess: 'Portala erişmek ve talep göndermek için giriş yapın',
     checkingAuth: 'Kimlik doğrulaması denetleniyor...',
 
-    // Additional sending state
     sending: 'Gönderiliyor...',
 
-    // Internal account login
     internalSignIn: 'Personel girişi',
     backToMagicLink: 'E-postayla girişe dön',
     password: 'Şifre',
     enterPassword: 'Şifrenizi girin',
     signingIn: 'Giriş yapılıyor...',
 
-    // Keys used by hub and portal customize panels
     theme: 'Tema',
     gradient: 'Renk geçişi',
     searchBox: 'Arama kutusu',
@@ -557,7 +540,6 @@ export default {
     exampleTitle: 'örn. Müşteri destek portalı',
     exampleStatus: 'örn. Açık, Devam ediyor, Çözüldü',
     describeRequest: 'Talebinizi açıklayın',
-    // Request type modal
     nameRequired: 'Ad zorunludur',
     itemTypeRequired: 'İş türü zorunludur',
     failedToSaveRequestType: 'Talep türü kaydedilemedi',
@@ -595,7 +577,6 @@ export default {
     draftSaving: 'Taslak kaydediliyor…',
     draftSaved: 'Taslak kaydedildi',
 
-    // Passkey enrolment + discoverable login
     signInWithPasskey: 'Geçiş anahtarıyla giriş yap',
     orSignInWithEmail: 'veya e-postayla giriş yapın',
     profileAndSecurity: 'Profil ve güvenlik',
@@ -627,7 +608,6 @@ export default {
     noRequestTypesInSection:
       'Bu bölümde henüz talep türü yok. Talep türlerini kenar çubuğundan buraya sürükleyin.',
 
-    // Customize panel
     customize: {
       heroGradient: 'Arka plan',
       background: 'Arka plan',
@@ -657,7 +637,6 @@ export default {
         'Bu talep türü silinsin mi? Bu işlem geri alınamaz.',
       confirmDeleteAssetReport:
         'Bu varlık raporu silinsin mi? Bu işlem geri alınamaz.',
-      // Knowledge base section
       docmostKnowledgeBase: 'Docmost bilgi bankası',
       docmostDescription:
         'Portalda arama özelliğini açmak için Docmost bilgi bankanızı bağlayın',
@@ -697,18 +676,15 @@ export default {
       workspacePagesRemove: 'Bilgi bankasından kaldır',
       workspacePagesEntryEntire: '{workspace} — sayfa ağacının tamamı',
       workspacePagesEntrySubtree: '{workspace} — “{page}” alt sayfası',
-      // Logo section
       logo: 'Portal logosu',
       logoHelp:
         'Portalın üst kısmında gösterilecek bir logo yükleyin. Ayarlanmazsa yedek olarak merkez logosu kullanılır.',
-      // Asset reports section
       assetReports: 'Varlık raporları',
       assetReportsDescription: 'Portal kullanıcılarının görüntüleyebileceği varlık raporlarını yapılandırın.',
       noAssetReports: 'Henüz yapılandırılmış varlık raporu yok.',
       addAssetReport: 'Varlık raporu ekle',
     },
 
-    // Visibility settings
     visibility: {
       title: 'Talep türü görünürlüğü',
       configureAccess: 'Bu talep türünü kimlerin görebileceğini yapılandırın',
@@ -799,7 +775,6 @@ export default {
     addNewStep: 'Yeni adım ekle',
     removeCurrentStep: 'Geçerli adımı kaldır',
     removeField: 'Alanı kaldır',
-    // Drag and drop
     availableFields: 'Kullanılabilir alanlar',
     dragFieldsHint: 'Eklemek için alanları sağ panele sürükleyin',
     searchFields: 'Alanlarda ara...',
@@ -811,7 +786,6 @@ export default {
     failedToSaveFields: 'Alanlar kaydedilemedi',
   },
 
-  // Form Builder translations
   forms: {
     title: 'Formlar',
     routing: {
@@ -870,7 +844,6 @@ export default {
     },
   },
 
-  // Portal Hub translations
   hub: {
     loading: 'Merkez yükleniyor...',
     error: 'Merkez yüklenirken hata oluştu',
@@ -892,11 +865,9 @@ export default {
     dropPortalsHere: 'Portalları buraya sürükleyin veya özelleştirme panelinden ekleyin',
     manageChannels: 'Kanalları yönet',
     heroContent: 'Üst tanıtım içeriği',
-    // Search
     noSearchResults: 'Sonuç bulunamadı',
     matchingPortals: 'Portallar',
     matchingRequestTypes: 'Talep türleri',
-    // Inbox
     noRequests: 'Henüz talep yok',
     noRequestsDescription: 'Portallarınız üzerinden gönderilen talepler burada görünür',
     request: 'Talep',
@@ -909,7 +880,6 @@ export default {
     anonymous: 'Anonim',
     showingResults: 'Gösterilen:',
     of: '/',
-    // Logo
     logo: 'Merkez logosu',
     logoHelp:
       'Bu logo merkezde gösterilir ve kendi logosu olmayan portallar için yedek olarak kullanılır.',

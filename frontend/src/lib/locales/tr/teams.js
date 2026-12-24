@@ -1,7 +1,3 @@
-/**
- * Teams + on-call translations.
- */
-
 export default {
   teams: {
     title: 'Ekipler',

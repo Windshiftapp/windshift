@@ -1,6 +1,3 @@
-/**
- * Analytics translations for English locale.
- */
 export default {
   analytics: {
     title: 'Analiz',

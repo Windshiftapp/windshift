@@ -277,7 +277,6 @@ export default {
     createdByYou: 'Sizin oluşturduklarınız',
     recentlyViewed: 'Son görüntülenenler',
     recentlyUpdated: 'Son güncellenenler',
-    // Item Detail Tabs
     timeTracking: 'Süre takibi',
     details: 'Ayrıntılar',
     agentLog: 'Ajan günlüğü',
@@ -355,7 +354,6 @@ export default {
     rollupItemCount_one: '{count} işin toplamı',
     rollupItemCount_other: '{count} işin toplamı',
 
-    // Item Detail additional translations
     workItemDetails: 'İş ayrıntıları',
     fullDetails: 'Tüm ayrıntılar',
     errorLoadingWorkItem: 'İş yüklenirken hata oluştu',
@@ -421,7 +419,6 @@ export default {
     confirmDeleteItem: '"{title}" silinsin mi? Bu işlem geri alınamaz.',
     failedToDelete: 'İş silinemedi',
 
-    // Cascade delete dialog
     deleteItemWithChildren: 'İşi alt işleriyle birlikte sil',
     itemHasChildren: 'Bu işin {count} alt işi var.',
     itemHasChildrenSingular: 'Bu işin 1 alt işi var.',
@@ -460,7 +457,6 @@ export default {
     noSubIssueTypes: 'Kullanılabilir alt iş türü yok',
     cannotCreateChildItems: 'Bu iş düzeyi için alt iş oluşturulamaz.',
 
-    // Item Detail Breadcrumbs
     workItems: 'İşler',
     linkedTo: 'ilişkili olduğu iş:',
     goToLinkedWorkItem: 'İlişkili işe git',
@@ -491,7 +487,6 @@ export default {
     genericSubtaskParentHint: 'Genel alt görevler, hiyerarşideki herhangi bir normal işin altına taşınabilir.',
     fitsCurrentParent: 'Geçerli üst işe uyuyor',
 
-    // Item Detail Description
     enterDescription: 'Açıklama girin...',
     clickToEditDescription: 'Açıklamayı düzenlemek için tıklayın',
     compareDescriptions: 'Açıklamaları karşılaştır',
@@ -512,13 +507,11 @@ export default {
     newDiagram: 'Yeni diyagram',
     diagram: 'Diyagram',
 
-    // Item Detail Header
     previousValueRemains: 'Önceki değer değişmeden kalır',
     titleCannotBeEmpty: 'Başlık boş olamaz',
     enterTitle: 'Başlık girin...',
     clickToEditTitle: 'Başlığı düzenlemek için tıklayın',
 
-    // Item Detail Links
     searchTestCases: 'Test senaryosu ara...',
     searchWorkItems: 'İş ara...',
     loadingLinks: 'İlişkiler yükleniyor...',
@@ -537,7 +530,6 @@ export default {
     childWorkItems: 'Alt işler',
     loadingChildItems: 'Alt işler yükleniyor...',
 
-    // Item Detail Sidebar
     setStatus: 'Durum belirle',
     unassigned: 'Atanmamış',
     milestone: 'Hedef',
@@ -551,12 +543,10 @@ export default {
     project: 'Proje',
     clickToViewDetails: 'İş ayrıntılarını görmek için tıklayın',
 
-    // Clipboard
     itemLinkCopied: 'İşin bağlantısı panoya kopyalandı',
     failedToCopyToClipboard: 'Panoya kopyalanamadı',
     copyError: 'Kopyalama hatası',
 
-    // Custom field placeholders
     setField: '{field} alanını belirle',
     selectField: '{field} seçin',
     selectCascadingChild: '{option} için ayrıntı seçin',
@@ -569,11 +559,7 @@ export default {
   },
 
   history: {
-    // Tooltip on the bot marker shown when an agent changed the item on this
-    // user's behalf through the AI Chat, as opposed to the connected-agent
-    // markers under comments.agentAuthored / comments.agentOwnedBy.
     viaAIChat: 'Yapay zekâ sohbeti üzerinden değiştirildi',
-    // The agent turn behind that change, revealed by hovering the marker.
     model: 'Model',
     tokens: 'Token',
     cost: 'Maliyet',
@@ -673,7 +659,6 @@ export default {
   },
 
   collections: {
-    // Page titles and headers
     title: 'Koleksiyonlar',
     subtitle: 'Kayıtlı sorgular ve filtreler',
     allGlobal: 'Tüm genel koleksiyonlar',
@@ -683,7 +668,6 @@ export default {
     allGlobalCollections: 'Tüm genel koleksiyonlar',
     categoryCollections: '{category} koleksiyonları',
 
-    // Collection management
     newCollection: 'Yeni koleksiyon',
     createCollection: 'Koleksiyon oluştur',
     editCollection: 'Koleksiyonu düzenle',
@@ -692,14 +676,12 @@ export default {
     saveCollection: 'Koleksiyonu kaydet',
     updateCollection: 'Koleksiyonu güncelle',
 
-    // Collection properties
     collectionName: 'Koleksiyon adı',
     collectionDescription: 'Açıklama',
     noQuery: 'Sorgu yok',
     noFiltersApplied: 'Uygulanan filtre yok',
     selectType: 'Tür seç',
 
-    // Workspace association
     associateWorkspace: 'Çalışma alanı ilişkilendir',
     changeWorkspace: 'Çalışma alanını değiştir',
     changeWorkspaceAssociation: 'Çalışma alanı ilişkisini değiştir',
@@ -713,11 +695,9 @@ export default {
       'Kategoriler yalnızca genel koleksiyonlarda kullanılabildiği için seçili kategori temizlenecek.',
     searchWorkspace: 'Çalışma alanı ara...',
 
-    // Categories
     manageCategories: 'Kategorileri yönet',
     noCategory: 'Kategori yok',
 
-    // Filters and query
     filters: 'Filtreler',
     sharedFilters: 'Paylaşılan',
     myFilters: 'Filtrelerim',
@@ -792,7 +772,6 @@ export default {
     savedFilterValidationPending: 'Kayıtlı filtre doğrulanıyor. İşlem bitene kadar Uygula ve Kaydet kapalı kalır.',
     clearSearch: 'Aramayı temizle',
 
-    // Query editor
     query: 'Sorgu',
     queryLanguage: 'Sorgu dili',
     queryPlaceholder: 'Örnek: workspace = "My Project" AND status = "open"',
@@ -813,12 +792,10 @@ export default {
     builderDisabledDesc: 'Bu alanları yeniden açmak için sorgu çubuğunda "Oluşturucuya dön" düğmesine tıklayın.',
     builderRecoveryDropped: 'Sorgunuzun bazı bölümleri (NOT, OR grupları veya desteklenmeyen alanlar gibi) yeniden oluşturulamadığı için çıkarıldı.',
 
-    // Search modal
     searchItemsTitle: 'İş ara',
     enterSearchText: 'Aranacak metni girin...',
     apply: 'Uygula',
 
-    // Views
     board: 'Pano',
     backlog: 'Bekleyen işler',
     configure: 'Yapılandır',
@@ -827,7 +804,6 @@ export default {
     publicBoard: 'Herkese açık pano',
     publish: 'Yayımla',
 
-    // Public board sharing dialog
     publicBoardSharing: {
       title: 'Herkese açık pano paylaş',
       subtitle: 'Bu koleksiyonu salt okunur bir Kanban panosu olarak yayımlayın.',
@@ -848,7 +824,6 @@ export default {
       saveError: 'Herkese açık paylaşım ayarları kaydedilemedi.',
     },
 
-    // Map swimlanes (Pro)
     mapSwimlanes: 'Kulvarlar',
     mapSwimlaneDimension: 'Kartları grupla',
     mapSwimlaneOff: 'Kapalı',
@@ -863,7 +838,6 @@ export default {
     mapSwimlaneNoIteration: 'Dönem yok',
     mapSwimlaneNoMilestone: 'Hedef yok',
 
-    // Roadmap view
     roadmapSettings: 'Yol haritası ayarları',
     roadmapStartField: 'Başlangıç tarihi alanı',
     roadmapEndField: 'Bitiş tarihi alanı',
@@ -890,7 +864,6 @@ export default {
     roadmapItems: 'İşler ({count})',
     roadmapScheduleItem: 'Zamanla: {title}',
 
-    // Backlog view
     noItemsInBacklog: 'Bekleyen iş yok',
     noItemsInBacklogDesc: 'Tüm işler tamamlanmış veya henüz hiç iş yok.',
     showingItemsFromBacklog: 'Bekleyen işlerden {count} iş gösteriliyor',
@@ -920,7 +893,6 @@ export default {
     assignedToIteration: '“{title}” şu döneme atandı: {iteration}',
     backlogActionFailed: 'Bekleyen iş güncellenemedi. Yeniden deneyin.',
 
-    // Map view
     loadingStoryMap: 'Hikâye haritası yükleniyor...',
     rootLevel: 'Kök düzey',
     currentLevel: 'Geçerli düzey',
@@ -946,7 +918,6 @@ export default {
     noTopLevelItemsDesc: 'Hikâye haritanızı görmek için birkaç iş oluşturun',
     workspaceNotFound: 'Çalışma alanı bulunamadı.',
 
-    // Collections list
     collection: 'Koleksiyon',
     queryColumn: 'Sorgu',
     created: 'Oluşturulma',
@@ -959,7 +930,6 @@ export default {
     collectionCount: '{count} koleksiyon',
     collectionCountPlural: '{count} koleksiyon',
 
-    // Results
     addFiltersToStart: 'Başlamak için filtre ekleyin',
     addFiltersDesc: 'İş aramak için kenar çubuğundaki filtreleri kullanın veya bir sorgu yazın.',
     loadingWorkspaces: 'Çalışma alanları yükleniyor...',
@@ -973,13 +943,11 @@ export default {
     grandTotal: 'Toplam',
     totalsScopeNote: 'Gruplar ve toplamlar şu anda gösterilen işleri kapsar.',
 
-    // Confirmations
     confirmDeleteCollection:
       '"{name}" koleksiyonu silinsin mi? Bu işlem geri alınamaz.',
     confirmDeleteItem: '"{title}" silinsin mi? Bu işlem geri alınamaz.',
     noQueryToSave: 'Kaydedilecek sorgu yok. Önce filtre ayarlayın veya bir QL sorgusu girin.',
 
-    // Board view
     itemsShown: '{count} gösteriliyor',
     boardSummary: '{columnCount} sütunda {itemCount} iş gösteriliyor',
     allItems: 'Tüm işler',
@@ -1009,7 +977,6 @@ export default {
     milestoneWorkspaceMismatch: 'Bu hedef başka bir çalışma alanına ait. Önce kartı hedefin bulunduğu çalışma alanında oluşturun veya oraya taşıyın.',
     manual_sort_unavailable_title: 'Elle sıralama kullanılamıyor',
     manual_sort_unavailable: 'Kartları kendiniz sıralamak için “Elle sıralama” seçeneğine geçin.',
-    // Board card dependency hover summary
     blockedBy: 'Engelleyen',
     blocking: 'Engellenen',
     blockersCount: '{count} engelleyen',
@@ -1030,7 +997,6 @@ export default {
   },
 
   workspaceSettings: {
-    // Tab navigation
     tabs: {
       general: 'Genel',
       appearance: 'Görünüm',
@@ -1049,7 +1015,6 @@ export default {
       removeWorkspace: 'Çalışma alanını kaldır',
     },
 
-    // Page header
     title: 'Ayarlar',
     subtitle: '{name} ayarlarını yapılandırın',
     breadcrumbs: {
@@ -1057,7 +1022,6 @@ export default {
       settings: 'Ayarlar',
     },
 
-    // Per-module page header subtitles (folded admin sidebar)
     headers: {
       general: 'Temel çalışma alanı bilgileri ve varsayılanlar',
       categories: 'Kullanılabilecek proje kategorilerini sınırlayın',
@@ -1304,12 +1268,10 @@ export default {
       },
     },
 
-    // Access denied
     accessDenied: 'Erişim engellendi',
     accessDeniedDescription: 'Ayarlara erişmek için çalışma alanı yöneticisi yetkisi gerekir.',
     backToWorkspace: 'Çalışma alanına dön',
 
-    // Action credentials module (gated on action.credential.manage)
     actionCredentials: {
       description:
         'Bu çalışma alanının HTTP otomasyon yeteneklerinin, anahtarları doğrudan içine yazmak yerine başvurduğu şifrelenmiş API anahtarları. Gizli anahtarlar yalnızca yazılabilir, geri okunamaz.',
@@ -1325,7 +1287,6 @@ export default {
         'Bu çalışma alanının otomasyon kimlik bilgilerini yönetmek için burada action.credential.manage yetkisine sahip olmanız gerekir.',
     },
 
-    // General tab
     basicInformation: 'Temel bilgiler',
     workspaceName: 'Çalışma alanı adı',
     workspaceNamePlaceholder: 'Çalışma alanı adını girin',
@@ -1356,7 +1317,6 @@ export default {
     availableAsTemplateHelp:
       'Çalışma alanı oluşturanlar, bu çalışma alanının yapılandırma setinin, iş şablonlarının ve mevcut işlerinin bir kopyasıyla yeni bir çalışma alanı açabilir. Üyeler, geçmiş ve dosyalar asla kopyalanmaz.',
 
-    // View options
     views: {
       board: 'Pano',
       backlog: 'Bekleyen işler',
@@ -1366,7 +1326,6 @@ export default {
       overview: 'Genel bakış',
     },
 
-    // Appearance tab
     visualIdentity: 'Görsel kimlik',
     visualIdentityDescription:
       'Simge, renk ve avatarlarla çalışma alanınızın görünümünü özelleştirin.',
@@ -1385,17 +1344,14 @@ export default {
     uploading: 'Yükleniyor...',
     avatarUploadedSuccess: 'Avatar yüklendi',
 
-    // Categories tab
     projectCategoryRestrictions: 'Proje kategorisi kısıtlamaları',
     selectProjectCategories: 'Proje kategorilerini seçin...',
     categoryRestrictionsHelp:
       'İsterseniz bu çalışma alanında proje seçimini belirli kategorilerle sınırlayın. Ayarlandığında kullanıcılar yalnızca seçilen kategorilerdeki projeleri seçebilir.',
     leaveEmptyNote: 'Not: Tüm proje kategorilerinden seçim yapılabilmesi için boş bırakın.',
 
-    // Configuration tab
     activeConfiguration: 'Etkin yapılandırma',
 
-    // Danger zone
     permanentRemoval: 'Kalıcı olarak kaldırma',
     removeWarningIntro: 'Bu çalışma alanı kaldırıldığında şunlar kalıcı olarak silinir:',
     removeWarningItems: 'Bu çalışma alanındaki tüm işler ve projeler',
@@ -1408,7 +1364,6 @@ export default {
     typeNameHere: "Buraya '{name}' yazın",
     yesRemoveWorkspace: 'Evet, çalışma alanını kaldır',
 
-    // Actions and messages
     saveChanges: 'Değişiklikleri kaydet',
     saving: 'Kaydediliyor...',
     reset: 'Sıfırla',
@@ -1443,7 +1398,6 @@ export default {
     identityDescription: 'Çalışma alanınızın simgesini, rengini ve avatarını özelleştirin',
     savedSuccessfully: 'Görünüm ve stil ayarları kaydedildi',
     failedToSave: 'Görünüm ve stil ayarları kaydedilemedi: {error}',
-    // Logo
     logo: 'Logo',
     currentLogo: 'Geçerli logo',
     noLogoSet: 'Logo ayarlanmadı',

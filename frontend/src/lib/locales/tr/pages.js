@@ -1,14 +1,5 @@
-/**
- * Turkish (tr) - Knowledge pages (wiki) translations
- *
- * Surfaces:
- *   - PagesView (left tree + editor pane)
- *   - PageMoveDialog
- *   - PagePermissionsDialog
- */
 export default {
   pages: {
-    // Sidebar / drilldown nav
     backWorkspace: 'Çalışma alanı',
     treeHeading: 'Sayfalar',
     addPageAria: 'Sayfa ekle',
@@ -17,7 +8,6 @@ export default {
     treeEmptyTitle: 'Henüz sayfa yok',
     treeEmptyDescription: 'İlk sayfanızı oluşturmak için yukarıdaki + düğmesini kullanın.',
 
-    // Per-item kebab menu
     menuAddChild: 'Alt sayfa ekle',
     menuRename: 'Yeniden adlandır',
     menuMove: 'Taşı',
@@ -27,7 +17,6 @@ export default {
     menuArchive: 'Arşivle',
     menuPromoteToRequirement: 'Gereksinime dönüştür',
 
-    // Chrome-free print / save-to-PDF view (opened in a new tab)
     print: {
       button: 'Yazdır',
       back: 'Sayfaya dön',
@@ -35,7 +24,6 @@ export default {
       error: 'Sayfa yüklenemedi.',
     },
 
-    // Revision history drawer
     history: {
       title: 'Sürüm geçmişi',
       empty: 'Henüz sürüm yok.',
@@ -50,7 +38,6 @@ export default {
       restoreError: 'Sürüm geri yüklenemedi.',
     },
 
-    // Page pane
     pageLoading: 'Sayfa yükleniyor…',
     titlePlaceholder: 'Adsız',
     editorPlaceholder: 'Yazmaya başlayın…',
@@ -64,39 +51,33 @@ export default {
     overviewEmptyTitle: 'Henüz sayfa yok',
     overviewEmptyDescription: 'Kenar çubuğundaki + düğmesiyle ilk sayfanızı oluşturun.',
 
-    // Action buttons on the open page
     save: 'Kaydet',
     move: 'Taşı',
     permissions: 'Yetkiler',
     archive: 'Arşivle',
 
-    // Auto-save status indicator next to the toolbar kebab
     statusSaving: 'Kaydediliyor…',
     statusSaved: 'Kaydedildi',
     statusUnsaved: 'Kaydedilmedi',
     statusError: 'Kaydedilemedi',
 
-    // Public knowledge-base publication banner (green bar above the page)
     publiclyViewableBanner:
       'Herkes tarafından görüntülenebilir — bu sayfa bir portalın bilgi bankasında yayımlanıyor ve portal kullanıcıları tarafından okunabilir.',
     publiclyViewableBannerWithPortals:
       'Herkes tarafından görüntülenebilir — bu sayfa {portals} bilgi bankasında yayımlanıyor ve portal kullanıcıları tarafından okunabilir.',
 
-    // Segmented Edit / Read mode toggle
     modeEdit: 'Düzenle',
     modeRead: 'Oku',
     modeAria: 'Görünüm modu',
     canvasWide: 'Tam genişlikte tuval kullan',
     canvasComfortable: 'Okunabilir genişlikte tuval kullan',
 
-    // Error fallbacks
     errorLoadTree: 'Sayfalar yüklenemedi',
     errorLoadPage: 'Sayfa yüklenemedi',
     errorSave: 'Kaydedilemedi',
     errorCreate: 'Sayfa oluşturulamadı',
     errorArchive: 'Arşivlenemedi',
 
-    // Discard / archive confirms
     discardTitle: 'Kaydedilmemiş değişiklikler atılsın mı?',
     discardMessage:
       'Geçerli sayfada kaydedilmemiş değişiklikleriniz var. Başka sayfaya geçerseniz kaybolacak.',
@@ -107,7 +88,6 @@ export default {
       'Bu işlem sayfayı ve tüm alt sayfalarını arşivler. Bu işlem geri alınamaz.',
     archiveConfirm: 'Arşivle',
 
-    // Archived pages list (admin-only full-page view opened from the sidebar header)
     archivedOpenAria: 'Arşivlenmiş sayfaları görüntüle',
     archivedHeading: 'Arşivlenmiş sayfalar',
     archivedSubtitle: 'Daha önce arşivlenen sayfaları inceleyin ve geri yükleyin.',
@@ -125,7 +105,6 @@ export default {
     archivedLoadError: 'Arşivlenmiş sayfalar yüklenemedi',
     archivedUnarchiveError: 'Sayfa arşivden çıkarılamadı',
 
-    // Move dialog
     moveTitle: '"{title}" sayfasını taşı',
     moveSubtitle:
       'Yeni üst sayfayı seçin. Geçerli sayfanın altındaki sayfalar döngü oluşturacağı için gizlenir.',
@@ -142,7 +121,6 @@ export default {
     errorLoadWorkspaces: 'Çalışma alanları yüklenemedi',
     errorMove: 'Taşınamadı',
 
-    // Permissions dialog
     permsTitle: 'Sayfa yetkileri',
     permsEffectiveAccess: 'Geçerli erişiminiz: {level}',
     permsEffectiveAccessNone: 'yok',
@@ -177,7 +155,6 @@ export default {
     permsErrorGrant: 'Yetki eklenemedi',
     permsErrorRevoke: 'Yetki geri alınamadı',
 
-    // Page labels (workspace-scoped, attach to pages only)
     labelsTitle: 'Etiketler',
     labelsAdd: 'Etiket ekle',
     labelsCreate: 'Etiket oluştur',
@@ -197,17 +174,14 @@ export default {
     labelsErrorAttach: 'Etiket eklenemedi',
     labelsErrorDetach: 'Etiket kaldırılamadı',
 
-    // Sidebar title search
     searchAria: 'Sayfalarda ara',
     searchPlaceholder: 'Sayfalarda ara…',
     searchClear: 'Aramayı temizle',
 
-    // Sidebar tree expand/collapse
     toggleSubtreeAria: '{title} alt sayfalarını aç/kapat',
     expandAllAria: 'Tümünü genişlet',
     collapseAllAria: 'Tümünü daralt',
 
-    // Linked work items button + popover (top-right on page detail)
     workItemsButton: 'İşler',
     workItemsAria: 'İlişkili işleri göster',
     workItemsEmpty: 'Henüz bu sayfayla ilişkili iş yok',
