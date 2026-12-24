@@ -171,15 +171,15 @@ func (h *JiraImportHandler) openJiraAvatar(ctx context.Context, avatarURL string
 	return resp.Body, nil
 }
 
-func readJiraAvatar(body io.Reader) ([]byte, string, error) {
-	data, err := io.ReadAll(io.LimitReader(body, jiraAvatarMaxBytes+1))
+func readJiraAvatar(body io.Reader) (data []byte, mimeType string, err error) {
+	data, err = io.ReadAll(io.LimitReader(body, jiraAvatarMaxBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("download avatar: %w", err)
 	}
 	if len(data) > jiraAvatarMaxBytes {
 		return nil, "", fmt.Errorf("download avatar: larger than %d bytes", jiraAvatarMaxBytes)
 	}
-	mimeType := http.DetectContentType(data)
+	mimeType = http.DetectContentType(data)
 	if jiraAvatarExtensions[mimeType] == "" {
 		return nil, "", fmt.Errorf("download avatar: unsupported content type %q", mimeType)
 	}
