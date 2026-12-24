@@ -3,6 +3,7 @@ package cql
 import (
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -477,6 +478,31 @@ func splitItemKey(raw string) (workspaceKey string, itemNumber int, ok bool) {
 	return raw[:lastDash], num, true
 }
 
+func (g *SQLGenerator) isItemKeyField(field *ASTNode) bool {
+	return g.entityType == EntityTypeItem && field.Type == NodeIdentifier && strings.EqualFold(field.Value, "key")
+}
+
+// withItemNumbers narrows a predicate that matches any of the given item keys
+// to the numbers in those keys. The predicate alone builds the key of every
+// item; the numbers let the database use the workspace and number index. The
+// predicate stays unchanged when a value is not a KEY-NUMBER string.
+func withItemNumbers(numberSQL, predicate string, keys []any) (sql string, args []any) {
+	if len(keys) == 0 {
+		return predicate, keys
+	}
+	args = make([]any, 0, 2*len(keys))
+	for _, key := range keys {
+		raw, _ := key.(string)
+		_, itemNumber, ok := splitItemKey(raw)
+		if !ok || itemNumber > math.MaxInt32 {
+			return predicate, keys
+		}
+		args = append(args, itemNumber)
+	}
+	placeholders := placeholdersForReferences("?", len(keys))
+	return fmt.Sprintf("(%s IN (%s) AND %s)", numberSQL, placeholders, predicate), append(args, keys...)
+}
+
 // generateKeyRangeComparison compares item keys numerically within the
 // referenced workspace rather than lexicographically on "KEY-NUMBER".
 func (g *SQLGenerator) generateKeyRangeComparison(node *ASTNode) (sql string, args []any, err error) {
@@ -917,11 +943,18 @@ func (g *SQLGenerator) generateComparison(node *ASTNode) (sql string, args []any
 
 	// Item key range comparisons compare the numeric item number within the
 	// referenced workspace instead of doing lexicographical string comparison.
-	if g.entityType == EntityTypeItem &&
-		node.Left.Type == NodeIdentifier &&
-		strings.EqualFold(node.Left.Value, "key") &&
-		isKeyRangeOperator(node.Operator) {
-		return g.generateKeyRangeComparison(node)
+	if g.isItemKeyField(node.Left) {
+		if isKeyRangeOperator(node.Operator) {
+			return g.generateKeyRangeComparison(node)
+		}
+		if node.Operator == "=" && node.Right.Type == NodeLiteral {
+			return g.generateInExpression(&ASTNode{
+				Type:     NodeInExpression,
+				Operator: "IN",
+				Field:    node.Left,
+				Values:   &ASTNode{Type: NodeList, Arguments: []*ASTNode{node.Right}},
+			})
+		}
 	}
 
 	// Plain YYYY-MM-DD literals on date/timestamp columns compare by calendar
@@ -1074,7 +1107,7 @@ func (g *SQLGenerator) generateComparison(node *ASTNode) (sql string, args []any
 		copy(escapedArgs, leftArgs[:len(leftArgs)-1])
 		escapedArgs = append(escapedArgs, escapeLikePattern(leftArgs[len(leftArgs)-1]))
 
-		return fmt.Sprintf("%s LIKE %s ESCAPE '\\'", leftSQL, "'%' || ? || '%'"), escapedArgs, nil
+		return fmt.Sprintf(`LOWER(%s) LIKE '%%' || LOWER(?) || '%%' ESCAPE '\'`, leftSQL), escapedArgs, nil
 	default:
 		return "", nil, fmt.Errorf("unsupported comparison operator: %s", node.Operator)
 	}
@@ -1221,7 +1254,11 @@ func (g *SQLGenerator) generateInExpression(node *ASTNode) (sql string, args []a
 	if strings.EqualFold(node.Operator, "NOT IN") {
 		return fmt.Sprintf("%s NOT IN (%s)", fieldSQL, placeholderList), args, nil
 	}
-	return fmt.Sprintf("%s IN (%s)", fieldSQL, placeholderList), args, nil
+	sql = fmt.Sprintf("%s IN (%s)", fieldSQL, placeholderList)
+	if g.isItemKeyField(node.Field) {
+		sql, args = withItemNumbers(g.aliasPrefix+"i.workspace_item_number", sql, args)
+	}
+	return sql, args, nil
 }
 
 // extractStringLiteral extracts a string value from an AST node
@@ -1803,7 +1840,7 @@ func (g *SQLGenerator) generateReferenceCustomFieldComparison(node *ASTNode, inf
 			return "", nil, errors.New("~ on reference custom field requires a single string value")
 		}
 		escaped := escapeLikePattern(rightArgs[0])
-		return fmt.Sprintf("(COALESCE(%s) LIKE '%%' || ? || '%%' ESCAPE '\\')", strings.Join(directExprs, ", ")), []any{escaped}, nil
+		return fmt.Sprintf(`(LOWER(COALESCE(%s)) LIKE '%%' || LOWER(?) || '%%' ESCAPE '\')`, strings.Join(directExprs, ", ")), []any{escaped}, nil
 	default:
 		return "", nil, fmt.Errorf("operator %q is not supported on reference custom fields", node.Operator)
 	}

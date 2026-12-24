@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Ocultar contraseña',
     usernameRequired: 'El correo o nombre de usuario es obligatorio',
     loginOptionsError: 'No se pudieron cargar las opciones SSO. Inténtalo de nuevo.',
+    tooManyLoginAttempts: 'Demasiados intentos de inicio de sesión. Inténtalo de nuevo {time}.',
     passwordDisabled: 'El acceso con contraseña está desactivado',
     useSSO: 'Usa el inicio de sesión único (SSO) para acceder.',
     usePasskey: 'Usa una clave de acceso para iniciar sesión.',

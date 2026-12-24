@@ -395,6 +395,10 @@ type JiraIssueFields struct {
 	Sprint       any                     `json:"sprint"` // Can be object or customfield
 	Epic         *JiraIssue              `json:"epic"`   // Epic link for stories
 	CustomFields map[string]any          `json:"-"`      // Populated separately
+	// StatusCategoryChanged is when the issue entered its current status
+	// category. Jira Cloud sends it even for issues without a resolution; Data
+	// Center does not have it.
+	StatusCategoryChanged string `json:"statuscategorychangedate"`
 	// Watchers is populated from the paged issue-watchers endpoint. The issue
 	// payload contains only Watches.Count and never the identities needed for
 	// first-class Windshift item_watches rows.

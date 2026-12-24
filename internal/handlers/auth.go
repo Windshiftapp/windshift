@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -110,6 +112,12 @@ func (h *AuthHandler) populateIsSystemAdmin(user *models.User) error {
 	return nil
 }
 
+// setRetryAfter tells the client how long a login lockout lasts, so the UI can
+// show the wait in the user's language.
+func setRetryAfter(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(wait.Seconds())))))
+}
+
 // Login handles user authentication
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeJSON[LoginRequest](w, r)
@@ -126,6 +134,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	ipAddress := h.getClientIP(r)
 
 	if locked, duration := h.loginLockout.IsLockedOut(ipAddress); locked {
+		setRetryAfter(w, duration)
 		respondTooManyRequests(w, r, fmt.Sprintf("Too many failed login attempts. Please try again in %s", middleware.FormatLockoutDuration(duration)))
 		return
 	}
@@ -209,6 +218,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 				if !allowed {
 					var msg string
 					if lockedUntil != nil {
+						setRetryAfter(w, time.Until(*lockedUntil))
 						msg = fmt.Sprintf("Admin fallback rate limit exceeded. Try again after %s", lockedUntil.Format(time.RFC3339))
 					} else {
 						msg = "Admin fallback rate limit exceeded. Try again later."
@@ -241,6 +251,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 				if !allowed {
 					var msg string
 					if lockedUntil != nil {
+						setRetryAfter(w, time.Until(*lockedUntil))
 						msg = fmt.Sprintf("Admin fallback rate limit exceeded. Try again after %s", lockedUntil.Format(time.RFC3339))
 					} else {
 						msg = "Admin fallback rate limit exceeded. Try again later."

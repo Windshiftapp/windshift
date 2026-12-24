@@ -594,7 +594,7 @@
           paint stationary, and its element identity survives route swaps.
         -->
         <div
-          class="flex flex-col min-w-0 min-h-0"
+          class="route-content flex flex-col min-w-0 min-h-0"
           class:view-dot-grid={paneDotGrid}
           data-testid="main-content-background"
           style={`${mainPaneStyle} ${paneBackgroundStyle}`.trim()}
@@ -602,7 +602,7 @@
           <main
             bind:this={mainScrollElement}
             data-testid="main-content-scroll"
-            class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+            class="flex-1 min-h-0 overflow-y-auto"
             style={paneBaselineContextVars}
           >
             {#if navigationLifetime.ready && requirementsReady}

@@ -19,10 +19,10 @@
     diagrams = [],
     canDelete = true,
     canToggleVisibility = false,
-    ondelete,
-    ontogglevisibility,
-    oneditdiagram,
-    ondeletediagram
+    ondelete = undefined,
+    ontogglevisibility = undefined,
+    oneditdiagram = undefined,
+    ondeletediagram = undefined
   } = $props();
 
   // Lightbox state. Holds the attachment currently being previewed full-size

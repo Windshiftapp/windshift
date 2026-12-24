@@ -393,6 +393,7 @@ class CollectionStore {
   #stopReconcileRecovery = null;
   #reconcileInFlight = null;
   #reconcilePending = false;
+  #refreshPending = false;
   #levelCountsScope = null;
   #levelCountsPromise = null;
   #levelCountsLoaded = false;
@@ -409,6 +410,7 @@ class CollectionStore {
     this.#clearScheduledReconciliation();
     this.#reconcileInFlight = null;
     this.#reconcilePending = false;
+    this.#refreshPending = false;
     this.#wsId = null;
     this.#colId = null;
     this.#currentView = null;
@@ -495,10 +497,8 @@ class CollectionStore {
     this.#wsId = wsId;
     this.#colId = colId;
     this.#currentView = view;
-    const loadId = ++this.#loadId;
+    const loadId = this.#supersedeReads();
 
-    this.boardBackgroundLoading = false;
-    this.backlogLoadingMore = false;
     this.loading = true;
 
     try {
@@ -579,14 +579,44 @@ class CollectionStore {
         console.error('[collectionStore] Load failed:', error);
       }
     } finally {
-      if (loadId === this.#loadId) {
-        this.loading = false;
-      }
-      // Local events that arrived during the initial load get one trailing run.
-      if (this.#reconcilePending) {
-        this.#reconcilePending = false;
-        void this.refreshDeltas();
-      }
+      this.#finishLoad(loadId);
+    }
+  }
+
+  /**
+   * Make running reads stale. They no longer clear their own flags.
+   * @returns {number} Id of the read that takes over.
+   */
+  #supersedeReads() {
+    this.boardBackgroundLoading = false;
+    this.itemsLoadingMore = false;
+    this.backlogLoadingMore = false;
+    return ++this.#loadId;
+  }
+
+  /**
+   * End a foreground load.
+   * @param {number} loadId
+   */
+  #finishLoad(loadId) {
+    if (loadId !== this.#loadId) return;
+    this.loading = false;
+    this.#replayPending();
+  }
+
+  /**
+   * Refreshes and local events that arrived during a read get one trailing
+   * run; a full refresh covers both.
+   * @returns {void}
+   */
+  #replayPending() {
+    if (this.#refreshPending) {
+      this.#refreshPending = false;
+      this.#reconcilePending = false;
+      void this.refresh();
+    } else if (this.#reconcilePending) {
+      this.#reconcilePending = false;
+      void this.refreshDeltas();
     }
   }
 
@@ -1253,6 +1283,7 @@ class CollectionStore {
     } finally {
       if (loadId === this.#loadId) {
         this.itemsLoadingMore = false;
+        this.#replayPending();
       }
     }
   }
@@ -1293,6 +1324,7 @@ class CollectionStore {
     } finally {
       if (loadId === this.#loadId) {
         this.backlogLoadingMore = false;
+        this.#replayPending();
       }
     }
   }
@@ -1303,7 +1335,7 @@ class CollectionStore {
    */
   async setItemsPage(page, limit = DEFAULT_PAGE_SIZE) {
     this.loading = true;
-    const loadId = ++this.#loadId;
+    const loadId = this.#supersedeReads();
 
     try {
       const result = await fetchCollectionItems(this.#wsId, this.#colId, {
@@ -1334,9 +1366,7 @@ class CollectionStore {
       if (loadId !== this.#loadId) return;
       console.error('[collectionStore] setItemsPage failed:', error);
     } finally {
-      if (loadId === this.#loadId) {
-        this.loading = false;
-      }
+      this.#finishLoad(loadId);
     }
   }
 
@@ -1346,10 +1376,12 @@ class CollectionStore {
    */
   async refresh({ reuseCollectionMetadata = false } = {}) {
     if (!this.#wsId && !this.#colId) return false;
-    const loadId = ++this.#loadId;
-    this.boardBackgroundLoading = false;
+    if (this.loading || this.itemsLoadingMore || this.backlogLoadingMore) {
+      this.#refreshPending = true;
+      return false;
+    }
+    const loadId = this.#supersedeReads();
 
-    const itemsLimit = Math.max(initialItemsPageSize(this.#currentView), this.mainItemsLoadedCount);
     // Page-based list views replace their rows per page, so a background
     // refresh must reload the page the user is on instead of jumping to the
     // first page. Board and hierarchy views accumulate their pages, so a
@@ -1358,6 +1390,10 @@ class CollectionStore {
     const accumulatesPages =
       BOARD_VIEWS.has(this.#currentView) || HIERARCHY_VIEWS.has(this.#currentView);
     const itemsPage = accumulatesPages ? 1 : (this.itemsPagination?.page ?? 1);
+    const initialLimit = initialItemsPageSize(this.#currentView);
+    const itemsLimit = accumulatesPages
+      ? Math.max(initialLimit, this.mainItemsLoadedCount)
+      : (this.itemsPagination?.limit ?? initialLimit);
     const backlogLimit = Math.max(
       DEFAULT_PAGE_SIZE,
       this.#partitionBacklog ? this.#backlogRemainderLoadedCount : this.backlogItems.length

@@ -949,6 +949,20 @@
       </div>
     {/snippet}
 
+    {#snippet reporterField()}
+      {#if item.reporter_id && item.reporter_name}
+        <div class="mb-1" data-testid="item-reporter-field">
+          <div class="w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
+            <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('pickers.fields.reporter.name')}</Text>
+            <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <Avatar src={item.reporter_avatar} name={item.reporter_name} size="2xs" variant="teal" />
+              <TruncatedFieldValue value={item.reporter_name} />
+            </div>
+          </div>
+        </div>
+      {/if}
+    {/snippet}
+
     {#snippet teamField()}
       <div class="mb-1" data-testid="item-team-field">
         <TeamPicker
@@ -1182,7 +1196,7 @@
     {#each orderedMiddleFields as ident (ident)}
       {#if ident === 'priority'}{@render priorityField()}
       {:else if ident === 'project'}{@render projectField()}
-      {:else if ident === 'assignee'}{@render assigneeField()}
+      {:else if ident === 'assignee'}{@render assigneeField()}{@render reporterField()}
       {:else if ident === 'team'}{@render teamField()}
       {:else if ident === 'milestone'}{@render milestoneField()}
       {:else if ident === 'iteration'}{@render iterationField()}
