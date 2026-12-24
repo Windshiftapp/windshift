@@ -201,6 +201,13 @@
 }
 
 /* Base styles */
+
+/* Stops bounce and swipe navigation in the desktop app. Set on the root because
+   `contain` on the page scrollers also blocks panning a pinch-zoomed page. */
+html:has(.desktop-app-shell) {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -243,9 +250,34 @@ html.mobile-shell-active [contenteditable] {
   font-size: max(1rem, 16px);
 }
 
-/* Push/pop transitions between /m routes (View Transitions API, driven by
-   router.js which records the direction on <html data-nav>). Progressive
-   enhancement: without support the route swap is instant, as before. */
+/* Route transitions (View Transitions API, driven by router.js). The browser
+   ignores clicks on everything it captures, so only the content is captured
+   and the navigation around it stays live. */
+html:active-view-transition {
+  view-transition-name: none;
+}
+html::view-transition {
+  pointer-events: none;
+}
+
+/* Cross-fade between desktop routes. The old content stays for a moment, so the
+   new one can load its data before it becomes visible. */
+html:active-view-transition .route-content:not(:has(.route-content)) {
+  view-transition-name: route-content;
+}
+html::view-transition-group(route-content) {
+  animation-delay: 120ms;
+  animation-duration: 160ms;
+  overflow: clip;
+}
+html::view-transition-old(route-content),
+html::view-transition-new(route-content) {
+  inline-size: auto;
+}
+
+/* Push/pop transitions between /m routes. The direction is recorded on
+   <html data-nav>. Progressive enhancement: without support the route swap is
+   instant, as before. */
 @media (prefers-reduced-motion: no-preference) {
   html.mobile-shell-active .mobile-scroll {
     view-transition-name: mobile-scroll-surface;

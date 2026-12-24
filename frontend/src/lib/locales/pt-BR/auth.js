@@ -6,6 +6,7 @@ export default {
     hidePassword: 'Ocultar senha',
     usernameRequired: 'E-mail ou nome de usuário é obrigatório',
     loginOptionsError: 'Não foi possível carregar as opções de SSO. Tente novamente.',
+    tooManyLoginAttempts: 'Muitas tentativas de login. Tente novamente {time}.',
     passwordDisabled: 'O acesso por senha está desativado',
     useSSO: 'Use o login único (SSO) para entrar.',
     usePasskey: 'Use uma chave de acesso para entrar.',

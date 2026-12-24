@@ -1182,7 +1182,7 @@ class ItemDetailStore {
         const updatedItem = transitionFields
           ? await items.transition(this.item.id, newStatusId, transitionFields)
           : await items.transition(this.item.id, newStatusId);
-        this.item = { ...this.item, ...updatedItem };
+        this.item = { ...this.item, completed_at: null, ...updatedItem };
         this.cancelEditing('status');
         await this.refreshAvailableTransitions();
         return;
@@ -1429,7 +1429,7 @@ class ItemDetailStore {
 
   #mergeItemPreservingActiveEdits(current, next) {
     if (!current) return next;
-    const merged = { ...current, ...next };
+    const merged = { ...current, completed_at: null, ...next };
 
     for (const [editKey, itemKey] of Object.entries(FIELD_MAP)) {
       if (editKey === 'description' || !this.editing[editKey]?.active) continue;

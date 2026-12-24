@@ -29212,6 +29212,56 @@
         ],
         "type": "object"
       },
+      "GetLabelsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "description": "The color value.",
+                  "type": "string"
+                },
+                "created_at": {
+                  "description": "The created at value.",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The id value.",
+                  "type": "integer"
+                },
+                "item_count": {
+                  "description": "The item count value.",
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "The name value.",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "description": "The updated at value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "color",
+                "created_at",
+                "id",
+                "item_count",
+                "name",
+                "updated_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "GetLinkTypesLinkTypeIdResult": {
         "additionalProperties": false,
         "properties": {
@@ -33965,6 +34015,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -34000,6 +34054,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
@@ -34200,6 +34255,10 @@
                   "description": "The id value.",
                   "type": "integer"
                 },
+                "is_manager": {
+                  "description": "The is manager value.",
+                  "type": "boolean"
+                },
                 "name": {
                   "description": "The name value.",
                   "type": "string"
@@ -34235,6 +34294,7 @@
                 "description",
                 "hourly_rate",
                 "id",
+                "is_manager",
                 "name",
                 "settings",
                 "status",
@@ -50774,6 +50834,10 @@
                   "description": "The id value.",
                   "type": "integer"
                 },
+                "is_manager": {
+                  "description": "The is manager value.",
+                  "type": "boolean"
+                },
                 "name": {
                   "description": "The name value.",
                   "type": "string"
@@ -50809,6 +50873,7 @@
                 "description",
                 "hourly_rate",
                 "id",
+                "is_manager",
                 "name",
                 "settings",
                 "status",
@@ -64103,6 +64168,63 @@
         ],
         "type": "object"
       },
+      "PatchLabelsLabelIdPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "The color value.",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchLabelsLabelIdResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "The color value.",
+                "type": "string"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "color",
+              "created_at",
+              "id",
+              "name",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PatchLinkTypesLinkTypeIdPayload": {
         "additionalProperties": false,
         "properties": {
@@ -65522,6 +65644,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -65557,6 +65683,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
@@ -67774,12 +67901,11 @@
         "properties": {
           "color": {
             "description": "The color value.",
-            "nullable": true,
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
             "description": "The name value.",
-            "nullable": true,
             "type": "string"
           }
         },
@@ -93013,6 +93139,66 @@
         ],
         "type": "object"
       },
+      "PostLabelsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "The color value.",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PostLabelsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "The color value.",
+                "type": "string"
+              },
+              "created_at": {
+                "description": "The created at value.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id value.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name value.",
+                "type": "string"
+              },
+              "updated_at": {
+                "description": "The updated at value.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "color",
+              "created_at",
+              "id",
+              "name",
+              "updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostLinkTypesPayload": {
         "additionalProperties": false,
         "properties": {
@@ -96480,6 +96666,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -96515,6 +96705,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
@@ -100395,6 +100586,7 @@
         "properties": {
           "color": {
             "description": "The color value.",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
             "type": "string"
           },
           "name": {
@@ -100403,7 +100595,6 @@
           }
         },
         "required": [
-          "color",
           "name"
         ],
         "type": "object"
@@ -126300,6 +126491,251 @@
         ],
         "x-required-scopes": [
           "iterations:read"
+        ]
+      }
+    },
+    "/labels": {
+      "get": {
+        "description": "Lists the global label catalog in name order with the number of items each label is assigned to across all workspaces. Merged items are not counted. Requires system administrator permission.",
+        "operationId": "getLabels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetLabelsResult"
+                }
+              }
+            },
+            "description": "List labels response."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List labels",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:read"
+        ]
+      },
+      "post": {
+        "description": "Create label. The server validates resource ownership and command preconditions before persisting changes. Unknown JSON fields are rejected when the operation accepts a body. Labels are shared by every workspace. Requires system administrator permission.",
+        "operationId": "postLabels",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostLabelsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostLabelsResult"
+                }
+              }
+            },
+            "description": "Create label response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create label",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      }
+    },
+    "/labels/{label_id}": {
+      "delete": {
+        "description": "Delete label. The server verifies resource ownership and deletion preconditions before removing the resource. Labels are shared by every workspace, so the label is also removed from every item it is assigned to. Requires system administrator permission.",
+        "operationId": "deleteLabelsLabelId",
+        "parameters": [
+          {
+            "description": "The label identifier.",
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request completed successfully with no response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete label",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
+        ]
+      },
+      "patch": {
+        "description": "Update label. The operation uses JSON Merge Patch: omitted fields remain unchanged and documented nullable fields accept null. Unknown fields are rejected. Labels are shared by every workspace, so a new name or color applies to every item the label is assigned to. Requires system administrator permission.",
+        "operationId": "patchLabelsLabelId",
+        "parameters": [
+          {
+            "description": "The label identifier.",
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchLabelsLabelIdPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchLabelsLabelIdResult"
+                }
+              }
+            },
+            "description": "Update label response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update label",
+        "tags": [
+          "Work items"
+        ],
+        "x-required-scopes": [
+          "items:write"
         ]
       }
     },

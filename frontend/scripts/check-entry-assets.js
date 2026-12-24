@@ -19,6 +19,8 @@ const optionalLibraryAssets = [
   { name: 'D3', pattern: /(?:^|[/_.-])d3(?:[/_.-]|$)/i },
 ];
 
+const diagramLibraries = new Set(['Excalidraw', 'Mermaid', 'Cytoscape']);
+
 const forbiddenEntryAssets = [
   ...optionalLibraryAssets,
   { name: 'desktop shell', pattern: /(?:^|\/)MainApp-/i },
@@ -204,6 +206,18 @@ async function main() {
   const overBudget = findRootShellBudgetViolations(totals, DESKTOP_SHELL_CLOSURE_BUDGET);
   if (leaks.length || overBudget.length) {
     console.error('Desktop shell static closure regression:', { leaks, overBudget });
+    process.exitCode = 1;
+    return;
+  }
+
+  const editorNames = assetNames.filter((name) => /^MilkdownEditor-[^.]+\.js$/.test(name));
+  if (editorNames.length !== 1)
+    throw new Error(`Expected one MilkdownEditor chunk, found ${editorNames.length}`);
+  const editorLeaks = findForbiddenClosureAssets(
+    collectStaticClosure([`./${editorNames[0]}`], readAsset)
+  ).filter(({ name }) => diagramLibraries.has(name));
+  if (editorLeaks.length) {
+    console.error('Diagram libraries leaked into the text editor static closure:', editorLeaks);
     process.exitCode = 1;
     return;
   }

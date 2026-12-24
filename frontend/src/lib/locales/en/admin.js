@@ -98,6 +98,10 @@ export default {
         title: 'Priorities',
         description: 'Configure priority levels with icons and colors',
       },
+      labels: {
+        title: 'Labels',
+        description: 'Manage the work item labels shared by all workspaces',
+      },
       contactLevels: {
         title: 'Contact levels',
         description: 'Manage the portal contact levels used for organisation request sharing',
@@ -834,6 +838,19 @@ export default {
         childOf: { name: 'Child Of', description: 'Alternative hierarchy relationship' },
         page: { name: 'Page', description: 'Work item references a knowledge page' },
       },
+    },
+
+    labels: {
+      subtitle: 'Rename, recolor, and delete the labels shared by all workspaces',
+      addLabel: 'Add Label',
+      editLabel: 'Edit Label',
+      usage: 'Items',
+      searchPlaceholder: 'Search labels...',
+      namePlaceholder: 'e.g. Backend',
+      empty: 'No labels found. Create your first label to start organizing items.',
+      alreadyExists: 'A label named “{name}” already exists.',
+      confirmDelete: 'Delete the label “{name}”? This action cannot be undone.',
+      confirmDeleteInUse: 'Delete the label “{name}”? It will be removed from every item that uses it ({count}). This action cannot be undone.',
     },
 
     // Status Categories

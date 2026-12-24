@@ -250,31 +250,24 @@ export function navigate(path, { replace = false } = {}) {
     if (currentLocationKey !== currentURL) updateRoute();
     return;
   }
-  withMobileViewTransition('push', () => {
-    if (replace) {
-      window.history.replaceState({}, '', externalPath);
-    } else {
-      window.history.pushState({}, '', externalPath);
-    }
-    updateRoute();
-  });
+  if (replace) {
+    window.history.replaceState({}, '', externalPath);
+  } else {
+    window.history.pushState({}, '', externalPath);
+  }
+  updateRouteWithTransition('push');
 }
 
-function withMobileViewTransition(direction, update) {
-  const root = document.documentElement;
+function updateRouteWithTransition(direction) {
   const canAnimate =
     typeof document.startViewTransition === 'function' &&
-    root.classList.contains('mobile-shell-active') &&
     !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!canAnimate) {
-    update();
+    updateRoute();
     return;
   }
-  root.dataset.nav = direction;
-  const before = window.location.pathname + window.location.search + window.location.hash;
-  const transition = document.startViewTransition(() => update());
-  const after = window.location.pathname + window.location.search + window.location.hash;
-  if (before === after) transition.skipTransition();
+  document.documentElement.dataset.nav = direction;
+  document.startViewTransition(updateRoute);
 }
 
 export function updateQueryParams(updates, { push = false } = {}) {
@@ -366,7 +359,7 @@ export function initRouter() {
       window.history.pushState(beforeState ?? {}, '', beforeUrl);
       return;
     }
-    withMobileViewTransition('pop', updateRoute);
+    updateRouteWithTransition('pop');
   });
 
   document.addEventListener('click', (e) => {

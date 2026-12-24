@@ -43,6 +43,7 @@ type TimeProjectDetail struct {
 	CategoryName       string
 	CategoryColor      string
 	TotalHours         *float64
+	IsManager          bool // set per viewer by the service layer
 }
 
 const timeProjectDetailSelect = `SELECT tp.id, tp.customer_id, tp.category_id, tp.name, COALESCE(tp.description, ''),

@@ -61,6 +61,10 @@ export default {
         title: 'Priorità',
         description: 'Configura i livelli di priorità con icone e colori',
       },
+      labels: {
+        title: 'Etichette',
+        description: 'Gestisci le etichette degli elementi condivise da tutti i workspace',
+      },
       contactLevels: {
         title: 'Livelli di contatto',
         description: 'Gestisci i livelli di contatto del portale usati per la condivisione delle richieste nell’organizzazione',
@@ -765,6 +769,19 @@ export default {
         childOf: { name: 'Figlio di', description: 'Relazione gerarchica alternativa' },
         page: { name: 'Pagina', description: 'L’elemento di lavoro fa riferimento a una pagina della knowledge base' },
       },
+    },
+
+    labels: {
+      subtitle: 'Rinomina, ricolora ed elimina le etichette condivise da tutti i workspace',
+      addLabel: 'Aggiungi etichetta',
+      editLabel: 'Modifica etichetta',
+      usage: 'Elementi',
+      searchPlaceholder: 'Cerca etichette...',
+      namePlaceholder: 'es. Backend',
+      empty: 'Nessuna etichetta trovata. Crea la tua prima etichetta per organizzare gli elementi.',
+      alreadyExists: 'Esiste già un’etichetta con il nome “{name}”.',
+      confirmDelete: 'Eliminare l’etichetta “{name}”? L’azione non può essere annullata.',
+      confirmDeleteInUse: 'Eliminare l’etichetta “{name}”? Verrà rimossa da tutti gli elementi che la usano ({count}). L’azione non può essere annullata.',
     },
 
     // Status Categories

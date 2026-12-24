@@ -63,6 +63,10 @@ export default {
         title: 'Prioridades',
         description: 'Configurar níveis de prioridade com ícones e cores',
       },
+      labels: {
+        title: 'Rótulos',
+        description: 'Gerenciar os rótulos de itens compartilhados por todos os espaços de trabalho',
+      },
       configurationSets: {
         title: 'Conjuntos de Configuração',
         description: 'Gerenciar conjuntos de configuração',
@@ -694,6 +698,18 @@ export default {
         childOf: { name: 'Filho de', description: 'Relação hierárquica alternativa' },
         page: { name: 'Página', description: 'O item de trabalho referencia uma página de conhecimento' },
       },
+    },
+    labels: {
+      subtitle: 'Renomear, recolorir e excluir os rótulos compartilhados por todos os espaços de trabalho',
+      addLabel: 'Adicionar Rótulo',
+      editLabel: 'Editar Rótulo',
+      usage: 'Itens',
+      searchPlaceholder: 'Pesquisar rótulos...',
+      namePlaceholder: 'ex.: Backend',
+      empty: 'Nenhum rótulo encontrado. Crie o primeiro para começar a organizar itens.',
+      alreadyExists: 'Já existe um rótulo chamado “{name}”.',
+      confirmDelete: 'Excluir o rótulo “{name}”? Esta ação não pode ser desfeita.',
+      confirmDeleteInUse: 'Excluir o rótulo “{name}”? Ele será removido de todos os itens que o utilizam ({count}). Esta ação não pode ser desfeita.',
     },
     statusCategories: {
       title: 'Categorias de Status',

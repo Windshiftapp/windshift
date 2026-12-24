@@ -13,6 +13,7 @@ const guardedFiles = [
   'src/lib/pages/Homepage.svelte',
   'src/lib/features/collections/PublicBoardSharingDialog.svelte',
   'src/lib/features/workflows/WorkflowBuilder.svelte',
+  'src/lib/jira-import/JiraImportWizard.svelte',
   'src/lib/pages/Screens.svelte',
   'src/lib/pickers/ConfigurationSetPicker.svelte',
   'src/lib/pickers/ScreenPicker.svelte',
