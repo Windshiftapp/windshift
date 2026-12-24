@@ -511,6 +511,9 @@ func (h *JiraImportHandler) executeImportWithClientContext(ctx context.Context, 
 	if issueLinkImportErr != nil {
 		progress.FailedLinks = 1
 	}
+	if ctx.Err() == nil {
+		h.importUserAvatars(ctx, jobID)
+	}
 	if h.finishTimedOutJiraImport(ctx, jobID, progress) {
 		return
 	}

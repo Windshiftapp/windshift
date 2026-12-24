@@ -135,6 +135,52 @@ func (s *Service) CreateImportedUser(
 	return int(id), err
 }
 
+// UserAvatar is the external avatar link stored for a user.
+type UserAvatar struct {
+	UserID int
+	URL    string
+}
+
+// ExternalUserAvatars includes retries for accounts created by this connection,
+// excluding pre-existing Windshift accounts matched by email.
+func (s *Service) ExternalUserAvatars(ctx context.Context, jobID string) ([]UserAvatar, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT u.id, u.avatar_url
+		FROM jira_import_user_mappings m
+		JOIN users u ON u.id = m.windshift_user_id
+		JOIN jira_import_jobs current_job ON current_job.id = m.job_id
+		WHERE m.job_id = ? AND u.avatar_url LIKE 'https://%'
+		  AND EXISTS (
+		    SELECT 1 FROM jira_import_user_mappings created
+		    JOIN jira_import_jobs original ON original.id = created.job_id
+		    WHERE created.windshift_user_id = m.windshift_user_id
+		      AND created.jira_account_id = m.jira_account_id
+		      AND original.connection_id = current_job.connection_id
+		      AND created.was_created = TRUE
+		  )
+		ORDER BY u.id
+	`, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("list external avatars: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var avatars []UserAvatar
+	for rows.Next() {
+		var avatar UserAvatar
+		if err := rows.Scan(&avatar.UserID, &avatar.URL); err != nil {
+			return nil, fmt.Errorf("scan external avatar: %w", err)
+		}
+		avatars = append(avatars, avatar)
+	}
+	return avatars, rows.Err()
+}
+
+// ReplaceUserAvatarURL swaps a user's avatar unless it changed since current
+// was read.
+func (s *Service) ReplaceUserAvatarURL(userID int, current, replacement string) (bool, error) {
+	return s.users.ReplaceAvatarURL(userID, current, replacement)
+}
+
 func (s *Service) EnsureImportedDummyUser(email string) (int, error) {
 	id, err := s.users.GetIDByEmail(email)
 	if err == nil {

@@ -18,6 +18,8 @@
     class: className = ''
   } = $props();
 
+  let failedSrc = $state(null);
+
   // Compute initials from name or firstName/lastName
   function getInitials() {
     // Use firstName/lastName if provided
@@ -85,7 +87,7 @@
   ].filter(Boolean).join(' '));
 </script>
 
-{#if src}
+{#if src && src !== failedSrc}
   {#if onclick}
     <button type="button" data-testid={dataTestid} class="p-0 border-0 bg-transparent cursor-pointer" onclick={onclick}>
       <img
@@ -97,6 +99,7 @@
         loading="lazy"
         decoding="async"
         class="{baseClasses} object-cover"
+        onerror={() => (failedSrc = src)}
       />
     </button>
   {:else}
@@ -110,6 +113,7 @@
       loading="lazy"
       decoding="async"
       class="{baseClasses} object-cover"
+      onerror={() => (failedSrc = src)}
     />
   {/if}
 {:else}

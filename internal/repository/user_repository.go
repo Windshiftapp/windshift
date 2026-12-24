@@ -825,6 +825,23 @@ func (r *UserRepository) SetActive(id int, active bool) error {
 	return nil
 }
 
+// ReplaceAvatarURL sets a user's avatar URL only while it still equals current
+// and reports whether it did. An empty replacement removes the avatar.
+func (r *UserRepository) ReplaceAvatarURL(id int, current, replacement string) (bool, error) {
+	result, err := r.db.ExecWrite(
+		"UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ? AND avatar_url = ?",
+		nullableUserString(replacement), time.Now(), id, current,
+	)
+	if err != nil {
+		return false, fmt.Errorf("replace avatar of user %d: %w", id, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("replace avatar of user %d: %w", id, err)
+	}
+	return rows > 0, nil
+}
+
 func nullableUserString(s string) any {
 	if s == "" {
 		return nil
