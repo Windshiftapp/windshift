@@ -1996,7 +1996,7 @@
            axes; the horizontal scrollbar sits at the bottom of the area. -->
       <div
         bind:this={boardScrollElement}
-        class="@container min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto overscroll-contain"
+        class="@container min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto"
         data-testid="board-scroll-container"
         onfocusin={(event) => {
           const target = event.target;

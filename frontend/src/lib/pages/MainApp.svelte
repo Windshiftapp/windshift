@@ -602,7 +602,7 @@
           <main
             bind:this={mainScrollElement}
             data-testid="main-content-scroll"
-            class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+            class="flex-1 min-h-0 overflow-y-auto"
             style={paneBaselineContextVars}
           >
             {#if navigationLifetime.ready && requirementsReady}
