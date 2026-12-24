@@ -34015,6 +34015,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -34050,6 +34054,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
@@ -34250,6 +34255,10 @@
                   "description": "The id value.",
                   "type": "integer"
                 },
+                "is_manager": {
+                  "description": "The is manager value.",
+                  "type": "boolean"
+                },
                 "name": {
                   "description": "The name value.",
                   "type": "string"
@@ -34285,6 +34294,7 @@
                 "description",
                 "hourly_rate",
                 "id",
+                "is_manager",
                 "name",
                 "settings",
                 "status",
@@ -50824,6 +50834,10 @@
                   "description": "The id value.",
                   "type": "integer"
                 },
+                "is_manager": {
+                  "description": "The is manager value.",
+                  "type": "boolean"
+                },
                 "name": {
                   "description": "The name value.",
                   "type": "string"
@@ -50859,6 +50873,7 @@
                 "description",
                 "hourly_rate",
                 "id",
+                "is_manager",
                 "name",
                 "settings",
                 "status",
@@ -65629,6 +65644,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -65664,6 +65683,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
@@ -96646,6 +96666,10 @@
                 "description": "The id value.",
                 "type": "integer"
               },
+              "is_manager": {
+                "description": "The is manager value.",
+                "type": "boolean"
+              },
               "name": {
                 "description": "The name value.",
                 "type": "string"
@@ -96681,6 +96705,7 @@
               "description",
               "hourly_rate",
               "id",
+              "is_manager",
               "name",
               "settings",
               "status",
