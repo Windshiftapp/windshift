@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -1172,6 +1173,7 @@ func (h *JiraImportHandler) resolveJiraIssueReferences(im *jiraImportContext, is
 	// breaks reports, "recent" filters, and the timeline view.
 	refs.createdAt = jira.ParseJiraTimestamp(issue.Fields.Created)
 	refs.updatedAt = jira.ParseJiraTimestamp(issue.Fields.Updated)
+	refs.statusChangedAt = jira.ParseJiraTimestamp(cmp.Or(issue.Fields.StatusCategoryChanged, issue.Fields.Resolved))
 
 	if issue.Fields.TimeTracking != nil && issue.Fields.TimeTracking.OriginalEstimateSeconds > 0 {
 		minutes := issue.Fields.TimeTracking.OriginalEstimateSeconds / 60
@@ -1448,6 +1450,7 @@ func (h *JiraImportHandler) upsertJiraIssueItem(im *jiraImportContext, issue *ji
 		CustomFieldValuesJSON:   customFieldValuesJSON,
 		CreatedAt:               refs.createdAt,
 		UpdatedAt:               refs.updatedAt,
+		StatusChangedAt:         refs.statusChangedAt,
 		EventMetadata:           itemevents.Import(im.jobID),
 		// A bulk import of issues pre-assigned to an agent user must not
 		// start one agent run per imported item.
