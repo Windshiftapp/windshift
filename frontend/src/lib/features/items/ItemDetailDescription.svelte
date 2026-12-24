@@ -15,6 +15,7 @@
   import { t } from '../../stores/i18n.svelte.js';
   import { attachmentStatus } from '../../stores/attachmentStatus.svelte.js';
   import { aiStore } from '../../stores/aiStore.svelte.js';
+  import { clickedAttachmentImage } from '../../utils/attachmentImage.js';
   import { isExternalRequest } from '../../utils/requestOrigin.js';
   import { onClickOutside } from 'runed';
 
@@ -62,6 +63,7 @@
   } = $props();
 
   let milkdownEditor = $state(null);
+  let attachmentList = $state(null);
   let showActionsMenu = $state(false);
   let actionsMenuRef = $state(null);
 
@@ -104,8 +106,17 @@
     return !!event.target?.closest?.('a[href], button, input, textarea, select');
   }
 
+  function previewDescriptionImage(event) {
+    const image = clickedAttachmentImage(event);
+    if (!image) return false;
+    attachmentList?.openLightbox(
+      attachments.find((attachment) => attachment.id === image.id) ?? image
+    );
+    return true;
+  }
+
   function handleDescriptionClick(event) {
-    if (isInteractiveTarget(event)) return;
+    if (previewDescriptionImage(event) || isInteractiveTarget(event)) return;
     startEditingDescription();
   }
 
@@ -172,7 +183,7 @@
         onkeydown={handleDescriptionKeydown}
         role="button"
         tabindex="0"
-        class="description-hover text-start rounded cursor-pointer transition-colors duration-150"
+        class="description-content description-hover text-start rounded cursor-pointer transition-colors duration-150"
         dir="auto"
         style="color: var(--ds-text);"
         title={t('items.clickToEditDescription')}
@@ -182,7 +193,9 @@
       </div>
     {:else}
       <div
-        class="text-start rounded"
+        onclick={previewDescriptionImage}
+        role="presentation"
+        class="description-content text-start rounded"
         dir="auto"
         style="color: var(--ds-text);"
         data-testid="item-description-display"
@@ -314,6 +327,7 @@
   <!-- Attachments & Diagrams list -->
   <div class="mt-4">
     <AttachmentDiagramList
+      bind:this={attachmentList}
       fragmentContext={personal ? null : itemContext(item, canEdit)}
       canDelete={canEdit}
       {attachments}
@@ -341,6 +355,9 @@
   .description-hover:hover,
   .description-empty:hover {
     background-color: var(--ds-background-neutral-hovered);
+  }
+  .description-content :global(img[src^="/"]:is([src*="/api/attachments/"], [src*="/api/v2/attachments/"]):not(a img)) {
+    cursor: zoom-in;
   }
   .action-btn {
     overflow: hidden;

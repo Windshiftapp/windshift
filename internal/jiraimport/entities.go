@@ -251,6 +251,10 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	if params.CreatedAt != nil {
 		createdAt = *params.CreatedAt
 	}
+	initialStatusID, err := services.NewWorkflowService(s.db).GetInitialStatusIDCached(params.WorkspaceID, params.ItemTypeID)
+	if err != nil {
+		return 0, fmt.Errorf("load initial Jira item status: %w", err)
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, fmt.Errorf("begin Jira item upsert: %w", err)
@@ -308,6 +312,9 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	if err != nil {
 		return 0, fmt.Errorf("load updated imported Jira item: %w", err)
 	}
+	if err := s.recordReimportedStatusHistory(tx, original, updated, initialStatusID, params.StatusChangedAt); err != nil {
+		return 0, err
+	}
 	metadata := params.EventMetadata
 	if metadata.ActorKind == "" {
 		metadata = itemevents.Import("jira")
@@ -333,6 +340,39 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	services.PublishItemChange(itemID)
 	services.PublishWorkspaceChange(params.WorkspaceID)
 	return int64(itemID), nil
+}
+
+// recordReimportedStatusHistory adds the status change of a reimported item
+// unless its history already has one at that time. When the status itself did
+// not change, the item was imported without its status date, so the change
+// starts from the workflow's initial status.
+func (s *Service) recordReimportedStatusHistory(tx database.Tx, original, updated *models.Item, initialStatusID *int, changedAt *time.Time) error {
+	if changedAt == nil || updated.StatusID == nil {
+		return nil
+	}
+	previousStatusID := original.StatusID
+	if equalIntPointers(previousStatusID, updated.StatusID) {
+		previousStatusID = initialStatusID
+	}
+	if previousStatusID == nil || *previousStatusID == *updated.StatusID {
+		return nil
+	}
+	var recorded bool
+	if err := tx.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM item_history
+			WHERE item_id = ? AND field_name = 'status_id' AND new_value = ? AND changed_at >= ?
+		)
+	`, updated.ID, strconv.Itoa(*updated.StatusID), *changedAt).Scan(&recorded); err != nil {
+		return fmt.Errorf("load imported Jira item status history: %w", err)
+	}
+	if recorded {
+		return nil
+	}
+	if err := services.RecordImportedStatusHistory(s.db, tx, updated.ID, *previousStatusID, *updated.StatusID, *changedAt); err != nil {
+		return fmt.Errorf("record Jira item status history: %w", err)
+	}
+	return nil
 }
 
 func loadItemMilestoneIDs(tx database.Tx, itemID int) ([]int, error) {

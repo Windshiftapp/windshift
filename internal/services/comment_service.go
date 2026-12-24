@@ -416,6 +416,27 @@ func (s *CommentService) UpdateImported(params UpdateImportedCommentParams) erro
 	return nil
 }
 
+// ReplaceImportedContent swaps an imported comment's source without changing its
+// timestamps or notifying anyone. It skips invalid replacements and comments
+// that no longer match the original source.
+func (s *CommentService) ReplaceImportedContent(commentID int, previous, content string) (bool, error) {
+	if err := validateCommentSource(content); err != nil {
+		slog.Warn("Skipping imported comment rewrite", slog.Int("comment_id", commentID), slog.Any("error", err))
+		return false, nil
+	}
+	var itemID int
+	err := s.db.QueryRowWrite(`UPDATE comments SET content = ? WHERE id = ? AND content = ? RETURNING item_id`,
+		content, commentID, previous).Scan(&itemID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("replace imported comment: %w", err)
+	}
+	PublishItemChange(itemID)
+	return true, nil
+}
+
 // CreateInTx inserts a comment row inside an existing transaction and returns
 // its id, with no post-commit side effects. The canonical domain fact is part
 // of the caller-owned transaction.

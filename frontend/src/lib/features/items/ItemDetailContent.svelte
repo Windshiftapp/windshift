@@ -64,6 +64,7 @@
     editableScreenFieldIds = null,
     editableScreenSystemFields = null,
     customFieldDefinitions = [],
+    teamHasActiveEscalationPolicy = false,
     requestTypeFields = [],
     milestones = [],
     iterations = [],
@@ -416,7 +417,12 @@
             afterContent={hasMainColumnFields ? mainColumnFields : undefined}
           />
 
-          <ItemIncidentPanel itemId={item.id} {item} {canEdit} />
+          <ItemIncidentPanel
+            itemId={item.id}
+            {item}
+            {canEdit}
+            {teamHasActiveEscalationPolicy}
+          />
 
           <ItemDetailLinks
             {item}

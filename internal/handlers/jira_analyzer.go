@@ -411,7 +411,7 @@ func (h *JiraImportHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 						Name:           it.Name,
 						Description:    it.Description,
 						Subtask:        it.Subtask,
-						HierarchyLevel: it.HierarchyLevel,
+						HierarchyLevel: project.IssueTypeLevel(it.ID),
 					}
 				}
 			}

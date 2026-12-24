@@ -43,6 +43,8 @@ type JiraImportHandler struct {
 	importWatchers bool
 	// importConcurrency bounds in-flight Jira requests for independent work.
 	importConcurrency int
+	// thumbnailMu keeps one decoded attachment image in memory at a time.
+	thumbnailMu sync.Mutex
 	// importAttachmentTimeout overrides the Jira client's download timeout.
 	importAttachmentTimeout time.Duration
 	importAdmission         operatorcontrols.ImportAdmission

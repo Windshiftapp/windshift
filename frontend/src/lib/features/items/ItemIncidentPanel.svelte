@@ -10,7 +10,13 @@
   import { errorToast, successToast } from '../../stores/toasts.svelte.js';
   import { t } from '../../stores/i18n.svelte.js';
 
-  let { itemId, item = null, canEdit = false, onchanged = null } = $props();
+  let {
+    itemId,
+    item = null,
+    canEdit = false,
+    teamHasActiveEscalationPolicy = false,
+    onchanged = null,
+  } = $props();
 
   let incident = $state(null);
   let loading = $state(true);
@@ -82,6 +88,10 @@
     return run(() => itemIncidents.resolve(itemId), t('items.incidentResolved'));
   }
 
+  const canDeclare = $derived(
+    canEdit && item?.team_id && teamHasActiveEscalationPolicy === true
+  );
+
   const statusAppearance = $derived(
     incident?.status === 'triggered'
       ? { color: 'red', label: t('items.incidentTriggered') }
@@ -116,7 +126,7 @@
         {/if}
       </div>
       {#if incident.status === 'resolved'}
-        {#if canEdit && item?.team_id}
+        {#if canDeclare}
           <Button size="sm" variant="secondary" disabled={busy} onclick={declareIncident} dataTestid="item-incident-retrigger">{t('items.incidentDeclare')}</Button>
         {/if}
       {:else if incident.can_respond === true}
@@ -151,7 +161,7 @@
       {/if}
     </div>
   </div>
-{:else if canEdit && item?.team_id}
+{:else if canDeclare}
   <div class="mb-4" data-testid="item-incident-none">
     <Button size="sm" variant="secondary" disabled={busy} onclick={declareIncident} dataTestid="item-incident-trigger">
       <Siren size={14} /> {t('items.incidentDeclare')}

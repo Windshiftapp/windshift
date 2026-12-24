@@ -1401,6 +1401,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     editableScreenFieldIds={itemDetailStore.editableScreenFieldIds}
     editableScreenSystemFields={itemDetailStore.editableScreenSystemFields}
     customFieldDefinitions={itemDetailStore.customFieldDefinitions}
+    teamHasActiveEscalationPolicy={itemDetailStore.teamHasActiveEscalationPolicy}
     requestTypeFields={itemDetailStore.requestTypeFields}
     milestones={itemDetailStore.milestones}
     iterations={itemDetailStore.iterations}

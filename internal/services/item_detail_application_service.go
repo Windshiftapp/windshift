@@ -38,31 +38,32 @@ type ItemDetailSectionError struct {
 }
 
 type ItemDetailSummary struct {
-	Item                   *models.Item                  `json:"item"`
-	Links                  EntityLinks                   `json:"links"`
-	LinkTypes              []models.LinkType             `json:"link_types"`
-	RequestTypeFields      []models.RequestTypeField     `json:"request_type_fields"`
-	Transitions            ItemTransitionSummary         `json:"transitions"`
-	Watching               bool                          `json:"watching"`
-	WatcherCount           int                           `json:"watcher_count"`
-	MergedIntoItemID       *int                          `json:"merged_into_item_id,omitempty"`
-	Children               []models.Item                 `json:"children"`
-	StoryPointsRollup      *repository.StoryPointsRollup `json:"story_points_rollup,omitempty"`
-	Ancestors              []models.Item                 `json:"ancestors"`
-	CurrentItemType        *ItemTypeResult               `json:"current_item_type"`
-	CurrentHierarchyLevel  *models.HierarchyLevel        `json:"current_hierarchy_level"`
-	AvailableSubIssueTypes []ItemTypeResult              `json:"available_sub_issue_types"`
-	Priorities             []models.PriorityDisplay      `json:"priorities"`
-	ScreenContext          ItemDetailScreenContext       `json:"screen_context"`
-	ManualActions          []*models.Action              `json:"manual_actions"`
-	PersonalTaskCount      int                           `json:"personal_task_count"`
-	HasPersonalTasks       bool                          `json:"has_personal_tasks"`
-	HasApprovalHistory     bool                          `json:"has_approval_history"`
-	HasIntegrationLinks    bool                          `json:"has_integration_links"`
-	HasZammadLinks         bool                          `json:"has_zammad_links"`
-	SCMAvailable           bool                          `json:"scm_available"`
-	HasAgentRuns           bool                          `json:"has_agent_runs"`
-	SectionErrors          []ItemDetailSectionError      `json:"section_errors"`
+	Item                          *models.Item                  `json:"item"`
+	Links                         EntityLinks                   `json:"links"`
+	LinkTypes                     []models.LinkType             `json:"link_types"`
+	RequestTypeFields             []models.RequestTypeField     `json:"request_type_fields"`
+	Transitions                   ItemTransitionSummary         `json:"transitions"`
+	Watching                      bool                          `json:"watching"`
+	WatcherCount                  int                           `json:"watcher_count"`
+	MergedIntoItemID              *int                          `json:"merged_into_item_id,omitempty"`
+	Children                      []models.Item                 `json:"children"`
+	StoryPointsRollup             *repository.StoryPointsRollup `json:"story_points_rollup,omitempty"`
+	Ancestors                     []models.Item                 `json:"ancestors"`
+	CurrentItemType               *ItemTypeResult               `json:"current_item_type"`
+	CurrentHierarchyLevel         *models.HierarchyLevel        `json:"current_hierarchy_level"`
+	AvailableSubIssueTypes        []ItemTypeResult              `json:"available_sub_issue_types"`
+	Priorities                    []models.PriorityDisplay      `json:"priorities"`
+	ScreenContext                 ItemDetailScreenContext       `json:"screen_context"`
+	ManualActions                 []*models.Action              `json:"manual_actions"`
+	PersonalTaskCount             int                           `json:"personal_task_count"`
+	HasPersonalTasks              bool                          `json:"has_personal_tasks"`
+	HasApprovalHistory            bool                          `json:"has_approval_history"`
+	HasIntegrationLinks           bool                          `json:"has_integration_links"`
+	HasZammadLinks                bool                          `json:"has_zammad_links"`
+	SCMAvailable                  bool                          `json:"scm_available"`
+	HasAgentRuns                  bool                          `json:"has_agent_runs"`
+	TeamHasActiveEscalationPolicy bool                          `json:"team_has_active_escalation_policy"`
+	SectionErrors                 []ItemDetailSectionError      `json:"section_errors"`
 }
 
 type ItemDetailApplicationService struct {
@@ -226,6 +227,22 @@ func (s *ItemDetailApplicationService) load(ctx context.Context, userID int, ite
 			result.HasApprovalHistory = presence.HasApprovalHistory
 			result.HasIntegrationLinks = presence.HasIntegrationLinks
 			result.HasZammadLinks = presence.HasZammadLinks
+		}
+		return err
+	})
+	run("incident availability", func() error {
+		if item.TeamID == nil {
+			return nil
+		}
+		var active bool
+		err := s.db.QueryRowContext(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM on_call_escalation_policies
+				WHERE team_id = ? AND is_active = true
+			)
+		`, *item.TeamID).Scan(&active)
+		if err == nil {
+			result.TeamHasActiveEscalationPolicy = active
 		}
 		return err
 	})

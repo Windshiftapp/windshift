@@ -224,7 +224,8 @@ func (u *itemUpdateOperation) result() (*UpdateItemResult, error) {
 		return nil, fmt.Errorf("failed to load updated item: %w", err)
 	}
 	statusChanged := u.service.hasStatusChanged(u.original, updatedItem)
-	assigneeChanged := u.original.AssigneeID != updatedItem.AssigneeID || u.original.TeamID != updatedItem.TeamID
+	assigneeChanged := !itemIntPtrEqual(u.original.AssigneeID, updatedItem.AssigneeID) ||
+		!itemIntPtrEqual(u.original.TeamID, updatedItem.TeamID)
 	customerFacing := u.original.ChannelID != nil || u.original.CreatorPortalCustomerID != nil
 	if assigneeChanged && customerFacing {
 		// Assignment changes on helpdesk tickets are an audited routing

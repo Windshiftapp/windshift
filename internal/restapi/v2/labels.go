@@ -12,6 +12,10 @@ import (
 )
 
 func registerLabelRoutes(builder *routeBuilder, deps Deps) {
+	builder.Read("/labels", AuthAuthenticated, []string{"items:read"}, listGlobalLabels(deps))
+	builder.JSON(http.MethodPost, "/labels", http.StatusCreated, false, AuthAuthenticated, []string{"items:write"}, createGlobalLabel(deps))
+	builder.JSON(http.MethodPatch, "/labels/{label_id}", http.StatusOK, true, AuthAuthenticated, []string{"items:write"}, updateGlobalLabel(deps))
+	builder.Command(http.MethodDelete, "/labels/{label_id}", AuthAuthenticated, []string{"items:write"}, deleteGlobalLabel(deps))
 	builder.JSON(http.MethodPost, "/workspaces/{workspace_id}/labels", http.StatusCreated, false, AuthAuthenticated, []string{"items:write"}, createLabel(deps))
 	builder.JSON(http.MethodPatch, "/workspaces/{workspace_id}/labels/{label_id}", http.StatusOK, true, AuthAuthenticated, []string{"items:write"}, updateLabel(deps))
 	builder.Command(http.MethodDelete, "/workspaces/{workspace_id}/labels/{label_id}", AuthAuthenticated, []string{"items:write"}, deleteLabel(deps))
@@ -22,14 +26,23 @@ func registerLabelRoutes(builder *routeBuilder, deps Deps) {
 	builder.JSON(http.MethodPost, "/items/bulk-labels", http.StatusOK, false, AuthAuthenticated, []string{"items:write"}, bulkItemLabels(deps))
 }
 
+type labelUsageDTO struct {
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	Color     string `json:"color"`
+	ItemCount int    `json:"item_count"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
 type labelCreateRequest struct {
 	Name  string `json:"name"`
-	Color string `json:"color"`
+	Color string `json:"color,omitempty" pattern:"^(#[0-9a-fA-F]{6})?$"`
 }
 
 type labelPatchRequest struct {
-	Name  Optional[string] `json:"name"`
-	Color Optional[string] `json:"color"`
+	Name  Optional[string] `json:"name" nullable:"false"`
+	Color Optional[string] `json:"color" nullable:"false" pattern:"^(#[0-9a-fA-F]{6})?$"`
 }
 
 type labelIDsRequest struct {
@@ -45,6 +58,64 @@ type itemBulkLabelsRequest struct {
 	Add     []int  `json:"add,omitempty"`
 	Remove  []int  `json:"remove,omitempty"`
 	Set     *[]int `json:"set"`
+}
+
+// listGlobalLabels exposes the whole catalog with instance-wide usage counts.
+// The counts include workspaces the caller may not be a member of, so the read
+// is limited to system administrators like the global mutations below.
+func listGlobalLabels(deps Deps) readOperation[[]labelUsageDTO] {
+	return func(r *http.Request) ([]labelUsageDTO, error) {
+		if _, err := requireSystemAdmin(r, deps); err != nil {
+			return nil, err
+		}
+		labels, err := deps.Labels.ListWithUsage()
+		if err != nil {
+			return nil, internalError(err)
+		}
+		result := make([]labelUsageDTO, len(labels))
+		for i := range labels {
+			result[i] = labelUsageFromModel(&labels[i])
+		}
+		return result, nil
+	}
+}
+
+func createGlobalLabel(deps Deps) jsonOperation[labelCreateRequest, labelDTO] {
+	return func(r *http.Request, input labelCreateRequest) (labelDTO, error) {
+		user, err := requireSystemAdmin(r, deps)
+		if err != nil {
+			return labelDTO{}, err
+		}
+		label, err := deps.Labels.Create(auditActor(r, user), input.Name, input.Color)
+		if err != nil {
+			return labelDTO{}, labelMutationError(err)
+		}
+		return labelFromModel(label), nil
+	}
+}
+
+func updateGlobalLabel(deps Deps) jsonOperation[labelPatchRequest, labelDTO] {
+	return func(r *http.Request, input labelPatchRequest) (labelDTO, error) {
+		user, err := requireSystemAdmin(r, deps)
+		if err != nil {
+			return labelDTO{}, err
+		}
+		return patchLabel(r, deps, user, input)
+	}
+}
+
+func deleteGlobalLabel(deps Deps) commandOperation {
+	return func(r *http.Request) error {
+		user, err := requireSystemAdmin(r, deps)
+		if err != nil {
+			return err
+		}
+		labelID, err := pathID(r, "label_id")
+		if err != nil {
+			return err
+		}
+		return labelMutationError(deps.Labels.Delete(auditActor(r, user), labelID))
+	}
 }
 
 func createLabel(deps Deps) jsonOperation[labelCreateRequest, labelDTO] {
@@ -73,26 +144,27 @@ func updateLabel(deps Deps) jsonOperation[labelPatchRequest, labelDTO] {
 		if err := requireWorkspace(deps.Access.CanAdminWorkspace, user.ID, workspaceID); err != nil {
 			return labelDTO{}, err
 		}
-		labelID, err := pathID(r, "label_id")
-		if err != nil {
-			return labelDTO{}, err
-		}
-		if input.Name.Null || input.Color.Null {
-			return labelDTO{}, newError(http.StatusBadRequest, "invalid_request", "Label fields cannot be null")
-		}
-		update := services.LabelUpdate{}
-		if input.Name.Set {
-			update.Name = &input.Name.Value
-		}
-		if input.Color.Set {
-			update.Color = &input.Color.Value
-		}
-		label, err := deps.Labels.Update(auditActor(r, user), labelID, update)
-		if err != nil {
-			return labelDTO{}, labelMutationError(err)
-		}
-		return labelFromModel(label), nil
+		return patchLabel(r, deps, user, input)
 	}
+}
+
+// patchLabel applies a merge patch to the label named by the route once the
+// caller has been authorized.
+func patchLabel(r *http.Request, deps Deps, user *models.User, input labelPatchRequest) (labelDTO, error) {
+	labelID, err := pathID(r, "label_id")
+	if err != nil {
+		return labelDTO{}, err
+	}
+	if input.Name.Null || input.Color.Null {
+		return labelDTO{}, newError(http.StatusBadRequest, "invalid_request", "Label fields cannot be null")
+	}
+	label, err := deps.Labels.Update(auditActor(r, user), labelID, services.LabelUpdate{
+		Name: optionalValue(input.Name), Color: optionalValue(input.Color),
+	})
+	if err != nil {
+		return labelDTO{}, labelMutationError(err)
+	}
+	return labelFromModel(label), nil
 }
 
 func deleteLabel(deps Deps) commandOperation {
@@ -267,6 +339,13 @@ func mapLabelMutation(labels []models.Label, err error) ([]labelDTO, error) {
 	return result, nil
 }
 
+func labelUsageFromModel(label *models.LabelUsage) labelUsageDTO {
+	return labelUsageDTO{
+		ID: label.ID, Name: label.Name, Color: label.Color, ItemCount: label.ItemCount,
+		CreatedAt: timestamp(label.CreatedAt), UpdatedAt: timestamp(label.UpdatedAt),
+	}
+}
+
 func labelMutationError(err error) error {
 	if err == nil {
 		return nil
@@ -276,7 +355,7 @@ func labelMutationError(err error) error {
 		return newError(http.StatusNotFound, "not_found", "Label was not found")
 	case errors.Is(err, repository.ErrDuplicateEntry):
 		return newError(http.StatusConflict, "conflict", "Label already exists")
-	case errors.Is(err, services.ErrLabelNameRequired), errors.Is(err, services.ErrLabelIDRequired):
+	case errors.Is(err, services.ErrLabelNameRequired), errors.Is(err, services.ErrLabelIDRequired), errors.Is(err, services.ErrLabelColorInvalid):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		return internalError(err)

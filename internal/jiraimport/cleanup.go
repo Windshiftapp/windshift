@@ -357,6 +357,8 @@ func (s *Service) deleteMapping(jobID string, item mapping, deleted map[string]i
 			return false, err
 		}
 		tableName = "workflows"
+	case "fidelity_finding":
+		return false, nil
 	default:
 		slog.Warn("unknown Jira import mapping entity type", slog.String("entity_type", item.entityType))
 		return false, fmt.Errorf("unsupported Jira import mapping entity type %q", item.entityType)

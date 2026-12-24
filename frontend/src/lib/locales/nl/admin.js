@@ -98,6 +98,7 @@ export default {
         title: 'Prioriteiten',
         description: 'Configureer prioriteitsniveaus met pictogrammen en kleuren',
       },
+      labels: { title: 'Labels', description: 'Beheer de itemlabels die alle werkruimten delen' },
       contactLevels: {
         title: 'Contactniveaus',
         description: 'Beheer de portaalcontactniveaus die worden gebruikt voor het delen van organisatieverzoeken',
@@ -834,6 +835,19 @@ export default {
         childOf: { name: 'Is kind van', description: 'Alternatieve hiërarchische relatie' },
         page: { name: 'Pagina', description: 'Werkitem verwijst naar een kennisbankpagina' },
       },
+    },
+
+    labels: {
+      subtitle: 'Hernoem, herkleur en verwijder de labels die alle werkruimten delen',
+      addLabel: 'Label toevoegen',
+      editLabel: 'Label bewerken',
+      usage: 'Items',
+      searchPlaceholder: 'Labels zoeken...',
+      namePlaceholder: 'bijv. Backend',
+      empty: 'Geen labels gevonden. Maak je eerste label aan om items te ordenen.',
+      alreadyExists: 'Er bestaat al een label met de naam “{name}”.',
+      confirmDelete: 'Label “{name}” verwijderen? Deze actie kan niet ongedaan worden gemaakt.',
+      confirmDeleteInUse: 'Label “{name}” verwijderen? Het wordt verwijderd van alle items die het gebruiken ({count}). Deze actie kan niet ongedaan worden gemaakt.',
     },
 
     // Status Categories

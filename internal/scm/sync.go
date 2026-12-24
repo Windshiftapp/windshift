@@ -1297,7 +1297,7 @@ func (s *SyncService) upsertPullRequestSCMLink(
 	var previousHeadSHA sql.NullString
 	var previousDraft sql.NullBool
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, state, head_sha, is_draft FROM item_scm_links
+		SELECT id, COALESCE(state, ''), head_sha, is_draft FROM item_scm_links
 		WHERE item_id = ? AND workspace_repository_id = ? AND link_type = ? AND external_id = ?
 	`, obs.ItemID, obs.RepoID, models.SCMLinkTypePullRequest, obs.ExternalID).Scan(&existingID, &previousState, &previousHeadSHA, &previousDraft)
 	switch {
@@ -1329,7 +1329,7 @@ func (s *SyncService) upsertPullRequestSCMLink(
 	case err != nil:
 		return false, false, false, err
 	default:
-		becameMerged = obs.State == models.SCMLinkStateMerged && previousState != models.SCMLinkStateMerged
+		becameMerged = obs.State == models.SCMLinkStateMerged && previousState != "" && previousState != models.SCMLinkStateMerged
 		// A stored head that changes is a new revision. A draft becoming ready
 		// also qualifies so a PR first seen as a draft still gets its first
 		// review. A link with no recorded head (a manual link or a pre-upgrade

@@ -118,6 +118,7 @@
   // Popover mode: when a children snippet is provided the trigger is custom
   // and the search input lives inside the dropdown.
   const popoverMode = $derived(children != null);
+  const keepOpenOnTab = $derived(multiple && autoOpen);
 
   const resolvedPlaceholder = $derived(placeholder || t('pickers.select'));
   const resolvedSearchPlaceholder = $derived(searchPlaceholder || t('pickers.search'));
@@ -139,7 +140,7 @@
     forceVisible: true,
     // Keep the page scrollable and fit the menu around its moving trigger.
     preventScroll: false,
-    multiple: false, // We handle multi-select manually
+    multiple,
     positioning: {
       strategy: 'fixed',
       placement: 'bottom-start',
@@ -404,9 +405,7 @@
       }
       onSelect(opt.item);
     }
-    // Keep the dropdown open while building a multi-selection in popover mode
-    // (matches the pre-refactor ItemPicker); single-select always closes.
-    if (!keepOpen && !(multiple && popoverMode)) {
+    if (!keepOpen && !multiple) {
       // Return focus to the in-modal trigger after selecting so the next Tab
       // continues inside the dialog instead of escaping behind it — the core
       // WI-455 case (e.g. picking an assignee on the create screen).
@@ -435,12 +434,15 @@
       // the dialog instead of escaping behind it (WI-455).
       restoreFocusToTrigger();
       $open = false;
-      if ($selected || multiple) onCancel();
+      if ($selected && !multiple) onCancel();
       return;
     }
 
     // The modal scope handles Tab across the popup and its in-dialog trigger.
-    if (event.key === 'Tab') return;
+    if (event.key === 'Tab') {
+      if (keepOpenOnTab) event.stopPropagation();
+      return;
+    }
 
     const totalItems = visibleOptions.length;
 
@@ -475,14 +477,28 @@
     }
   }
 
-  // Notify callers whenever the dropdown closes. Preserve the legacy
-  // single-select cancellation callback for closes without a selection.
+  let closingWithEscape = false;
+  $effect(() => {
+    if (!multiple || !$open) return;
+    closingWithEscape = false;
+    function trackDismissal(event) {
+      closingWithEscape = event.key === 'Escape' && !event.isComposing;
+    }
+    window.addEventListener('keydown', trackDismissal, true);
+    window.addEventListener('pointerdown', trackDismissal, true);
+    return () => {
+      window.removeEventListener('keydown', trackDismissal, true);
+      window.removeEventListener('pointerdown', trackDismissal, true);
+    };
+  });
+
   let wasOpen = false;
   $effect(() => {
     const isOpen = $open;
     let focusTimer;
     untrack(() => {
       if (wasOpen && !isOpen) {
+        if (multiple && closingWithEscape) onCancel();
         onClose();
         if (!$selected && !multiple) onCancel();
       }
@@ -560,7 +576,9 @@
 
   // Focus input and open dropdown (combobox mode)
   let inputRef = $state(null);
+  let triggerRef = $state(null);
   function focusInput() {
+    if (disabled) return;
     inputRef?.focus();
     $open = true;
   }
@@ -611,6 +629,7 @@
       <input use:melt={$input} tabindex="-1" aria-hidden="true"
              class="absolute inset-0 w-full h-full opacity-0 pointer-events-none" />
       <div
+        bind:this={triggerRef}
         role="combobox"
         id={field.id}
         aria-label={ariaLabel}
@@ -698,7 +717,12 @@
   <!-- Dropdown Menu -->
   {#if $open}
     <div bind:this={menuRef} use:melt={$menu}
-         use:ownedPopup={{ trigger: () => activeElementBeforeOpen, close: () => { $open = false; }, keepTabStops: keepOpenOnFooterTab }}
+         use:ownedPopup={{
+           trigger: () => keepOpenOnTab ? triggerRef ?? inputRef : activeElementBeforeOpen,
+           close: () => { $open = false; },
+           keepTabStops: keepOpenOnFooterTab,
+           keepOpenOnTab
+         }}
          data-testid={menuTestid || 'picker-dropdown'}
          class="fixed z-[70] min-w-[250px] max-w-[calc(100vw-1rem)] rounded border shadow-lg flex flex-col overflow-y-auto overscroll-contain"
          style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);">
@@ -722,7 +746,7 @@
       {#if loading}
         <div class="p-4 text-center" style="color: var(--ds-text-subtle);">{t('common.loading')}</div>
       {:else if options.length > 0}
-        <div role="listbox" data-testid={scrollTestid || 'picker-option-list'} class="min-h-0 max-h-60 overflow-y-auto overscroll-contain">
+        <div role="listbox" aria-multiselectable={multiple || undefined} data-testid={scrollTestid || 'picker-option-list'} class="min-h-0 max-h-60 overflow-y-auto overscroll-contain">
           {#each groupedVisibleOptions as group (group.key)}
             {#if group.label}
               <div class="px-3 py-2 text-xs font-medium uppercase tracking-wide" style="background-color: var(--ds-background-neutral); color: var(--ds-text-subtle);">
@@ -739,6 +763,7 @@
                    data-selected={itemSelected ? '' : undefined}
                    data-option-id={opt.value ?? ''}
                    data-testid={optionTestid ? optionTestid(opt) : undefined}
+                   onmousedown={(event) => { if (multiple) event.preventDefault(); }}
                    onclick={() => { if (!disabledByMax) selectOption(opt); }}
                    onmouseenter={() => { highlightViaKeyboard = false; highlightedIndex = index; }}
                    class="px-4 py-3 cursor-pointer border-b last:border-b-0 transition-colors duration-150"

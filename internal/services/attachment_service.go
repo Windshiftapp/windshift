@@ -204,6 +204,25 @@ func (s *AttachmentService) CreateRecord(params CreateAttachmentParams) (int64, 
 	return attachmentID, nil
 }
 
+// SetThumbnail links a new preview only if the attachment still needs one.
+func (s *AttachmentService) SetThumbnail(attachmentID int, thumbnailPath string) error {
+	result, err := s.db.ExecWrite(`
+		UPDATE attachments SET has_thumbnail = ?, thumbnail_path = ?
+		WHERE id = ? AND COALESCE(thumbnail_path, '') = ''
+	`, true, thumbnailPath, attachmentID)
+	if err != nil {
+		return fmt.Errorf("failed to set attachment thumbnail: %w", err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to verify attachment thumbnail update: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("attachment %d no longer needs a thumbnail", attachmentID)
+	}
+	return nil
+}
+
 // AttachmentHistoryActor identifies who performed an attachment lifecycle
 // event: the uploading user (internal uploads), the acting portal customer
 // (portal/public-form uploads), or neither for system-initiated deletes.

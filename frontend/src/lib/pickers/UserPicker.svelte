@@ -29,6 +29,10 @@
     // (value) => string | null. Labels the selected user when it is not in
     // usersList yet (options may load lazily).
     resolveMissingLabel = null,
+    multiple = false,
+    values = $bindable([]),
+    onChange = () => {},
+    onClose = () => {},
     onOpen = null,
     onSelect = () => {},
     onCancel = () => {}
@@ -114,6 +118,11 @@
     onSelect(user);
   }
 
+  function removeUser(id) {
+    values = values.filter((value) => value !== id);
+    onChange(values);
+  }
+
   function clearSelection(event) {
     event.stopPropagation();
     value = null;
@@ -125,8 +134,27 @@
   }
 </script>
 
+{#if multiple && values.length}
+  <div class="mb-2 flex flex-wrap gap-1.5">
+    {#each values as id (id)}
+      {@const user = usersList.find((entry) => entry.id === id)}
+      {@const name = getUserLabel(user) || resolveMissingLabel?.(id) || `#${id}`}
+      <span class="inline-flex items-center gap-1 rounded-full bg-ds-background-neutral px-2 py-1 text-xs text-ds-text">
+        {name}
+        {#if allowClear && !disabled}
+          <button type="button" class="hover:opacity-70" onclick={() => removeUser(id)} aria-label={t('aria.removeNamed', { name })}>×</button>
+        {/if}
+      </span>
+    {/each}
+  </div>
+{/if}
+
 <BasePicker
   bind:value
+  bind:values
+  {multiple}
+  {onChange}
+  {onClose}
   items={usersList}
   loading={users === null ? loader.loading : loading}
   placeholder={resolvedPlaceholder}

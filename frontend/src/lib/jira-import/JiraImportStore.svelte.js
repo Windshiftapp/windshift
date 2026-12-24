@@ -3,7 +3,7 @@
 
 import { jiraImport as jiraImportApi } from '../api/misc.js';
 import { createWizardNavigation } from '../utils/wizardNavigation.js';
-import { applyMappingSuggestions } from './reuseMappings.js';
+import { applyMappingSuggestions, preselectSameNames } from './reuseMappings.js';
 
 function defaultJiraWizardSteps(includeXray = false) {
   const steps = [
@@ -477,6 +477,8 @@ export const jiraImport = {
           repeatState.choices,
           false
         );
+      } else {
+        preselectSameNames(mappingsState, this.mappingTargets);
       }
 
       return { success: true };

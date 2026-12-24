@@ -39,6 +39,19 @@ type JiraProject struct {
 	AvatarURLs  map[string]string `json:"avatarUrls"`
 	Simplified  bool              `json:"simplified"`
 	Style       string            `json:"style"` // classic or next-gen
+	IssueTypes  []JiraIssueType   `json:"issueTypes"`
+}
+
+// IssueTypeLevel returns the hierarchy level Jira reports for one of the
+// project's issue types. Data Center reports no levels, so every type there is
+// at the base level.
+func (p *JiraProject) IssueTypeLevel(issueTypeID string) int {
+	for idx := range p.IssueTypes {
+		if p.IssueTypes[idx].ID == issueTypeID {
+			return p.IssueTypes[idx].HierarchyLevel
+		}
+	}
+	return 0
 }
 
 // JiraServiceDesk identifies a Jira Service Management portal and its backing
@@ -382,6 +395,10 @@ type JiraIssueFields struct {
 	Sprint       any                     `json:"sprint"` // Can be object or customfield
 	Epic         *JiraIssue              `json:"epic"`   // Epic link for stories
 	CustomFields map[string]any          `json:"-"`      // Populated separately
+	// StatusCategoryChanged is when the issue entered its current status
+	// category. Jira Cloud sends it even for issues without a resolution; Data
+	// Center does not have it.
+	StatusCategoryChanged string `json:"statuscategorychangedate"`
 	// Watchers is populated from the paged issue-watchers endpoint. The issue
 	// payload contains only Watches.Count and never the identities needed for
 	// first-class Windshift item_watches rows.

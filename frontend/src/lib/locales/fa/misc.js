@@ -31,7 +31,9 @@ export default {
       "personalAccessToken": "توکن دسترسی شخصی",
       "generateToken": "یک توکن تولید کنید",
       "tokenHelpCloud": "از تنظیمات حساب Atlassian شما",
-      "tokenHelpDatacenter": "یک رمز دسترسی شخصی در تنظیمات نمایه Jira خود ایجاد کنید"
+      "tokenHelpDatacenter": "یک رمز دسترسی شخصی در تنظیمات نمایه Jira خود ایجاد کنید",
+      "apiTokenPlaceholder": "توکن API جیرای شما",
+      "personalAccessTokenPlaceholder": "توکن دسترسی شخصی جیرای شما"
     },
     "buttons": {
       "connect": "اتصال",
@@ -45,7 +47,11 @@ export default {
       "deselectAll": "همه را لغو انتخاب کنید",
       "addNewConnection": "افزودن اتصال جدید",
       "useExisting": "از موجود استفاده کنید",
-      "retryImport": "وارد کردن را دوباره امتحان کنید"
+      "retryImport": "وارد کردن را دوباره امتحان کنید",
+      "backToConnect": "بازگشت به اتصال",
+      "backToPreview": "بازگشت به پیش‌نمایش",
+      "reimport": "درون‌ریزی دوباره و به‌روزرسانی",
+      "manageImports": "بستن و مدیریت درون‌ریزی‌ها"
     },
     "messages": {
       "connected": "متصل به {name}",
@@ -63,6 +69,21 @@ export default {
       "openIssuesOnlyDesc": "مسائل مربوط به دسته وضعیت «انجام شد» را شامل نمی‌شود",
       "teamManaged": "تیمی",
       "issues": "{count} مسئله"
+    },
+    "xray": {
+      "found": "موارد تست Xray پیدا شد",
+      "foundDesc": "تست‌های Xray شناسایی‌شده با فرادادهٔ Xray در پروژه‌های انتخاب‌شده: {count}.",
+      "importTests": "درون‌ریزی تست‌های Xray به مدیریت آزمون Windshift",
+      "importTestsDesc": "اگر فعال باشد، مسئله‌های Xray Test به‌جای اقلام کار معمولی به موارد تست تبدیل می‌شوند. برای استفاده از نگاشت عادی، آن را خاموش بگذارید.",
+      "cloudCredentials": "Xray Cloud مراحل تست را بیرون از Jira نگه می‌دارد. شناسه و رمز کلاینت API متعلق به Xray را وارد کنید؛ این اطلاعات فقط برای همین درون‌ریزی استفاده می‌شود.",
+      "region": "منطقهٔ Xray Cloud",
+      "regionGlobal": "جهانی",
+      "regionUs": "ایالات متحده",
+      "regionEu": "اتحادیهٔ اروپا",
+      "regionAu": "استرالیا",
+      "clientId": "شناسهٔ کلاینت Xray",
+      "clientSecret": "رمز کلاینت Xray",
+      "datacenter": "تعریف تست‌های Xray Data Center از طریق Raven و با اطلاعات ورود فعلی Jira خوانده می‌شود."
     },
     "mapping": {
       "autoMap": "نگاشت خودکار",
@@ -84,7 +105,26 @@ export default {
       "versionsDesc": "نسخه‌های Jira به‌عنوان نقاط عطف فضای کاری وارد خواهند شد.",
       "subtask": "وظیفه فرعی",
       "create": "ایجاد کنید",
-      "skip": "رد کردن"
+      "skip": "رد کردن",
+      "existingWorkspace": "درون‌ریزی در فضای کاری موجود {name}. گردش‌کارها، صفحه‌ها و فیلدهای آن تا حد امکان دوباره استفاده می‌شوند.",
+      "keyInUse": "کلید فضای کاری {key} از قبل استفاده شده است. این پروژهٔ Jira به‌صورت فضای کاری جداگانه با نام مستعار {alias} ساخته می‌شود. فضای کاری موجود تغییر نمی‌کند و ادغام نمی‌شود.",
+      "useKeyAlias": "استفاده از {key} برای این فضای کاری درون‌ریزی‌شده از Jira",
+      "useKeyAliasDesc": "می‌دانم که پیوندها و کلید اقلام درون‌ریزی‌شده از این نام مستعار استفاده می‌کنند.",
+      "teamManagedLimits": "داده‌های مسئله‌ها و فیلدهای سفارشی یافت‌شده درون‌ریزی می‌شوند. Jira برای این پروژهٔ تیمی طرح‌های گردش‌کار و صفحه را ارائه نمی‌کند؛ بنابراین Windshift یک گردش‌کار اولیهٔ ساده و صفحه‌های پیش‌فرض می‌سازد و این محدودیت را در گزارش می‌آورد.",
+      "released": "منتشرشده",
+      "assetAutoDetect": "تشخیص از روی مقدار مسئله‌ها",
+      "assetAsText": "نگه‌داشتن به‌صورت متن",
+      "assetFieldDesc": "Jira این فیلد را فقط به یک طرح‌وارهٔ Assets وصل می‌کند، حتی اگر چند پروژه از آن استفاده کنند. تشخیص خودکار همهٔ مسئله‌های درون‌ریزی‌شده‌ای را که این فیلد در آن‌ها پر است بررسی می‌کند؛ اگر فیلد خالی است، طرح‌واره را خودتان انتخاب کنید.",
+      "assetSchemas": "طرح‌واره‌های Jira Assets",
+      "assetSchemasDesc": "درون‌ریزی Jira Assets اختیاری است. طرح‌واره‌ها را انتخاب کنید؛ هرکدام به یک مجموعه دارایی Windshift با همان نوع‌ها، ویژگی‌ها و اشیا تبدیل می‌شود.",
+      "assetSchemaCounts": "اشیا: {objects} · نوع‌ها: {types}",
+      "servicePortals": "پورتال‌های Jira Service Management",
+      "servicePortalsDesc": "هر پروژهٔ خدماتی به یک پورتال Windshift تبدیل می‌شود. ابتدا انواع درخواست آن ساخته و سپس درخواست‌ها و مشتریان پورتال درون‌ریزی می‌شوند.",
+      "requestTypes": "انواع درخواست: {count}",
+      "serviceOrganizations": "سازمان‌های Jira Service Management",
+      "serviceOrganizationsDesc": "سازمان‌های مشتری یافت‌شده: {organizations}. حساب‌های عضو: {members}. مشتریان پورتال Windshift در هر صورت درون‌ریزی می‌شوند.",
+      "createOrganizations": "ساخت سازمان‌های مشتری در Windshift",
+      "createOrganizationsDesc": "مشتریان درون‌ریزی‌شدهٔ پورتال را به سازمان Jira Service Management خودشان نیز وصل می‌کند. برای درون‌ریزی مشتریان بدون سازمان، آن را خاموش بگذارید."
     },
     "preview": {
       "workspaces": "فضاهای کاری",
@@ -96,7 +136,9 @@ export default {
       "users": "کاربران",
       "usersNew": "({count} جدید)",
       "assets": "دارایی ها",
-      "projectsToImport": "پروژه های درون‌ریزی‌شده"
+      "projectsToImport": "پروژه های درون‌ریزی‌شده",
+      "xrayTests": "موارد تست Xray",
+      "customerOrganizations": "سازمان‌های مشتری"
     },
     "import": {
       "importing": "درون‌ریزی...",
@@ -107,7 +149,16 @@ export default {
       "failed": "{count} مورد وارد نشد.",
       "ready": "آماده درون‌ریزی",
       "readyDesc": "برای شروع وارد کردن موارد {count} روی «شروع درون‌ریزی» کلیک کنید.",
-      "progress": "پیشرفت"
+      "progress": "پیشرفت",
+      "conflict": "داده‌های درون‌ریزی قبلی Jira وجود دارد",
+      "conflictDesc": "درون‌ریزی دوباره مسئله‌هایی را که با شناسهٔ ثابت Jira پیدا می‌شوند به‌روز می‌کند، نظرها، گزارش‌های کار و پیوست‌های درون‌ریزی‌شده را دوباره به کار می‌برد و ترتیب Jira Rank را نگه می‌دارد. همچنین می‌توانید این راهنما را ببندید و داده‌های قبلی را از سابقهٔ درون‌ریزی حذف کنید تا از نو شروع شود.",
+      "conflictProjects": "پروژه‌ها: {projects}",
+      "conflictDrift": "محدودهٔ انتخاب‌شده یا نگاشت از زمان این درون‌ریزی تغییر کرده است.",
+      "xrayImported": "موارد تست Xray درون‌ریزی‌شده: {count}.",
+      "xrayFailed": "موارد تست Xray که درون‌ریزی نشدند: {count}.",
+      "projectsFailed": "پروژه‌های Jira که درون‌ریزی نشدند: {count}.",
+      "linksFailed": "پیوندهای مسئله‌های Jira درون‌ریزی نشدند.",
+      "xrayProgress": "تست‌های Xray: {imported} / {total}"
     },
     "errors": {
       "connectionFailed": "اتصال به Jira انجام نشد",
@@ -115,7 +166,9 @@ export default {
       "analyzeFailed": "تجزیه و تحلیل پروژه ها ناموفق بود",
       "importFailed": "وارد کردن شروع نشد",
       "loadConnectionsFailed": "اتصالات بارگیری نشد",
-      "deleteConnectionFailed": "اتصال حذف نشد"
+      "deleteConnectionFailed": "اتصال حذف نشد",
+      "reconnectRequired": "اتصال دوباره لازم است",
+      "requestFailed": "درخواست به Jira ناموفق بود"
     }
   },
   "itemTypes": {

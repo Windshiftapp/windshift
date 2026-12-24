@@ -481,27 +481,28 @@ func (s *IssueSyncService) updateItemFromIssue(ctx context.Context, config *mode
 	if err != nil {
 		return err
 	}
-	assigneeID := s.resolveAssigneeID(config, issue)
-	milestoneID := s.resolveMilestoneID(config, issue)
-
-	milestoneIDs := []int{}
-	if milestoneID != nil {
-		milestoneIDs = append(milestoneIDs, *milestoneID)
+	updateData := map[string]any{
+		"title":       issue.Title,
+		"description": issue.Body,
+		"status_id":   statusMapping[issue.State],
 	}
-	var assigneeValue any
-	if assigneeID != nil {
-		assigneeValue = *assigneeID
+	if hasMappingEntries(config.AssigneeMappings) {
+		updateData["assignee_id"] = nil
+		if assigneeID := s.resolveAssigneeID(config, issue); assigneeID != nil {
+			updateData["assignee_id"] = *assigneeID
+		}
+	}
+	if hasMappingEntries(config.MilestoneMappings) {
+		milestoneIDs := []int{}
+		if milestoneID := s.resolveMilestoneID(config, issue); milestoneID != nil {
+			milestoneIDs = append(milestoneIDs, *milestoneID)
+		}
+		updateData["milestone_ids"] = milestoneIDs
 	}
 	_, err = services.NewExternalItemReconciliationService(s.db).Update(ctx, services.ExternalItemUpdateRequest{
-		Policy: services.GitHubIssueSyncReconciliationPolicy(),
-		ItemID: itemID,
-		UpdateData: map[string]any{
-			"title":         issue.Title,
-			"description":   issue.Body,
-			"status_id":     statusMapping[issue.State],
-			"assignee_id":   assigneeValue,
-			"milestone_ids": milestoneIDs,
-		},
+		Policy:     services.GitHubIssueSyncReconciliationPolicy(),
+		ItemID:     itemID,
+		UpdateData: updateData,
 		KeepStatus: func(ctx context.Context, tx database.Tx, current *models.Item) (bool, error) {
 			return s.statusRepresentsIssueState(ctx, tx, config, statusMapping, current.StatusID, issue.State)
 		},
@@ -1436,6 +1437,11 @@ func (s *IssueSyncService) statusRepresentsIssueState(ctx context.Context, tx da
 		return false, err
 	}
 	return completed == (ghState == "closed"), nil
+}
+
+func hasMappingEntries(raw string) bool {
+	var mapping map[string]int
+	return json.Unmarshal([]byte(raw), &mapping) == nil && len(mapping) > 0
 }
 
 func (s *IssueSyncService) resolveAssigneeID(config *models.IssueSyncConfig, issue *Issue) *int {

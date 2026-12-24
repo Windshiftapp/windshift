@@ -38,6 +38,7 @@
   import Checkbox from '../components/Checkbox.svelte';
   import Select from '../components/Select.svelte';
   import DescriptionText from '../components/DescriptionText.svelte';
+  import { importPhaseLabel, importStatusLabel } from './importLabels.js';
   import { customFieldTypesCompatible } from './reuseMappings.js';
 
   let {
@@ -111,7 +112,7 @@
     addToast({
       message: err.message,
       variant: 'error',
-      title: err.code === 'JIRA_AUTH_FAILED' ? 'Reconnect required' : 'Jira request failed',
+      title: err.code === 'JIRA_AUTH_FAILED' ? t('jiraImport.errors.reconnectRequired') : t('jiraImport.errors.requestFailed'),
     });
     return { ok: false, advance: err.code !== 'JIRA_AUTH_FAILED' };
   }
@@ -121,13 +122,13 @@
     const result = await jiraImport.testConnection(jiraUrl, email, apiToken, deploymentType);
     if (result.success) {
       const instanceType = deploymentType === 'datacenter' ? 'Jira Data Center' : 'Jira Cloud';
-      addToast({ message: `Connected to ${instanceType} successfully!`, variant: 'success' });
+      addToast({ message: t('jiraImport.messages.connected', { name: instanceType }), variant: 'success' });
       // Load projects after connecting
       await jiraImport.loadProjects();
       const outcome = reportProjectsLoadOutcome();
       if (outcome.advance) safeNextStep();
     } else {
-      addToast({ message: result.error, variant: 'error', title: 'Connection Failed' });
+      addToast({ message: result.error, variant: 'error', title: t('jiraImport.errors.connectionFailed') });
     }
   }
 
@@ -136,7 +137,7 @@
     isLoadingSavedConnection = true;
     jiraImport.useSavedConnection(conn);
     const instanceType = conn.deployment_type === 'datacenter' ? 'Jira Data Center' : 'Jira Cloud';
-    addToast({ message: `Connected to ${conn.instance_name || instanceType}`, variant: 'success' });
+    addToast({ message: t('jiraImport.messages.connected', { name: conn.instance_name || instanceType }), variant: 'success' });
     await jiraImport.loadProjects();
     isLoadingSavedConnection = false;
     const outcome = reportProjectsLoadOutcome();
@@ -357,7 +358,7 @@
     </div>
 
     <!-- Step indicator -->
-    <div class="px-6 w-full py-3 border-b overflow-x-auto" style="border-color: var(--ds-border);">
+    <div class="px-6 w-full shrink-0 py-3 border-b overflow-x-auto" style="border-color: var(--ds-border);">
       <Stepper
         {steps}
         currentStep={currentStep + 1}
@@ -548,7 +549,7 @@
                   bind:value={apiToken}
                   dataTestid="jira-import-api-token"
                   type={showToken ? 'text' : 'password'}
-                  placeholder={deploymentType === 'datacenter' ? 'Your Jira personal access token' : 'Your Jira API token'}
+                  placeholder={deploymentType === 'datacenter' ? t('jiraImport.form.personalAccessTokenPlaceholder') : t('jiraImport.form.apiTokenPlaceholder')}
                   disabled={connection.isConnecting}
                 />
                 <Tooltip content={showToken ? t('jiraImport.form.hideToken') : t('jiraImport.form.showToken')}>
@@ -630,7 +631,7 @@
           <Input
             bind:value={projectSearch}
             dataTestid="jira-import-project-search"
-            placeholder="Search projects..."
+            placeholder={t('projects.searchProjects')}
           />
 
           {#if projects.error && projects.available.length === 0}
@@ -643,7 +644,7 @@
                     size="small"
                     onclick={() => jiraImport.goToStepId('connect')}
                   >
-                    Back to Connect
+                    {t('jiraImport.buttons.backToConnect')}
                   </Button>
                 {:else}
                   <Button
@@ -651,7 +652,7 @@
                     size="small"
                     onclick={() => jiraImport.loadProjects()}
                   >
-                    Retry
+                    {t('common.retry')}
                   </Button>
                 {/if}
               </div>
@@ -728,12 +729,10 @@
               <Check size={22} style="color: var(--ds-text-success);" class="mt-0.5 flex-shrink-0" />
               <div class="space-y-1">
                 <h3 style="color: var(--ds-text);">
-                  Xray test cases found
+                  {t('jiraImport.xray.found')}
                 </h3>
                 <p class="text-sm" style="color: var(--ds-text-subtle);">
-                  Windshift positively identified {xray.totalTests.toLocaleString()} Xray
-                  {xray.totalTests === 1 ? ' Test' : ' Tests'} in the selected projects using
-                  Xray-owned metadata.
+                  {t('jiraImport.xray.foundDesc', { count: xray.totalTests.toLocaleString() })}
                 </p>
               </div>
             </div>
@@ -743,8 +742,8 @@
             checked={xray.importTests}
             dataTestid="jira-import-xray-enabled"
             onchange={(enabled) => xray.importTests = enabled}
-            label="Import Xray Tests into Windshift Test Management"
-            hint="When enabled, Xray Test issues become test cases instead of ordinary work items. Leave off to use the normal issue mapping."
+            label={t('jiraImport.xray.importTests')}
+            hint={t('jiraImport.xray.importTestsDesc')}
           />
 
           {#if xray.importTests && xray.requiresCredential}
@@ -755,49 +754,47 @@
             >
               <AlertBox variant="info">
                 <p class="text-sm">
-                  Xray Cloud stores test steps outside Jira. Supply an Xray API client ID and
-                  client secret; these credentials are used only for this import.
+                  {t('jiraImport.xray.cloudCredentials')}
                 </p>
               </AlertBox>
 
-              <FormField label="Xray Cloud region">
+              <FormField label={t('jiraImport.xray.region')}>
                 <Select
                   id="jira-import-xray-region"
                   value={xray.region}
                   options={[
-                    { value: 'global', label: 'Global' },
-                    { value: 'us', label: 'United States' },
-                    { value: 'eu', label: 'European Union' },
-                    { value: 'au', label: 'Australia' },
+                    { value: 'global', label: t('jiraImport.xray.regionGlobal') },
+                    { value: 'us', label: t('jiraImport.xray.regionUs') },
+                    { value: 'eu', label: t('jiraImport.xray.regionEu') },
+                    { value: 'au', label: t('jiraImport.xray.regionAu') },
                   ]}
                   onchange={(value) => xray.region = value}
                 />
               </FormField>
 
-              <FormField label="Xray client ID">
+              <FormField label={t('jiraImport.xray.clientId')}>
                 <Input
                   bind:value={xray.clientId}
                   dataTestid="jira-import-xray-client-id"
                   autocomplete="off"
-                  placeholder="Client ID"
+                  placeholder={t('jiraImport.xray.clientId')}
                 />
               </FormField>
 
-              <FormField label="Xray client secret">
+              <FormField label={t('jiraImport.xray.clientSecret')}>
                 <Input
                   type="password"
                   bind:value={xray.clientSecret}
                   dataTestid="jira-import-xray-client-secret"
                   autocomplete="new-password"
-                  placeholder="Client secret"
+                  placeholder={t('jiraImport.xray.clientSecret')}
                 />
               </FormField>
             </div>
           {:else if xray.importTests}
             <AlertBox variant="info">
               <p class="text-sm">
-                Xray Data Center test definitions will be read through Raven using the existing
-                Jira credentials.
+                {t('jiraImport.xray.datacenter')}
               </p>
             </AlertBox>
           {/if}
@@ -842,7 +839,7 @@
                           {mapping.jiraKey}
                         </span>
                         <span class="text-xs flex-shrink-0" style="color: var(--ds-text-subtle);">
-                          {mapping.issueCount.toLocaleString()} issues
+                          {t('jiraImport.projects.issues', { count: mapping.issueCount.toLocaleString() })}
                         </span>
                         {@render reviewMapping(mapping)}
                       </div>
@@ -861,7 +858,7 @@
                           value={mapping.newWorkspaceName}
                           oninput={(event) => jiraImport.setWorkspaceMapping(mapping.jiraKey, { newWorkspaceName: event.currentTarget.value })}
                           dataTestid={`jira-import-workspace-name-${mapping.jiraKey}`}
-                          placeholder="Workspace name"
+                          placeholder={t('workspaces.workspaceName')}
                           size="small"
                         />
                       {/if}
@@ -869,9 +866,7 @@
                   </div>
                   {#if !mapping.createNew}
                     <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">
-                      Importing into the existing workspace
-                      <strong>{workspaceTargetName(mapping.windshiftId)}</strong>.
-                      Its workflows, screens, and fields are reused where possible.
+                      {t('jiraImport.mapping.existingWorkspace', { name: workspaceTargetName(mapping.windshiftId) })}
                     </p>
                   {:else if mapping.workspaceKeyCollisionFound}
                     <div
@@ -880,10 +875,7 @@
                     >
                       <AlertBox variant="warning">
                         <p class="text-sm">
-                          Workspace key <strong>{mapping.jiraKey}</strong> is already in use.
-                          This Jira project will be created as a separate workspace with the
-                          alias <strong>{mapping.newWorkspaceKey}</strong>. The existing
-                          workspace will not be changed or merged.
+                          {t('jiraImport.mapping.keyInUse', { key: mapping.jiraKey, alias: mapping.newWorkspaceKey })}
                         </p>
                       </AlertBox>
                       <Checkbox
@@ -891,14 +883,14 @@
                         dataTestid={`jira-import-workspace-key-alias-ack-${mapping.jiraKey}`}
                         onchange={(checked) =>
                           jiraImport.setWorkspaceKeyAliasAcknowledged(mapping.jiraKey, checked)}
-                        label={`Use ${mapping.newWorkspaceKey} for this imported Jira workspace`}
-                        hint="I acknowledge that links and imported work-item keys will use this workspace alias."
+                        label={t('jiraImport.mapping.useKeyAlias', { key: mapping.newWorkspaceKey })}
+                        hint={t('jiraImport.mapping.useKeyAliasDesc')}
                         size="small"
                       />
                     </div>
                   {:else}
                     <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">
-                      Windshift workspace key: <strong>{mapping.newWorkspaceKey}</strong>
+                      {t('workspaces.workspaceKey')}: <strong>{mapping.newWorkspaceKey}</strong>
                     </p>
                   {/if}
                   {#if mapping.isTeamManaged}
@@ -908,10 +900,7 @@
                     >
                       <AlertBox variant="warning">
                         <p class="text-sm">
-                          Issue data and observed custom fields will import. Jira does not expose
-                          company-managed workflow and screen schemes for this team-managed project,
-                          so Windshift will create a conservative initial workflow and default screens
-                          and report that configuration boundary.
+                          {t('jiraImport.mapping.teamManagedLimits')}
                         </p>
                       </AlertBox>
                     </div>
@@ -1030,7 +1019,7 @@
                     {#if version.released}
                       <span class="text-xs px-1 py-0.5 rounded"
                             style="background: var(--ds-background-success-bold); color: white;">
-                        Released
+                        {t('jiraImport.mapping.released')}
                       </span>
                     {/if}
                     <span class="text-xs px-1 py-0.5 rounded"
@@ -1084,12 +1073,12 @@
                             id={`jira-import-asset-field-schema-${mapping.jiraId}`}
                             value={mapping.assetSchemaId}
                             options={[
-                              { value: 'auto', label: 'Detect from issue values' },
+                              { value: 'auto', label: t('jiraImport.mapping.assetAutoDetect') },
                               ...(analysis.result?.asset_schemas || []).map((schema) => ({
                                 value: schema.id,
                                 label: schema.set_name,
                               })),
-                              { value: 'text', label: 'Preserve as text' },
+                              { value: 'text', label: t('jiraImport.mapping.assetAsText') },
                             ]}
                             onchange={(value) => jiraImport.setAssetFieldSchema(mapping.jiraId, value)}
                             size="small"
@@ -1116,8 +1105,7 @@
                   </div>
                   {#if mapping.canMap && mapping.windshiftType === 'asset'}
                     <p class="px-2 text-xs" style="color: var(--ds-text-subtle);">
-                      Jira configures this field against one Assets schema even when it is used by multiple projects.
-                      Automatic detection checks every populated imported issue; choose a schema explicitly when the field is empty.
+                      {t('jiraImport.mapping.assetFieldDesc')}
                     </p>
                   {/if}
                 {/each}
@@ -1133,7 +1121,7 @@
             >
               <div class="flex items-center gap-2">
                 <Box size={18} style="color: var(--ds-text-accent-yellow);" />
-                <h3 style="color: var(--ds-text);">Jira Assets schemas</h3>
+                <h3 style="color: var(--ds-text);">{t('jiraImport.mapping.assetSchemas')}</h3>
                 <span
                   class="text-xs px-1.5 py-0.5 rounded ml-auto"
                   style="background: var(--ds-background-neutral); color: var(--ds-text-subtle);"
@@ -1142,7 +1130,7 @@
                 </span>
               </div>
               <p class="text-xs" style="color: var(--ds-text-subtle);">
-                Jira Assets import is opt-in. Select the schemas to import; each becomes a Windshift asset set with its object types, attributes, and objects recreated.
+                {t('jiraImport.mapping.assetSchemasDesc')}
               </p>
               <div class="space-y-2">
                 {#each analysis.result.asset_schemas as schema}
@@ -1172,8 +1160,7 @@
                       </span>
                     </span>
                     <span class="text-xs" style="color: var(--ds-text-subtle);">
-                      {schema.object_count} {schema.object_count === 1 ? 'object' : 'objects'}
-                      · {schema.type_count} {schema.type_count === 1 ? 'type' : 'types'}
+                      {t('jiraImport.mapping.assetSchemaCounts', { objects: schema.object_count, types: schema.type_count })}
                     </span>
                   </label>
                 {/each}
@@ -1189,10 +1176,10 @@
             >
               <div class="flex items-center gap-2">
                 <Users size={18} style="color: var(--ds-text-accent-blue);" />
-                <h3 style="color: var(--ds-text);">Jira Service Management portals</h3>
+                <h3 style="color: var(--ds-text);">{t('jiraImport.mapping.servicePortals')}</h3>
               </div>
               <p class="text-xs" style="color: var(--ds-text-subtle);">
-                Each service project becomes a Windshift portal. Its request types are created before requests and portal customers are imported.
+                {t('jiraImport.mapping.servicePortalsDesc')}
               </p>
               <div class="space-y-2">
                 {#each analysis.result.service_management_projects as project}
@@ -1205,7 +1192,7 @@
                   >
                     <span class="text-sm" style="color: var(--ds-text);">{project.project_key}</span>
                     <span class="text-xs" style="color: var(--ds-text-subtle);">
-                      {project.request_type_count} request {project.request_type_count === 1 ? 'type' : 'types'}
+                      {t('jiraImport.mapping.requestTypes', { count: project.request_type_count })}
                     </span>
                   </div>
                 {/each}
@@ -1226,7 +1213,7 @@
             >
               <div class="flex items-center gap-2">
                 <Users size={18} style="color: var(--ds-text-accent-blue);" />
-                <h3 style="color: var(--ds-text);">Jira Service Management organizations</h3>
+                <h3 style="color: var(--ds-text);">{t('jiraImport.mapping.serviceOrganizations')}</h3>
                 <span
                   class="text-xs px-1.5 py-0.5 rounded ml-auto"
                   style="background: var(--ds-background-neutral); color: var(--ds-text-subtle);"
@@ -1235,16 +1222,14 @@
                 </span>
               </div>
               <p class="text-xs" style="color: var(--ds-text-subtle);">
-                We found {organizationCount} customer {organizationCount === 1 ? 'organization' : 'organizations'}
-                with {organizationMemberCount} member {organizationMemberCount === 1 ? 'account' : 'accounts'}.
-                Windshift portal customers are imported either way.
+                {t('jiraImport.mapping.serviceOrganizationsDesc', { organizations: organizationCount, members: organizationMemberCount })}
               </p>
               <Checkbox
                 checked={mappings.serviceManagement.importOrganizations}
                 dataTestid="jira-import-import-organizations"
                 onchange={(checked) => jiraImport.setImportServiceManagementOrganizations(checked)}
-                label="Create Windshift customer organizations"
-                hint="Also assign imported portal customers to their Jira Service Management organization. Leave off to import customers without organizations."
+                label={t('jiraImport.mapping.createOrganizations')}
+                hint={t('jiraImport.mapping.createOrganizationsDesc')}
                 size="small"
               />
               <div class="flex flex-wrap gap-2">
@@ -1318,7 +1303,7 @@
                     <p class="text-2xl font-medium" style="color: var(--ds-text);">
                       {xray.totalTests.toLocaleString()}
                     </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">Xray test cases</p>
+                    <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.xrayTests')}</p>
                   </div>
                 </div>
               </div>
@@ -1429,7 +1414,7 @@
                         : 0}
                     </p>
                     <p class="text-sm" style="color: var(--ds-text-subtle);">
-                      Customer organizations
+                      {t('jiraImport.preview.customerOrganizations')}
                     </p>
                   </div>
                 </div>
@@ -1495,9 +1480,9 @@
                   <div class="flex items-start gap-3">
                     <AlertCircle class="w-5 h-5 mt-0.5 flex-shrink-0" style="color: var(--ds-text-warning);" />
                     <div>
-                      <p style="color: var(--ds-text);">Previous Jira import data exists</p>
+                      <p style="color: var(--ds-text);">{t('jiraImport.import.conflict')}</p>
                       <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                        Re-import updates issues matched by their stable Jira ID, reuses imported comments, worklogs, and attachments, and keeps Jira Rank order. You can still close the wizard and delete the previous import data from Import History for a clean replacement.
+                        {t('jiraImport.import.conflictDesc')}
                       </p>
                     </div>
                   </div>
@@ -1512,14 +1497,14 @@
                         >
                           <div class="flex items-center justify-between gap-3">
                             <span class="font-mono text-xs" style="color: var(--ds-text);">{conflict.job_id}</span>
-                            <span class="text-xs capitalize" style="color: var(--ds-text-subtle);">{conflict.status?.replaceAll('_', ' ')}</span>
+                            <span class="text-xs capitalize" style="color: var(--ds-text-subtle);">{importStatusLabel(conflict.status)}</span>
                           </div>
                           {#if conflict.project_keys?.length}
-                            <p class="text-xs mt-1" style="color: var(--ds-text-subtle);">Projects: {conflict.project_keys.join(', ')}</p>
+                            <p class="text-xs mt-1" style="color: var(--ds-text-subtle);">{t('jiraImport.import.conflictProjects', { projects: conflict.project_keys.join(', ') })}</p>
                           {/if}
                           {#if conflict.configuration_drift}
                             <p class="text-xs mt-1" style="color: var(--ds-text-warning);">
-                              The selected scope or mapping configuration has changed since this import.
+                              {t('jiraImport.import.conflictDrift')}
                             </p>
                           {/if}
                         </div>
@@ -1533,10 +1518,10 @@
                     dataTestid="jira-import-force-reimport"
                     onclick={() => jiraImport.startImport(true)}
                   >
-                    Re-import and update
+                    {t('jiraImport.buttons.reimport')}
                   </Button>
-                  <Button variant="secondary" onclick={handleClose}>Close and manage imports</Button>
-                  <Button variant="ghost" onclick={() => jiraImport.goToStepId('preview')}>Back to preview</Button>
+                  <Button variant="secondary" onclick={handleClose}>{t('jiraImport.buttons.manageImports')}</Button>
+                  <Button variant="ghost" onclick={() => jiraImport.goToStepId('preview')}>{t('jiraImport.buttons.backToPreview')}</Button>
                 </div>
               </div>
             {:else}
@@ -1579,8 +1564,7 @@
                   style="color: var(--ds-text-subtle);"
                   data-testid="jira-import-xray-imported-count"
                 >
-                  Imported {importData.progress?.imported_tests || 0} Xray test
-                  {(importData.progress?.imported_tests || 0) === 1 ? ' case' : ' cases'}.
+                  {t('jiraImport.import.xrayImported', { count: importData.progress?.imported_tests || 0 })}
                 </p>
               {/if}
               {#if importData.progress?.failed_issues > 0}
@@ -1590,19 +1574,17 @@
               {/if}
               {#if importData.progress?.failed_tests > 0}
                 <p class="text-sm mt-1 text-ds-text-warning" data-testid="jira-import-xray-failed-count">
-                  {importData.progress.failed_tests} Xray test
-                  {importData.progress.failed_tests === 1 ? ' case failed' : ' cases failed'} to import.
+                  {t('jiraImport.import.xrayFailed', { count: importData.progress.failed_tests })}
                 </p>
               {/if}
               {#if importData.progress?.failed_projects > 0}
                 <p class="text-sm mt-1 text-ds-text-warning" data-testid="jira-import-failed-project-count">
-                  {importData.progress.failed_projects} Jira
-                  {importData.progress.failed_projects === 1 ? ' project failed' : ' projects failed'} to import.
+                  {t('jiraImport.import.projectsFailed', { count: importData.progress.failed_projects })}
                 </p>
               {/if}
               {#if importData.progress?.failed_links > 0}
                 <p class="text-sm mt-1 text-ds-text-warning" data-testid="jira-import-failed-link-count">
-                  Jira issue links could not be imported.
+                  {t('jiraImport.import.linksFailed')}
                 </p>
               {/if}
             </div>
@@ -1613,7 +1595,7 @@
                 {t('jiraImport.import.importing')}
               </p>
               <p class="text-sm mt-2" style="color: var(--ds-text-subtle);">
-                {importData.phase || t('jiraImport.import.starting')}
+                {importData.phase === 'idle' ? t('jiraImport.import.starting') : importPhaseLabel(importData.phase)}
               </p>
               {#if importData.progress}
                 <div class="mt-4 w-64 mx-auto">
@@ -1630,8 +1612,7 @@
                 </div>
                 {#if xray.importTests}
                   <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-                    Xray tests: {importData.progress.imported_tests || 0} /
-                    {importData.progress.total_tests || 0}
+                    {t('jiraImport.import.xrayProgress', { imported: importData.progress.imported_tests || 0, total: importData.progress.total_tests || 0 })}
                   </p>
                 {/if}
               {/if}

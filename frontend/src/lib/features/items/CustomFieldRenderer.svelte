@@ -24,7 +24,7 @@
   import Select from '../../components/Select.svelte';
   import Textarea from '../../components/Textarea.svelte';
   import TruncatedFieldValue from '../../components/TruncatedFieldValue.svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { referenceDisplayCache } from '../../stores/referenceDisplayCache.svelte.js';
   import { customFieldUserName } from '../../utils/customFieldUsers.js';
   import { t } from '../../stores/i18n.svelte.js';
@@ -496,25 +496,46 @@
     }).filter(Boolean);
   }
 
-  function multiUserObjects() {
-    return normalizedMultiUserIDs().map((id) => {
-      const user = users.find((u) => u.id === id);
-      return {
-        id,
-        name: user ? `${user.first_name} ${user.last_name}`.trim() || user.username : `#${id}`
-      };
+  const storedMultiIDs = $derived.by(() => {
+    if (field.field_type === 'multi_user') return normalizedMultiUserIDs();
+    if (field.field_type === 'multi_milestone') return normalizedMilestoneIDs();
+    if (isMultiAssetField) return normalizedAssetIDs();
+    return Array.isArray(value) ? value : [];
+  });
+  let multiDraft = $state(null);
+  const multiMenuOpen = $derived(multiDraft !== null);
+  const selectedMultiIDs = $derived(
+    multiMenuOpen ? multiDraft.map((entry) => entry?.id ?? entry) : storedMultiIDs
+  );
+
+  function openMultiMenu() {
+    multiDraft = storedMultiIDs;
+  }
+
+  function watchMultiMenu(node) {
+    $effect(() => {
+      if (multiMenuOpen) return clickOutside(node).destroy;
     });
   }
 
-  function addMultiUser(selectedUser) {
-    if (!selectedUser) return;
-    const ids = normalizedMultiUserIDs();
-    if (!ids.includes(selectedUser.id)) ids.push(selectedUser.id);
-    onChange(ids);
+  function stageMulti(next) {
+    const selection = isMultiAssetField
+      ? next.map((asset) => asset.title ? asset : storedObjectByID.get(String(asset.id)) ?? asset)
+      : next;
+    if (multiMenuOpen) multiDraft = selection;
+    else onChange(selection);
   }
 
-  function removeMultiUser(id) {
-    onChange(normalizedMultiUserIDs().filter((existing) => existing !== id));
+  function commitMulti() {
+    if (!multiMenuOpen) return;
+    const next = multiDraft;
+    const ids = selectedMultiIDs;
+    multiDraft = null;
+    if (ids.length === storedMultiIDs.length && ids.every((id) => storedMultiIDs.includes(id))) {
+      if (pickerAutoOpen) handleEditorCancel();
+      return;
+    }
+    handleEditorChange(next);
   }
 
   // Reactive milestone data computation
@@ -553,7 +574,7 @@
   // single commit, and tracks the field id so an unkeyed each block that reuses
   // this renderer for another field does not leak the previous draft.
   let moneyCommitted = false;
-  let lastMoneyFieldId = null;
+  let lastEditorFieldId = untrack(() => field.id);
   // Live handle to the richtext editor. The editor's markdown listener is
   // debounced, so commit reads the serialized document directly.
   let richtextEditorRef = $state(null);
@@ -592,12 +613,13 @@
   $effect(() => {
     const visible = readonly ? editorOpen : true;
     const fieldId = field.id;
-    if (!visible || fieldId !== lastMoneyFieldId) {
+    if (!visible || fieldId !== lastEditorFieldId) {
       draftValue = null;
+      multiDraft = null;
       moneyCommitted = false;
       cascadingParentPicked = false;
     }
-    lastMoneyFieldId = fieldId;
+    lastEditorFieldId = fieldId;
   });
 
   function handleActivate() {
@@ -630,14 +652,11 @@
 
   function handleEditorChange(newValue) {
     onChange(newValue);
-    // Multi-value editors stay open so several entries can be picked in a
-    // row; everything else returns to display right after the commit.
-    const multiValue = ['multi_user', 'multiselect', 'multi_milestone'].includes(field.field_type)
-      || (field.field_type === 'asset' && isMultiAssetField);
-    if (!multiValue) exitEditing();
+    exitEditing();
   }
 
   function handleEditorCancel() {
+    multiDraft = null;
     onCancel?.();
     exitEditing();
   }
@@ -744,11 +763,10 @@
   const storedObjectByID = $derived.by(() => {
     const byID = new Map();
     const raw = /** @type {any} */ (value);
-    if (!raw) return byID;
     const entries = Array.isArray(raw) ? raw : [raw];
-    entries.forEach((entry) => {
+    for (const entry of [...entries, ...(multiDraft ?? [])]) {
       if (entry && typeof entry === 'object' && entry.id != null) byID.set(String(entry.id), entry);
-    });
+    }
     return byID;
   });
 
@@ -771,9 +789,10 @@
         const noun = field.field_type === 'portalcustomer' ? 'Customer' : 'Organisation';
         return `${noun} #${missingValue}`;
       }
+      case 'multi_user':
       case 'user': {
         const user = users.find((u) => u.id === parseInt(missingValue));
-        return user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username : '';
+        return customFieldUserName(user ?? storedObjectByID.get(String(missingValue)));
       }
       case 'milestone':
         return milestoneData?.name || '';
@@ -1059,7 +1078,11 @@
 {/snippet}
 
 {#snippet editorContent()}
-  <div class="{disabled ? 'opacity-50 pointer-events-none' : ''}">
+  <div
+    class="{disabled ? 'opacity-50 pointer-events-none' : ''}"
+    use:watchMultiMenu
+    onclickOutside={commitMulti}
+  >
     {#if field.field_type === 'milestone'}
       <ItemPicker
         {value}
@@ -1077,8 +1100,7 @@
       />
     {:else if field.field_type === 'multi_milestone'}
       <ItemPicker
-        value={normalizedMilestoneIDs()}
-        values={normalizedMilestoneIDs()}
+        values={selectedMultiIDs}
         items={milestones}
         config={milestoneConfig}
         placeholder={t('pickers.selectMilestones')}
@@ -1088,11 +1110,9 @@
         class="w-full"
         {disabled}
         {resolveMissingLabel}
-        onSelect={(selected) => handleEditorChange(
-          Array.isArray(selected)
-            ? selected.map((entry) => (entry && typeof entry === 'object' ? entry.id : entry)).filter((entry) => entry != null)
-            : []
-        )}
+        onOpen={openMultiMenu}
+        onSelect={stageMulti}
+        onClose={commitMulti}
         onCancel={handleEditorCancel}
       />
     {:else if field.field_type === 'user'}
@@ -1114,33 +1134,23 @@
         onCancel={handleEditorCancel}
       />
     {:else if field.field_type === 'multi_user'}
-      <div class="space-y-2">
-        {#if multiUserObjects().length > 0}
-          <div class="flex flex-wrap gap-1.5">
-            {#each multiUserObjects() as selectedUser (selectedUser.id)}
-              <span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs" style="background: var(--ds-background-neutral); color: var(--ds-text);">
-                {selectedUser.name}
-                <button type="button" class="hover:opacity-70" onclick={() => removeMultiUser(selectedUser.id)} aria-label={t('aria.removeNamed', { name: selectedUser.name })}>×</button>
-              </span>
-            {/each}
-          </div>
-        {/if}
-        <UserPicker
-          value={null}
-          placeholder={t('pickers.selectUser')}
-          showUnassigned={false}
-          showSelectedInTrigger={false}
-          class="w-full"
-          {disabled}
-          workspaceId={userPickerWorkspaceId}
-          users={userPickerUsers}
-          loading={optionLoading.users ?? false}
-          autoOpen={pickerAutoOpen}
-          onOpen={() => onRequestOptions?.('users')}
-          onSelect={addMultiUser}
-          onCancel={handleEditorCancel}
-        />
-      </div>
+      <UserPicker
+        multiple
+        values={selectedMultiIDs}
+        placeholder={t('pickers.selectUser')}
+        showSelectedInTrigger={false}
+        class="w-full"
+        {disabled}
+        {resolveMissingLabel}
+        workspaceId={userPickerWorkspaceId}
+        users={userPickerUsers}
+        loading={optionLoading.users ?? false}
+        autoOpen={pickerAutoOpen}
+        onOpen={() => { openMultiMenu(); onRequestOptions?.('users'); }}
+        onChange={stageMulti}
+        onClose={commitMulti}
+        onCancel={handleEditorCancel}
+      />
     {:else if field.field_type === 'iteration'}
       <ItemPicker
         {value}
@@ -1157,7 +1167,7 @@
         onCancel={handleEditorCancel}
       />
     {:else if field.field_type === 'asset'}
-      {@const assetValue = isMultiAssetField ? normalizedAssetIDs() : (value && typeof value === 'object' ? /** @type {any} */ (value).id : (value ?? null))}
+      {@const assetValue = isMultiAssetField ? selectedMultiIDs : (value && typeof value === 'object' ? /** @type {any} */ (value).id : (value ?? null))}
       <AssetPicker
         value={assetValue}
         assetSetId={assetConfig.asset_set_id}
@@ -1184,7 +1194,9 @@
             asset_tag: asset.asset_tag || ''
           } : null);
         }}
-        onChange={(assets) => handleEditorChange(assets)}
+        onOpen={isMultiAssetField ? openMultiMenu : undefined}
+        onChange={stageMulti}
+        onClose={commitMulti}
         onCancel={handleEditorCancel}
       />
     {:else if field.field_type === 'portalcustomer'}
@@ -1286,8 +1298,9 @@
       {/if}
     {:else if field.field_type === 'multiselect'}
       <BasePicker
-        value={Array.isArray(value) ? value : []}
+        value={selectedMultiIDs}
         items={parseOptions(field.options)}
+        optionTestid={(option) => `custom-field-${field.id}-option-${option.value}`}
         placeholder={t('items.selectField', { field: field.name.toLowerCase() })}
         getValue={(item) => item.id}
         getLabel={(item) => item.label}
@@ -1295,7 +1308,10 @@
         autoOpen={pickerAutoOpen}
         {disabled}
         {resolveMissingLabel}
-        onChange={(selected) => handleEditorChange(selected)}
+        onOpen={openMultiMenu}
+        onChange={stageMulti}
+        onClose={commitMulti}
+        onCancel={handleEditorCancel}
       />
     {:else if field.field_type === 'date'}
       {@render freeTextEditor({ type: 'date' })}

@@ -96,6 +96,10 @@ export default {
         title: 'Prioritäten',
         description: 'Prioritätsstufen mit Symbolen und Farben konfigurieren',
       },
+      labels: {
+        title: 'Labels',
+        description: 'Vorgangslabels verwalten, die alle Arbeitsbereiche gemeinsam nutzen',
+      },
       configurationSets: {
         title: 'Konfigurationssets',
         description: 'Konfigurationssets verwalten',
@@ -777,6 +781,18 @@ export default {
         childOf: { name: 'Untergeordnet zu', description: 'Alternative Hierarchiebeziehung' },
         page: { name: 'Seite', description: 'Arbeitsvorgang verweist auf eine Wissensseite' },
       },
+    },
+    labels: {
+      subtitle: 'Von allen Arbeitsbereichen gemeinsam genutzte Labels umbenennen, umfärben und löschen',
+      addLabel: 'Label hinzufügen',
+      editLabel: 'Label bearbeiten',
+      usage: 'Vorgänge',
+      searchPlaceholder: 'Labels suchen...',
+      namePlaceholder: 'z. B. Backend',
+      empty: 'Keine Labels gefunden. Erstellen Sie das erste Label, um Vorgänge zu ordnen.',
+      alreadyExists: 'Ein Label mit dem Namen „{name}“ existiert bereits.',
+      confirmDelete: 'Label „{name}“ löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+      confirmDeleteInUse: 'Label „{name}“ löschen? Es wird von allen Vorgängen entfernt, die es verwenden ({count}). Diese Aktion kann nicht rückgängig gemacht werden.',
     },
     statusCategories: {
       title: 'Statuskategorien',
