@@ -64,7 +64,7 @@ func NewTrustPolicy(useProxy, strict bool, additionalProxies []string, observer 
 		if trimmed == "" {
 			continue
 		}
-		ip, network := ParseTrustedProxy(trimmed)
+		ip, network := parseTrustedProxy(trimmed)
 		switch {
 		case ip != nil:
 			policy.Additional = append(policy.Additional, ip)
@@ -77,11 +77,11 @@ func NewTrustPolicy(useProxy, strict bool, additionalProxies []string, observer 
 	return policy
 }
 
-// ParseTrustedProxy parses one ADDITIONAL_PROXIES entry, which is either an IP
+// parseTrustedProxy parses one ADDITIONAL_PROXIES entry, which is either an IP
 // address or a CIDR range. At most one result is non-nil; both are nil when the
 // entry is invalid. A /0 range is invalid because it would trust every peer and
 // let any client choose its own resolved IP.
-func ParseTrustedProxy(entry string) (net.IP, *net.IPNet) {
+func parseTrustedProxy(entry string) (net.IP, *net.IPNet) {
 	if ip := net.ParseIP(entry); ip != nil {
 		return ip, nil
 	}
@@ -89,7 +89,7 @@ func ParseTrustedProxy(entry string) (net.IP, *net.IPNet) {
 	if err != nil {
 		return nil, nil
 	}
-	if ones, _ := network.Mask.Size(); ones == 0 {
+	if ones, bits := network.Mask.Size(); ones == 0 || (bits == 128 && ones == 96 && network.IP.To4() != nil) {
 		return nil, nil
 	}
 	return nil, network
@@ -145,12 +145,7 @@ func (p TrustPolicy) isConfiguredProxy(ip net.IP) bool {
 			return true
 		}
 	}
-	for _, network := range p.AdditionalNets {
-		if network.Contains(ip) {
-			return true
-		}
-	}
-	return false
+	return ipInCIDRs(ip, p.AdditionalNets)
 }
 
 // PeerObservation is one distinct private peer seen by the resolver.

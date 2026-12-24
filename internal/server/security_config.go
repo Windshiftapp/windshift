@@ -171,23 +171,13 @@ func ResolveSecurityConfig(cfg Config) (*ResolvedSecurityConfig, error) {
 
 	// 11. Parse additional proxies
 	if cfg.AdditionalProxies != "" && r.UseProxy {
-		parts := strings.Split(cfg.AdditionalProxies, ",")
-		for _, part := range parts {
-			part = strings.TrimSpace(part)
-			if part == "" {
-				continue
-			}
-			ip, network := utils.ParseTrustedProxy(part)
-			switch {
-			case ip != nil:
-				r.AdditionalProxies = append(r.AdditionalProxies, ip)
-			case network != nil:
-				r.AdditionalProxyNets = append(r.AdditionalProxyNets, network)
-			default:
-				r.addDiag(DiagWarn, "INVALID_PROXY_IP",
-					fmt.Sprintf("Could not use additional proxy %q — it will be ignored.", part),
-					"Use valid IPv4 or IPv6 addresses or CIDR ranges (e.g. 10.0.0.1, ::1, 10.0.0.0/24). A /0 range is not accepted.")
-			}
+		policy := utils.NewTrustPolicy(r.UseProxy, r.StrictProxyTrust, strings.Split(cfg.AdditionalProxies, ","), nil)
+		r.AdditionalProxies = policy.Additional
+		r.AdditionalProxyNets = policy.AdditionalNets
+		for _, part := range policy.InvalidAdditional {
+			r.addDiag(DiagWarn, "INVALID_PROXY_IP",
+				fmt.Sprintf("Could not use additional proxy %q — it will be ignored.", part),
+				"Use valid IPv4 or IPv6 addresses or CIDR ranges (e.g. 10.0.0.1, ::1, 10.0.0.0/24). A /0 range is not accepted.")
 		}
 	}
 
