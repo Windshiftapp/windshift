@@ -33,6 +33,7 @@ export const search = {
 
 export const homepage = {
   get: () => fetchAPI('/homepage'),
+  getRecentWorkspaces: () => fetchAPI('/homepage/recent-workspaces'),
   getLayout: () => fetchAPI('/user/dashboard-layout'),
   updateLayout: (layout) =>
     fetchAPI('/user/dashboard-layout', {

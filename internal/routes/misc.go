@@ -15,6 +15,7 @@ func RegisterMiscRoutes(deps *Deps) {
 
 	// Homepage endpoint
 	api.HandleH("GET /homepage", auth(http.HandlerFunc(deps.Misc.Homepage.GetHomepage)))
+	api.HandleH("GET /homepage/recent-workspaces", auth(http.HandlerFunc(deps.Misc.Homepage.GetRecentWorkspaces)))
 
 	// Review endpoints
 	api.HandleH("GET /reviews", auth(http.HandlerFunc(deps.Misc.Review.GetReviews)))

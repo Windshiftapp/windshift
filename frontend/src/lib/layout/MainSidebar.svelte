@@ -1,6 +1,7 @@
 <script>
   import FragmentLinks from '../components/FragmentLinks.svelte';
   import { onMount } from 'svelte';
+  import { homepage } from '../api/misc.js';
   import { currentRoute, isWorkspaceRoute } from '../router.js';
   import { permissionStore } from '../stores/permissions.svelte.js';
   import { uiStore } from '../stores/ui.svelte.js';
@@ -49,8 +50,11 @@
 
   async function loadRecentWorkspaceOrder() {
     try {
-      const snapshot = await homepageStore.getSnapshot();
-      const visits = Array.isArray(snapshot?.recent_workspaces) ? snapshot.recent_workspaces : [];
+      const onHomepage = $currentRoute.view === 'homepage' || $currentRoute.path === '/';
+      const data = await (onHomepage
+        ? homepageStore.getSnapshot()
+        : homepage.getRecentWorkspaces());
+      const visits = Array.isArray(data?.recent_workspaces) ? data.recent_workspaces : [];
       recentWorkspaceIds = visits
         .filter((visit) => visit?.workspace_id)
         .sort((left, right) => visitedAt(right) - visitedAt(left))

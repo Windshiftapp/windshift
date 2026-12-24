@@ -283,6 +283,35 @@ func (h *HomepageHandler) GetHomepage(w http.ResponseWriter, r *http.Request) {
 	respondJSONOK(w, homepageData)
 }
 
+// GetRecentWorkspaces handles GET /api/homepage/recent-workspaces - returns only
+// the recent workspace visits, which the sidebar needs on every page.
+func (h *HomepageHandler) GetRecentWorkspaces(w http.ResponseWriter, r *http.Request) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
+		return
+	}
+
+	userActivity, err := h.activityTracker.GetUserActivity(user.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+
+	accessibleWorkspaceIDs, err := GetAccessibleWorkspaceIDs(user, nil, h.permService)
+	if err != nil {
+		respondInternalError(w, r, fmt.Errorf("failed to resolve accessible workspaces: %w", err))
+		return
+	}
+
+	recentWorkspaces, err := h.getWorkspaceActivitiesBatch(userActivity.WorkspaceVisits, accessibleWorkspaceIDs)
+	if err != nil {
+		respondInternalError(w, r, fmt.Errorf("failed to load recent workspaces: %w", err))
+		return
+	}
+
+	respondJSONOK(w, map[string]any{"recent_workspaces": recentWorkspaces})
+}
+
 // getWorkspaceActivitiesBatch loads current metadata only for visible visits.
 func (h *HomepageHandler) getWorkspaceActivitiesBatch(visits []services.WorkspaceVisit, accessibleWorkspaceIDs []int) ([]WorkspaceActivity, error) {
 	if len(visits) == 0 || len(accessibleWorkspaceIDs) == 0 {
