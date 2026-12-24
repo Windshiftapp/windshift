@@ -89,6 +89,7 @@ type timeProjectDTO struct {
 	CategoryName       string         `json:"category_name"`
 	CategoryColor      string         `json:"category_color"`
 	TotalHours         *float64       `json:"total_hours"`
+	IsManager          bool           `json:"is_manager"`
 	CreatedAt          string         `json:"created_at"`
 	UpdatedAt          string         `json:"updated_at"`
 }
@@ -560,7 +561,7 @@ func timeProjectFromRepository(project repository.TimeProjectDetail) timeProject
 		Settings:     project.Settings,
 		CustomerName: project.CustomerName, CustomerBuiltinKey: project.CustomerBuiltinKey,
 		CategoryName:  project.CategoryName,
-		CategoryColor: project.CategoryColor, TotalHours: project.TotalHours,
+		CategoryColor: project.CategoryColor, TotalHours: project.TotalHours, IsManager: project.IsManager,
 		CreatedAt: project.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: project.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

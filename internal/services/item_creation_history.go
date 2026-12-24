@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"time"
 
 	"windshift/internal/database"
@@ -123,4 +124,23 @@ func RecordItemCreationMilestonesHistory(
 	entry := HistoryEntry{ItemID: itemID, FieldName: "milestones", OldValue: "", NewValue: joinIntsCSV(ids), ChangedAt: changedAt}
 	setCreationHistoryActor(&entry, actorUserID, portalCustomerID)
 	return repository.NewItemRepository(db).RecordHistoryBatch(tx, stampHistorySource([]HistoryEntry{entry}, metadata))
+}
+
+// RecordImportedStatusHistory writes the status change an import reconstructs
+// from its source. Sources report when the status changed but not who changed
+// it, so the row belongs to the system.
+func RecordImportedStatusHistory(
+	db database.Database,
+	tx database.Tx,
+	itemID, oldStatusID, newStatusID int,
+	changedAt time.Time,
+) error {
+	return repository.NewItemRepository(db).RecordHistory(tx, HistoryEntry{
+		ItemID:    itemID,
+		FieldName: "status_id",
+		OldValue:  strconv.Itoa(oldStatusID),
+		NewValue:  strconv.Itoa(newStatusID),
+		ChangedAt: changedAt,
+		ActorKind: repository.HistoryActorSystem,
+	})
 }

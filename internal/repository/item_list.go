@@ -43,6 +43,20 @@ func parseDBTime(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// assignStatusSince sets when the item entered its current status. That is also
+// the completion time when the status is in a completed category.
+func assignStatusSince(item *models.Item, statusSince sql.NullString, statusCompleted bool) {
+	if !statusSince.Valid {
+		return
+	}
+	if t, ok := parseDBTime(statusSince.String); ok {
+		item.StatusSince = &t
+		if statusCompleted {
+			item.CompletedAt = &t
+		}
+	}
+}
+
 // ItemListParams contains parameters for listing items
 type ItemListParams struct {
 	WorkspaceIDs []int
@@ -1302,16 +1316,7 @@ func scanItemRow(scanner interface{ Scan(dest ...any) error }, extra ...any) (mo
 	if endDate.Valid {
 		item.EndDate = &endDate.Time
 	}
-	if statusSince.Valid {
-		if t, ok := parseDBTime(statusSince.String); ok {
-			item.StatusSince = &t
-			// status_since is the transition into the current status, so it is
-			// the completion time when that status is in a completed category.
-			if statusCompleted {
-				item.CompletedAt = &t
-			}
-		}
-	}
+	assignStatusSince(&item, statusSince, statusCompleted)
 	if storyPoints.Valid {
 		item.StoryPoints = &storyPoints.Float64
 	}

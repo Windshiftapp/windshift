@@ -1074,7 +1074,7 @@ func (g *SQLGenerator) generateComparison(node *ASTNode) (sql string, args []any
 		copy(escapedArgs, leftArgs[:len(leftArgs)-1])
 		escapedArgs = append(escapedArgs, escapeLikePattern(leftArgs[len(leftArgs)-1]))
 
-		return fmt.Sprintf("%s LIKE %s ESCAPE '\\'", leftSQL, "'%' || ? || '%'"), escapedArgs, nil
+		return fmt.Sprintf(`LOWER(%s) LIKE '%%' || LOWER(?) || '%%' ESCAPE '\'`, leftSQL), escapedArgs, nil
 	default:
 		return "", nil, fmt.Errorf("unsupported comparison operator: %s", node.Operator)
 	}
@@ -1803,7 +1803,7 @@ func (g *SQLGenerator) generateReferenceCustomFieldComparison(node *ASTNode, inf
 			return "", nil, errors.New("~ on reference custom field requires a single string value")
 		}
 		escaped := escapeLikePattern(rightArgs[0])
-		return fmt.Sprintf("(COALESCE(%s) LIKE '%%' || ? || '%%' ESCAPE '\\')", strings.Join(directExprs, ", ")), []any{escaped}, nil
+		return fmt.Sprintf(`(LOWER(COALESCE(%s)) LIKE '%%' || LOWER(?) || '%%' ESCAPE '\')`, strings.Join(directExprs, ", ")), []any{escaped}, nil
 	default:
 		return "", nil, fmt.Errorf("operator %q is not supported on reference custom fields", node.Operator)
 	}
