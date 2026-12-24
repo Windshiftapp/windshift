@@ -170,7 +170,7 @@ make build-windows-arm64
 
 ### For Server + Frontend
 - **Go 1.27.5** - Exact version declared in `go.mod`
-- **Node.js 26.14.0** - Exact version pinned in `.nvmrc` and `frontend/package.json`
+- **Node.js 26.15.1** - Exact version pinned in `.nvmrc` and `frontend/package.json`
 - **npm 11.21.3** - Exact version pinned in `frontend/package.json`
 
 ### For WS Client Only

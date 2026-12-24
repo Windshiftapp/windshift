@@ -6,6 +6,7 @@ export default {
     hidePassword: '隐藏密码',
     usernameRequired: '请输入电子邮件或用户名',
     loginOptionsError: '无法加载单点登录选项，请重试。',
+    tooManyLoginAttempts: '登录尝试次数过多，请{time}重试。',
     passwordDisabled: '密码登录已禁用',
     useSSO: '请使用单点登录（SSO）。',
     usePasskey: '请使用通行密钥登录。',

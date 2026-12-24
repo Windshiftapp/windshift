@@ -10,6 +10,7 @@ export default {
     hidePassword: 'Скрыть пароль',
     usernameRequired: 'Требуется адрес почты или имя пользователя',
     loginOptionsError: 'Не удалось загрузить варианты SSO. Повторите попытку.',
+    tooManyLoginAttempts: 'Слишком много попыток входа. Повторите попытку {time}.',
     passwordDisabled: 'Вход по паролю отключён',
     useSSO: 'Используйте единый вход (SSO).',
     usePasskey: 'Используйте ключ доступа для входа.',

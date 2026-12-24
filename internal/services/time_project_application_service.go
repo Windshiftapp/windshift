@@ -80,7 +80,11 @@ func (s *TimeProjectApplicationService) List(userID int, status string) ([]repos
 	if err != nil {
 		return nil, err
 	}
-	return s.projects.ListDetails(accessible, strings.TrimSpace(status))
+	projects, err := s.projects.ListDetails(accessible, strings.TrimSpace(status))
+	if err != nil {
+		return nil, err
+	}
+	return s.markManaged(userID, projects)
 }
 
 func (s *TimeProjectApplicationService) ListForWorkspace(userID, workspaceID int, status string) ([]repository.TimeProjectDetail, error) {
@@ -99,9 +103,38 @@ func (s *TimeProjectApplicationService) ListForWorkspace(userID, workspaceID int
 	if err != nil {
 		return nil, err
 	}
-	return s.projects.ListDetailsFiltered(repository.TimeProjectListFilter{
+	projects, err := s.projects.ListDetailsFiltered(repository.TimeProjectListFilter{
 		AccessibleIDs: accessible, CategoryIDs: categories, Status: strings.TrimSpace(status),
 	})
+	if err != nil {
+		return nil, err
+	}
+	return s.markManaged(userID, projects)
+}
+
+// markManaged flags the projects whose team worklogs the user may report on.
+func (s *TimeProjectApplicationService) markManaged(userID int, projects []repository.TimeProjectDetail) ([]repository.TimeProjectDetail, error) {
+	managed, err := s.permissions.GetManagedProjects(userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range projects {
+		projects[i].IsManager = managed == nil || slices.Contains(managed, projects[i].ID)
+	}
+	return projects, nil
+}
+
+// detailFor loads one project with the user's manager flag.
+func (s *TimeProjectApplicationService) detailFor(userID, projectID int) (*repository.TimeProjectDetail, error) {
+	project, err := s.projects.GetDetail(projectID)
+	if err != nil {
+		return nil, err
+	}
+	project.IsManager, err = s.permissions.IsTimeProjectManager(userID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 // TimeProjectBudget is the whole-project booked, budget, and remaining view.
@@ -152,7 +185,7 @@ func (s *TimeProjectApplicationService) Get(userID, projectID int) (*repository.
 	if !allowed {
 		return nil, repository.ErrNotFound
 	}
-	return s.projects.GetDetail(projectID)
+	return s.detailFor(userID, projectID)
 }
 
 func (s *TimeProjectApplicationService) ListCategories() ([]models.TimeProjectCategory, error) {
@@ -291,7 +324,7 @@ func (s *TimeProjectApplicationService) CreateProject(actor AuditActor, project 
 		return nil, err
 	}
 	emitServiceAudit(s.db, actor, logger.ActionTimeProjectCreate, logger.ResourceTimeProject, &project.ID, project.Name, nil)
-	return s.projects.GetDetail(project.ID)
+	return s.detailFor(actor.UserID, project.ID)
 }
 
 func (s *TimeProjectApplicationService) PatchProject(actor AuditActor, id int, patch TimeProjectPatch) (*repository.TimeProjectDetail, error) {
@@ -344,7 +377,7 @@ func (s *TimeProjectApplicationService) PatchProject(actor AuditActor, id int, p
 		return nil, err
 	}
 	emitServiceAudit(s.db, actor, logger.ActionTimeProjectUpdate, logger.ResourceTimeProject, &id, project.Name, nil)
-	return s.projects.GetDetail(id)
+	return s.detailFor(actor.UserID, id)
 }
 
 func (s *TimeProjectApplicationService) DeleteProject(actor AuditActor, id int) error {
