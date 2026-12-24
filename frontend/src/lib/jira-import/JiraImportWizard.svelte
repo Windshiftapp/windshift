@@ -320,12 +320,6 @@
     }
     jiraImport.setFieldAction(mapping.jiraId, value, null);
   }
-
-  function removeBrokenAvatar(event) {
-    if (event.currentTarget instanceof HTMLImageElement) {
-      event.currentTarget.remove();
-    }
-  }
 </script>
 
 <Modal bind:isOpen maxWidth="max-w-4xl" onclose={handleClose}>
@@ -668,7 +662,7 @@
             <StateDisplay type="loading" size="lg" />
           {:else}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
-              {#each filteredProjects as project (project.key)}
+              {#each filteredProjects as project}
                 {@const isSelected = projects.selected.includes(project.key)}
                 <button
                   type="button"
@@ -694,12 +688,7 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2">
                         {#if project.avatar_url}
-                          <img
-                            src={project.avatar_url}
-                            alt=""
-                            class="w-6 h-6 rounded"
-                            onerror={removeBrokenAvatar}
-                          />
+                          <img src={project.avatar_url} alt="" class="w-6 h-6 rounded" />
                         {/if}
                         <span class="truncate" style="color: var(--ds-text);">
                           {project.name}
