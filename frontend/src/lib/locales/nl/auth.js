@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Wachtwoord verbergen',
     usernameRequired: 'E-mail of gebruikersnaam is verplicht',
     loginOptionsError: 'Single Sign-On-opties konden niet worden geladen. Probeer het opnieuw.',
+    tooManyLoginAttempts: 'Te veel inlogpogingen. Probeer het {time} opnieuw.',
     passwordDisabled: 'Aanmelden met wachtwoord is uitgeschakeld',
     useSSO: 'Gebruik Single Sign-On (SSO) om je aan te melden.',
     usePasskey: 'Gebruik een passkey om je aan te melden.',

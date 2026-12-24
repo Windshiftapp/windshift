@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Ukryj hasło',
     usernameRequired: 'Wymagany jest e-mail lub nazwa użytkownika',
     loginOptionsError: 'Nie udało się załadować opcji SSO. Spróbuj ponownie.',
+    tooManyLoginAttempts: 'Zbyt wiele prób logowania. Spróbuj ponownie {time}.',
     passwordDisabled: 'Logowanie hasłem jest wyłączone',
     useSSO: 'Zaloguj się przez jednokrotne logowanie (SSO).',
     usePasskey: 'Użyj klucza dostępu, aby się zalogować.',
