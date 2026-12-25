@@ -86,6 +86,7 @@
   let titleEditors = $state({});
 
   let mapScrollElement = $state(null);
+  let backboneHeight = $state(0);
 
   // Swimlane mode (Pro capability: map.swimlanes)
   let swimlaneSettingsOpen = $state(false);
@@ -198,10 +199,7 @@
 
   $effect(() => {
     if (!mapScrollElement) return;
-    return autoScrollForElements({
-      element: mapScrollElement,
-      getAllowedAxis: () => 'horizontal',
-    });
+    return autoScrollForElements({ element: mapScrollElement });
   });
 
   onMount(async () => {
@@ -652,12 +650,13 @@
   <StaticViewBackground
     backgroundStyle={styles.stationaryBackgroundStyle}
     contextVars={styles.contextVars}
-    contentClass=""
-    rootStyle="width: 100%; min-width: 0; max-width: 100%;"
+    fullWidth
+    rootClass="h-full min-w-0"
+    contentClass="flex h-full flex-col"
     testid="map-view"
   >
     <!-- Header -->
-    <div class="p-6 border-b" style="border-color: var(--ctx-border, var(--ds-border));">
+    <div class="shrink-0 p-6 border-b" style="border-color: var(--ctx-border, var(--ds-border));">
 
       <ViewHeader
         workspaceName={workspace?.name || ''}
@@ -767,7 +766,8 @@
     <!-- Story Map Container -->
     <div
       bind:this={mapScrollElement}
-      class="p-6 overflow-x-auto"
+      class="min-h-0 flex-1 overflow-auto px-6 pb-6"
+      style:scroll-padding-top="{backboneHeight}px"
       data-testid="map-scroll-container"
     >
       <div class="min-w-max">
@@ -960,9 +960,9 @@
 
         <!-- Backbone (Horizontal) -->
         <div
-          class="grid gap-x-6"
-          class:mb-8={Boolean(swimlanes)}
-          style="grid-template-columns: repeat({backboneItems.length}, 16rem);"
+          bind:clientHeight={backboneHeight}
+          class="sticky top-0 z-10 -mx-6 grid gap-x-6 px-6 py-4"
+          style="grid-template-columns: repeat({backboneItems.length}, 16rem); background-color: var(--ctx-surface); backdrop-filter: var(--ctx-backdrop);"
         >
           {#each backboneItems as backboneItem (backboneItem.id)}
             <div class="self-start">
@@ -1009,7 +1009,7 @@
             </section>
           {/each}
         {:else}
-          <div class="mt-10 grid gap-x-6" style="grid-template-columns: repeat({backboneItems.length}, 16rem);">
+          <div class="grid gap-x-6" style="grid-template-columns: repeat({backboneItems.length}, 16rem);">
             {#each backboneItems as backboneItem (backboneItem.id)}
               {@render columnContent(backboneItem.id, null, childItemsByParent[backboneItem.id] || [], true)}
             {/each}
