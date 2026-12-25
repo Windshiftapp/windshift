@@ -152,12 +152,9 @@ func (p *Processor) ProcessEmailWithIntake(
 		}, nil
 	}
 
-	senderAuth := EvaluateSenderAuthentication(email, ResolveTrustedAuthServIDs(config))
-	p.recordSenderAuth(ctx, channelID, dedupKey, senderAuth)
-
 	var parentItemID *int
 	if email.IsReply() {
-		parentItemID = p.findParentItem(ctx, email, senderAuth.Verified)
+		parentItemID = p.findParentItem(ctx, email)
 	}
 
 	// Flood protection gates NEW conversations only; replies keep flowing.
@@ -370,21 +367,6 @@ func (p *Processor) markSystemMailSkipped(ctx context.Context, channelID int, de
 	}
 }
 
-// recordSenderAuth stamps the authentication outcome on the claimed tracking
-// row so the channel email log and admin diagnostics can show how the sender
-// was authenticated. It is diagnostic only: intake no longer gates on the
-// verdict (WI-2365). Best effort: a failure here never changes ingestion.
-func (p *Processor) recordSenderAuth(ctx context.Context, channelID int, dedupKey string, auth SenderAuthResult) {
-	if _, err := p.db.ExecWriteContext(ctx, `
-		UPDATE email_message_tracking
-		SET sender_auth = ?
-		WHERE channel_id = ? AND dedup_key = ?
-	`, auth.Summary(), channelID, dedupKey); err != nil {
-		slog.Warn("failed to record sender authentication",
-			"error", err, "channel_id", channelID, "dedup_key", dedupKey, "auth", auth.Summary())
-	}
-}
-
 // findOrCreatePortalCustomer preserves an existing customer's identity and provenance.
 func (p *Processor) findOrCreatePortalCustomer(ctx context.Context, email, name string) (int, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -503,14 +485,12 @@ func (p *Processor) connectedPortalAdmitsEmail(ctx context.Context, portalChanne
 // Authorization is a Windshift-issued, recipient-bound outbound Message-ID:
 // the reply must reference it through In-Reply-To/References, and the claimed
 // sender must be its intended recipient and still be the item's creator or an
-// active external participant. A relay-assigned ID is not guaranteed to be
-// unguessable, so a reply selected by the relay key alone also requires a
-// verified aligned SPF, DKIM, or DMARC result for its From domain. Those
-// headers are attacker-controlled, so an inbound (customer-generated) ID, a
-// legacy thread reference, a missing header, or a prior unverified sender
-// never authorizes: those replies start a separate staff-visible request
-// instead of touching the private conversation (WI-2365).
-func (p *Processor) findAuthorizedReplyParent(ctx context.Context, email *ParsedEmail, senderVerified bool) (int, bool) {
+// active external participant. Those headers are attacker-controlled, so an
+// inbound (customer-generated) ID, a legacy thread reference, a missing
+// header, or a prior unverified sender never authorizes: those replies start a
+// separate staff-visible request instead of touching the private conversation
+// (WI-2365).
+func (p *Processor) findAuthorizedReplyParent(ctx context.Context, email *ParsedEmail) (int, bool) {
 	senderEmail := normalizedEmail(email.From.Address)
 	if senderEmail == "" {
 		return 0, false
@@ -520,18 +500,10 @@ func (p *Processor) findAuthorizedReplyParent(ctx context.Context, email *Parsed
 		if canonicalID == "" {
 			continue
 		}
-		itemID, recipient, viaRelay, ok := p.lookupReplyKey(ctx, canonicalID)
+		itemID, recipient, ok := p.lookupReplyKey(ctx, canonicalID)
 		if ok {
 			if normalizedEmail(recipient) != senderEmail {
 				slog.Warn("ignoring reply: reply key belongs to another recipient",
-					"item_id", itemID,
-					"message_id", messageID,
-					"sender", senderEmail,
-				)
-				continue
-			}
-			if viaRelay && !senderVerified {
-				slog.Warn("ignoring reply: relay reply key requires an authenticated sender",
 					"item_id", itemID,
 					"message_id", messageID,
 					"sender", senderEmail,
@@ -577,10 +549,10 @@ const ReplyKeyValidity = 30 * 24 * time.Hour
 // recipient and both the generated and relay-assigned Message-IDs together, so
 // it is the sole source of reply keys: an inbound (customer-generated)
 // Message-ID is never found here (WI-2365).
-func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (itemID int, recipient string, viaRelay, ok bool) {
+func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (itemID int, recipient string, ok bool) {
 	bareID := bareMessageID(canonicalID)
 	rows, err := p.db.QueryContext(ctx, `
-		SELECT item_id, to_email, message_id,
+		SELECT item_id, to_email,
 		       CASE WHEN COALESCE(delivered_at, created_at) < ? THEN 1 ELSE 0 END
 		FROM email_reply_outbox
 		WHERE (message_id IN (?, ?) OR relay_message_id IN (?, ?))
@@ -591,33 +563,31 @@ func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (ite
 	`, time.Now().Add(-ReplyKeyValidity), canonicalID, bareID, canonicalID, bareID)
 	if err != nil {
 		slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
-		return 0, "", false, false
+		return 0, "", false
 	}
 	defer func() { _ = rows.Close() }()
 
 	matches := 0
-	var storedMessageID string
 	var expired int
 	for rows.Next() {
 		matches++
 		if matches > 1 {
 			slog.Warn("ignoring ambiguous reply key", "message_id", canonicalID)
-			return 0, "", false, false
+			return 0, "", false
 		}
-		if err := rows.Scan(&itemID, &recipient, &storedMessageID, &expired); err != nil {
+		if err := rows.Scan(&itemID, &recipient, &expired); err != nil {
 			slog.Warn("failed to scan reply key", "message_id", canonicalID, "error", err)
-			return 0, "", false, false
+			return 0, "", false
 		}
 	}
 	if err := rows.Err(); err != nil {
 		slog.Warn("failed to iterate reply keys", "message_id", canonicalID, "error", err)
-		return 0, "", false, false
+		return 0, "", false
 	}
 	if matches == 0 || expired != 0 {
-		return 0, "", false, false
+		return 0, "", false
 	}
-	viaRelay = canonicalMessageID(storedMessageID) != canonicalID
-	return itemID, recipient, viaRelay, true
+	return itemID, recipient, true
 }
 
 // lookupLegacyReplyItem resolves a pre-WI-2365 outbound Message-ID to the
@@ -710,8 +680,8 @@ func (p *Processor) linkVerifiedContact(ctx context.Context, itemID, customerID 
 // or nil when the reply must start a separate request. It is the entry point
 // for the recipient-bound reply-key lookup; see findAuthorizedReplyParent for
 // the authorization contract.
-func (p *Processor) findParentItem(ctx context.Context, email *ParsedEmail, senderVerified bool) *int {
-	if itemID, ok := p.findAuthorizedReplyParent(ctx, email, senderVerified); ok {
+func (p *Processor) findParentItem(ctx context.Context, email *ParsedEmail) *int {
+	if itemID, ok := p.findAuthorizedReplyParent(ctx, email); ok {
 		return &itemID
 	}
 	return nil
