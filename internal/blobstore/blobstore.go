@@ -55,7 +55,9 @@ type Store struct {
 	enabled    bool
 	local      bool
 	root       string
-	describe   string
+	// stagingRoot is the local directory that hosts in-progress objects.
+	stagingRoot string
+	describe    string
 
 	healthMu  sync.Mutex
 	healthErr error
@@ -85,11 +87,12 @@ func NewLocal(root string) *Store {
 		return &Store{}
 	}
 	return &Store{
-		backend:  &localBackend{root: root},
-		enabled:  true,
-		local:    true,
-		root:     root,
-		describe: root,
+		backend:     &localBackend{root: root},
+		enabled:     true,
+		local:       true,
+		root:        root,
+		stagingRoot: root,
+		describe:    root,
 	}
 }
 

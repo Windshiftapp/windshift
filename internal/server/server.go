@@ -727,6 +727,9 @@ func (s *Server) initialize() error {
 				return fmt.Errorf("attachment object storage is unavailable: %w", err)
 			}
 		}
+		if err := attachmentStorage.ClearStaging(); err != nil {
+			slog.Warn("failed to remove leftover attachment staging files", slog.Any("error", err))
+		}
 		slog.Info("attachments enabled", "backend", attachmentStorage.Backend(), "location", attachmentStorage.Describe())
 	} else {
 		slog.Info("attachments disabled (no attachment path specified)")
