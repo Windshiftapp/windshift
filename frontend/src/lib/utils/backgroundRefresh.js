@@ -5,14 +5,7 @@ import {
   onBackgroundSyncAvailable,
 } from './backgroundSync.js';
 
-const PHASE = Object.freeze({
-  IDLE: 'idle',
-  SCHEDULED: 'scheduled',
-  SUSPENDED: 'suspended',
-  RUNNING: 'running',
-  RUNNING_WITH_TRAILING: 'running-with-trailing',
-  DISPOSED: 'disposed',
-});
+/** @typedef {'idle' | 'scheduled' | 'suspended' | 'running' | 'running-trailing' | 'disposed'} Phase */
 
 /**
  * Coalesce view invalidations and retain one trailing refresh during slow reads.
@@ -21,89 +14,72 @@ const PHASE = Object.freeze({
  * @param {{ delay?: number }} [options]
  */
 export function createBackgroundRefresh(refresh, { delay = 250 } = {}) {
-  /** @type {(typeof PHASE)[keyof typeof PHASE]} */
-  let phase = PHASE.IDLE;
+  /** @type {Phase} */
+  let phase = 'idle';
   let timer = null;
 
-  function clearTimer() {
-    if (timer === null) return;
-    clearTimeout(timer);
-    timer = null;
+  /** @param {Phase} next */
+  function transition(next) {
+    phase = next;
   }
 
-  function scheduleTimer(wait) {
-    phase = PHASE.SCHEDULED;
-    timer = setTimeout(runScheduled, wait);
-  }
-
-  /** @param {(typeof PHASE)[keyof typeof PHASE]} expected */
-  function isPhase(expected) {
-    return phase === expected;
+  function isDisposed() {
+    return phase === 'disposed';
   }
 
   function queue(wait) {
-    switch (phase) {
-      case PHASE.DISPOSED:
-      case PHASE.SCHEDULED:
-      case PHASE.RUNNING_WITH_TRAILING:
-        return;
-      case PHASE.RUNNING:
-        phase = PHASE.RUNNING_WITH_TRAILING;
-        return;
-      case PHASE.IDLE:
-      case PHASE.SUSPENDED:
-        if (!canRunBackgroundSync()) {
-          phase = PHASE.SUSPENDED;
-          return;
-        }
-        scheduleTimer(wait);
-        return;
+    if (phase === 'disposed' || phase === 'scheduled' || phase === 'running-trailing') return;
+    if (phase === 'running') {
+      transition('running-trailing');
+      return;
     }
+    if (!canRunBackgroundSync()) {
+      transition('suspended');
+      return;
+    }
+    transition('scheduled');
+    timer = setTimeout(runScheduled, wait);
   }
 
   async function runScheduled() {
     timer = null;
-    if (phase === PHASE.DISPOSED) return;
+    if (isDisposed()) return;
     if (!canRunBackgroundSync()) {
-      phase = PHASE.SUSPENDED;
+      transition('suspended');
       return;
     }
-
-    phase = PHASE.RUNNING;
+    transition('running');
     try {
       await refresh();
     } catch (error) {
-      if (!isPhase(PHASE.DISPOSED) && !isExpectedBackgroundSyncError(error)) {
+      if (!isDisposed() && !isExpectedBackgroundSyncError(error)) {
         surfaceError(error, { silent: true, context: 'backgroundRefresh' });
       }
     } finally {
-      if (!isPhase(PHASE.DISPOSED)) {
-        if (isPhase(PHASE.RUNNING_WITH_TRAILING)) {
-          if (!canRunBackgroundSync()) {
-            phase = PHASE.SUSPENDED;
-          } else {
-            scheduleTimer(delay);
-          }
-        } else {
-          phase = PHASE.IDLE;
-        }
+      if (!isDisposed()) {
+        const hadTrailing = phase === 'running-trailing';
+        transition('idle');
+        if (hadTrailing) queue(delay);
       }
     }
   }
 
-  const schedule = () => queue(delay);
   const stopRecovery = onBackgroundSyncAvailable(() => {
-    if (phase === PHASE.DISPOSED) return;
-    clearTimer();
-    if (phase === PHASE.SCHEDULED) phase = PHASE.IDLE;
+    if (isDisposed()) return;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (phase === 'scheduled') transition('idle');
     queue(0);
   });
 
   return {
-    schedule,
+    schedule: () => queue(delay),
     dispose() {
-      phase = PHASE.DISPOSED;
-      clearTimer();
+      transition('disposed');
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
       stopRecovery();
     },
   };
