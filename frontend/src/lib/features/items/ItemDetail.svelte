@@ -261,6 +261,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   // canonicalize the URL after the user has moved on.
   let loadGeneration = 0;
   let destroyed = false;
+  let keyLookupController = null;
 
   // Timer guard flag to prevent duplicate timer starts
   let isStartingTimer = $state(false);
@@ -1254,13 +1255,36 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   onDestroy(() => {
     destroyed = true;
     loadGeneration += 1;
+    keyLookupController?.abort();
     // Unregister context commands when component is destroyed
     unregisterContextCommands('item-detail');
   });
 
+  function openCanonicalRoute(target) {
+    if (!target?.id || !target.workspace_id) return false;
+    const suffix = window.location.search + window.location.hash;
+    navigate(`/workspaces/${target.workspace_id}/items/${target.id}${suffix}`, { replace: true });
+    return true;
+  }
+
+  async function findItemByKey() {
+    keyLookupController?.abort();
+    keyLookupController = new AbortController();
+    try {
+      return await itemsApi.getByKey(workspaceKey, itemNumber, { signal: keyLookupController.signal });
+    } catch {
+      return null;
+    }
+  }
+
   // Load data using the store
   async function loadData() {
     const generation = ++loadGeneration;
+    if (canonicalizeKeyRoute && !isModal) {
+      const target = await findItemByKey();
+      if (destroyed || generation !== loadGeneration || openCanonicalRoute(target)) return false;
+    }
+
     const lookupWorkspaceKey = workspaceKey || (workspaceId && !/^\d+$/.test(String(workspaceId)) ? workspaceId : null);
     const lookupItemNumber = itemNumber || (lookupWorkspaceKey ? itemId : null);
 
@@ -1300,10 +1324,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       workspaceId = itemDetailStore.workspaceId;
     }
 
-    if (canonicalizeKeyRoute && !isModal && resolvedItem?.id && resolvedItem.workspace_id) {
-      const suffix = window.location.search + window.location.hash;
-      navigate(`/workspaces/${resolvedItem.workspace_id}/items/${resolvedItem.id}${suffix}`, { replace: true });
-    }
+    if (canonicalizeKeyRoute && !isModal) openCanonicalRoute(resolvedItem);
 
     // Load attachment settings and attachments (still using composable)
     await attachmentManager.loadSettings();
