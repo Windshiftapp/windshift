@@ -126,7 +126,7 @@ func validRelayMessageIDDomain(domain string) bool {
 func (r *relayMessageIDRule) messageID(response string) string {
 	value := strings.TrimSpace(response)
 	loc := r.pattern.FindStringSubmatchIndex(value)
-	if len(loc) < 4 || loc[0] != 0 || loc[1] != len(value) {
+	if len(loc) < 4 || loc[0] != 0 || loc[1] != len(value) || loc[2] < 0 || loc[3] < loc[2] {
 		return ""
 	}
 	local := strings.TrimSpace(value[loc[2]:loc[3]])
