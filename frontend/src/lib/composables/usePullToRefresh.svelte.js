@@ -13,7 +13,7 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   const maxPull = opts.maxPull ?? 96;
   const resistance = opts.resistance ?? 2;
 
-  /** @type {'idle' | 'tracking' | 'pulling' | 'refreshing'} */
+  /** @type {'idle' | 'tracking' | 'pulling' | 'pulling-disarmed' | 'refreshing'} */
   let phase = $state('idle');
   let pullDistance = $state(0);
   let startY = 0;
@@ -34,11 +34,13 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
     const el = getTarget();
     if (!el || el.scrollTop > 0) {
       if (phase === 'tracking') phase = 'idle';
+      else if (phase === 'pulling') phase = 'pulling-disarmed';
       return;
     }
     const touch = e.touches[0];
     startY = touch.clientY;
     if (phase === 'idle') phase = 'tracking';
+    else if (phase === 'pulling-disarmed') phase = 'pulling';
   }
 
   function onTouchMove(e) {
@@ -100,7 +102,7 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
 
   return {
     get pulling() {
-      return phase === 'pulling';
+      return phase === 'pulling' || phase === 'pulling-disarmed';
     },
     get pullDistance() {
       return pullDistance;
