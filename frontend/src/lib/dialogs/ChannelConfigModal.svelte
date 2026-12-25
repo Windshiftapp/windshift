@@ -127,6 +127,8 @@
     encryption: 'tls',
     skip_tls_verify: false,
     auth_method: 'auto',
+    relay_message_id_pattern: '',
+    relay_message_id_domain: '',
     enabled: false
   });
 
@@ -254,6 +256,8 @@
           encryption: config.smtp_encryption || 'tls',
           skip_tls_verify: config.smtp_skip_tls_verify || false,
           auth_method: config.smtp_auth_method || 'auto',
+          relay_message_id_pattern: config.smtp_relay_message_id_pattern || '',
+          relay_message_id_domain: config.smtp_relay_message_id_domain || '',
           enabled: channel.status === 'enabled'
         };
       } else if (channel.type === 'form') {

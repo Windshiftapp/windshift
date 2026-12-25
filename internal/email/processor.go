@@ -569,18 +569,20 @@ const ReplyKeyValidity = 30 * 24 * time.Hour
 
 // lookupReplyKey resolves a Message-ID to the request and intended recipient of
 // a Windshift-issued outbound delivery. The durable reply outbox persists item,
-// recipient and Message-ID together, so it is the sole source of reply keys: an
-// inbound (customer-generated) Message-ID is never found here (WI-2365).
+// recipient and both the generated and relay-assigned Message-IDs together, so
+// it is the sole source of reply keys: an inbound (customer-generated)
+// Message-ID is never found here (WI-2365).
 func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (itemID int, recipient string, ok bool) {
 	bareID := bareMessageID(canonicalID)
 	err := p.db.QueryRowContext(ctx, `
 		SELECT item_id, to_email FROM email_reply_outbox
-		WHERE message_id IN (?, ?) AND item_id IS NOT NULL AND to_email <> ''
+		WHERE (message_id IN (?, ?) OR relay_message_id IN (?, ?))
+		  AND item_id IS NOT NULL AND to_email <> ''
 		  AND key_generation >= 1
 		  AND COALESCE(delivered_at, created_at) >= ?
 		ORDER BY id DESC
 		LIMIT 1
-	`, canonicalID, bareID, time.Now().Add(-ReplyKeyValidity)).Scan(&itemID, &recipient)
+	`, canonicalID, bareID, canonicalID, bareID, time.Now().Add(-ReplyKeyValidity)).Scan(&itemID, &recipient)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
