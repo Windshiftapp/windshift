@@ -15,6 +15,7 @@
   import LazyMilkdownEditor from '../editors/LazyMilkdownEditor.svelte';
   import Lozenge from '../components/Lozenge.svelte';
   import MobileHeader from './MobileHeader.svelte';
+  import MobileDetailGate from './MobileDetailGate.svelte';
   import MobilePromoteRequirementSheet from './MobilePromoteRequirementSheet.svelte';
   import MobileConfirmSheet from './MobileConfirmSheet.svelte';
   import { autoGrow, enterMovesFocus } from '../utils/autoGrowTextarea.js';
@@ -207,14 +208,16 @@
   {/snippet}
 </MobileHeader>
 
-{#if loading}
-  <div class="center" data-testid="page-loading"><Loader class="spin" size={22} /></div>
-{:else if errored || !page}
-  <div class="msg" data-testid="page-error">
-    <p>{t('pages.errorLoadPage')}</p>
-    <button class="retry" onclick={() => load(++loadToken)} disabled={loading} type="button">{t('common.retry')}</button>
-  </div>
-{:else if editing}
+<MobileDetailGate
+  {loading}
+  errored={errored || !page}
+  loadingTestId="page-loading"
+  errorTestId="page-error"
+  errorMessage={t('pages.errorLoadPage')}
+  onretry={() => load(++loadToken)}
+  retryDisabled={loading}
+>
+{#if editing}
   <!-- Borderless Linear-style editor: hero title + content, actions pinned
        to the bottom edge. Same modality as the item create/edit pages. -->
   <div class="editor" data-testid="mobile-page-editor">
@@ -306,6 +309,7 @@
     {/if}
   </div>
 {/if}
+</MobileDetailGate>
 
 {#if pageRequirement && canEdit && !editing}
   <button type="button" class="p-4 text-sm text-ds-interactive" data-testid="mobile-convert-requirement" onclick={() => (convertOpen = true)}>
@@ -351,25 +355,8 @@
     padding: 0 0.25rem;
   }
 
-  .center { display: flex; justify-content: center; padding: 3rem; color: var(--ds-text-subtle); }
   :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-
-  .msg { padding: 3rem 1.25rem; text-align: center; color: var(--ds-text-subtle); }
-  .msg p { margin: 0; }
-  .retry {
-    min-height: 40px;
-    margin-top: 0.75rem;
-    padding: 0.45rem 1rem;
-    border: 1px solid var(--ds-interactive);
-    border-radius: var(--radius-md, 6px);
-    background: var(--ds-interactive);
-    color: var(--ds-text-inverse, #fff);
-    font: inherit;
-    font-weight: var(--ds-weight-medium);
-    cursor: pointer;
-  }
-  .retry:disabled { opacity: 0.6; }
 
   .detail { padding: 0.875rem 0.875rem 2rem; }
 

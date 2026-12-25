@@ -1,10 +1,10 @@
 <script>
-  import ExternalLink from '@lucide/svelte/icons/external-link';
-import Loader from '@lucide/svelte/icons/loader';
   import { navigate } from '../router.js';
   import { t } from '../stores/i18n.svelte.js';
   import Lozenge from '../components/Lozenge.svelte';
   import MobileHeader from './MobileHeader.svelte';
+  import MobileDetailGate from './MobileDetailGate.svelte';
+  import MobileSummaryDetail from './MobileSummaryDetail.svelte';
   import { loadMobileAssetSummary } from './mobileAssetData.js';
 
   let { assetId } = $props();
@@ -48,65 +48,27 @@ import Loader from '@lucide/svelte/icons/loader';
 
 <MobileHeader title={asset?.name ?? asset?.title ?? t('requirements.mobile.assetTitle')} onback={back} />
 
-{#if loading}
-  <div class="center" data-testid="mobile-asset-loading"><Loader class="spin" size={22} /></div>
-{:else if errored || !asset}
-  <div class="msg" data-testid="mobile-asset-error">
-    <p>{t('requirements.mobile.assetLoadError')}</p>
-    <button class="retry" onclick={() => load(++loadToken)} disabled={loading} type="button">
-      {t('common.retry')}
-    </button>
-  </div>
-{:else}
-  <div class="detail" data-testid="mobile-asset-detail">
-    <h2 class="title">{asset.name ?? asset.title}</h2>
+<MobileDetailGate
+  {loading}
+  errored={errored || !asset}
+  loadingTestId="mobile-asset-loading"
+  errorTestId="mobile-asset-error"
+  errorMessage={t('requirements.mobile.assetLoadError')}
+  onretry={() => load(++loadToken)}
+  retryDisabled={loading}
+>
+  <MobileSummaryDetail
+    testId="mobile-asset-detail"
+    title={asset.name ?? asset.title}
+    linkTestId="mobile-asset-open-full"
+    linkLabel={t('requirements.mobile.openInAssets')}
+    onlink={openInAssets}
+  >
     {#if asset.status_name}
       <Lozenge color={asset.status_color || 'neutral'}>{asset.status_name}</Lozenge>
     {/if}
     {#if asset.asset_type_name}
       <p class="meta">{t('requirements.mobile.assetType', { type: asset.asset_type_name })}</p>
     {/if}
-    <button class="desktop-link" onclick={openInAssets} data-testid="mobile-asset-open-full" type="button">
-      <ExternalLink size={16} />
-      {t('requirements.mobile.openInAssets')}
-    </button>
-  </div>
-{/if}
-
-<style>
-  .center { display: flex; justify-content: center; padding: 3rem; color: var(--ds-text-subtle); }
-  :global(.spin) { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  .msg { padding: 3rem 1.25rem; text-align: center; color: var(--ds-text-subtle); }
-  .msg p { margin: 0; }
-  .retry {
-    min-height: 40px;
-    margin-top: 0.75rem;
-    padding: 0.45rem 1rem;
-    border: 1px solid var(--ds-interactive);
-    border-radius: var(--radius-md, 6px);
-    background: var(--ds-interactive);
-    color: var(--ds-text-inverse, #fff);
-    font: inherit;
-    font-weight: var(--font-semibold, 600);
-    cursor: pointer;
-  }
-
-  .detail { padding: 0.875rem 0.875rem 2rem; }
-  .title { margin: 0 0 0.75rem; font-size: 1.125rem; font-weight: var(--ds-weight-semibold); }
-  .meta { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--ds-text-subtle); }
-
-  .desktop-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 1.25rem;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: var(--ds-text-link, var(--ds-interactive));
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-</style>
+  </MobileSummaryDetail>
+</MobileDetailGate>

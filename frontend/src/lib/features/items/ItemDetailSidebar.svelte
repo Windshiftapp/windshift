@@ -1,5 +1,6 @@
 <script>
   import FragmentSlot from '../../components/FragmentSlot.svelte';
+  import SidebarPickerTrigger from './SidebarPickerTrigger.svelte';
   import { appendFragmentMenu, itemContext } from '../../services/fragments.js';
   let sidebarFragments = $state(null);
   import { untrack } from 'svelte';
@@ -835,21 +836,15 @@
           }}
         >
           {#snippet children()}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-            >
-              <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('common.priority')}</Text>
-              <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-                {#if selectedPriority}
-                  {@const PriorityIcon = priorityIconMap[selectedPriority.icon] || AlertCircle}
-                  <PriorityIcon size={14} class="flex-shrink-0" style="color: {selectedPriority.color};" />
-                  <TruncatedFieldValue value={objectDisplayName(selectedPriority, 'priority')} />
-                {:else}
-                  <Text variant="subtle" size="sm">{t('common.none')}</Text>
-                {/if}
-              </div>
-            </div>
+            <SidebarPickerTrigger label={t('common.priority')}>
+    {#if selectedPriority}
+      {@const PriorityIcon = priorityIconMap[selectedPriority.icon] || AlertCircle}
+      <PriorityIcon size={14} class="flex-shrink-0" style="color: {selectedPriority.color};" />
+      <TruncatedFieldValue value={objectDisplayName(selectedPriority, 'priority')} />
+    {:else}
+      <Text variant="subtle" size="sm">{t('common.none')}</Text>
+    {/if}
+            </SidebarPickerTrigger>
           {/snippet}
         </ItemPicker>
       </div>
@@ -888,21 +883,15 @@
             }}
           >
             {#snippet children()}
-              <!-- svelte-ignore a11y_no_static_element_interactions -->
-              <div
-                class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-              >
-                <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('items.project')}</Text>
-                <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-                  {#if item.effective_project_name || item.project_name}
-                    <Briefcase size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
-                    <TruncatedFieldValue value={getProjectDisplayText(item)} />
-                  {:else}
-                    <Text variant="subtle" size="sm">{t('common.none')}</Text>
-                  {/if}
-                </div>
-              </div>
-            {/snippet}
+            <SidebarPickerTrigger label={t('items.project')}>
+    {#if item.effective_project_name || item.project_name}
+      <Briefcase size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
+      <TruncatedFieldValue value={getProjectDisplayText(item)} />
+    {:else}
+      <Text variant="subtle" size="sm">{t('common.none')}</Text>
+    {/if}
+            </SidebarPickerTrigger>
+          {/snippet}
           </ItemPicker>
         </div>
       {/if}
@@ -930,20 +919,14 @@
           }}
         >
           {#snippet children()}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-            >
-              <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('common.assignee')}</Text>
-              <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-                {#if item.assignee_id && item.assignee_name}
-                  <Avatar src={item.assignee_avatar} name={item.assignee_name} size="2xs" variant="teal" />
-                  <TruncatedFieldValue value={item.assignee_name} />
-                {:else}
-                  <Text variant="subtle" size="sm">{t('items.unassigned')}</Text>
-                {/if}
-              </div>
-            </div>
+            <SidebarPickerTrigger label={t('common.assignee')}>
+    {#if item.assignee_id && item.assignee_name}
+      <Avatar src={item.assignee_avatar} name={item.assignee_name} size="2xs" variant="teal" />
+      <TruncatedFieldValue value={item.assignee_name} />
+    {:else}
+      <Text variant="subtle" size="sm">{t('items.unassigned')}</Text>
+    {/if}
+            </SidebarPickerTrigger>
           {/snippet}
         </UserPicker>
       </div>
@@ -982,23 +965,17 @@
           }}
         >
           {#snippet children()}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-            >
-              <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('common.team')}</Text>
-              <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-                {#if item.team_id && item.team_name}
-                  <span
-                    class="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style="background-color: {item.team_color || '#9ca3af'};"
-                  ></span>
-                  <TruncatedFieldValue value={item.team_name} />
-                {:else}
-                  <Text variant="subtle" size="sm">{t('items.noTeam')}</Text>
-                {/if}
-              </div>
-            </div>
+            <SidebarPickerTrigger label={t('common.team')}>
+    {#if item.team_id && item.team_name}
+      <span
+        class="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+        style="background-color: {item.team_color || '#9ca3af'};"
+      ></span>
+      <TruncatedFieldValue value={item.team_name} />
+    {:else}
+      <Text variant="subtle" size="sm">{t('items.noTeam')}</Text>
+    {/if}
+            </SidebarPickerTrigger>
           {/snippet}
         </TeamPicker>
       </div>
@@ -1025,27 +1002,21 @@
           }}
         >
           {#snippet children()}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-            >
-              <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('items.milestone')}</Text>
-              <div class="flex min-w-0 flex-1 items-center gap-1 flex-wrap justify-end">
-                {#if selectedMilestones.length === 0}
-                  <span style="color: var(--ds-text-subtle);">{t('common.none')}</span>
-                {:else}
-                  {#each selectedMilestones as ms (ms.id)}
-                    <span
-                      class="inline-flex max-w-full min-w-0 items-center gap-1 px-1.5 py-0.5 rounded text-xs"
-                      title={ms.name}
-                      style="background-color: {ms.category_color || '#9CA3AF'}1A; box-shadow: inset 0 0 0 1px {ms.category_color || '#9CA3AF'}; color: var(--ds-text);"
-                    >
-                      <span class="truncate" dir="auto">{ms.name}</span>
-                    </span>
-                  {/each}
-                {/if}
-              </div>
-            </div>
+            <SidebarPickerTrigger label={t('items.milestone')} rightClass="flex min-w-0 flex-1 items-center gap-1 flex-wrap justify-end">
+    {#if selectedMilestones.length === 0}
+      <span style="color: var(--ds-text-subtle);">{t('common.none')}</span>
+    {:else}
+      {#each selectedMilestones as ms (ms.id)}
+        <span
+          class="inline-flex max-w-full min-w-0 items-center gap-1 px-1.5 py-0.5 rounded text-xs"
+          title={ms.name}
+          style="background-color: {ms.category_color || '#9CA3AF'}1A; box-shadow: inset 0 0 0 1px {ms.category_color || '#9CA3AF'}; color: var(--ds-text);"
+        >
+          <span class="truncate" dir="auto">{ms.name}</span>
+        </span>
+      {/each}
+    {/if}
+            </SidebarPickerTrigger>
           {/snippet}
         </MilestoneCombobox>
       </div>
@@ -1071,24 +1042,18 @@
           }}
         >
           {#snippet children()}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="hover-bg w-full min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-sm transition-colors rounded group"
-            >
-              <Text variant="subtle" size="sm" class="max-w-[45%] shrink-0 truncate">{t('items.iteration')}</Text>
-              <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-                {#if selectedIteration}
-                  {#if selectedIteration.is_global}
-                    <Globe size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
-                  {:else}
-                    <Building2 size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
-                  {/if}
-                  <TruncatedFieldValue value={selectedIteration.name} />
-                {:else}
-                  <Text variant="subtle" size="sm">{t('common.none')}</Text>
-                {/if}
-              </div>
-            </div>
+            <SidebarPickerTrigger label={t('items.iteration')}>
+    {#if selectedIteration}
+      {#if selectedIteration.is_global}
+        <Globe size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
+      {:else}
+        <Building2 size={14} class="flex-shrink-0" style="color: var(--ds-text-subtle);" />
+      {/if}
+      <TruncatedFieldValue value={selectedIteration.name} />
+    {:else}
+      <Text variant="subtle" size="sm">{t('common.none')}</Text>
+    {/if}
+            </SidebarPickerTrigger>
           {/snippet}
         </ItemPicker>
       </div>

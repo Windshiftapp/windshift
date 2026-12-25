@@ -26,6 +26,7 @@ import { getAssignableUsers } from '../api/users.js';
     formatRequirementOwnerLabel,
   } from '../features/requirements/requirementFormHelpers.js';
   import MobileHeader from './MobileHeader.svelte';
+  import MobileDetailGate from './MobileDetailGate.svelte';
   import MobileOptionSheet from './MobileOptionSheet.svelte';
   import MobileRequirementTraceability from './MobileRequirementTraceability.svelte';
   import MobileRequirementHistorySheet from './MobileRequirementHistorySheet.svelte';
@@ -189,16 +190,15 @@ import { getAssignableUsers } from '../api/users.js';
   {/snippet}
 </MobileHeader>
 
-{#if loading}
-  <div class="center" data-testid="mobile-requirement-loading"><Loader class="spin" size={22} /></div>
-{:else if errored || !detail}
-  <div class="msg" data-testid="mobile-requirement-error">
-    <p>{t('requirements.mobile.detailLoadError')}</p>
-    <button class="retry" onclick={() => load(++loadToken)} disabled={loading} type="button">
-      {t('common.retry')}
-    </button>
-  </div>
-{:else}
+<MobileDetailGate
+  {loading}
+  errored={errored || !detail}
+  loadingTestId="mobile-requirement-loading"
+  errorTestId="mobile-requirement-error"
+  errorMessage={t('requirements.mobile.detailLoadError')}
+  onretry={() => load(++loadToken)}
+  retryDisabled={loading}
+>
   <div class="detail" data-testid="mobile-requirement-detail">
     <button class="key-btn" onclick={copyKey} type="button" title={t('requirements.copyKey')}>
       <Lozenge color="blue">{detail.key}</Lozenge>
@@ -315,7 +315,7 @@ import { getAssignableUsers } from '../api/users.js';
       <p class="empty">{t('requirements.mobile.emptyContent')}</p>
     {/if}
   </div>
-{/if}
+</MobileDetailGate>
 
 <MobileOptionSheet
   bind:isOpen={typeSheetOpen}
@@ -375,25 +375,8 @@ import { getAssignableUsers } from '../api/users.js';
     color: var(--ds-text);
     cursor: pointer;
   }
-  .center { display: flex; justify-content: center; padding: 3rem; color: var(--ds-text-subtle); }
   :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-
-  .msg { padding: 3rem 1.25rem; text-align: center; color: var(--ds-text-subtle); }
-  .msg p { margin: 0; }
-  .retry {
-    min-height: 40px;
-    margin-top: 0.75rem;
-    padding: 0.45rem 1rem;
-    border: 1px solid var(--ds-interactive);
-    border-radius: var(--radius-md, 6px);
-    background: var(--ds-interactive);
-    color: var(--ds-text-inverse, #fff);
-    font: inherit;
-    font-weight: var(--font-semibold, 600);
-    cursor: pointer;
-  }
-  .retry:disabled { opacity: 0.6; }
 
   .detail { padding: 0.875rem 0.875rem 2rem; }
 

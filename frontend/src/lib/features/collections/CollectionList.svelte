@@ -1,5 +1,4 @@
 <script>
-  import { useEventListener } from 'runed';
   import { untrack } from 'svelte';
   import { t } from '../../stores/i18n.svelte.js';
   import { errorToast } from '../../stores/toasts.svelte.js';
@@ -28,7 +27,6 @@
   import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { getAppLocale } from '../../stores/appLocale.svelte.js';
   import { referenceDisplayCache } from '../../stores/referenceDisplayCache.svelte.js';
-  import { objectDisplayName } from '../../utils/systemLabels.js';
   import ListSortHeader from './ListSortHeader.svelte';
   import CheckSquare from '@lucide/svelte/icons/square-check';
   import Square from '@lucide/svelte/icons/square';
@@ -48,6 +46,10 @@
   import ListGroupSelector from './ListGroupSelector.svelte';
   import ListGroupRow from './ListGroupRow.svelte';
   import BulkActionToolbar from './BulkActionToolbar.svelte';
+  import CollectionLoadMoreButton from './CollectionLoadMoreButton.svelte';
+  import CollectionSelectToggle from './CollectionSelectToggle.svelte';
+  import { useSelectionEscape } from './useSelectionEscape.svelte.js';
+  import { buildBulkMoveTargets } from './collectionMoveTargets.js';
   import SubFilterBar from './SubFilterBar.svelte';
   import { useListColumnConfig } from './listColumnConfig.svelte.js';
   import { useListReport } from './listReport.svelte.js';
@@ -60,7 +62,6 @@
     listGroupOptions,
     serializeListGroupField,
   } from './listGrouping.js';
-  import { buildDisplayColumns } from './boardColumns.js';
   import VirtualRows from '../../components/VirtualRows.svelte';
   import { collectionItemRowKey } from './collectionVirtualRows';
 
@@ -329,16 +330,7 @@
 
   // Move targets mirror the board's configured columns so both views offer the
   // same status destinations.
-  let bulkMoveTargets = $derived(
-    buildDisplayColumns(columnConfig.boardConfig, statuses)
-      .filter((column) => column.status_ids?.length > 0)
-      .map((column) => ({
-        id: column.id,
-        statusId: column.status_ids[0],
-        title: objectDisplayName(column, 'status'),
-        color: column.color,
-      }))
-  );
+  let bulkMoveTargets = $derived(buildBulkMoveTargets(columnConfig.boardConfig, statuses));
 
   // Selection mode reserves a leading track for the row checkboxes.
   const SELECT_TRACK = '2rem';
@@ -354,16 +346,7 @@
       : listGridMinWidth(listColumns)
   );
 
-  useEventListener(() => window, 'keydown', (event) => {
-    const target = event.target;
-    const inEditable =
-      target instanceof HTMLElement &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-    if (event.key === 'Escape' && selection.selectionMode && !inEditable) {
-      event.preventDefault();
-      selection.exitSelectionMode();
-    }
-  });
+  useSelectionEscape(selection);
 
   // Resolve only the assignees the visible rows reference instead of waiting
   // for the whole directory before the list can render.
@@ -510,18 +493,7 @@
           <!-- Selection is an explicit mode, matching the board's toolbar. -->
           <ButtonGroup testid="list-controls-group">
             {#snippet children(segment)}
-              <button
-                type="button"
-                class={segment}
-                data-active={selection.selectionMode}
-                aria-pressed={selection.selectionMode}
-                title={t('collections.selectItems')}
-                onclick={selection.toggleSelectionMode}
-                data-testid="list-select-mode-toggle"
-              >
-                <CheckSquare class="w-4 h-4" />
-                {t('common.select')}
-              </button>
+              <CollectionSelectToggle {segment} {selection} testId="list-select-mode-toggle" />
             {/snippet}
           </ButtonGroup>
           <ListGroupSelector
@@ -730,19 +702,12 @@
           {/if}
         {:else if search.active}
           {#if search.hasMore}
-            <div class="mt-6 text-center">
-              <Button
-                variant="context"
-                dataTestid="list-search-load-more"
-                loading={search.loadingMore}
-                onclick={() => search.loadMore()}
-              >
-                {search.loadingMore ? t('common.loading') : t('common.loadMore')}
-                {#if !search.loadingMore && search.remainingCount > 0}
-                  ({search.remainingCount} {t('common.remaining')})
-                {/if}
-              </Button>
-            </div>
+            <CollectionLoadMoreButton
+              testId="list-search-load-more"
+              loading={search.loadingMore}
+              remainingCount={search.remainingCount}
+              onclick={() => search.loadMore()}
+            />
           {:else}
             <div class="mt-4 text-sm text-center" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" data-testid="list-search-summary">
               {t('collections.showingWorkItems', { count: filteredItems.length })}

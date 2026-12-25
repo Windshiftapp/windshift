@@ -40,6 +40,8 @@
   import DescriptionText from '../components/DescriptionText.svelte';
   import { importPhaseLabel, importStatusLabel } from './importLabels.js';
   import { customFieldTypesCompatible } from './reuseMappings.js';
+  import JiraConnectionIdentity from './JiraConnectionIdentity.svelte';
+  import JiraPreviewStat from './JiraPreviewStat.svelte';
 
   let {
     isOpen = $bindable(false),
@@ -390,28 +392,12 @@
             {@const isDataCenter = connection.deploymentType === 'datacenter'}
             <AlertBox variant="success" message={t('jiraImport.messages.connected', { name: connection.instanceInfo?.display_name || (isDataCenter ? t('jiraImport.deploymentType.datacenter') : t('jiraImport.deploymentType.cloud')) })} />
             <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: {isDataCenter ? 'var(--ds-background-accent-purple-subtler)' : 'var(--ds-background-accent-blue-subtler)'};">
-                  {#if isDataCenter}
-                    <Server class="w-5 h-5" style="color: var(--ds-text-accent-purple);" />
-                  {:else}
-                    <Cloud class="w-5 h-5" style="color: var(--ds-text-accent-blue);" />
-                  {/if}
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <p style="color: var(--ds-text);">{connection.instanceInfo?.display_name || (isDataCenter ? t('jiraImport.deploymentType.datacenter') : t('jiraImport.deploymentType.cloud'))}</p>
-                    <span class="text-xs px-1.5 py-0.5 rounded"
-                          style="background: {isDataCenter ? 'var(--ds-background-accent-purple-subtler)' : 'var(--ds-background-accent-blue-subtler)'}; color: {isDataCenter ? 'var(--ds-text-accent-purple)' : 'var(--ds-text-accent-blue)'};">
-                      {isDataCenter ? t('jiraImport.deploymentType.datacenter') : t('jiraImport.deploymentType.cloud')}
-                    </span>
-                  </div>
-                  {#if !isDataCenter && connection.email}
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">{connection.email}</p>
-                  {/if}
-                </div>
-              </div>
+              <JiraConnectionIdentity
+                name={connection.instanceInfo?.display_name}
+                email={connection.email}
+                dataCenter={isDataCenter}
+                grow={false}
+              />
             </div>
           {:else if savedConnections.items.length > 0 && !showNewConnectionForm}
             <!-- Show saved connections -->
@@ -430,28 +416,11 @@
                     onclick={() => selectSavedConnection(conn)}
                   >
                     <div class="flex items-center gap-3">
-                      <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                           style="background: {isDataCenter ? 'var(--ds-background-accent-purple-subtler)' : 'var(--ds-background-accent-blue-subtler)'};">
-                        {#if isDataCenter}
-                          <Server class="w-5 h-5" style="color: var(--ds-text-accent-purple);" />
-                        {:else}
-                          <Cloud class="w-5 h-5" style="color: var(--ds-text-accent-blue);" />
-                        {/if}
-                      </div>
-                      <div class="flex-1">
-                        <div class="flex items-center gap-2">
-                          <p style="color: var(--ds-text);">
-                            {conn.instance_name || (isDataCenter ? t('jiraImport.deploymentType.datacenter') : t('jiraImport.deploymentType.cloud'))}
-                          </p>
-                          <span class="text-xs px-1.5 py-0.5 rounded"
-                                style="background: {isDataCenter ? 'var(--ds-background-accent-purple-subtler)' : 'var(--ds-background-accent-blue-subtler)'}; color: {isDataCenter ? 'var(--ds-text-accent-purple)' : 'var(--ds-text-accent-blue)'};">
-                            {isDataCenter ? t('jiraImport.deploymentType.datacenter') : t('jiraImport.deploymentType.cloud')}
-                          </span>
-                        </div>
-                        {#if !isDataCenter && conn.email}
-                          <p class="text-sm" style="color: var(--ds-text-subtle);">{conn.email}</p>
-                        {/if}
-                      </div>
+                      <JiraConnectionIdentity
+                        name={conn.instance_name}
+                        email={conn.email}
+                        dataCenter={isDataCenter}
+                      />
                       <ChevronRight size={16} style="color: var(--ds-text-subtle);" />
                     </div>
                   </button>
@@ -1253,194 +1222,102 @@
           <AlertBox variant="warning" message={t('jiraImport.messages.reviewSummary')} />
 
           <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div data-testid="jira-import-preview-workspaces" class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: var(--ds-background-accent-blue-subtler);">
-                  <Briefcase class="w-5 h-5" style="color: var(--ds-text-accent-blue);" />
-                </div>
-                <div>
-                  <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                    {projects.selected.length}
-                  </p>
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.workspaces')}</p>
-                </div>
-              </div>
-            </div>
+            <JiraPreviewStat
+              testId="jira-import-preview-workspaces"
+              icon={Briefcase}
+              color="blue"
+              value={projects.selected.length}
+              label={t('jiraImport.preview.workspaces')}
+            />
 
-            <div data-testid="jira-import-preview-items" class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: var(--ds-background-accent-green-subtler);">
-                  <FileText class="w-5 h-5" style="color: var(--ds-text-accent-green);" />
-                </div>
-                <div>
-                  <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                    {Math.max(
-                      0,
-                      (analysis.result?.total_issues || 0) - (xray.importTests ? xray.totalTests : 0)
-                    ).toLocaleString()}
-                  </p>
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.workItems')}</p>
-                </div>
-              </div>
-            </div>
+            <JiraPreviewStat
+              testId="jira-import-preview-items"
+              icon={FileText}
+              color="green"
+              value={Math.max(
+                0,
+                (analysis.result?.total_issues || 0) - (xray.importTests ? xray.totalTests : 0)
+              ).toLocaleString()}
+              label={t('jiraImport.preview.workItems')}
+            />
 
             {#if xray.importTests}
-              <div
-                data-testid="jira-import-preview-xray-tests"
-                class="p-4 rounded-lg border"
-                style="border-color: var(--ds-border); background: var(--ds-surface-raised);"
-              >
-                <div class="flex items-center gap-3">
-                  <div
-                    class="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style="background: var(--ds-background-accent-green-subtler);"
-                  >
-                    <Check class="w-5 h-5" style="color: var(--ds-text-accent-green);" />
-                  </div>
-                  <div>
-                    <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                      {xray.totalTests.toLocaleString()}
-                    </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.xrayTests')}</p>
-                  </div>
-                </div>
-              </div>
+              <JiraPreviewStat
+                testId="jira-import-preview-xray-tests"
+                icon={Check}
+                color="green"
+                value={xray.totalTests.toLocaleString()}
+                label={t('jiraImport.preview.xrayTests')}
+              />
             {/if}
 
-            <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: var(--ds-background-accent-purple-subtler);">
-                  <Activity class="w-5 h-5" style="color: var(--ds-text-accent-purple);" />
-                </div>
-                <div>
-                  <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                    {mappings.statuses.length}
-                  </p>
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.statuses')}</p>
-                </div>
-              </div>
-            </div>
+            <JiraPreviewStat
+              icon={Activity}
+              color="purple"
+              value={mappings.statuses.length}
+              label={t('jiraImport.preview.statuses')}
+            />
 
-            <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: var(--ds-background-accent-orange-subtler);">
-                  <Hash class="w-5 h-5" style="color: var(--ds-text-accent-orange);" />
-                </div>
-                <div>
-                  <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                    {mappings.issueTypes.length}
-                  </p>
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.itemTypes')}</p>
-                </div>
-              </div>
-            </div>
+            <JiraPreviewStat
+              icon={Hash}
+              color="orange"
+              value={mappings.issueTypes.length}
+              label={t('jiraImport.preview.itemTypes')}
+            />
 
-            <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                     style="background: var(--ds-background-accent-teal-subtler);">
-                  <Box class="w-5 h-5" style="color: var(--ds-text-accent-teal);" />
-                </div>
-                <div>
-                  <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                    {mappings.customFields.filter(f => f.action !== 'skip').length}
-                  </p>
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.customFields')}</p>
-                </div>
-              </div>
-            </div>
+            <JiraPreviewStat
+              icon={Box}
+              color="teal"
+              value={mappings.customFields.filter(f => f.action !== 'skip').length}
+              label={t('jiraImport.preview.customFields')}
+            />
 
             {#if mappings.versions.length > 0}
-              <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                       style="background: var(--ds-background-accent-teal-subtler);">
-                    <Flag class="w-5 h-5" style="color: var(--ds-text-accent-teal);" />
-                  </div>
-                  <div>
-                    <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                      {mappings.versions.length}
-                    </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.milestones')}</p>
-                  </div>
-                </div>
-              </div>
+              <JiraPreviewStat
+                icon={Flag}
+                color="teal"
+                value={mappings.versions.length}
+                label={t('jiraImport.preview.milestones')}
+              />
             {/if}
 
             {#if analysis.result?.users?.length > 0}
-              <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                       style="background: var(--ds-background-accent-blue-subtler);">
-                    <Users class="w-5 h-5" style="color: var(--ds-text-accent-blue);" />
-                  </div>
-                  <div>
-                    <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                      {analysis.result.users.length}
-                    </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">
-                      {t('jiraImport.preview.users')}
-                      {#if analysis.result.users.filter(u => !u.matched_user_id).length > 0}
-                        <span class="text-xs ml-1" style="color: var(--ds-text-accent-orange);">
-                          {t('jiraImport.preview.usersNew', { count: analysis.result.users.filter(u => !u.matched_user_id).length })}
-                        </span>
-                      {/if}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <JiraPreviewStat
+                icon={Users}
+                color="blue"
+                value={analysis.result.users.length}
+              >
+                {t('jiraImport.preview.users')}
+                {#if analysis.result.users.filter(u => !u.matched_user_id).length > 0}
+                  <span class="text-xs ml-1" style="color: var(--ds-text-accent-orange);">
+                    {t('jiraImport.preview.usersNew', { count: analysis.result.users.filter(u => !u.matched_user_id).length })}
+                  </span>
+                {/if}
+              </JiraPreviewStat>
             {/if}
 
             {#if analysis.result?.service_management_projects?.some(project => project.organization_count > 0)}
-              <div
-                data-testid="jira-import-preview-organizations"
-                data-import-enabled={mappings.serviceManagement.importOrganizations ? 'true' : 'false'}
-                class="p-4 rounded-lg border"
-                style="border-color: var(--ds-border); background: var(--ds-surface-raised);"
-              >
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                       style="background: var(--ds-background-accent-blue-subtler);">
-                    <Users class="w-5 h-5" style="color: var(--ds-text-accent-blue);" />
-                  </div>
-                  <div>
-                    <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                      {mappings.serviceManagement.importOrganizations
-                        ? analysis.result.service_management_projects.reduce((total, project) => total + project.organization_count, 0)
-                        : 0}
-                    </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">
-                      {t('jiraImport.preview.customerOrganizations')}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <JiraPreviewStat
+                testId="jira-import-preview-organizations"
+                importEnabled={mappings.serviceManagement.importOrganizations ? 'true' : 'false'}
+                icon={Users}
+                color="blue"
+                value={mappings.serviceManagement.importOrganizations
+                  ? analysis.result.service_management_projects.reduce((total, project) => total + project.organization_count, 0)
+                  : 0}
+                label={t('jiraImport.preview.customerOrganizations')}
+              />
             {/if}
 
             {#if analysis.result?.total_assets > 0}
-              <div
-                data-testid="jira-import-preview-assets"
-                data-asset-count={analysis.result.total_assets}
-                class="p-4 rounded-lg border"
-                style="border-color: var(--ds-border); background: var(--ds-surface-raised);"
-              >
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-lg flex items-center justify-center"
-                       style="background: var(--ds-background-accent-yellow-subtler);">
-                    <Box class="w-5 h-5" style="color: var(--ds-text-accent-yellow);" />
-                  </div>
-                  <div>
-                    <p class="text-2xl font-medium" style="color: var(--ds-text);">
-                      {analysis.result?.total_assets?.toLocaleString() || 0}
-                    </p>
-                    <p class="text-sm" style="color: var(--ds-text-subtle);">{t('jiraImport.preview.assets')}</p>
-                  </div>
-                </div>
-              </div>
+              <JiraPreviewStat
+                testId="jira-import-preview-assets"
+                assetCount={analysis.result.total_assets}
+                icon={Box}
+                color="yellow"
+                value={analysis.result?.total_assets?.toLocaleString() || 0}
+                label={t('jiraImport.preview.assets')}
+              />
             {/if}
           </div>
 

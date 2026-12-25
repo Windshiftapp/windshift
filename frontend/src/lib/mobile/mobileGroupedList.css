@@ -1,0 +1,107 @@
+.mobile-grouped-list .ws-name {
+  padding: 0.75rem 0.875rem 0.3rem;
+  font-size: 0.75rem;
+  font-weight: var(--ds-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ds-text-subtle);
+  margin: 0;
+}
+
+.mobile-grouped-list .ws-hint {
+  margin: 0;
+  padding: 0 0.875rem 0.35rem;
+  font-size: 0.75rem;
+  color: var(--ds-text-subtlest, var(--ds-text-subtle));
+}
+
+.mobile-grouped-list .rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-grouped-list .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.4rem 0.875rem;
+  border: none;
+  border-bottom: 1px solid var(--ds-border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-grouped-list .row:active {
+  background-color: var(--ds-background-neutral-hovered);
+}
+
+.mobile-grouped-list .row--tall {
+  min-height: 56px;
+  padding: 0.5rem 0.875rem;
+}
+
+.mobile-grouped-list .row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mobile-grouped-list .row--tall .row-main {
+  gap: 0.25rem;
+}
+
+.mobile-grouped-list .row-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9375rem;
+  font-weight: var(--ds-weight-regular);
+  color: var(--ds-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-grouped-list .row--tall .row-title {
+  font-weight: var(--ds-weight-medium);
+}
+
+.mobile-grouped-list .row-title .home-icon {
+  color: var(--ds-icon-subtle, var(--ds-text-subtle));
+  flex-shrink: 0;
+}
+
+.mobile-grouped-list .row-excerpt {
+  font-size: 0.78125rem;
+  color: var(--ds-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-grouped-list .row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mobile-grouped-list .row-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.mobile-grouped-list .row-time {
+  font-size: 0.75rem;
+  color: var(--ds-text-subtlest, var(--ds-text-subtle));
+}
+
+.mobile-grouped-list .row-side .chev {
+  color: var(--ds-icon-subtle, var(--ds-text-subtle));
+}

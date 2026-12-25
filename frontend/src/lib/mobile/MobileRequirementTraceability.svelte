@@ -282,6 +282,85 @@ import { tests } from '../api/tests/index.js';
   }
 </script>
 
+{#snippet linkSection({
+  key,
+  testId,
+  title,
+  links,
+  emptyMessage,
+  addKind = null,
+  canAdd = false,
+  addLabel = '',
+  showIcon = false,
+  showRelation = false,
+  showKey = false,
+  showRequirementKey = false,
+  showCovered = false,
+})}
+  <div class="section-card" data-testid={testId}>
+    <div class="section-head">
+      <button class="section-toggle" type="button" onclick={() => toggleSection(key)}>
+        {#if openSections[key]}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
+        <span>{title}</span>
+        <span class="count">{links.length}</span>
+      </button>
+      {#if canAdd && addKind}
+        <button class="add-btn" type="button" onclick={() => openAdd(addKind)} aria-label={addLabel}>
+          <Plus size={16} />
+        </button>
+      {/if}
+    </div>
+    {#if openSections[key]}
+      {#if links.length === 0}
+        <p class="empty">{emptyMessage}</p>
+      {:else}
+        <ul class="link-list">
+          {#each links as link (link.id)}
+            {@const entity = linkedEntity(link, pageId)}
+            {#if entity}
+              {@const reqMeta = showRequirementKey ? requirementKeyByPageId.get(entity.id) : null}
+              <li class="link-row">
+                {#if traceabilityEntityHref(entity, workspaceId, reqMeta)}
+                  <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
+                    {#if showIcon}<ItemTypeIcon icon={entity.itemTypeIcon} color={entity.itemTypeColor} />{/if}
+                    <span class="link-text">
+                      {#if showRelation && linkDirectionLabel(link, pageId, linkTypesCache)}
+                        <span class="relation">{linkDirectionLabel(link, pageId, linkTypesCache)}</span>
+                      {/if}
+                      {#if reqMeta?.key}<Lozenge color="blue">{reqMeta.key}</Lozenge>{/if}
+                      {#if showKey}<span class="key">{entityKey(entity)}</span>{/if}
+                      <span class="title">{entity.title}</span>
+                      {#if showCovered}<Lozenge color="green">{t('requirements.traceability.covered')}</Lozenge>{/if}
+                    </span>
+                  </button>
+                {:else}
+                  <div class="link-main static">
+                    {#if showIcon}<ItemTypeIcon icon={entity.itemTypeIcon} color={entity.itemTypeColor} />{/if}
+                    <span class="link-text">
+                      {#if showRelation && linkDirectionLabel(link, pageId, linkTypesCache)}
+                        <span class="relation">{linkDirectionLabel(link, pageId, linkTypesCache)}</span>
+                      {/if}
+                      {#if reqMeta?.key}<Lozenge color="blue">{reqMeta.key}</Lozenge>{/if}
+                      {#if showKey}<span class="key">{entityKey(entity)}</span>{/if}
+                      <span class="title">{entity.title}</span>
+                      {#if showCovered}<Lozenge color="green">{t('requirements.traceability.covered')}</Lozenge>{/if}
+                    </span>
+                  </div>
+                {/if}
+                {#if canEdit}
+                  <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
+                    <Trash2 size={16} />
+                  </button>
+                {/if}
+              </li>
+            {/if}
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </div>
+{/snippet}
+
 <section class="traceability" data-testid="mobile-requirement-traceability">
   <header class="trace-header">
     <Link2 size={16} aria-hidden="true" />
@@ -305,288 +384,72 @@ import { tests } from '../api/tests/index.js';
   {:else if loadError}
     <p class="error" data-testid="mobile-requirement-traceability-error">{loadError}</p>
   {:else}
-    <div class="section-card" data-testid="mobile-traceability-items">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('items')}>
-          {#if openSections.items}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.implementsTitle')}</span>
-          <span class="count">{itemLinks.length}</span>
-        </button>
-        {#if canEdit && linkTypeIds.itemLinkTypeId}
-          <button class="add-btn" type="button" onclick={() => openAdd('item')} aria-label={t('requirements.traceability.implementsAdd')}>
-            <Plus size={16} />
-          </button>
-        {/if}
-      </div>
-      {#if openSections.items}
-        {#if itemLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.implementsEmpty')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each itemLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, null)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <ItemTypeIcon icon={entity.itemTypeIcon} color={entity.itemTypeColor} />
-                      <span class="link-text">
-                        {#if linkDirectionLabel(link, pageId, linkTypesCache)}
-                          <span class="relation">{linkDirectionLabel(link, pageId, linkTypesCache)}</span>
-                        {/if}
-                        <span class="key">{entityKey(entity)}</span>
-                        <span class="title">{entity.title}</span>
-                      </span>
-                    </button>
-                  {:else}
-                    <div class="link-main static">
-                      <ItemTypeIcon icon={entity.itemTypeIcon} color={entity.itemTypeColor} />
-                      <span class="title">{entity.title}</span>
-                    </div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
-
-    <div class="section-card" data-testid="mobile-traceability-tests">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('tests')}>
-          {#if openSections.tests}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.linkedTests')}</span>
-          <span class="count">{testLinks.length}</span>
-        </button>
-        {#if canEdit && linkTypeIds.testsLinkTypeId}
-          <button class="add-btn" type="button" onclick={() => openAdd('test')} aria-label={t('requirements.traceability.addTest')}>
-            <Plus size={16} />
-          </button>
-        {/if}
-      </div>
-      {#if openSections.tests}
-        {#if testLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.noTests')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each testLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, null)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <span class="link-text">
-                        <span class="title">{entity.title}</span>
-                        <Lozenge color="green">{t('requirements.traceability.covered')}</Lozenge>
-                      </span>
-                    </button>
-                  {:else}
-                    <div class="link-main static">
-                      <span class="title">{entity.title}</span>
-                      <Lozenge color="green">{t('requirements.traceability.covered')}</Lozenge>
-                    </div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
-
-    <div class="section-card" data-testid="mobile-traceability-specifies">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('specifies')}>
-          {#if openSections.specifies}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.specifiesTitle')}</span>
-          <span class="count">{specifiesOutgoingLinks.length}</span>
-        </button>
-        {#if canEdit && linkTypeIds.specifiesLinkTypeId}
-          <button class="add-btn" type="button" onclick={() => openAdd('specifies')} aria-label={t('requirements.traceability.specifiesAdd')}>
-            <Plus size={16} />
-          </button>
-        {/if}
-      </div>
-      {#if openSections.specifies}
-        {#if specifiesOutgoingLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.specifiesEmpty')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each specifiesOutgoingLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                {@const reqMeta = requirementKeyByPageId.get(entity.id)}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, reqMeta)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <span class="link-text">
-                        {#if linkDirectionLabel(link, pageId, linkTypesCache)}
-                          <span class="relation">{linkDirectionLabel(link, pageId, linkTypesCache)}</span>
-                        {/if}
-                        {#if reqMeta?.key}<Lozenge color="blue">{reqMeta.key}</Lozenge>{/if}
-                        <span class="title">{entity.title}</span>
-                      </span>
-                    </button>
-                  {:else}
-                    <div class="link-main static"><span class="title">{entity.title}</span></div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
-
-    <div class="section-card" data-testid="mobile-traceability-specified-by">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('specifiedBy')}>
-          {#if openSections.specifiedBy}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.specifiedByTitle')}</span>
-          <span class="count">{specifiedByLinks.length}</span>
-        </button>
-      </div>
-      {#if openSections.specifiedBy}
-        {#if specifiedByLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.specifiedByEmpty')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each specifiedByLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                {@const reqMeta = requirementKeyByPageId.get(entity.id)}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, reqMeta)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <span class="link-text">
-                        {#if linkDirectionLabel(link, pageId, linkTypesCache)}
-                          <span class="relation">{linkDirectionLabel(link, pageId, linkTypesCache)}</span>
-                        {/if}
-                        {#if reqMeta?.key}<Lozenge color="blue">{reqMeta.key}</Lozenge>{/if}
-                        <span class="title">{entity.title}</span>
-                      </span>
-                    </button>
-                  {:else}
-                    <div class="link-main static"><span class="title">{entity.title}</span></div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
-
-    <div class="section-card" data-testid="mobile-traceability-related-pages">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('relatedPages')}>
-          {#if openSections.relatedPages}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.relatedGenericTitle')}</span>
-          <span class="count">{genericRelatedPageLinks.length}</span>
-        </button>
-        {#if canEdit && linkTypeIds.relatesToLinkTypeId}
-          <button class="add-btn" type="button" onclick={() => openAdd('genericPage')} aria-label={t('requirements.traceability.addPage')}>
-            <Plus size={16} />
-          </button>
-        {/if}
-      </div>
-      {#if openSections.relatedPages}
-        {#if genericRelatedPageLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.noPages')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each genericRelatedPageLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                {@const reqMeta = requirementKeyByPageId.get(entity.id)}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, reqMeta)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <span class="link-text">
-                        {#if reqMeta?.key}<Lozenge color="blue">{reqMeta.key}</Lozenge>{/if}
-                        <span class="title">{entity.title}</span>
-                      </span>
-                    </button>
-                  {:else}
-                    <div class="link-main static"><span class="title">{entity.title}</span></div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
-
-    <div class="section-card" data-testid="mobile-traceability-assets">
-      <div class="section-head">
-        <button class="section-toggle" type="button" onclick={() => toggleSection('assets')}>
-          {#if openSections.assets}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
-          <span>{t('requirements.traceability.linkedAssets')}</span>
-          <span class="count">{assetLinks.length}</span>
-        </button>
-        {#if canEdit && linkTypeIds.relatesToLinkTypeId}
-          <button class="add-btn" type="button" onclick={() => openAdd('asset')} aria-label={t('requirements.traceability.addAsset')}>
-            <Plus size={16} />
-          </button>
-        {/if}
-      </div>
-      {#if openSections.assets}
-        {#if assetLinks.length === 0}
-          <p class="empty">{t('requirements.traceability.noAssets')}</p>
-        {:else}
-          <ul class="link-list">
-            {#each assetLinks as link (link.id)}
-              {@const entity = linkedEntity(link, pageId)}
-              {#if entity}
-                <li class="link-row">
-                  {#if traceabilityEntityHref(entity, workspaceId, null)}
-                    <button class="link-main" type="button" onclick={() => navigateToEntity(entity)}>
-                      <span class="title">{entity.title}</span>
-                    </button>
-                  {:else}
-                    <div class="link-main static">
-                      <span class="title">{entity.title}</span>
-                    </div>
-                  {/if}
-                  {#if canEdit}
-                    <button class="unlink-btn" type="button" onclick={() => requestUnlink(link.id)} aria-label={t('requirements.traceability.unlink')}>
-                      <Trash2 size={16} />
-                    </button>
-                  {/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-        {/if}
-      {/if}
-    </div>
+    {@render linkSection({
+      key: 'items',
+      testId: 'mobile-traceability-items',
+      title: t('requirements.traceability.implementsTitle'),
+      links: itemLinks,
+      emptyMessage: t('requirements.traceability.implementsEmpty'),
+      addKind: 'item',
+      canAdd: Boolean(canEdit && linkTypeIds.itemLinkTypeId),
+      addLabel: t('requirements.traceability.implementsAdd'),
+      showIcon: true,
+      showRelation: true,
+      showKey: true,
+    })}
+    {@render linkSection({
+      key: 'tests',
+      testId: 'mobile-traceability-tests',
+      title: t('requirements.traceability.linkedTests'),
+      links: testLinks,
+      emptyMessage: t('requirements.traceability.noTests'),
+      addKind: 'test',
+      canAdd: Boolean(canEdit && linkTypeIds.testsLinkTypeId),
+      addLabel: t('requirements.traceability.addTest'),
+      showCovered: true,
+    })}
+    {@render linkSection({
+      key: 'specifies',
+      testId: 'mobile-traceability-specifies',
+      title: t('requirements.traceability.specifiesTitle'),
+      links: specifiesOutgoingLinks,
+      emptyMessage: t('requirements.traceability.specifiesEmpty'),
+      addKind: 'specifies',
+      canAdd: Boolean(canEdit && linkTypeIds.specifiesLinkTypeId),
+      addLabel: t('requirements.traceability.specifiesAdd'),
+      showRelation: true,
+      showRequirementKey: true,
+    })}
+    {@render linkSection({
+      key: 'specifiedBy',
+      testId: 'mobile-traceability-specified-by',
+      title: t('requirements.traceability.specifiedByTitle'),
+      links: specifiedByLinks,
+      emptyMessage: t('requirements.traceability.specifiedByEmpty'),
+      showRelation: true,
+      showRequirementKey: true,
+    })}
+    {@render linkSection({
+      key: 'relatedPages',
+      testId: 'mobile-traceability-related-pages',
+      title: t('requirements.traceability.relatedGenericTitle'),
+      links: genericRelatedPageLinks,
+      emptyMessage: t('requirements.traceability.noPages'),
+      addKind: 'genericPage',
+      canAdd: Boolean(canEdit && linkTypeIds.relatesToLinkTypeId),
+      addLabel: t('requirements.traceability.addPage'),
+      showRequirementKey: true,
+    })}
+    {@render linkSection({
+      key: 'assets',
+      testId: 'mobile-traceability-assets',
+      title: t('requirements.traceability.linkedAssets'),
+      links: assetLinks,
+      emptyMessage: t('requirements.traceability.noAssets'),
+      addKind: 'asset',
+      canAdd: Boolean(canEdit && linkTypeIds.relatesToLinkTypeId),
+      addLabel: t('requirements.traceability.addAsset'),
+    })}
   {/if}
 </section>
 

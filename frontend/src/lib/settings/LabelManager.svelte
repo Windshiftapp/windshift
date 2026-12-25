@@ -88,13 +88,13 @@
 </EntityManagerPage>
 
 {#snippet labelNameCell(label)}
-  <span style="color: var(--ds-text);">{label.name}</span>
+  <span class="text-ds-text">{label.name}</span>
 {/snippet}
 
 {#snippet labelColorCell(label)}
   <div class="flex items-center gap-2">
     <ColorDot color={label.color} class="w-4 h-4 border border-[var(--ds-border)]" />
-    <span class="text-sm font-mono" style="color: var(--ds-text-subtle);">{label.color}</span>
+    <span class="text-sm font-mono text-ds-text-subtle">{label.color}</span>
   </div>
 {/snippet}
 

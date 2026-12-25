@@ -290,6 +290,36 @@
   };
 </script>
 
+{#snippet pickerFooter()}
+  {#if hasCompletedMilestones}
+    <Checkbox
+      bind:checked={showCompleted}
+      label={t('pickers.showCompletedMilestones')}
+      class="px-4 py-2.5"
+      dataTestid="milestone-show-completed-toggle"
+      size="small"
+    />
+  {/if}
+{/snippet}
+
+{#snippet pickerNoResults({ searchQuery, onCreate })}
+  <div class="p-4 text-center text-sm" style="color: var(--ds-text-subtle);">
+    <div>{t('pickers.noResultsFor', { query: searchQuery })}</div>
+    {#if canCreate}
+      <button
+        type="button"
+        data-testid="milestone-create-option"
+        class="inline-flex items-center gap-2 mt-3 px-3 py-1.5 rounded transition-colors"
+        style="background-color: var(--ds-background-accent-blue-subtlest); color: var(--ds-interactive);"
+        onclick={onCreate}
+      >
+        <Plus class="w-4 h-4" />
+        {t('pickers.createItem', { value: searchQuery })}
+      </button>
+    {/if}
+  </div>
+{/snippet}
+
 {#if multiple}
   <ItemPicker
     bind:values={value}
@@ -309,39 +339,11 @@
     {resolveMissingLabel}
     {searchTestid}
     {optionTestid}
+    footer={pickerFooter}
+    noResultsSnippet={pickerNoResults}
     onOpen={() => onOpen?.()}
     onCancel={() => onCancel()}
-  >
-    {#snippet footer()}
-      {#if hasCompletedMilestones}
-        <Checkbox
-          bind:checked={showCompleted}
-          label={t('pickers.showCompletedMilestones')}
-          class="px-4 py-2.5"
-          dataTestid="milestone-show-completed-toggle"
-          size="small"
-        />
-      {/if}
-    {/snippet}
-
-    {#snippet noResultsSnippet({ searchQuery, onCreate })}
-      <div class="p-4 text-center text-sm" style="color: var(--ds-text-subtle);">
-        <div>{t('pickers.noResultsFor', { query: searchQuery })}</div>
-        {#if canCreate}
-          <button
-            type="button"
-            data-testid="milestone-create-option"
-            class="inline-flex items-center gap-2 mt-3 px-3 py-1.5 rounded transition-colors"
-            style="background-color: var(--ds-background-accent-blue-subtlest); color: var(--ds-interactive);"
-            onclick={onCreate}
-          >
-            <Plus class="w-4 h-4" />
-            {t('pickers.createItem', { value: searchQuery })}
-          </button>
-        {/if}
-      </div>
-    {/snippet}
-  </ItemPicker>
+  />
 {:else}
   <ItemPicker
     bind:value
@@ -362,39 +364,11 @@
     {resolveMissingLabel}
     {searchTestid}
     {optionTestid}
+    footer={pickerFooter}
+    noResultsSnippet={pickerNoResults}
     onOpen={() => onOpen?.()}
     onCancel={() => onCancel()}
-  >
-    {#snippet footer()}
-      {#if hasCompletedMilestones}
-        <Checkbox
-          bind:checked={showCompleted}
-          label={t('pickers.showCompletedMilestones')}
-          class="px-4 py-2.5"
-          dataTestid="milestone-show-completed-toggle"
-          size="small"
-        />
-      {/if}
-    {/snippet}
-
-    {#snippet noResultsSnippet({ searchQuery, onCreate })}
-      <div class="p-4 text-center text-sm" style="color: var(--ds-text-subtle);">
-        <div>{t('pickers.noResultsFor', { query: searchQuery })}</div>
-        {#if canCreate}
-          <button
-            type="button"
-            data-testid="milestone-create-option"
-            class="inline-flex items-center gap-2 mt-3 px-3 py-1.5 rounded transition-colors"
-            style="background-color: var(--ds-background-accent-blue-subtlest); color: var(--ds-interactive);"
-            onclick={onCreate}
-          >
-            <Plus class="w-4 h-4" />
-            {t('pickers.createItem', { value: searchQuery })}
-          </button>
-        {/if}
-      </div>
-    {/snippet}
-  </ItemPicker>
+  />
 {/if}
 
 <MilestoneFormDialog

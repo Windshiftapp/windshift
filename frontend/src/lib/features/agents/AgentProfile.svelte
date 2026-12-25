@@ -675,6 +675,26 @@
   }
 </script>
 
+{#snippet saveFeedback(saved, message)}
+  {#if saved}
+    <AlertBox variant="success" {message} class="mt-4" />
+  {/if}
+  {#if actionError}
+    <AlertBox variant="error" message={actionError} class="mt-4" />
+  {/if}
+{/snippet}
+
+{#snippet adminRequired(description)}
+  <Card variant="outlined" padding="spacious">
+    <StateDisplay
+      type="empty"
+      icon={Lock}
+      title="Administrator access required"
+      {description}
+    />
+  </Card>
+{/snippet}
+
 <section
   class="min-h-full px-4 py-6 sm:px-6 lg:px-8"
   style="background-color: var(--ds-surface);"
@@ -881,16 +901,7 @@
               Save profile details
             </Button>
           </div>
-          {#if overviewSaved}
-            <AlertBox
-              variant="success"
-              message="Profile details saved as a new Draft version."
-              class="mt-4"
-            />
-          {/if}
-          {#if actionError}
-            <AlertBox variant="error" message={actionError} class="mt-4" />
-          {/if}
+          {@render saveFeedback(overviewSaved, 'Profile details saved as a new Draft version.')}
         </Card>
       {/if}
 
@@ -1003,26 +1014,10 @@
                 Save instructions
               </Button>
             </div>
-            {#if instructionsSaved}
-              <AlertBox
-                variant="success"
-                message="Instructions saved as a new Draft version."
-                class="mt-4"
-              />
-            {/if}
-            {#if actionError}
-              <AlertBox variant="error" message={actionError} class="mt-4" />
-            {/if}
+            {@render saveFeedback(instructionsSaved, 'Instructions saved as a new Draft version.')}
           </Card>
         {:else}
-          <Card variant="outlined" padding="spacious">
-            <StateDisplay
-              type="empty"
-              icon={Lock}
-              title="Administrator access required"
-              description="Full agent instructions are restricted to workspace administrators."
-            />
-          </Card>
+          {@render adminRequired('Full agent instructions are restricted to workspace administrators.')}
         {/if}
       {:else if activeTab === 'knowledge'}
         {#if canAdmin}
@@ -1072,26 +1067,10 @@
                 Save knowledge
               </Button>
             </div>
-            {#if knowledgeSaved}
-              <AlertBox
-                variant="success"
-                message="Knowledge sources saved as a new Draft version."
-                class="mt-4"
-              />
-            {/if}
-            {#if actionError}
-              <AlertBox variant="error" message={actionError} class="mt-4" />
-            {/if}
+            {@render saveFeedback(knowledgeSaved, 'Knowledge sources saved as a new Draft version.')}
           </Card>
         {:else}
-          <Card variant="outlined" padding="spacious">
-            <StateDisplay
-              type="empty"
-              icon={Lock}
-              title="Administrator access required"
-              description="Knowledge scope configuration is restricted to workspace administrators."
-            />
-          </Card>
+          {@render adminRequired('Knowledge scope configuration is restricted to workspace administrators.')}
         {/if}
       {:else if activeTab === 'tools'}
         {#if canAdmin}
@@ -1185,16 +1164,7 @@
                   Save tools and access
                 </Button>
               </div>
-              {#if toolsSaved}
-                <AlertBox
-                  variant="success"
-                  message="Tools and access saved as a new Draft version."
-                  class="mt-4"
-                />
-              {/if}
-              {#if actionError}
-                <AlertBox variant="error" message={actionError} class="mt-4" />
-              {/if}
+              {@render saveFeedback(toolsSaved, 'Tools and access saved as a new Draft version.')}
             {:else}
               <div class="mt-4 space-y-4">
                 {#if agent.profile_type === 'legacy'}
@@ -1350,14 +1320,7 @@
             {/if}
           </Card>
         {:else}
-          <Card variant="outlined" padding="spacious">
-            <StateDisplay
-              type="empty"
-              icon={Lock}
-              title="Administrator access required"
-              description="Private testing is restricted to workspace administrators."
-            />
-          </Card>
+          {@render adminRequired('Private testing is restricted to workspace administrators.')}
         {/if}
       {:else if activeTab === 'runs'}
         <Card variant="outlined" padding="spacious" dataTestid="agent-runs">

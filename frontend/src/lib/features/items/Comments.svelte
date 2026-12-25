@@ -1,7 +1,5 @@
 <script>
   import FragmentSlot from '../../components/FragmentSlot.svelte';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Pencil from '@lucide/svelte/icons/pencil';
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import ColorDot from '../../components/ColorDot.svelte';
@@ -14,10 +12,9 @@
 	import Avatar from '../../components/Avatar.svelte';
 	import Checkbox from '../../components/Checkbox.svelte';
 	import { formatHistoryTimestamp, formatRelativeTime, getUserTimezone } from '../../utils/dateFormatter.js';
-	import { getShortcut, matchesShortcut, getDisplayString } from '../../utils/keyboardShortcuts.js';
+	import { getShortcut, matchesShortcut } from '../../utils/keyboardShortcuts.js';
 	import { t } from '../../stores/i18n.svelte.js';
 	import { surfaceError } from '../../stores/toasts.svelte.js';
-	import { confirm } from '../../composables/useConfirm.js';
 	import Badge from '../../components/Badge.svelte';
 	import AlertBox from '../../components/AlertBox.svelte';
 	import Tooltip from '../../components/Tooltip.svelte';
@@ -29,6 +26,10 @@
 	import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
 	import CannedResponsePicker from '../support/CannedResponsePicker.svelte';
 	import CommentReactions from './CommentReactions.svelte';
+	import CommentComposer from './CommentComposer.svelte';
+	import CommentActions from './CommentActions.svelte';
+	import CommentEditForm from './CommentEditForm.svelte';
+	import { confirmCommentDelete, handleEditShortcut, isCommentEdited } from './commentHelpers.js';
 	import AttachmentDiagramList from '../assets/AttachmentDiagramList.svelte';
 	import { clickedAttachmentImage } from '../../utils/attachmentImage.js';
 
@@ -433,13 +434,7 @@
 	}
 
 	async function deleteComment(commentId) {
-		const confirmed = await confirm({
-			title: t('common.delete'),
-			message: t('comments.confirmDelete'),
-			confirmText: t('common.delete'),
-			cancelText: t('common.cancel'),
-			variant: 'danger'
-		});
+		const confirmed = await confirmCommentDelete();
 		if (!confirmed) return;
 
 		try {
@@ -495,21 +490,11 @@
 	}
 
 	function handleEditKeydown(event) {
-		if (matchesShortcut(event, submitShortcut)) {
-			event.preventDefault();
-			saveEdit();
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			cancelEdit();
-		}
+		handleEditShortcut(event, submitShortcut, saveEdit, cancelEdit);
 	}
 
 	function isEdited(comment) {
-		if (!comment.updated_at || !comment.created_at) return false;
-		const created = new Date(comment.created_at).getTime();
-		const updated = new Date(comment.updated_at).getTime();
-		// Consider edited if updated more than 1 second after creation
-		return updated - created > 1000;
+		return isCommentEdited(comment);
 	}
 </script>
 
@@ -608,65 +593,27 @@
 								{/if}
 							</div>
 							{#if comment.source !== 'approval' && authStore.currentUser && (comment.author_id === authStore.currentUser.id || canEditOthersComments) && editingCommentId !== comment.id}
-								<div class="flex items-center space-x-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity" data-testid="comment-actions">
-									<button
-										onclick={() => startEdit(comment)}
-										data-testid="comment-edit"
-										class="text-[var(--ds-text-subtlest)] hover:text-[var(--ds-interactive)] transition-colors"
-										title={t('comments.editComment')}
-									>
-										<Pencil class="w-4 h-4" />
-									</button>
-									<button
-										onclick={() => deleteComment(comment.id)}
-										data-testid="comment-delete"
-										class="text-[var(--ds-text-subtlest)] hover:text-[var(--ds-danger)] transition-colors"
-										title={t('comments.deleteComment')}
-									>
-										<Trash2 class="w-4 h-4" />
-									</button>
-								</div>
+								<CommentActions
+									onedit={() => startEdit(comment)}
+									ondelete={() => deleteComment(comment.id)}
+									testIdPrefix="comment"
+									actionsTestId="comment-actions"
+								/>
 							{/if}
 						</div>
 						{#if editingCommentId === comment.id}
-							<!-- Edit Mode -->
-							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<div onkeydown={handleEditKeydown}>
-								<MilkdownEditor
-									bind:this={editEditorRef}
-									bind:content={editingContent}
-									placeholder={t('comments.editPlaceholder')}
-									showToolbar={true}
-									compact={true}
-									{itemId}
-									{workspaceId}
-									{isPersonalWorkspace}
-								/>
-								<div class="flex items-center justify-between mt-3">
-									<div class="text-xs" style="color: var(--ds-text-subtle);">
-										{t('common.pressEscapeToCancel')}
-									</div>
-									<div class="flex items-center space-x-2">
-										<Button
-											variant="secondary"
-											size="small"
-											onclick={cancelEdit}
-											disabled={isSavingEdit}
-										>
-											{t('common.cancel')}
-										</Button>
-										<Button
-											variant="primary"
-											size="small"
-											onclick={saveEdit}
-											disabled={isSavingEdit || !editingContent.trim()}
-											keyboardHint={getDisplayString(submitShortcut)}
-										>
-											{isSavingEdit ? t('common.saving') : t('common.save')}
-										</Button>
-									</div>
-								</div>
-							</div>
+							<CommentEditForm
+								bind:content={editingContent}
+								bind:editor={editEditorRef}
+								saving={isSavingEdit}
+								shortcut={submitShortcut}
+								{itemId}
+								{workspaceId}
+								{isPersonalWorkspace}
+								onkeydown={handleEditKeydown}
+								oncancel={cancelEdit}
+								onsave={saveEdit}
+							/>
 						{:else}
 							<!-- Read Mode -->
 							<div
@@ -704,72 +651,41 @@
 	<!-- Comment Form -->
 	{#if canComment}
 	<div class="mt-6">
-		<div class="flex items-start space-x-3">
-			<div class="flex-shrink-0">
-				<Avatar
-					src={authStore.currentUser?.avatar_url}
-					firstName={authStore.currentUser?.first_name}
-					lastName={authStore.currentUser?.last_name}
-					size="sm"
-					variant="blue"
-				/>
-			</div>
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class="flex-1" onkeydown={handleCommentKeydown}>
-				<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-				<div data-testid="comment-editor" onclick={() => editorRef?.focus()}>
-					<MilkdownEditor
-						bind:this={editorRef}
-						bind:content={newCommentContent}
-						placeholder={t('comments.writePlaceholder')}
-						showToolbar={true}
-						hideToolbarUntilFocus={true}
-						compact={true}
-						testId="comment-composer"
-						{itemId}
+		<CommentComposer
+			bind:content={newCommentContent}
+			bind:editor={editorRef}
+			submitting={isSubmitting}
+			shortcut={submitShortcut}
+			{itemId}
+			{workspaceId}
+			{isPersonalWorkspace}
+			enablePageLinks={true}
+			composerTestId="comment-composer"
+			editorTestId="comment-editor"
+			submitTestId="comment-submit"
+			onkeydown={handleCommentKeydown}
+			onsubmit={submitComment}
+		>
+			{#snippet leading()}
+				{#if workspaceId && !isPersonalWorkspace && isExternalRequest}
+					<CannedResponsePicker
 						{workspaceId}
-						{isPersonalWorkspace}
-						enablePageLinks={true}
+						onSelect={insertCannedResponse}
 					/>
-				</div>
-				<div class="flex items-center justify-between mt-3">
-					<div class="flex items-center gap-4">
-						<!-- Canned responses are support-reply snippets, so they only
-						     belong on external requests. The picker hides itself when the
-						     workspace has none. -->
-						{#if workspaceId && !isPersonalWorkspace && isExternalRequest}
-							<CannedResponsePicker
-								{workspaceId}
-								onSelect={insertCannedResponse}
-							/>
-						{/if}
-						<div class="text-xs" style="color: var(--ds-text-subtle);">
-							{t('comments.markdownSupported')}
-						</div>
-						{#if isExternalRequest || isPortalRequest || enableInternalComments}
-							<Checkbox
-								bind:checked={isInternalComment}
-								dataTestid="comment-internal-note"
-								label={t('comments.internalNote')}
-								hint={isPortalRequest ? t('comments.internalNoteHint') : t('comments.internalNoteHintGeneral')}
-								size="small"
-							/>
-						{/if}
-					</div>
-					<!-- shortcut-guard-exempt: Cmd/Ctrl+Enter is handled by the form-scoped handleCommentKeydown handler. -->
-					<Button
-						variant="primary"
+				{/if}
+			{/snippet}
+			{#snippet trailing()}
+				{#if isExternalRequest || isPortalRequest || enableInternalComments}
+					<Checkbox
+						bind:checked={isInternalComment}
+						dataTestid="comment-internal-note"
+						label={t('comments.internalNote')}
+						hint={isPortalRequest ? t('comments.internalNoteHint') : t('comments.internalNoteHintGeneral')}
 						size="small"
-						dataTestid="comment-submit"
-						onclick={submitComment}
-						disabled={isSubmitting || !newCommentContent.trim()}
-						keyboardHint={getDisplayString(submitShortcut)}
-					>
-						{isSubmitting ? t('comments.posting') : t('comments.comment')}
-					</Button>
-				</div>
-			</div>
-		</div>
+					/>
+				{/if}
+			{/snippet}
+		</CommentComposer>
 	</div>
 	{/if}
 </div>

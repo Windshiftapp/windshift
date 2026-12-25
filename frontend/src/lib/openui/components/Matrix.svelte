@@ -1,8 +1,7 @@
 <script>
-  import { t } from '../../stores/i18n.svelte.js';
-  import SourceBoundary from './SourceBoundary.svelte';
+  import GraphCanvas from './GraphCanvas.svelte';
   import { useGraphSource } from './graphSource.svelte.js';
-  import { prepareCanvas, splitGraphNodes } from './graphCanvas.js';
+  import { splitGraphNodes } from './graphCanvas.js';
 
   /**
    * Item-by-asset matrix. Cells are links. The canvas is required because a
@@ -23,9 +22,6 @@
 
   const CELL = 10;
 
-  let canvas = $state(null);
-  let canvasUnavailable = $state(false);
-
   const { items, assets, renderedItems, renderedAssets, rendered } = $derived(
     splitGraphNodes(graph, props.rendered_nodes)
   );
@@ -33,15 +29,7 @@
   const width = $derived(renderedItems.length * CELL);
   const height = $derived(renderedAssets.length * CELL);
 
-  function draw() {
-    const context = prepareCanvas(canvas, width, height);
-    if (context === undefined) return;
-    if (context === null) {
-      canvasUnavailable = true;
-      return;
-    }
-    canvasUnavailable = false;
-
+  function draw(context) {
     const itemIndex = new Map(renderedItems.map((node, index) => [node.id, index]));
     const assetIndex = new Map(renderedAssets.map((node, index) => [node.id, index]));
 
@@ -53,41 +41,22 @@
       context.fillRect(column * CELL + 1, row * CELL + 1, CELL - 2, CELL - 2);
     }
   }
-
-  $effect(() => {
-    void graph;
-    void width;
-    void height;
-    draw();
-  });
 </script>
 
-<SourceBoundary {source} loadingRows={4}>
-  {#snippet ready()}
-    {#if graph.edges.length === 0}
-      <p class="text-sm" style="color: var(--ds-text-subtle);" data-testid="openui-matrix-empty">
-        {t('dashboard.customWidgets.noLinks')}
-      </p>
-    {:else if canvasUnavailable}
-      <p class="text-sm" style="color: var(--ds-text-subtle);" data-testid="openui-matrix-unavailable">
-        {t('dashboard.customWidgets.canvasUnavailable')}
-      </p>
-    {:else}
-      <div class="overflow-auto">
-        <canvas
-          bind:this={canvas}
-          style="width: {width}px; height: {height}px;"
-          data-testid="openui-matrix-canvas"
-        ></canvas>
-      </div>
-    {/if}
-    {#if rendered}
-      <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);" data-testid="openui-rendered-nodes-badge">
-        {t('dashboard.customWidgets.renderedNodes', {
-          shown: Math.max(renderedItems.length, renderedAssets.length),
-          total: Math.max(items.length, assets.length),
-        })}
-      </p>
-    {/if}
-  {/snippet}
-</SourceBoundary>
+<GraphCanvas
+  {source}
+  {graph}
+  {items}
+  {assets}
+  {renderedItems}
+  {renderedAssets}
+  {rendered}
+  {width}
+  {height}
+  canvasStyle={`width: ${width}px; height: ${height}px;`}
+  scrollable
+  emptyTestId="openui-matrix-empty"
+  unavailableTestId="openui-matrix-unavailable"
+  canvasTestId="openui-matrix-canvas"
+  {draw}
+/>

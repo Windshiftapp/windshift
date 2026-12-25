@@ -5,20 +5,20 @@
   import { currentRoute } from '../../router.js';
   import { channels } from '../../api/channels.js';
   import { t } from '../../stores/i18n.svelte.js';
-  import { errorToast, successToast } from '../../stores/toasts.svelte.js';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import { isSystemAdmin } from '../../stores/permissions.svelte.js';
   import { channelCategoriesStore } from '../../stores/channelCategories.js';
   import ChannelAdminShell from './ChannelAdminShell.svelte';
   import ChannelAdminSettings from './ChannelAdminSettings.svelte';
   import ChannelPortalConfig from './ChannelPortalConfig.svelte';
   import CustomerPolicyEditor from '../../customer/CustomerPolicyEditor.svelte';
-  import ChannelManagersTab from '../../settings/ChannelManagersTab.svelte';
+  import ChannelManagersPanel from './ChannelManagersPanel.svelte';
   import {
     channelBasicFormData,
     loadPortalConnectedMailboxes,
     parseChannelConfig,
     portalChannelFormData,
-    saveChannelSettings,
+    runChannelSettingsSave,
   } from './channelAdmin.js';
 
   let channel = $state(null);
@@ -101,34 +101,15 @@
   }
 
   async function handleSaveSettings() {
-    if (!channel) return;
-
-    if (portalConfigRef) {
-      const validation = portalConfigRef.validate();
-      if (!validation.valid) {
-        errorToast(validation.message);
-        return;
-      }
-    }
-
-    try {
-      saving = true;
-
-      await saveChannelSettings({
-        channel,
-        channelFormData,
-        configRef: portalConfigRef,
-        enabled: portalFormData.enabled,
-      });
-
-      await loadChannel(channelId);
-      successToast(t('common.saved'));
-    } catch (err) {
-      console.error('Failed to save:', err);
-      errorToast(err.message || t('common.error'));
-    } finally {
-      saving = false;
-    }
+    await runChannelSettingsSave({
+      channel,
+      channelFormData,
+      configRef: portalConfigRef,
+      enabled: portalFormData.enabled,
+      setSaving: (value) => { saving = value; },
+      loadChannel,
+      channelId,
+    });
   }
 
   let tabs = $derived([
@@ -160,13 +141,7 @@
         <CustomerPolicyEditor kind="portal" resourceId={channelId} />
       </ChannelAdminSettings>
     {:else if tabId === 'managers' && $isSystemAdmin}
-      <div class="px-16 py-8">
-        <ChannelManagersTab
-          channelId={channel.id}
-          channelName={channel.name}
-          isDefault={channel.is_default}
-        />
-      </div>
+      <ChannelManagersPanel {channel} />
     {/if}
   {/snippet}
 </ChannelAdminShell>

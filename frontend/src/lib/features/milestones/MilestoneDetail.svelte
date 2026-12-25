@@ -17,7 +17,6 @@
   import Lozenge from '../../components/Lozenge.svelte';
   import Modal from '../../dialogs/Modal.svelte';
   import ModalHeader from '../../dialogs/ModalHeader.svelte';
-  import Label from '../../components/Label.svelte';
   import ProgressSummary from '../../components/ProgressSummary.svelte';
   import ItemsByStatusCategory from '../../components/ItemsByStatusCategory.svelte';
   import TabStrip from '../../components/TabStrip.svelte';
@@ -27,13 +26,12 @@
   import { safeHref } from '../../utils/sanitize';
   import { permissionStore, isSystemAdmin } from '../../stores/permissions.svelte.js';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
-  import BasePicker from '../../pickers/BasePicker.svelte';
   import DialogFooter from '../../dialogs/DialogFooter.svelte';
+  import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
+  import MilestoneFormBody from './MilestoneFormBody.svelte';
   import MilestoneReleaseModal from './MilestoneReleaseModal.svelte';
   import { useProgressDetail } from '../../composables/useProgressDetail.svelte.js';
   import PlanningEntityDetail from '../shared/PlanningEntityDetail.svelte';
-  import TextField from '../../components/TextField.svelte';
-  import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
   import MilestoneComments from './MilestoneComments.svelte';
   import MilestonePages from './MilestonePages.svelte';
   import MilestoneActivity from './MilestoneActivity.svelte';
@@ -405,67 +403,11 @@
   {#snippet children(submitHint)}
   <ModalHeader title={t('common.edit')} showCloseButton={false} />
 
-  <div class="px-6 py-4">
-    <form onsubmit={(e) => { e.preventDefault(); saveMilestone(); }}>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <TextField
-            label={t('milestones.milestoneName')}
-            id="milestone-name"
-            required
-            type="text"
-            placeholder={t('milestones.milestoneNamePlaceholder')}
-            bind:value={formData.name}
-          />
-        </div>
-
-        <div>
-          <TextField
-            label={t('milestones.targetDate')}
-            id="milestone-target-date"
-            type="date"
-            bind:value={formData.target_date}
-          />
-        </div>
-
-        <div>
-          <Label for="milestone-category" class="mb-2">{t('common.category')}</Label>
-          <BasePicker
-            bind:value={formData.category_id}
-            items={$categoriesStore}
-            placeholder={t('milestones.noCategory')}
-            showUnassigned={true}
-            unassignedLabel={t('milestones.noCategory')}
-            getValue={(item) => item.id}
-            getLabel={(item) => item.name}
-          />
-        </div>
-
-        <div>
-          <Label for="milestone-status" class="mb-2">{t('common.status')}</Label>
-          <BasePicker
-            bind:value={formData.status}
-            items={statusOptions}
-            placeholder={t('milestones.selectStatus')}
-            getValue={(item) => item.value}
-            getLabel={(item) => item.label}
-          />
-        </div>
-
-        <div class="md:col-span-2">
-          <Label class="mb-2">{t('common.description')}</Label>
-          <MilkdownEditor
-            bind:content={formData.description}
-            placeholder={t('milestones.descriptionPlaceholder')}
-            showToolbar={true}
-            compact={true}
-            allowImageUpload={false}
-            testId="milestone-description-editor"
-          />
-        </div>
-      </div>
-    </form>
-  </div>
+  <MilestoneFormBody
+    {formData}
+    {statusOptions}
+    onsubmit={saveMilestone}
+  />
 
   <DialogFooter
     onCancel={() => showEditModal = false}

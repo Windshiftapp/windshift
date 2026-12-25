@@ -1,20 +1,12 @@
 <script>
   import Loader from '@lucide/svelte/icons/loader';
-import { pages } from '../api/pages.js';
-import { requirements } from '../api/requirements.js';
-import { getAssignableUsers } from '../api/users.js';
+  import { getAssignableUsers } from '../api/users.js';
   import NativeSelect from '../components/NativeSelect.svelte';
   import MobileSheet from './MobileSheet.svelte';
   import MobileOptionSheet from './MobileOptionSheet.svelte';
   import { t } from '../stores/i18n.svelte.js';
-  import { requirementTypeOptions } from '../features/requirements/requirementTypes.js';
-  import { requirementStatusOptions } from '../features/requirements/requirementStatuses.js';
-  import {
-    DEFAULT_REQUIREMENT_STATUS,
-    DEFAULT_REQUIREMENT_TYPE,
-    applyStarterTemplate,
-    formatRequirementOwnerLabel,
-  } from '../features/requirements/requirementFormHelpers.js';
+  import { formatRequirementOwnerLabel } from '../features/requirements/requirementFormHelpers.js';
+  import { RequirementPromoteController } from '../features/requirements/requirementPromoteController.svelte.js';
 
   let {
     workspaceId,
@@ -23,54 +15,27 @@ import { getAssignableUsers } from '../api/users.js';
     onPromoted = () => {},
   } = $props();
 
-  let requirementType = $state(DEFAULT_REQUIREMENT_TYPE);
-  let status = $state(DEFAULT_REQUIREMENT_STATUS);
-  let ownerId = $state(null);
-  let saving = $state(false);
-  let error = $state('');
-  let pageContent = $state('');
-  let pageTitle = $state('');
-  let pageLoading = $state(false);
-  let insertTemplate = $state(true);
-  let loadSeq = 0;
-
   let assignableUsers = $state([]);
   let assignableLoading = $state(false);
   let ownerSheetOpen = $state(false);
 
-  let types = $state([]);
-  const typeOptions = $derived(requirementTypeOptions(t, types));
-  const statusOptions = $derived(requirementStatusOptions(t));
-  const pageIsEmpty = $derived(!pageContent.trim());
-  const ownerLabel = $derived.by(() => {
-    if (!ownerId) return t('requirements.mobile.ownerUnset');
-    const user = assignableUsers.find((u) => u.id === ownerId);
-    return formatRequirementOwnerLabel(user) || `#${ownerId}`;
+  const promo = new RequirementPromoteController({
+    getWorkspaceId: () => workspaceId,
+    getPageId: () => pageId,
+    getOpen: () => isOpen,
+    setOpen: (value) => { isOpen = value; },
+    onPromoted: (promoted) => onPromoted(promoted),
+    onOpen: () => { void loadAssignableUsers(); },
+    onClose: () => { ownerSheetOpen = false; },
   });
 
-  async function loadPage() {
-    const seq = ++loadSeq;
-    pageLoading = true;
-    error = '';
-    try {
-      const [page, settings] = await Promise.all([
-        pages.getPage(workspaceId, pageId), requirements.typeSettings(workspaceId),
-      ]);
-      if (seq !== loadSeq) return;
-      types = settings.types;
-      requirementType = types.find((type) => type.default).id;
-      pageContent = page?.content ?? '';
-      pageTitle = page?.title ?? '';
-      insertTemplate = !pageContent.trim();
-    } catch (err) {
-      if (seq !== loadSeq) return;
-      error = err?.message || t('requirements.loadError');
-      pageContent = '';
-      insertTemplate = true;
-    } finally {
-      if (seq === loadSeq) pageLoading = false;
-    }
-  }
+  $effect(() => promo.sync());
+
+  const ownerLabel = $derived.by(() => {
+    if (!promo.ownerId) return t('requirements.mobile.ownerUnset');
+    const user = assignableUsers.find((u) => u.id === promo.ownerId);
+    return formatRequirementOwnerLabel(user) || `#${promo.ownerId}`;
+  });
 
   async function loadAssignableUsers() {
     assignableLoading = true;
@@ -82,66 +47,23 @@ import { getAssignableUsers } from '../api/users.js';
       assignableLoading = false;
     }
   }
-
-  $effect(() => {
-    if (isOpen && workspaceId && pageId) {
-      types = [];
-      status = DEFAULT_REQUIREMENT_STATUS;
-      ownerId = null;
-      error = '';
-      void loadPage();
-      void loadAssignableUsers();
-    }
-    if (!isOpen) {
-      loadSeq += 1;
-      error = '';
-      pageContent = '';
-      pageLoading = false;
-      insertTemplate = true;
-      ownerSheetOpen = false;
-    }
-  });
-
-  async function submit() {
-    saving = true;
-    error = '';
-    try {
-      if (pageIsEmpty && insertTemplate) {
-        const template = applyStarterTemplate(requirementType, t, types);
-        if (template) {
-          await pages.updatePage(workspaceId, pageId, { title: pageTitle, content: template });
-        }
-      }
-      const promoted = await requirements.promote(workspaceId, pageId, {
-        requirement_type: requirementType,
-        status,
-        owner_id: ownerId,
-      });
-      isOpen = false;
-      onPromoted(promoted);
-    } catch (err) {
-      error = err?.message || t('requirements.promoteError');
-    } finally {
-      saving = false;
-    }
-  }
 </script>
 
 <MobileSheet bind:isOpen title={t('requirements.promote')} dataTestid="mobile-promote-requirement-sheet">
   <div class="promote-form">
-    {#if pageLoading}
+    {#if promo.pageLoading}
       <div class="loading"><Loader class="spin" size={20} /></div>
     {/if}
-    {#if error}
-      <p class="error">{error}</p>
+    {#if promo.error}
+      <p class="error">{promo.error}</p>
     {/if}
 
     <label class="field">
       <span>{t('requirements.fieldType')}</span>
       <NativeSelect
-        bind:value={requirementType}
-        disabled={pageLoading || saving}
-        options={typeOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+        bind:value={promo.requirementType}
+        disabled={promo.pageLoading || promo.saving}
+        options={promo.typeOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
         dataTestid="mobile-promote-requirement-type"
       />
     </label>
@@ -149,9 +71,9 @@ import { getAssignableUsers } from '../api/users.js';
     <label class="field">
       <span>{t('requirements.fieldStatus')}</span>
       <NativeSelect
-        bind:value={status}
-        disabled={pageLoading || saving}
-        options={statusOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+        bind:value={promo.status}
+        disabled={promo.pageLoading || promo.saving}
+        options={promo.statusOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
         dataTestid="mobile-promote-requirement-status"
       />
     </label>
@@ -162,26 +84,26 @@ import { getAssignableUsers } from '../api/users.js';
         class="owner-btn"
         type="button"
         onclick={() => (ownerSheetOpen = true)}
-        disabled={pageLoading || saving}
+        disabled={promo.pageLoading || promo.saving}
         data-testid="mobile-promote-requirement-owner"
       >
         {ownerLabel}
       </button>
     </label>
 
-    {#if !pageLoading && pageIsEmpty}
+    {#if !promo.pageLoading && promo.pageIsEmpty}
       <label class="checkbox-row">
-        <input type="checkbox" bind:checked={insertTemplate} disabled={saving} />
+        <input type="checkbox" bind:checked={promo.insertTemplate} disabled={promo.saving} />
         <span>{t('requirements.templates.insertOnPromote')}</span>
       </label>
     {/if}
 
     <div class="actions">
-      <button class="btn secondary" type="button" onclick={() => (isOpen = false)} disabled={saving}>
+      <button class="btn secondary" type="button" onclick={() => (isOpen = false)} disabled={promo.saving}>
         {t('common.cancel')}
       </button>
-      <button class="btn primary" type="button" onclick={submit} disabled={saving || pageLoading || !types.length}>
-        {#if saving}<Loader class="spin" size={16} />{/if}
+      <button class="btn primary" type="button" onclick={() => promo.submit()} disabled={promo.saving || promo.pageLoading || !promo.types.length}>
+        {#if promo.saving}<Loader class="spin" size={16} />{/if}
         {t('requirements.promote')}
       </button>
     </div>
@@ -194,17 +116,17 @@ import { getAssignableUsers } from '../api/users.js';
   options={assignableUsers}
   getValue={(user) => user.id}
   getLabel={(user) => formatRequirementOwnerLabel(user) || `#${user.id}`}
-  selectedValue={ownerId}
+  selectedValue={promo.ownerId}
   allowClear
   clearLabel={t('requirements.mobile.ownerUnset')}
   loading={assignableLoading}
   emptyText={t('requirements.mobile.ownerUnset')}
   onSelect={(user) => {
-    ownerId = user.id;
+    promo.ownerId = user.id;
     ownerSheetOpen = false;
   }}
   onClear={() => {
-    ownerId = null;
+    promo.ownerId = null;
     ownerSheetOpen = false;
   }}
   dataTestid="mobile-promote-requirement-owner-sheet"

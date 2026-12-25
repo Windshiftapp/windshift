@@ -4,11 +4,11 @@
 
 	import { onMount } from 'svelte';
 	import Lock from '@lucide/svelte/icons/lock';
-	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import { oauth } from '../api/oauth.js';
-	import { authStore } from '../stores/auth.svelte.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
+	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Spinner from '../components/Spinner.svelte';
 	import { scopeCatalogStore } from '../stores/scopeCatalog.svelte.js';
 
@@ -114,27 +114,12 @@
 		<Spinner />
 	</div>
 {:else if infoError}
-	<div
-		class="min-h-screen flex items-center justify-center px-4 py-10"
-		style="background-color: var(--ds-surface);"
-		data-testid="oauth-authorize-error"
-	>
-		<div
-			class="w-full max-w-lg rounded-lg border p-6 shadow-sm"
-			style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
-		>
-			<div class="flex items-center gap-3 mb-4">
-				<AlertTriangle size={22} style="color: var(--ds-text-subtle);" />
-				<h1 class="text-lg font-medium" style="color: var(--ds-text);">
-					Cannot authorize this request
-				</h1>
-			</div>
-			<p class="text-sm" style="color: var(--ds-text);">{infoError}</p>
-			<p class="text-xs mt-3" style="color: var(--ds-text-subtle);">
-				This usually means the redirecting app's request is malformed (unknown client_id, mismatched redirect_uri, or invalid scope). Contact the app's administrator.
-			</p>
-		</div>
-	</div>
+	<AuthorizeErrorScreen testId="oauth-authorize-error" title="Cannot authorize this request">
+		<p class="text-sm" style="color: var(--ds-text);">{infoError}</p>
+		<p class="text-xs mt-3" style="color: var(--ds-text-subtle);">
+			This usually means the redirecting app's request is malformed (unknown client_id, mismatched redirect_uri, or invalid scope). Contact the app's administrator.
+		</p>
+	</AuthorizeErrorScreen>
 {:else if info}
 	<ConsentCard
 		icon={Lock}
@@ -149,20 +134,7 @@
 		{#snippet subtitleSnippet()}
 			<strong>{info.client_display_name}</strong> wants to act on your behalf in Windshift.
 		{/snippet}
-		<div
-			class="rounded-md border p-4"
-			style="border-color: var(--ds-border); background-color: var(--ds-surface);"
-		>
-			<div class="text-xs uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-				You are signing in as
-			</div>
-			<div class="text-sm" style="color: var(--ds-text);">
-				{authStore.currentUser?.full_name || authStore.currentUser?.username || '—'}
-			</div>
-			<div class="text-xs mt-1" style="color: var(--ds-text-subtle);">
-				{authStore.currentUser?.email || ''}
-			</div>
-		</div>
+		<ConsentIdentityCard />
 
 		<div
 			class="rounded-md border p-4"

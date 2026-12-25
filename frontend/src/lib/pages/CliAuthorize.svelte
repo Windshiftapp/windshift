@@ -8,11 +8,11 @@
 	import { onMount } from 'svelte';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import Shield from '@lucide/svelte/icons/shield';
-	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import { cliAuth } from '../api/users.js';
-	import { authStore } from '../stores/auth.svelte.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
+	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Button from '../components/Button.svelte';
 	import Spinner from '../components/Spinner.svelte';
 	import { scopeCatalogStore } from '../stores/scopeCatalog.svelte.js';
@@ -136,26 +136,11 @@
 		<Spinner />
 	</div>
 {:else if !paramsComplete()}
-	<div
-		class="min-h-screen flex items-center justify-center px-4 py-10"
-		style="background-color: var(--ds-surface);"
-		data-testid="cli-parameters-error"
-	>
-		<div
-			class="w-full max-w-lg rounded-lg border p-6 shadow-sm"
-			style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
-		>
-			<div class="flex items-center gap-3 mb-4">
-				<AlertTriangle size={22} style="color: var(--ds-text-subtle);" />
-				<h1 class="text-lg font-medium" style="color: var(--ds-text);">
-					CLI parameters missing
-				</h1>
-			</div>
-			<p class="text-sm" style="color: var(--ds-text);">
-				This page is meant to be opened by the <code>ws</code> CLI. It cannot be used directly — some parameters are missing.
-			</p>
-		</div>
-	</div>
+	<AuthorizeErrorScreen testId="cli-parameters-error" title="CLI parameters missing">
+		<p class="text-sm" style="color: var(--ds-text);">
+			This page is meant to be opened by the <code>ws</code> CLI. It cannot be used directly — some parameters are missing.
+		</p>
+	</AuthorizeErrorScreen>
 {:else if !caps?.auto_onboarding_enabled}
 	<div
 		class="min-h-screen flex items-center justify-center px-4 py-10"
@@ -213,20 +198,7 @@
 		{#snippet subtitleSnippet()}
 			The <code>ws</code> CLI running on <strong>{hostname}</strong> is asking to connect.
 		{/snippet}
-		<div
-			class="rounded-md border p-4"
-			style="border-color: var(--ds-border); background-color: var(--ds-surface);"
-		>
-			<div class="text-xs uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-				You are signing in as
-			</div>
-			<div class="text-sm" style="color: var(--ds-text);">
-				{authStore.currentUser?.full_name || authStore.currentUser?.username || '—'}
-			</div>
-			<div class="text-xs mt-1" style="color: var(--ds-text-subtle);">
-				{authStore.currentUser?.email || ''}
-			</div>
-		</div>
+		<ConsentIdentityCard />
 
 		<div
 			class="rounded-md border p-4"

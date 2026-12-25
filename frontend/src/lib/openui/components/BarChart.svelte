@@ -1,9 +1,7 @@
 <script>
   import Chart from '../../widgets/Chart.svelte';
-  import { groupRows } from '../aggregate.js';
-  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
-  import { useChartSource } from './chartSource.svelte.js';
+  import { useGroupedChart } from './useGroupedChart.svelte.js';
 
   /**
    * @type {{
@@ -23,42 +21,21 @@
    */
   let { props } = $props();
 
-  const chart = useChartSource(() => props);
+  const grouped = useGroupedChart(() => props);
 
-  const buckets = $derived.by(() => {
-    const rows = chart.source?.rows ?? [];
-    if (rows.length === 0) return [];
-    return groupRows(rows, {
-      groupBy: props.group_by,
-      metric: props.metric ?? 'count',
-      field: props.field,
-      mode: props.link_mode ?? 'fanout',
-      limit: props.group_limit ?? 10,
-    });
-  });
-
-  const categories = $derived(buckets.map((bucket) => bucket.label));
-  const categoryHrefs = $derived(
-    groupSearchLinks(buckets, {
-      query: props.query,
-      groupBy: props.group_by,
-      groupLinks: props.group_links,
-      rows: chart.source?.rows ?? [],
-      entity: chart.entity,
-      searchHref: chart.context?.searchHref,
-    })
-  );
+  const categories = $derived(grouped.buckets.map((bucket) => bucket.label));
+  const categoryHrefs = $derived(grouped.bucketLinks);
   const series = $derived([
     {
       key: 'value',
       label: props.metric === 'sum' && props.field ? props.field : 'Count',
       color: '#6366f1',
-      values: buckets.map((bucket) => bucket.value),
+      values: grouped.buckets.map((bucket) => bucket.value),
     },
   ]);
 </script>
 
-<SourceBoundary source={chart.source}>
+<SourceBoundary source={grouped.chart.source}>
   {#snippet ready()}
     <Chart type="bar" {series} {categories} {categoryHrefs} minHeight={160} showYAxis={false} />
   {/snippet}

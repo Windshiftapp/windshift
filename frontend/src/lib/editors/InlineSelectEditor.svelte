@@ -3,8 +3,7 @@
   import { t } from '../stores/i18n.svelte.js';
   import Select from '../components/Select.svelte';
   import EditableField from './EditableField.svelte';
-  import InlineEditorActions from './InlineEditorActions.svelte';
-  import InlineEditorError from './InlineEditorError.svelte';
+  import InlineEditorBody from './InlineEditorBody.svelte';
 
   let {
     value = null, options = [], placeholder = '', disabled = false,
@@ -53,29 +52,19 @@
     </span>
   {/snippet}
   {#snippet editor({ draft, setDraft, error, saving, commit, cancel, markAction })}
-    <div class="inline-flex items-center gap-1 w-full">
-      <div class="flex-1 relative">
-        <Select
-          value={draft}
-          options={selectOptions}
-          {disabled}
-          size="small"
-          onchange={(val) => {
-            setDraft(val);
-            commit();
-          }}
-          class={className}
-        />
-        <InlineEditorError {error} />
-      </div>
-      <div class="flex items-center gap-1">
-        <InlineEditorActions
-          {saving}
-          onsave={() => markAction(commit)}
-          oncancel={() => markAction(cancel)}
-        />
-      </div>
-    </div>
+    <InlineEditorBody {error} {saving} {commit} {cancel} {markAction}>
+      <Select
+        value={draft}
+        options={selectOptions}
+        {disabled}
+        size="small"
+        onchange={(val) => {
+          setDraft(val);
+          commit();
+        }}
+        class={className}
+      />
+    </InlineEditorBody>
   {/snippet}
 </EditableField>
 
