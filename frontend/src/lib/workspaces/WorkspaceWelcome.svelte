@@ -99,8 +99,9 @@
   // Homepage layout state
   let sections = $state([]);
   let widgets = $state([]);
-  let isEditMode = $state(false);
-  let isCustomizeMode = $state(false);
+  let mode = $state(/** @type {'view' | 'edit' | 'customize'} */ ('view'));
+  let isEditMode = $derived(mode === 'edit');
+  let isCustomizeMode = $derived(mode === 'customize');
   let customizationCategory = $state('built-in');
   let savePending = $state(false);
   let savedWidgetWidths = new Map();
@@ -353,32 +354,35 @@
 
   $effect.pre(() => {
     if (canAdmin) return;
-    isEditMode = false;
-    isCustomizeMode = false;
+    mode = 'view';
     queuedLayout = null;
     debouncedSave.cancel();
     untrack(customization.cancel);
   });
 
   // Mode toggles
+  function setCustomizeOpen(open) {
+    if (open) {
+      mode = 'customize';
+    } else if (mode === 'customize') {
+      mode = 'view';
+    }
+  }
+
   function toggleEditMode() {
-    isEditMode = !isEditMode;
-    if (!isEditMode) {
+    if (mode === 'edit') {
+      mode = 'view';
       // If exiting edit mode while creating a new section, keep it when the
       // user typed a title and discard it otherwise.
       customization.commitOrDiscardDraft();
       debouncedSave();
-    }
-    if (isEditMode && isCustomizeMode) {
-      isCustomizeMode = false;
+    } else {
+      mode = 'edit';
     }
   }
 
   function toggleCustomizeMode() {
-    isCustomizeMode = !isCustomizeMode;
-    if (isCustomizeMode && isEditMode) {
-      isEditMode = false;
-    }
+    mode = mode === 'customize' ? 'view' : 'customize';
   }
 
   // Section management
@@ -513,7 +517,7 @@
 {#if canAdmin}
   <WorkspaceCustomizationSidebar
     {workspaceId}
-    bind:isOpen={isCustomizeMode}
+    bind:isOpen={() => isCustomizeMode, setCustomizeOpen}
     bind:activeCategory={customizationCategory}
   />
 {/if}

@@ -69,8 +69,8 @@ class HomepageStore {
   backgroundImageUrl = $state(null);
   layoutRevision = $state('');
   layoutLoaded = $state(false);
-  isEditMode = $state(false);
-  isCustomizeMode = $state(false);
+  /** @type {'view' | 'edit' | 'customize'} */
+  mode = $state('view');
   _saveTimeout = null;
   _savePending = false;
   _pendingSaveQueued = false;
@@ -80,6 +80,14 @@ class HomepageStore {
   _generation = 0;
 
   // === Derived Values ===
+
+  get isEditMode() {
+    return this.mode === 'edit';
+  }
+
+  get isCustomizeMode() {
+    return this.mode === 'customize';
+  }
 
   /**
    * Whether a custom background image is set on the dashboard.
@@ -255,21 +263,25 @@ class HomepageStore {
 
   // === Mode toggles ===
 
-  toggleEditMode() {
-    this.isEditMode = !this.isEditMode;
-    if (this.isEditMode && this.isCustomizeMode) {
-      this.isCustomizeMode = false;
+  setCustomizeOpen(open) {
+    if (open) {
+      this.mode = 'customize';
+    } else if (this.mode === 'customize') {
+      this.mode = 'view';
     }
-    if (!this.isEditMode) {
+  }
+
+  toggleEditMode() {
+    if (this.mode === 'edit') {
+      this.mode = 'view';
       this.debouncedSaveLayout();
+    } else {
+      this.mode = 'edit';
     }
   }
 
   toggleCustomizeMode() {
-    this.isCustomizeMode = !this.isCustomizeMode;
-    if (this.isCustomizeMode && this.isEditMode) {
-      this.isEditMode = false;
-    }
+    this.mode = this.mode === 'customize' ? 'view' : 'customize';
   }
 
   // === Section management ===
@@ -626,8 +638,7 @@ class HomepageStore {
     this.backgroundImageUrl = null;
     this.layoutRevision = '';
     this.layoutLoaded = false;
-    this.isEditMode = false;
-    this.isCustomizeMode = false;
+    this.mode = 'view';
     clearTimeout(this._saveTimeout);
     this._generation += 1;
     this._snapshot = null;
