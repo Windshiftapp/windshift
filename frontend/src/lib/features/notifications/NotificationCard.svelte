@@ -6,7 +6,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import Target from '@lucide/svelte/icons/target';
   import { notificationActions } from '../../stores/notifications.js';
-  import { navigate } from '../../router.js';
+  import { toExternal } from '../../runtime/contextPath.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { itemIdFromActionUrl } from '../../utils/actionUrl.js';
 
@@ -35,20 +35,22 @@
     return colorMap[type] || 'color: var(--ds-text-subtle);';
   }
 
-  function handleClick() {
-    // Mark as read when clicked
+  function handleClick(event) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
     if (!notification.read) {
       notificationActions.markAsRead(notification.id);
     }
-    
-    // Navigate to the action URL if provided.
+
     if (notification.actionUrl) {
-      navigate(notification.actionUrl);
-      // navigate() no-ops when the target URL equals the current one (standard
-      // SPA optimization), so an open item detail won't refresh on its own.
-      // Emit `reload-item-detail` so a mounted ItemDetail/Comments for this item
-      // re-fetches; they self-filter on the id, so a different/closed item is
-      // harmlessly ignored (the navigate above already loads it).
       const targetItemId = itemIdFromActionUrl(notification.actionUrl);
       if (targetItemId != null) {
         window.dispatchEvent(
@@ -71,14 +73,25 @@
   class:unread={!notification.read}
   style="border-bottom: 1px solid var(--ds-border);"
 >
-  <button
-    type="button"
-    data-testid="notification-open"
-    class="absolute inset-0 ds-focus-ring cursor-pointer"
-    aria-labelledby="{cardId}-title"
-    aria-describedby="{cardId}-message"
-    onclick={handleClick}
-  ></button>
+  {#if notification.actionUrl}
+    <a
+      href={toExternal(notification.actionUrl)}
+      data-testid="notification-open"
+      class="absolute inset-0 ds-focus-ring cursor-pointer"
+      aria-labelledby="{cardId}-title"
+      aria-describedby="{cardId}-message"
+      onclick={handleClick}
+    ></a>
+  {:else}
+    <button
+      type="button"
+      data-testid="notification-open"
+      class="absolute inset-0 ds-focus-ring cursor-pointer"
+      aria-labelledby="{cardId}-title"
+      aria-describedby="{cardId}-message"
+      onclick={handleClick}
+    ></button>
+  {/if}
   <div class="flex items-start gap-3">
     <!-- Avatar or Icon -->
     <div class="flex-shrink-0">
