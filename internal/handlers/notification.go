@@ -566,15 +566,22 @@ func (nm *NotificationManager) MarkItemNotificationsAsRead(userID, itemID int) e
 
 	now := time.Now()
 	itemPath := fmt.Sprintf("%%/items/%d", itemID)
-	if _, err := nm.db.ExecWrite(`
+	result, err := nm.db.ExecWrite(`
 		UPDATE notifications SET read = true, updated_at = ?
 		WHERE user_id = ? AND read = false AND (
 			action_url LIKE ? OR action_url LIKE ? OR action_url LIKE ? OR action_url LIKE ?
 		)
-	`, now, userID, itemPath, itemPath+"/%", itemPath+"?%", itemPath+"#%"); err != nil {
+	`, now, userID, itemPath, itemPath+"/%", itemPath+"?%", itemPath+"#%")
+	if err != nil {
 		return fmt.Errorf("mark item notifications read: %w", err)
 	}
-	services.PublishUserChange(userID)
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("mark item notifications read: rows affected: %w", err)
+	}
+	if affected > 0 {
+		services.PublishUserChange(userID)
+	}
 	cache, ok := nm.cacheSnapshot(userID)
 	if !ok {
 		return nil
