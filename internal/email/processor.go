@@ -152,12 +152,6 @@ func (p *Processor) ProcessEmailWithIntake(
 		}, nil
 	}
 
-	// 1c. Record the receiving provider's authentication outcome for the admin
-	// diagnostics view. Intake does not gate on SPF/DKIM/DMARC (WI-2365):
-	// filtering belongs to the receiving provider, and the claimed From is
-	// never trusted as an identity regardless of the verdict.
-	p.recordSenderAuth(ctx, channelID, dedupKey, EvaluateSenderAuthentication(email, ResolveTrustedAuthServIDs(config)))
-
 	// Check thread references before granting customer access. A reply that
 	// cannot be matched is kept separate from both the thread and the portal.
 	var parentItemID *int
@@ -372,21 +366,6 @@ func (p *Processor) markSystemMailSkipped(ctx context.Context, channelID int, de
 	`, string(info.Category), channelID, dedupKey); err != nil {
 		slog.Warn("failed to mark system email skipped",
 			"error", err, "channel_id", channelID, "dedup_key", dedupKey, "category", info.Category)
-	}
-}
-
-// recordSenderAuth stamps the authentication outcome on the claimed tracking
-// row so the channel email log and admin diagnostics can show how the sender
-// was authenticated. It is diagnostic only: intake no longer gates on the
-// verdict (WI-2365). Best effort: a failure here never changes ingestion.
-func (p *Processor) recordSenderAuth(ctx context.Context, channelID int, dedupKey string, auth SenderAuthResult) {
-	if _, err := p.db.ExecWriteContext(ctx, `
-		UPDATE email_message_tracking
-		SET sender_auth = ?
-		WHERE channel_id = ? AND dedup_key = ?
-	`, auth.Summary(), channelID, dedupKey); err != nil {
-		slog.Warn("failed to record sender authentication",
-			"error", err, "channel_id", channelID, "dedup_key", dedupKey, "auth", auth.Summary())
 	}
 }
 
