@@ -35,6 +35,7 @@ export default {
     loginSubtitle: 'Devam etmek için bilgilerinizi girin',
     loggingIn: 'Giriş yapılıyor...',
     logoutConfirm: 'Çıkış yapmak istediğinizden emin misiniz?',
+    tooManyLoginAttempts: 'Çok fazla giriş denemesi. Lütfen {time} sonra tekrar deneyin.',
     sessionExpired: 'Oturumunuzun süresi doldu. Yeniden giriş yapın.',
     accountLocked: 'Hesabınız kilitlendi. Destek ekibine başvurun.',
     twoFactor: 'İki adımlı doğrulama',
