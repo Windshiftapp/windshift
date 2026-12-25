@@ -372,7 +372,7 @@
           <div class="text-sm text-ds-text-subtle">{t('items.loadingLinks')}</div>
         </div>
       {:else}
-      <div class="space-y-2">
+      <div class="@container space-y-2">
         {#each workItemLinks as link}
           {@const isCurrentSource = link.source_type === 'item' && link.source_id === currentItemId}
           {@const linkedItemType = isCurrentSource ? link.target_type : link.source_type}
@@ -400,12 +400,12 @@
           {@const linkTypeColor = link.link_type_color || 'var(--ds-text-subtle)'}
           <!-- Item row with card styling and hover-reveal delete -->
           <div
-            class="group flex items-center justify-between px-4 py-3 rounded-lg border transition-colors"
+            class="group flex items-center justify-between gap-x-3 gap-y-2 px-4 py-3 rounded-lg border transition-colors @max-md:flex-wrap"
             style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
             data-testid="linked-item-row"
             data-link-id={link.id}
           >
-            <div class="flex items-center gap-3 flex-1 min-w-0">
+            <div class="flex items-center gap-3 flex-1 min-w-0 @max-md:basis-full">
               <!-- Item type icon -->
               <ItemTypeIcon
                 icon={linkedItemTypeIcon}
@@ -414,7 +414,7 @@
               <!-- Item key -->
               <LinkComponent
                 href={linkedItemHref}
-                class="text-xs font-mono whitespace-nowrap transition-colors cursor-pointer"
+                class="text-xs font-mono flex-shrink-0 whitespace-nowrap transition-colors cursor-pointer"
                 style="color: var(--ds-text-subtle);"
                 onClick={(event) => handleLinkClick(event, linkedItemType, linkedItemId, linkedItemWorkspaceId, linkedItemHref)}
               >
@@ -437,11 +437,11 @@
               {/if}
             </div>
             <!-- Right side: link type + status badge + delete button -->
-            <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="flex items-center gap-2 flex-shrink-0 max-w-full">
               {#if linkTypeLabel}
                 <span
                   data-testid="linked-item-link-type"
-                  class="text-xs flex-shrink-0 px-2 py-0.5 rounded-full border whitespace-nowrap"
+                  class="text-xs min-w-0 truncate px-2 py-0.5 rounded-full border"
                   style="color: {linkTypeColor}; background-color: color-mix(in srgb, {linkTypeColor} 8%, transparent); border-color: color-mix(in srgb, {linkTypeColor} 20%, transparent);"
                   title={linkTypeName || linkTypeLabel}
                 >
@@ -498,7 +498,7 @@
         {/if}
       </div>
 
-      <div class="space-y-2">
+      <div class="@container space-y-2">
         {#each group.links as link (link.id)}
           {@const isCurrentSource = link.source_id === currentItemId && link.source_type === 'item'}
           {@const linkedPageId = isCurrentSource ? link.target_id : link.source_id}
@@ -509,13 +509,13 @@
           {@const pageLinkTypeLabel = getLinkLabel(link)}
           {@const pageLinkTypeColor = link.link_type_color || 'var(--ds-text-subtle)'}
           <div
-            class="group flex items-center justify-between px-4 py-3 rounded-lg border transition-colors"
+            class="group flex items-center justify-between gap-x-3 gap-y-2 px-4 py-3 rounded-lg border transition-colors @max-md:flex-wrap"
             style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
             data-testid="linked-page-row"
             data-link-id={link.id}
             data-page-id={linkedPageId}
           >
-            <div class="flex items-center gap-3 flex-1 min-w-0">
+            <div class="flex items-center gap-3 flex-1 min-w-0 @max-md:basis-full">
               <div
                 class="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
                 style="background-color: var(--ds-background-neutral); color: var(--ds-text-subtle);"
@@ -543,11 +543,11 @@
                 {/if}
               </div>
             </div>
-            <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="flex items-center gap-2 flex-shrink-0 max-w-full">
               {#if pageLinkTypeLabel}
                 <span
                   data-testid="linked-page-link-type"
-                  class="text-xs flex-shrink-0 px-2 py-0.5 rounded-full border whitespace-nowrap"
+                  class="text-xs min-w-0 truncate px-2 py-0.5 rounded-full border"
                   style="color: {pageLinkTypeColor}; background-color: color-mix(in srgb, {pageLinkTypeColor} 8%, transparent); border-color: color-mix(in srgb, {pageLinkTypeColor} 20%, transparent);"
                   title={linkTypeDisplayValue(link, linkTypes) || pageLinkTypeLabel}
                 >
@@ -586,12 +586,12 @@
           <div class="text-sm" style="color: var(--ds-text-subtle);">{t('items.loadingChildItems')}</div>
         </div>
       {:else}
-        <div class="space-y-2">
+        <div class="@container space-y-2">
           {#each childItems as childItem}
             {@const childItemType = itemTypes.find(type => type.id === childItem.item_type_id)}
             <div
               data-testid={`item-child-card-${childItem.id}`}
-              class="group flex items-center justify-between px-4 py-3 rounded-lg border transition-colors relative"
+              class="group flex items-center justify-between gap-x-3 gap-y-2 px-4 py-3 rounded-lg border transition-colors relative @max-md:flex-wrap"
               style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
               data-child-item-card
               data-item-id={childItem.id}
@@ -599,7 +599,7 @@
               {#if isLowestLevel && dragState.get(childItem.id)?.closestEdge}
                 <DropIndicator edge={dragState.get(childItem.id)?.closestEdge} gap={childRowGap} />
               {/if}
-              <div class="flex items-center gap-3 flex-1 min-w-0">
+              <div class="flex items-center gap-3 flex-1 min-w-0 @max-md:basis-full">
                 {#if isLowestLevel && workspacePermissions.canEdit(childItem.workspace_id ?? workspaceId)}
                   <div class="cursor-grab active:cursor-grabbing flex-shrink-0" style="color: var(--ds-text-subtle);">
                     <GripVertical class="w-4 h-4" />
