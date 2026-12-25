@@ -13,13 +13,10 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   const maxPull = opts.maxPull ?? 96;
   const resistance = opts.resistance ?? 2;
 
-  let pulling = $state(false);
+  /** @type {'idle' | 'tracking' | 'pulling' | 'refreshing'} */
+  let phase = $state('idle');
   let pullDistance = $state(0);
-  let refreshing = $state(false);
-
-  // Drag bookkeeping is intentionally non-reactive.
   let startY = 0;
-  let active = false;
 
   function resistanceOffset(raw) {
     if (raw <= 0) return 0;
@@ -32,58 +29,56 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   }
 
   function onTouchStart(e) {
-    if (refreshing) return;
+    if (phase === 'refreshing') return;
     // Only pull from the top.
     const el = getTarget();
     if (!el || el.scrollTop > 0) {
-      active = false;
+      if (phase === 'tracking') phase = 'idle';
       return;
     }
     const touch = e.touches[0];
     startY = touch.clientY;
-    active = true;
+    if (phase === 'idle') phase = 'tracking';
   }
 
   function onTouchMove(e) {
-    if (!active || refreshing) return;
+    if (phase !== 'tracking' && phase !== 'pulling') return;
     const touch = e.touches[0];
     const delta = touch.clientY - startY;
     if (delta <= 0) {
       // Dragging up — reset and let the browser scroll normally.
-      if (pulling) pulling = false;
+      if (phase === 'pulling') phase = 'tracking';
       pullDistance = 0;
       return;
     }
     // The container is at the top and the drag is downward: claim the gesture
     // so the page doesn't also rubber-band-scroll, and translate the content.
     if (e.cancelable) e.preventDefault();
-    pulling = true;
+    phase = 'pulling';
     pullDistance = clamp(resistanceOffset(delta), maxPull);
   }
 
   async function onTouchEnd() {
-    if (!active) return;
-    active = false;
-    if (!pulling) return;
-    pulling = false;
-    if (pullDistance >= threshold && !refreshing) {
-      refreshing = true;
-      pullDistance = threshold;
-      try {
-        await onRefresh();
-      } finally {
-        refreshing = false;
-        pullDistance = 0;
-      }
-    } else {
+    if (phase !== 'tracking' && phase !== 'pulling') return;
+    const shouldRefresh = phase === 'pulling' && pullDistance >= threshold;
+    phase = 'idle';
+    if (!shouldRefresh) {
       // Under threshold — snap back without firing.
+      pullDistance = 0;
+      return;
+    }
+    phase = 'refreshing';
+    pullDistance = threshold;
+    try {
+      await onRefresh();
+    } finally {
+      phase = 'idle';
       pullDistance = 0;
     }
   }
 
   function onTouchCancel() {
-    active = false;
-    pulling = false;
+    if (phase !== 'refreshing') phase = 'idle';
     pullDistance = 0;
   }
 
@@ -105,13 +100,13 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
 
   return {
     get pulling() {
-      return pulling;
+      return phase === 'pulling';
     },
     get pullDistance() {
       return pullDistance;
     },
     get refreshing() {
-      return refreshing;
+      return phase === 'refreshing';
     },
     get threshold() {
       return threshold;
