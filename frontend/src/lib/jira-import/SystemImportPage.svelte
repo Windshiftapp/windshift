@@ -459,7 +459,7 @@
                     <div class="flex items-center gap-2">
                       <StatusIcon size={16} style="color: {getStatusColor(job.status)};"
                                   class={job.status === 'running' ? 'animate-spin' : ''} />
-                      <span data-testid="jira-import-history-status" class="text-sm capitalize" style="color: {getStatusColor(job.status)};">
+                      <span data-testid="jira-import-history-status" class="text-sm" style="color: {getStatusColor(job.status)};">
                         {importStatusLabel(job.status)}
                       </span>
                     </div>
@@ -481,7 +481,7 @@
                   </td>
                   <td class="py-3 px-4">
                     <div class="flex flex-col gap-1">
-                      <span class="text-xs px-2 py-1 rounded capitalize w-fit"
+                      <span class="text-xs px-2 py-1 rounded w-fit"
                             style="background: var(--ds-background-neutral); color: var(--ds-text-subtle);">
                         {scopeLabel(job.scope)}
                       </span>

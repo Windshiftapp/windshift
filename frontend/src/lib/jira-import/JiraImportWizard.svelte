@@ -38,7 +38,7 @@
   import Checkbox from '../components/Checkbox.svelte';
   import Select from '../components/Select.svelte';
   import DescriptionText from '../components/DescriptionText.svelte';
-  import { importPhaseLabel, importStatusLabel } from './importLabels.js';
+  import { importConflictMessage, importPhaseLabel, importStatusLabel } from './importLabels.js';
   import { customFieldTypesCompatible } from './reuseMappings.js';
   import JiraConnectionIdentity from './JiraConnectionIdentity.svelte';
   import JiraPreviewStat from './JiraPreviewStat.svelte';
@@ -1352,7 +1352,7 @@
           {#if importData.error}
             {#if importData.errorCode === 'JIRA_IMPORT_CONFLICT'}
               <div class="w-full max-w-2xl space-y-4">
-                <AlertBox variant="warning" message={importData.error} />
+                <AlertBox variant="warning" message={importConflictMessage(importData.conflictingImports)} />
                 <div class="rounded-lg border p-4 text-left space-y-3" style="border-color: var(--ds-border); background: var(--ds-surface);">
                   <div class="flex items-start gap-3">
                     <AlertCircle class="w-5 h-5 mt-0.5 flex-shrink-0" style="color: var(--ds-text-warning);" />
@@ -1374,7 +1374,7 @@
                         >
                           <div class="flex items-center justify-between gap-3">
                             <span class="font-mono text-xs" style="color: var(--ds-text);">{conflict.job_id}</span>
-                            <span class="text-xs capitalize" style="color: var(--ds-text-subtle);">{importStatusLabel(conflict.status)}</span>
+                            <span class="text-xs" style="color: var(--ds-text-subtle);">{importStatusLabel(conflict.status)}</span>
                           </div>
                           {#if conflict.project_keys?.length}
                             <p class="text-xs mt-1" style="color: var(--ds-text-subtle);">{t('jiraImport.import.conflictProjects', { projects: conflict.project_keys.join(', ') })}</p>

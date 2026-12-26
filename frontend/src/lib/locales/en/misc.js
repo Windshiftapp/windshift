@@ -165,6 +165,8 @@ export default {
       conflictDesc: 'Re-import updates issues matched by their stable Jira ID, reuses imported comments, worklogs, and attachments, and keeps Jira Rank order. You can still close the wizard and delete the previous import data from Import History for a clean replacement.',
       conflictProjects: 'Projects: {projects}',
       conflictDrift: 'The selected scope or mapping configuration has changed since this import.',
+      conflictImported: 'One or more selected Jira projects have already been imported. Delete the previous import data or re-import the projects.',
+      conflictActive: 'One or more selected Jira projects already have an import queued or running.',
       xrayImported: 'Xray test cases imported: {count}.',
       xrayFailed: 'Xray test cases that failed to import: {count}.',
       projectsFailed: 'Jira projects that failed to import: {count}.',

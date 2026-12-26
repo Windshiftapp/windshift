@@ -162,6 +162,8 @@ export default {
       conflictDesc: 'La réimportation met à jour les tickets reconnus par leur identifiant Jira stable, réutilise les commentaires, journaux de travail et pièces jointes déjà importés et conserve l’ordre Jira Rank. Vous pouvez aussi fermer l’assistant et supprimer les données précédentes dans l’historique des importations pour repartir de zéro.',
       conflictProjects: 'Projets : {projects}',
       conflictDrift: 'La portée sélectionnée ou le mappage a changé depuis cette importation.',
+      conflictImported: 'Un ou plusieurs projets Jira sélectionnés ont déjà été importés. Supprimez les données de l’importation précédente ou réimportez les projets.',
+      conflictActive: 'Une importation est déjà en attente ou en cours pour un ou plusieurs projets Jira sélectionnés.',
       xrayImported: 'Cas de test Xray importés : {count}.',
       xrayFailed: 'Cas de test Xray non importés : {count}.',
       projectsFailed: 'Projets Jira non importés : {count}.',
