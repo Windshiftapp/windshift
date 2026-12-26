@@ -5008,6 +5008,14 @@ END $$;
 		Postgres:      runnerInstanceWorkspace,
 	},
 	{
+		Version:       "20261227_session_sso_logout",
+		Name:          "Retain sealed identity-provider logout context per session",
+		CheckSQLite:   sqliteColumnCheck("user_sessions", "sso_logout_context"),
+		CheckPostgres: pgColumnCheck("user_sessions", "sso_logout_context"),
+		SQLite:        "ALTER TABLE user_sessions ADD COLUMN sso_logout_context TEXT NOT NULL DEFAULT ''",
+		Postgres:      "ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS sso_logout_context TEXT NOT NULL DEFAULT ''",
+	},
+	{
 		Version:       "20261231_email_reply_outbox_relay_message_id",
 		Name:          "Store the SMTP relay-assigned reply Message-ID on the outbox row",
 		CheckSQLite:   sqliteColumnCheck("email_reply_outbox", "relay_message_id"),

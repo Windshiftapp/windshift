@@ -23,6 +23,7 @@ func registerAdminRoutes(builder *routeBuilder, deps Deps) {
 	builder.SessionPage("/admin/users", listAdminUsers(deps))
 	builder.SessionRead("/admin/users/{user_id}", getAdminUser(deps))
 	builder.SessionJSON(http.MethodPatch, "/admin/users/{user_id}", http.StatusOK, true, updateAdminUser(deps))
+	builder.SessionCommand(http.MethodPost, "/admin/users/{user_id}/logout", logoutAdminUser(deps))
 	builder.Read("/admin/diagnostics/proxy-trust", AuthAuthenticated, []string{auth.ScopeOperatorControlsRead}, getProxyTrustDiagnostics(deps))
 }
 
@@ -292,6 +293,24 @@ func getAdminUser(deps Deps) readOperation[adminUserDTO] {
 			return adminUserDTO{}, adminUserError(err)
 		}
 		return adminUserFromModel(deps.AdminUsers, user)
+	}
+}
+
+func logoutAdminUser(deps Deps) commandOperation {
+	return func(r *http.Request) error {
+		if _, err := requireSystemAdmin(r, deps); err != nil {
+			return err
+		}
+		id, err := pathID(r, "user_id")
+		if err != nil {
+			return err
+		}
+		target, err := deps.AdminUsers.LogoutUser(id)
+		if err != nil {
+			return adminUserError(err)
+		}
+		logger.Record(r, logger.ActionUserLogout, logger.ResourceUser, &id, target.Username, map[string]any{"email": target.Email})
+		return nil
 	}
 }
 

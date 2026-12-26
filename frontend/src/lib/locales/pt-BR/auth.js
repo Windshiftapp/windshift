@@ -100,6 +100,7 @@ export default {
     activeHint: 'Usuários inativos não podem entrar. Você pode ativar a conta depois pelo menu da linha.',
     confirmDelete: 'Tem certeza de que deseja excluir {name}? Esta ação não pode ser desfeita.',
     confirmActivate: 'Tem certeza de que deseja ativar {name}? A pessoa poderá acessar o sistema.',
+    confirmSignOut: 'Encerrar todas as sessões de {name} no Windshift?',
     confirmDeactivate: 'Tem certeza de que deseja desativar {name}? A pessoa não poderá mais acessar o sistema.',
     failedToLoad: 'Falha ao carregar usuários',
     failedToSave: 'Falha ao salvar usuário',

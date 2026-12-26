@@ -1005,6 +1005,35 @@
         ]
       }
     },
+    "/admin/users/{user_id}/logout": {
+      "post": {
+        "description": "Requires a system administrator session. Revokes the selected user's Windshift sessions without revoking API tokens or ending external identity provider sessions.",
+        "parameters": [
+          {
+            "Name": "user_id",
+            "In": "path",
+            "Description": "The user id.",
+            "Required": true,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "429": {},
+          "500": {}
+        },
+        "summary": "Sign a user out of all Windshift sessions",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/agent-runs/{run_id}": {
       "get": {
         "description": "Get agent run. Results include only resources visible to the authenticated caller; collections use their documented stable order and bounds.",

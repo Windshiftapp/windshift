@@ -94,6 +94,7 @@ export default {
     activeHint: 'Inaktive Benutzer können sich nicht anmelden. Sie können das Konto später über das Zeilenmenü aktivieren.',
     confirmDelete: 'Möchten Sie {name} wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
     confirmActivate: 'Möchten Sie {name} wirklich aktivieren? Der Benutzer kann dann auf das System zugreifen.',
+    confirmSignOut: '{name} aus allen Windshift-Sitzungen abmelden?',
     confirmDeactivate: 'Möchten Sie {name} wirklich deaktivieren? Der Benutzer kann nicht mehr auf das System zugreifen.',
     failedToLoad: 'Benutzer konnten nicht geladen werden',
     failedToSave: 'Benutzer konnte nicht gespeichert werden',

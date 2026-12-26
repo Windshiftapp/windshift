@@ -109,6 +109,7 @@ export default {
     confirmDelete: 'Are you sure you want to delete {name}? This action cannot be undone.',
     confirmActivate:
       'Are you sure you want to activate {name}? They will be able to access the system.',
+    confirmSignOut: 'Sign out {name} from all Windshift sessions?',
     confirmDeactivate:
       'Are you sure you want to deactivate {name}? They will no longer be able to access the system.',
     failedToLoad: 'Failed to load users',

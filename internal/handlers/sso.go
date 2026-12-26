@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -512,7 +513,7 @@ func (h *SSOHandler) Callback(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.completeSSOLogin(w, r, provider, claims, storedRedirectURI, rememberMe)
+		h.completeSSOLoginWithIDToken(w, r, provider, claims, storedRedirectURI, rememberMe, tokens.IDToken)
 	})
 
 	callbackHandler(w, r)
@@ -520,6 +521,10 @@ func (h *SSOHandler) Callback(w http.ResponseWriter, r *http.Request) {
 
 // completeSSOLogin shares account resolution and session handling across OAuth providers.
 func (h *SSOHandler) completeSSOLogin(w http.ResponseWriter, r *http.Request, provider *sso.SSOProvider, claims *sso.OIDCClaims, redirectURI string, rememberMe bool) {
+	h.completeSSOLoginWithIDToken(w, r, provider, claims, redirectURI, rememberMe, "")
+}
+
+func (h *SSOHandler) completeSSOLoginWithIDToken(w http.ResponseWriter, r *http.Request, provider *sso.SSOProvider, claims *sso.OIDCClaims, redirectURI string, rememberMe bool, idToken string) {
 	if provider.AccountType == "customer" {
 		respondForbidden(w, r)
 		return
@@ -556,6 +561,17 @@ func (h *SSOHandler) completeSSOLogin(w http.ResponseWriter, r *http.Request, pr
 		loginLogger.Error("failed to create SSO session", "error", err)
 		h.redirectWithError(w, r, "Failed to create session")
 		return
+	}
+	if idToken != "" && provider.ProviderType == sso.ProviderTypeOIDC {
+		logout := &auth.SSOLogoutContext{
+			ProviderID: provider.ID,
+			IssuerURL:  provider.IssuerURL,
+			ClientID:   provider.ClientID,
+			IDToken:    idToken,
+		}
+		if err := h.sessionManager.SetSessionSSOLogout(session.ID, logout); err != nil {
+			loginLogger.Warn("failed to store SSO logout context", "user_id", user.ID, "error", err)
+		}
 	}
 	binding, bound := parseNativeSSOBinding(redirectURI)
 	if bound || isValidNativeRedirectURI(redirectURI) {
@@ -666,6 +682,47 @@ func (h *SSOHandler) NativeExchange(w http.ResponseWriter, r *http.Request) {
 		CookieValue: value,
 		ExpiresAt:   row.SessionExpiresAt,
 	})
+}
+
+// BuildLogoutURL builds the provider's RP-initiated logout URL for a session
+// created through OIDC SSO. It returns "" when the session has no usable
+// provider context or the provider cannot be reached, so local logout still
+// succeeds.
+func (h *SSOHandler) BuildLogoutURL(ctx context.Context, r *http.Request, logout *auth.SSOLogoutContext) string {
+	if logout == nil || logout.ProviderID <= 0 || logout.IssuerURL == "" || logout.ClientID == "" || logout.IDToken == "" ||
+		h.providerStore == nil || h.oidcService == nil || h.encryption == nil {
+		return ""
+	}
+	provider, err := h.providerStore.GetByID(logout.ProviderID)
+	if err != nil || provider == nil || !provider.Enabled || provider.ProviderType != sso.ProviderTypeOIDC ||
+		provider.IssuerURL != logout.IssuerURL || provider.ClientID != logout.ClientID {
+		return ""
+	}
+	clientSecret, err := h.encryption.Decrypt(provider.ClientSecretEncrypted)
+	if err != nil {
+		slog.Warn("SSO logout: failed to decrypt client secret", slog.String("component", "sso"), slog.String("provider", provider.Slug), slog.Any("error", err))
+		return ""
+	}
+	discoveryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	relyingParty, err := h.oidcService.CreateRelyingParty(discoveryCtx, provider, h.getRedirectURI(r, provider.Slug), clientSecret)
+	if err != nil {
+		slog.Warn("SSO logout: provider discovery failed", slog.String("component", "sso"), slog.String("provider", provider.Slug), slog.Any("error", err))
+		return ""
+	}
+	endpoint := relyingParty.GetEndSessionEndpoint()
+	if endpoint == "" {
+		return ""
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+		return ""
+	}
+	query := parsed.Query()
+	query.Set("id_token_hint", logout.IDToken)
+	query.Set("client_id", logout.ClientID)
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
 }
 
 // ListProviders returns all SSO providers (admin only)

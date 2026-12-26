@@ -110,6 +110,7 @@ export default {
     activeHint: 'Los usuarios inactivos no pueden iniciar sesión. Puede activar la cuenta más tarde desde el menú de la fila.',
     confirmDelete: '¿Está seguro de que desea eliminar a {name}? Esta acción no se puede deshacer.',
     confirmActivate: '¿Está seguro de que desea activar a {name}? Podrán acceder al sistema.',
+    confirmSignOut: '¿Cerrar todas las sesiones de Windshift de {name}?',
     confirmDeactivate: '¿Está seguro de que desea desactivar a {name}? Ya no podrán acceder al sistema.',
     failedToLoad: 'Error al cargar usuarios',
     failedToSave: 'Error al guardar usuario',

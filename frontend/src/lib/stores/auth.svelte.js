@@ -28,6 +28,15 @@ function createAuthStore() {
     await Promise.allSettled([...beforeSignOut].map((flush) => Promise.resolve().then(flush)));
   }
 
+  function redirectAfterLogout(response) {
+    const logoutURL = response?.logout_url;
+    if (typeof logoutURL === 'string' && logoutURL && typeof window !== 'undefined') {
+      window.location.assign(logoutURL);
+      return { logout_url: logoutURL };
+    }
+    return { logout_url: null };
+  }
+
   // Identity-scoped stores (workspace list, personal workspace id) must never
   // survive an un-authentication event — the next login belongs to a
   // potentially different user.
@@ -243,10 +252,11 @@ function createAuthStore() {
     // Logout
     async logout() {
       loading.set(true);
+      let response = null;
 
       try {
         await flushBeforeSignOut();
-        await auth.logout();
+        response = await auth.logout();
       } catch (err) {
         console.warn('Logout API call failed:', err);
       }
@@ -254,15 +264,17 @@ function createAuthStore() {
       resetIdentity();
       isAuthenticated.set(false);
       loading.set(false);
+      return redirectAfterLogout(response);
     },
 
     // Logout from all sessions
     async logoutAll() {
       loading.set(true);
+      let response = null;
 
       try {
         await flushBeforeSignOut();
-        await auth.logoutAll();
+        response = await auth.logoutAll();
       } catch (err) {
         console.warn('Logout all API call failed:', err);
       }
@@ -270,6 +282,7 @@ function createAuthStore() {
       resetIdentity();
       isAuthenticated.set(false);
       loading.set(false);
+      return redirectAfterLogout(response);
     },
 
     // Refresh session

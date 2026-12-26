@@ -109,6 +109,7 @@ export default {
     confirmDelete: 'Weet je zeker dat je {name} wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.',
     confirmActivate:
       'Weet je zeker dat je {name} wilt activeren? Diegene krijgt toegang tot het systeem.',
+    confirmSignOut: '{name} afmelden bij alle Windshift-sessies?',
     confirmDeactivate:
       'Weet je zeker dat je {name} wilt deactiveren? Diegene verliest toegang tot het systeem.',
     failedToLoad: 'Gebruikers konden niet worden geladen',

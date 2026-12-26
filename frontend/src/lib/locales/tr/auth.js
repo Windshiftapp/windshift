@@ -99,6 +99,7 @@ export default {
     confirmDelete: '{name} silinsin mi? Bu işlem geri alınamaz.',
     confirmActivate:
       '{name} etkinleştirilsin mi? Bu kullanıcı sisteme erişebilecek.',
+    confirmSignOut: '{name} adlı kullanıcının tüm Windshift oturumları kapatılsın mı?',
     confirmDeactivate:
       '{name} devre dışı bırakılsın mı? Bu kullanıcı artık sisteme erişemeyecek.',
     failedToLoad: 'Kullanıcılar yüklenemedi',

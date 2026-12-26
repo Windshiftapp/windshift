@@ -677,12 +677,13 @@ func (s *Server) initialize() error {
 		channelService,
 	)
 	workflowService := s.workflowService
+	adminUsers := services.NewAdminUserService(s.db, userDeactivationService)
 	userHandler := handlers.NewUserHandler(
 		repository.NewUserRepository(s.db),
 		logger.NewAuditor(s.db),
 		permService,
 		invitationService,
-		services.NewUserReadService(s.db),
+		adminUsers,
 		func(id int) error {
 			result, err := services.OffboardUser(s.db, id, s.notificationService, authorizationCacheInvalidator)
 			if len(result.RevokedAPITokenIDs) > 0 {
@@ -967,6 +968,7 @@ func (s *Server) initialize() error {
 	setupHandler := handlers.NewSetupHandler(s.db, sessionManager, authMiddleware, ipExtractor)
 
 	ssoHandler := handlers.NewSSOHandlerWithTrust(s.db, sessionManager, permService, emailVerificationService, s.pluginManager, cfg.Auth.SessionSecret, baseURL, cfg.AllowedHosts, cfg.DisableCSRF, ipExtractor, trustPolicy)
+	authHandler.SetSSOLogoutURLBuilder(ssoHandler.BuildLogoutURL)
 
 	s.scmHTTPClients = scm.NewHTTPClientPool()
 	scmBaseURL := cfg.BaseURL
@@ -1200,7 +1202,7 @@ func (s *Server) initialize() error {
 	issueSyncHandler.SetWebhookProvisioner(scmItemLinksHandler)
 	s.refreshIssueSyncLoop(issueSyncService)
 
-	go s.runMagicLinkCleanup(magicLinkService)
+	go s.runAuthCleanup(magicLinkService)
 
 	webhookSender := webhook.NewWebhookSender(s.db, scmProviderHandler.GetEncryption())
 	s.webhookSender = webhookSender
@@ -2159,7 +2161,7 @@ func (s *Server) initialize() error {
 		GlobalPermission:             permService,
 		TeamAccess:                   teamRepo,
 		Groups:                       groupHandler.Application(),
-		AdminUsers:                   services.NewAdminUserService(s.db, userDeactivationService),
+		AdminUsers:                   adminUsers,
 		AuditLogs:                    repository.NewAuditLogRepository(s.db),
 		AdminTokens:                  tokenManager,
 		AdminAuditor:                 logger.NewAuditor(s.db),
@@ -3070,19 +3072,21 @@ func (s *Server) runActivityCleanup() {
 	}
 }
 
-// runMagicLinkCleanup runs periodic cleanup of expired magic link tokens.
-func (s *Server) runMagicLinkCleanup(magicLinkService *services.MagicLinkService) {
+func (s *Server) runAuthCleanup(magicLinkService *services.MagicLinkService) {
 	ticker := time.NewTicker(1 * time.Hour)
 	defer ticker.Stop()
-	slog.Info("magic link cleanup scheduler started (1-hour interval)")
+	slog.Info("auth cleanup scheduler started (1-hour interval)")
 	for {
 		select {
 		case <-ticker.C:
+			if err := s.sessionManager.CleanupExpiredSessions(); err != nil {
+				slog.Error("session cleanup error", "error", err)
+			}
 			if err := magicLinkService.CleanupExpiredMagicLinks(); err != nil {
 				slog.Error("magic link cleanup error", "error", err)
 			}
 		case <-s.magicLinkStopChan:
-			slog.Info("magic link cleanup scheduler stopped")
+			slog.Info("auth cleanup scheduler stopped")
 			return
 		}
 	}

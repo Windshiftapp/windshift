@@ -109,6 +109,7 @@ export default {
     confirmDelete: 'Voulez-vous vraiment supprimer {name} ? Cette action est irréversible.',
     confirmActivate:
       'Voulez-vous vraiment activer {name} ? Cet utilisateur pourra accéder au système.',
+    confirmSignOut: 'Déconnecter {name} de toutes les sessions Windshift ?',
     confirmDeactivate:
       'Voulez-vous vraiment désactiver {name} ? Cet utilisateur ne pourra plus accéder au système.',
     failedToLoad: 'Échec du chargement des utilisateurs',

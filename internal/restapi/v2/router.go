@@ -536,6 +536,7 @@ type adminUserApplication interface {
 	GetByID(int) (*models.User, error)
 	GetGroupIDs(int) ([]int, error)
 	UpdateAdmin(int, services.AdminUserUpdate) (*services.AdminUserUpdateResult, error)
+	LogoutUser(int) (*repository.UpdateProfileSnapshot, error)
 }
 
 type commentApplication interface {
@@ -1221,6 +1222,15 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("page_size", "Maximum number of resources to return.", maxPageSize, defaultPageSize))
 	}
 	switch route.Method + " " + route.Path {
+	case "POST /admin/users/{user_id}/logout":
+		route.Tag = "Administration"
+		route.Summary = "Sign a user out of all Windshift sessions"
+		route.Description = "Requires a system administrator session. Revokes the selected user's Windshift sessions without revoking API tokens or ending external identity provider sessions."
+		upsertParameter(route, canonicalPathParameter("user_id"))
+		if !slices.Contains(route.DocumentedErrors, http.StatusBadRequest) {
+			route.DocumentedErrors = append(route.DocumentedErrors, http.StatusBadRequest)
+			slices.Sort(route.DocumentedErrors)
+		}
 	case "GET /items/{item_id}/scm-repositories":
 		route.Tag = "Work items"
 		route.Summary = "List item SCM repositories"

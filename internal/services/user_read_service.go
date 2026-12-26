@@ -42,6 +42,7 @@ func (u AdminUserUpdate) IsEmpty() bool {
 }
 
 var (
+	ErrUserAlreadyActive     = errors.New("user is already active")
 	ErrUserManagedExternally = errors.New("user is managed externally")
 	ErrUserEmailExists       = errors.New("email already exists")
 	ErrUserUsernameExists    = errors.New("username already exists")
@@ -151,6 +152,55 @@ func (s *UserReadService) ListAdmin(pagination PaginationParams) ([]models.User,
 	return repository.NewUserRepository(s.db).ListAdmin(pagination.Limit, pagination.Offset)
 }
 
+func (s *UserReadService) ResetUserPassword(id int, hash string, requiresReset bool) (*repository.UpdateProfileSnapshot, error) {
+	return s.revokeAdminSessions(id, func(repo *repository.UserRepository, target *repository.UpdateProfileSnapshot) error {
+		if target.Offboarded {
+			return ErrUserOffboarded
+		}
+		return repo.SetPassword(id, hash, requiresReset)
+	})
+}
+
+func (s *UserReadService) ActivateUser(id int) (*repository.UpdateProfileSnapshot, error) {
+	return s.revokeAdminSessions(id, func(repo *repository.UserRepository, target *repository.UpdateProfileSnapshot) error {
+		if target.IsActive {
+			return ErrUserAlreadyActive
+		}
+		if target.Offboarded {
+			return ErrUserOffboarded
+		}
+		return repo.SetActive(id, true)
+	})
+}
+
+func (s *UserReadService) LogoutUser(id int) (*repository.UpdateProfileSnapshot, error) {
+	return s.revokeAdminSessions(id, nil)
+}
+
+func (s *UserReadService) revokeAdminSessions(id int, mutate func(*repository.UserRepository, *repository.UpdateProfileSnapshot) error) (*repository.UpdateProfileSnapshot, error) {
+	if s.deactivation == nil {
+		return nil, errors.New("user mutations require NewAdminUserService with lifecycle invalidators")
+	}
+	target, err := database.WithTxResult(s.db, func(tx database.Tx) (*repository.UpdateProfileSnapshot, error) {
+		repo := repository.NewUserRepository(tx)
+		before, err := repo.LockUpdateProfileSnapshot(id, s.db.GetDriverName())
+		if err != nil {
+			return nil, err
+		}
+		if mutate != nil {
+			if err := mutate(repo, before); err != nil {
+				return nil, err
+			}
+		}
+		return before, repository.RevokeUserSessionsTx(tx, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.deactivation.invalidateSessionValidation(id)
+	return target, nil
+}
+
 // UpdateAdmin commits profile and lifecycle changes together.
 func (s *UserReadService) UpdateAdmin(id int, update AdminUserUpdate) (*AdminUserUpdateResult, error) {
 	if s.deactivation == nil {
@@ -241,6 +291,9 @@ func (s *UserReadService) UpdateAdmin(id int, update AdminUserUpdate) (*AdminUse
 		}
 	} else if update.IsActive != nil && *update.IsActive != before.IsActive {
 		if err := repo.SetActive(id, true); err != nil {
+			return nil, err
+		}
+		if err := repository.RevokeUserSessionsTx(tx, id); err != nil {
 			return nil, err
 		}
 	}

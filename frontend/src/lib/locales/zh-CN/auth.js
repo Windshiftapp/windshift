@@ -98,6 +98,7 @@ export default {
     activeHint: '已停用的用户无法登录。您稍后可以从行菜单重新启用该账户。',
     confirmDelete: '确定要删除 {name} 吗？此操作无法撤销。',
     confirmActivate: '确定要激活 {name} 吗？该用户将可以访问系统。',
+    confirmSignOut: '确定要让 {name} 退出所有 Windshift 会话吗？',
     confirmDeactivate: '确定要停用 {name} 吗？该用户将无法再访问系统。',
     failedToLoad: '加载用户失败',
     failedToSave: '保存用户失败',

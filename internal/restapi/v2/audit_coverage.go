@@ -181,6 +181,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"patchWorkspacesWorkspaceIdTestRunsRunIdTestCasesTestCaseIdExamplesExampleIndex": AuditService,
 	"patchWorkspacesWorkspaceIdTestRunsRunIdTestCasesTestCaseIdExamplesExampleIndexStepsStepNumber": AuditService,
 	"postAdminGroups":                                              AuditRecorder,
+	"postAdminUsersUserIdLogout":                                   AuditRecorder,
 	"postAdminObjectTranslationsResolve":                           AuditExempt, // read-only translation resolution
 	"postAgentRunsRunIdCancel":                                     AuditService,
 	"postApprovalSets":                                             AuditService,

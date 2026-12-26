@@ -101,6 +101,7 @@ export default {
     "activeHint": "비활성 사용자는 로그인할 수 없습니다. 나중에 행 메뉴에서 계정을 다시 활성화할 수 있습니다.",
     "confirmDelete": "{name}을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.",
     "confirmActivate": "{name}을(를) 활성화하시겠습니까? 시스템에 접근할 수 있게 됩니다.",
+    "confirmSignOut": "모든 Windshift 세션에서 {name} 님을 로그아웃하시겠습니까?",
     "confirmDeactivate": "{name}을(를) 비활성화하시겠습니까? 시스템에 접근할 수 없게 됩니다.",
     "failedToLoad": "사용자를 불러오지 못했습니다",
     "failedToSave": "사용자를 저장하지 못했습니다",

@@ -760,27 +760,6 @@ func (r *UserRepository) GetDeleteSnapshot(id int) (*DeleteSnapshot, error) {
 	return &s, nil
 }
 
-// PasswordResetTarget is the small subset the password-reset audit needs.
-type PasswordResetTarget struct {
-	Username   string
-	Email      string
-	Offboarded bool
-}
-
-// GetPasswordResetTarget returns username+email for the reset audit.
-// Returns ErrNotFound when missing.
-func (r *UserRepository) GetPasswordResetTarget(id int) (*PasswordResetTarget, error) {
-	var t PasswordResetTarget
-	err := r.db.QueryRow(
-		"SELECT username, email, offboarded_at IS NOT NULL FROM users WHERE id = ?",
-		id,
-	).Scan(&t.Username, &t.Email, &t.Offboarded)
-	if err != nil {
-		return nil, notFoundOrWrap(err, fmt.Sprintf("get user %d for password reset", id))
-	}
-	return &t, nil
-}
-
 // SetPassword writes a new password hash and updates requires_password_reset.
 func (r *UserRepository) SetPassword(id int, passwordHash string, requiresReset bool) error {
 	if _, err := r.db.ExecWrite(`

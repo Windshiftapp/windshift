@@ -42,8 +42,10 @@
   const showAvatar = $derived(attachmentStatus.enabled && authStore.currentUser?.avatar_url);
 
   async function handleLogout() {
-    await authStore.logout();
-    // The App.svelte reactive statement will handle showing the login dialog
+    const result = await authStore.logout();
+    if (!result?.logout_url) {
+      navigate('/');
+    }
   }
 
   function handleProfileClick() {

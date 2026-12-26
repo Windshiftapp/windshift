@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -40,6 +41,26 @@ type AuthHandler struct {
 	ipExtractor              *utils.IPExtractor
 	authPolicyHandler        *AuthPolicyHandler
 	adminRateLimiter         *middleware.AdminFallbackRateLimiter
+	ssoLogoutURL             func(context.Context, *http.Request, *auth.SSOLogoutContext) string
+}
+
+// SetSSOLogoutURLBuilder wires the lookup that turns a session's stored SSO
+// logout context into the provider's RP-initiated logout URL.
+func (h *AuthHandler) SetSSOLogoutURLBuilder(fn func(context.Context, *http.Request, *auth.SSOLogoutContext) string) {
+	h.ssoLogoutURL = fn
+}
+
+func (h *AuthHandler) logoutResponse(r *http.Request, ssoLogout *auth.SSOLogoutContext) map[string]any {
+	response := map[string]any{
+		"success": true,
+		"message": "Logout successful",
+	}
+	if h.ssoLogoutURL != nil && ssoLogout != nil {
+		if logoutURL := h.ssoLogoutURL(r.Context(), r, ssoLogout); logoutURL != "" {
+			response["logout_url"] = logoutURL
+		}
+	}
+	return response
 }
 
 // LoginRequest represents the login request payload
@@ -346,13 +367,11 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	token, err := h.sessionManager.GetSessionFromRequest(r)
 	if err != nil {
 		h.sessionManager.ClearSessionCookie(w, r)
-		respondJSONOK(w, map[string]any{
-			"success": true,
-			"message": "Logout successful",
-		})
+		respondJSONOK(w, h.logoutResponse(r, nil))
 		return
 	}
 
+	ssoLogout := h.sessionManager.GetSessionSSOLogout(token)
 	if err := h.sessionManager.DeleteSession(token); err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -365,10 +384,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		h.auditor.Log(r, &models.User{ID: session.UserID}, logger.ActionLogout, logger.ResourceUser, nil, "")
 	}
 
-	respondJSONOK(w, map[string]any{
-		"success": true,
-		"message": "Logout successful",
-	})
+	respondJSONOK(w, h.logoutResponse(r, ssoLogout))
 }
 
 // GetCurrentUser returns information about the currently authenticated user
@@ -458,6 +474,10 @@ func (h *AuthHandler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var ssoLogout *auth.SSOLogoutContext
+	if token, err := h.sessionManager.GetSessionFromRequest(r); err == nil {
+		ssoLogout = h.sessionManager.GetSessionSSOLogout(token)
+	}
 	if err := h.sessionManager.DeleteAllUserSessions(session.UserID); err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -465,10 +485,9 @@ func (h *AuthHandler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 
 	h.sessionManager.ClearSessionCookie(w, r)
 
-	respondJSONOK(w, map[string]any{
-		"success": true,
-		"message": "All sessions logged out",
-	})
+	response := h.logoutResponse(r, ssoLogout)
+	response["message"] = "All sessions logged out"
+	respondJSONOK(w, response)
 }
 
 // rejectPasswordLogin applies identical expensive password work, rate-limit
