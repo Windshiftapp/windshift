@@ -317,7 +317,7 @@ func recordJiraBulkFetchResults(
 				slog.String("issue", key),
 				slog.String("source_id", fetchError.ID),
 				slog.String("error", fetchError.Message()))
-			recordJiraBulkFetchFailure(projectKey, key, xrayPlan, progress)
+			recordJiraBulkFetchFailure(projectKey, key, errors.New(fetchError.Message()), xrayPlan, progress)
 		}
 	}
 
@@ -326,9 +326,11 @@ func recordJiraBulkFetchResults(
 			continue
 		}
 		failed[key] = true
+		fetchErr := errJiraIssueOmitted
 		if len(unattributed) > 0 {
 			fetchError := unattributed[0]
 			unattributed = unattributed[1:]
+			fetchErr = errors.New(fetchError.Message())
 			slog.Error("Failed to fetch Jira issue",
 				slog.String("component", "jira"),
 				slog.String("issue", key),
@@ -339,22 +341,29 @@ func recordJiraBulkFetchResults(
 				slog.String("component", "jira"),
 				slog.String("issue", key))
 		}
-		recordJiraBulkFetchFailure(projectKey, key, xrayPlan, progress)
+		recordJiraBulkFetchFailure(projectKey, key, fetchErr, xrayPlan, progress)
 	}
 
 	// More errors than missing keys (an id that is not part of this batch).
 	// Count them so a reported failure is never lost.
-	for range unattributed {
+	for _, fetchError := range unattributed {
 		progress.FailedIssues++
+		progress.AddError("issue", "", "", errors.New(fetchError.Message()))
 	}
 }
 
-func recordJiraBulkFetchFailure(projectKey, key string, xrayPlan *xrayImportPlan, progress *ImportProgress) {
+// errJiraIssueOmitted reports a requested issue that Jira left out of a bulk
+// fetch response without naming an error.
+var errJiraIssueOmitted = errors.New("jira did not return the requested issue")
+
+func recordJiraBulkFetchFailure(projectKey, key string, err error, xrayPlan *xrayImportPlan, progress *ImportProgress) {
 	if xrayPlan.isTest(projectKey, key) {
 		progress.FailedTests++
+		progress.AddError("test_case", key, "", err)
 		return
 	}
 	progress.FailedIssues++
+	progress.AddError("issue", key, "", err)
 }
 
 func jiraImportTerminalOutcome(progress *ImportProgress) (status, phase, errorMessage string) {
@@ -510,6 +519,7 @@ func (h *JiraImportHandler) executeImportWithClientContext(ctx context.Context, 
 	}
 	if issueLinkImportErr != nil {
 		progress.FailedLinks = 1
+		progress.AddError("link", "", "", issueLinkImportErr)
 	}
 	if ctx.Err() == nil {
 		h.importUserAvatars(ctx, jobID)
@@ -635,6 +645,7 @@ func (h *JiraImportHandler) setupJiraProject(
 	if wsMapping == nil {
 		slog.Warn("No workspace mapping found for project", slog.String("component", "jira"), slog.String("project", projectKey))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", errors.New("no workspace mapping found"))
 		return nil, false
 	}
 
@@ -643,6 +654,7 @@ func (h *JiraImportHandler) setupJiraProject(
 	if err != nil {
 		slog.Error("Failed to ensure workspace", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", err)
 		return nil, false
 	}
 	if wsMapping.CreateNew {
@@ -683,6 +695,7 @@ func (h *JiraImportHandler) setupJiraProject(
 			slog.String("project", projectKey),
 			slog.Any("error", err))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", err)
 		return nil, false
 	}
 	im.jsmImport = jsmImport
@@ -778,6 +791,7 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		if err != nil {
 			slog.Error("Failed to get issue keys", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
 			im.progress.FailedProjects++
+			im.progress.AddError("project", projectKey, "", err)
 			return true, false
 		}
 	}
@@ -833,11 +847,7 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		if err != nil {
 			slog.Error("Failed to fetch issues batch", slog.String("component", "jira"), slog.Any("error", err))
 			for _, issueKey := range batch {
-				if xrayPlan.isTest(projectKey, issueKey) {
-					im.progress.FailedTests++
-				} else {
-					im.progress.FailedIssues++
-				}
+				recordJiraBulkFetchFailure(projectKey, issueKey, err, xrayPlan, im.progress)
 			}
 			continue
 		}
@@ -875,6 +885,7 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 	type subresourceFailures struct {
 		comments int
 		worklogs int
+		err      error
 	}
 	failures := make([]subresourceFailures, len(issues))
 	jiraParallel(ctx, h.importConcurrency, len(issues), func(ctx context.Context, idx int) {
@@ -888,7 +899,7 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 				slog.String("issue", issues[idx].Key),
 				slog.Any("error", err))
 		}
-		failures[idx] = subresourceFailures{comments: comments, worklogs: worklogs}
+		failures[idx] = subresourceFailures{comments: comments, worklogs: worklogs, err: err}
 		if h.importWatchers {
 			h.completeIssueWatchers(ctx, &issues[idx], im.client)
 		}
@@ -901,9 +912,15 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 			}
 		}
 	})
-	for _, failure := range failures {
+	for idx, failure := range failures {
 		im.progress.FailedComments += failure.comments
 		im.progress.FailedWorklogs += failure.worklogs
+		if failure.comments > 0 {
+			im.progress.AddError("comment", issues[idx].Key, "", failure.err)
+		}
+		if failure.worklogs > 0 {
+			im.progress.AddError("worklog", issues[idx].Key, "", failure.err)
+		}
 	}
 }
 
@@ -1040,6 +1057,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("issue", issue.Key),
 					slog.Any("error", definitionErr))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, definitionErr)
 				continue
 			}
 			definition, exists := xrayDefinitions[issue.ID]
@@ -1048,6 +1066,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("component", "jira"),
 					slog.String("issue", issue.Key))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, errors.New("missing Xray Test definition"))
 				continue
 			}
 			if _, err := h.importXrayTestCase(im.jobID, im.workspaceID, &issue, definition); err != nil {
@@ -1056,6 +1075,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("issue", issue.Key),
 					slog.Any("error", err))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, err)
 			} else {
 				im.progress.ImportedTests++
 			}
@@ -1068,6 +1088,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 		if err != nil {
 			slog.Error("Failed to import issue", slog.String("component", "jira"), slog.String("issue", issue.Key), slog.Any("error", err))
 			im.progress.FailedIssues++
+			im.progress.AddError("issue", issue.Key, issue.Fields.Summary, err)
 		} else {
 			im.progress.ImportedIssues++
 		}
