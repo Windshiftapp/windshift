@@ -2205,20 +2205,21 @@ func (r *ItemRepository) FindByIDsWithDetails(ids []int) ([]*models.Item, error)
 // Homepage aggregations.
 
 // CountNonPersonalByWorkspaceIDs returns the non-personal item count in the
-// given workspaces.
+// given workspaces, capped at boundedItemListCountLimit. The homepage only
+// needs to know whether there are any items.
 func (r *ItemRepository) CountNonPersonalByWorkspaceIDs(workspaceIDs []int) (int, error) {
 	if len(workspaceIDs) == 0 {
 		return 0, nil
 	}
 	placeholders, args := inPlaceholders(workspaceIDs)
 	var count int
-	err := r.db.QueryRow(`
-		SELECT COUNT(*)
+	err := r.db.QueryRow(boundedItemListCountQuery(`
 		FROM items i
 		JOIN workspaces w ON w.id = i.workspace_id
+	`, `
 		WHERE i.workspace_id IN (`+placeholders+`)
 		  AND (w.is_personal = false OR w.is_personal IS NULL)
-	`, args...).Scan(&count)
+	`), args...).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("count visible items: %w", err)
 	}
