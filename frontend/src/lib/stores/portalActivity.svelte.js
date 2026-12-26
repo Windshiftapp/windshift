@@ -10,7 +10,15 @@ let context = {
   getSlug: () => null,
 };
 
-/** @type {'requests' | 'drafts' | 'approvals' | null} */
+const VIEW = Object.freeze({
+  REQUESTS: 'requests',
+  DRAFTS: 'drafts',
+  APPROVALS: 'approvals',
+});
+
+/** @typedef {(typeof VIEW)[keyof typeof VIEW]} ActivityView */
+
+/** @type {ActivityView | null} */
 let activeView = $state(null);
 let requests = $state([]);
 let loadingRequests = $state(false);
@@ -49,10 +57,11 @@ export function configurePortalActivityStore(nextContext) {
   context = nextContext;
 }
 
+/** @param {ActivityView} view */
 function selectView(view) {
   activeView = view;
-  if (view !== 'requests') clearRequestDetail();
-  if (view !== 'approvals') clearApprovalDetail();
+  if (view !== VIEW.REQUESTS) clearRequestDetail();
+  if (view !== VIEW.APPROVALS) clearApprovalDetail();
 }
 
 async function loadRequests() {
@@ -198,22 +207,22 @@ function closeRequestDetail() {
 
 function setShowRequests(value) {
   if (value) {
-    selectView('requests');
+    selectView(VIEW.REQUESTS);
     if (isAuthenticated()) void loadRequests();
   } else {
-    if (activeView === 'requests') activeView = null;
+    if (activeView === VIEW.REQUESTS) activeView = null;
     clearRequestDetail();
   }
 }
 
 async function toggleRequests() {
   context.closeProfileMenu();
-  if (activeView === 'requests') {
+  if (activeView === VIEW.REQUESTS) {
     setShowRequests(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('requests');
+  selectView(VIEW.REQUESTS);
   navigate(`/portal/${context.getSlug()}?view=requests`);
   if (isAuthenticated()) await loadRequests();
 }
@@ -252,21 +261,21 @@ async function deleteDraft(requestTypeId) {
 
 function setShowDrafts(value) {
   if (value) {
-    selectView('drafts');
+    selectView(VIEW.DRAFTS);
     if (isAuthenticated()) void loadDrafts();
-  } else if (activeView === 'drafts') {
+  } else if (activeView === VIEW.DRAFTS) {
     activeView = null;
   }
 }
 
 async function toggleDrafts() {
   context.closeProfileMenu();
-  if (activeView === 'drafts') {
+  if (activeView === VIEW.DRAFTS) {
     setShowDrafts(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('drafts');
+  selectView(VIEW.DRAFTS);
   navigate(`/portal/${context.getSlug()}?view=drafts`);
   if (isAuthenticated()) await loadDrafts();
 }
@@ -368,22 +377,22 @@ function closeApprovalDetail() {
 
 function setShowApprovals(value) {
   if (value) {
-    selectView('approvals');
+    selectView(VIEW.APPROVALS);
     if (isAuthenticated()) void loadApprovals();
   } else {
-    if (activeView === 'approvals') activeView = null;
+    if (activeView === VIEW.APPROVALS) activeView = null;
     clearApprovalDetail();
   }
 }
 
 async function toggleApprovals() {
   context.closeProfileMenu();
-  if (activeView === 'approvals') {
+  if (activeView === VIEW.APPROVALS) {
     setShowApprovals(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('approvals');
+  selectView(VIEW.APPROVALS);
   navigate(`/portal/${context.getSlug()}?view=approvals`);
   if (isAuthenticated()) await loadApprovals();
 }
@@ -418,11 +427,11 @@ function reset() {
 
 export const portalRequestsStore = {
   get visible() {
-    return activeView === 'requests';
+    return activeView === VIEW.REQUESTS;
   },
   set visible(value) {
-    if (value) selectView('requests');
-    else if (activeView === 'requests') activeView = null;
+    if (value) activeView = VIEW.REQUESTS;
+    else if (activeView === VIEW.REQUESTS) activeView = null;
   },
   get requests() {
     return requests;
@@ -476,11 +485,11 @@ export const portalRequestsStore = {
 
 export const portalDraftsStore = {
   get visible() {
-    return activeView === 'drafts';
+    return activeView === VIEW.DRAFTS;
   },
   set visible(value) {
-    if (value) selectView('drafts');
-    else if (activeView === 'drafts') activeView = null;
+    if (value) activeView = VIEW.DRAFTS;
+    else if (activeView === VIEW.DRAFTS) activeView = null;
   },
   get drafts() {
     return drafts;
@@ -499,11 +508,11 @@ export const portalDraftsStore = {
 
 export const portalApprovalsStore = {
   get visible() {
-    return activeView === 'approvals';
+    return activeView === VIEW.APPROVALS;
   },
   set visible(value) {
-    if (value) selectView('approvals');
-    else if (activeView === 'approvals') activeView = null;
+    if (value) activeView = VIEW.APPROVALS;
+    else if (activeView === VIEW.APPROVALS) activeView = null;
   },
   get approvals() {
     return approvals;
