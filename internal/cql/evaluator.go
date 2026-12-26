@@ -59,9 +59,11 @@ func (e *Evaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) { //no
 	return evaluateQL(cqlQuery, e.sqlGenerator)
 }
 
-// WithParentWorkspaceScope permits parent lookups across the caller's visible
-// workspaces. Without a scope only the item's own workspace can be searched.
-func (e *Evaluator) WithParentWorkspaceScope(workspaceIDs []int) *Evaluator {
+// WithVisibleWorkspaces limits parent lookups and nested childrenOf() and
+// linkedOf() queries to the caller's visible workspaces. Callers still restrict
+// the outer query themselves. Without a scope, parent lookups only search the
+// item's own workspace.
+func (e *Evaluator) WithVisibleWorkspaces(workspaceIDs []int) *Evaluator {
 	local := *e.sqlGenerator
 	local.itemWorkspaceScope = append([]int{}, workspaceIDs...)
 	return &Evaluator{sqlGenerator: &local}
