@@ -240,8 +240,7 @@
         {#if onselect && selectionMode}
           <button
             type="button"
-            class="board-card-select -ml-0.5 mt-0.5 shrink-0 rounded p-0.5"
-            style="color: {selected ? 'var(--ds-border-focused)' : 'var(--ds-icon-subtle)'};"
+            class="board-card-select -ml-0.5 mt-0.5 shrink-0 rounded p-0.5 {selected ? 'text-ds-border-focused' : 'text-ds-icon-subtle'}"
             data-testid={`board-card-select-${item.id}`}
             aria-pressed={selected}
             aria-label={t('collections.toggleSelection')}
