@@ -24,6 +24,7 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { DASHBOARD_MODE } from '../stores/dashboardMode.js';
   import { t } from '../stores/i18n.svelte.js';
   import { formatDateOnly } from '../utils/dateFormatter.js';
   import { createId } from '../utils/uuid.js';
@@ -99,9 +100,9 @@
   // Homepage layout state
   let sections = $state([]);
   let widgets = $state([]);
-  let mode = $state(/** @type {'view' | 'edit' | 'customize'} */ ('view'));
-  let isEditMode = $derived(mode === 'edit');
-  let isCustomizeMode = $derived(mode === 'customize');
+  let mode = $state(/** @type {import('../stores/dashboardMode.js').DashboardMode} */ (DASHBOARD_MODE.VIEW));
+  let isEditMode = $derived(mode === DASHBOARD_MODE.EDIT);
+  let isCustomizeMode = $derived(mode === DASHBOARD_MODE.CUSTOMIZE);
   let customizationCategory = $state('built-in');
   let savePending = $state(false);
   let savedWidgetWidths = new Map();
@@ -354,7 +355,7 @@
 
   $effect.pre(() => {
     if (canAdmin) return;
-    mode = 'view';
+    mode = DASHBOARD_MODE.VIEW;
     queuedLayout = null;
     debouncedSave.cancel();
     untrack(customization.cancel);
@@ -363,26 +364,26 @@
   // Mode toggles
   function setCustomizeOpen(open) {
     if (open) {
-      mode = 'customize';
-    } else if (mode === 'customize') {
-      mode = 'view';
+      mode = DASHBOARD_MODE.CUSTOMIZE;
+    } else if (mode === DASHBOARD_MODE.CUSTOMIZE) {
+      mode = DASHBOARD_MODE.VIEW;
     }
   }
 
   function toggleEditMode() {
-    if (mode === 'edit') {
-      mode = 'view';
+    if (mode === DASHBOARD_MODE.EDIT) {
+      mode = DASHBOARD_MODE.VIEW;
       // If exiting edit mode while creating a new section, keep it when the
       // user typed a title and discard it otherwise.
       customization.commitOrDiscardDraft();
       debouncedSave();
     } else {
-      mode = 'edit';
+      mode = DASHBOARD_MODE.EDIT;
     }
   }
 
   function toggleCustomizeMode() {
-    mode = mode === 'customize' ? 'view' : 'customize';
+    mode = mode === DASHBOARD_MODE.CUSTOMIZE ? DASHBOARD_MODE.VIEW : DASHBOARD_MODE.CUSTOMIZE;
   }
 
   // Section management

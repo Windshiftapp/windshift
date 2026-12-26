@@ -25,6 +25,7 @@ import {
 } from '../utils/dateFormatter.js';
 import { backgroundPaintStyle, gradients } from '../utils/gradients.js';
 import { createId } from '../utils/uuid.js';
+import { DASHBOARD_MODE } from './dashboardMode.js';
 import { t } from './i18n.svelte.js';
 import { errorToast } from './toasts.svelte.js';
 
@@ -69,8 +70,8 @@ class HomepageStore {
   backgroundImageUrl = $state(null);
   layoutRevision = $state('');
   layoutLoaded = $state(false);
-  /** @type {'view' | 'edit' | 'customize'} */
-  mode = $state('view');
+  /** @type {import('./dashboardMode.js').DashboardMode} */
+  #mode = $state(DASHBOARD_MODE.VIEW);
   _saveTimeout = null;
   _savePending = false;
   _pendingSaveQueued = false;
@@ -82,11 +83,11 @@ class HomepageStore {
   // === Derived Values ===
 
   get isEditMode() {
-    return this.mode === 'edit';
+    return this.#mode === DASHBOARD_MODE.EDIT;
   }
 
   get isCustomizeMode() {
-    return this.mode === 'customize';
+    return this.#mode === DASHBOARD_MODE.CUSTOMIZE;
   }
 
   /**
@@ -265,23 +266,24 @@ class HomepageStore {
 
   setCustomizeOpen(open) {
     if (open) {
-      this.mode = 'customize';
-    } else if (this.mode === 'customize') {
-      this.mode = 'view';
+      this.#mode = DASHBOARD_MODE.CUSTOMIZE;
+    } else if (this.#mode === DASHBOARD_MODE.CUSTOMIZE) {
+      this.#mode = DASHBOARD_MODE.VIEW;
     }
   }
 
   toggleEditMode() {
-    if (this.mode === 'edit') {
-      this.mode = 'view';
+    if (this.#mode === DASHBOARD_MODE.EDIT) {
+      this.#mode = DASHBOARD_MODE.VIEW;
       this.debouncedSaveLayout();
     } else {
-      this.mode = 'edit';
+      this.#mode = DASHBOARD_MODE.EDIT;
     }
   }
 
   toggleCustomizeMode() {
-    this.mode = this.mode === 'customize' ? 'view' : 'customize';
+    this.#mode =
+      this.#mode === DASHBOARD_MODE.CUSTOMIZE ? DASHBOARD_MODE.VIEW : DASHBOARD_MODE.CUSTOMIZE;
   }
 
   // === Section management ===
@@ -638,7 +640,7 @@ class HomepageStore {
     this.backgroundImageUrl = null;
     this.layoutRevision = '';
     this.layoutLoaded = false;
-    this.mode = 'view';
+    this.#mode = DASHBOARD_MODE.VIEW;
     clearTimeout(this._saveTimeout);
     this._generation += 1;
     this._snapshot = null;
