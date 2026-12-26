@@ -885,10 +885,27 @@ func (s *ChannelConfigUpdateService) validatePublicChannel(ctx context.Context, 
 	return nil
 }
 
+// DocmostSearchURL validates a portal's knowledge base URL and returns the
+// Docmost search endpoint below it. A query or fragment is rejected, because it
+// would replace the endpoint path.
+func DocmostSearchURL(baseURL string) (string, error) {
+	if err := utils.ValidateExternalURL(baseURL); err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(baseURL)
+	if err != nil {
+		return "", err
+	}
+	if parsed.ForceQuery || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", errors.New("URL must not include a query or fragment")
+	}
+	return parsed.JoinPath("api", "search", "share-search").String(), nil
+}
+
 func validateGeneralChannelURLs(config *models.ChannelConfig, validateWebhookURL func(string, bool) error) error {
 	if config.KnowledgeBaseURL != "" {
-		if err := utils.ValidateExternalURL(config.KnowledgeBaseURL); err != nil {
-			return channelConfigInvalid("Knowledge base URL must be a valid public HTTPS URL")
+		if _, err := DocmostSearchURL(config.KnowledgeBaseURL); err != nil {
+			return channelConfigInvalid("Knowledge base URL must be a valid public HTTPS URL without a query or fragment")
 		}
 	}
 	if config.WebhookURL != "" {
