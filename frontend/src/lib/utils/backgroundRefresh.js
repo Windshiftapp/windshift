@@ -5,7 +5,15 @@ import {
   onBackgroundSyncAvailable,
 } from './backgroundSync.js';
 
-/** @typedef {'idle' | 'scheduled' | 'suspended' | 'running' | 'running-trailing' | 'disposed'} Phase */
+const PHASE = Object.freeze({
+  IDLE: 'idle',
+  SCHEDULED: 'scheduled',
+  RUNNING: 'running',
+  RUNNING_WITH_TRAILING: 'running-with-trailing',
+  DISPOSED: 'disposed',
+});
+
+/** @typedef {(typeof PHASE)[keyof typeof PHASE]} Phase */
 
 /**
  * Coalesce view invalidations and retain one trailing refresh during slow reads.
@@ -15,29 +23,31 @@ import {
  */
 export function createBackgroundRefresh(refresh, { delay = 250 } = {}) {
   /** @type {Phase} */
-  let phase = 'idle';
+  let phase = PHASE.IDLE;
   let timer = null;
 
-  /** @param {Phase} next */
-  function transition(next) {
-    phase = next;
+  function isDisposed() {
+    return phase === PHASE.DISPOSED;
   }
 
-  function isDisposed() {
-    return phase === 'disposed';
+  function hasTrailing() {
+    return phase === PHASE.RUNNING_WITH_TRAILING;
   }
 
   function queue(wait) {
-    if (phase === 'disposed' || phase === 'scheduled' || phase === 'running-trailing') return;
-    if (phase === 'running') {
-      transition('running-trailing');
+    if (
+      phase === PHASE.DISPOSED ||
+      phase === PHASE.SCHEDULED ||
+      phase === PHASE.RUNNING_WITH_TRAILING
+    ) {
       return;
     }
-    if (!canRunBackgroundSync()) {
-      transition('suspended');
+    if (phase === PHASE.RUNNING) {
+      phase = PHASE.RUNNING_WITH_TRAILING;
       return;
     }
-    transition('scheduled');
+    if (!canRunBackgroundSync()) return;
+    phase = PHASE.SCHEDULED;
     timer = setTimeout(runScheduled, wait);
   }
 
@@ -45,10 +55,10 @@ export function createBackgroundRefresh(refresh, { delay = 250 } = {}) {
     timer = null;
     if (isDisposed()) return;
     if (!canRunBackgroundSync()) {
-      transition('suspended');
+      phase = PHASE.IDLE;
       return;
     }
-    transition('running');
+    phase = PHASE.RUNNING;
     try {
       await refresh();
     } catch (error) {
@@ -57,8 +67,8 @@ export function createBackgroundRefresh(refresh, { delay = 250 } = {}) {
       }
     } finally {
       if (!isDisposed()) {
-        const hadTrailing = phase === 'running-trailing';
-        transition('idle');
+        const hadTrailing = hasTrailing();
+        phase = PHASE.IDLE;
         if (hadTrailing) queue(delay);
       }
     }
@@ -70,14 +80,14 @@ export function createBackgroundRefresh(refresh, { delay = 250 } = {}) {
       clearTimeout(timer);
       timer = null;
     }
-    if (phase === 'scheduled') transition('idle');
+    if (phase === PHASE.SCHEDULED) phase = PHASE.IDLE;
     queue(0);
   });
 
   return {
     schedule: () => queue(delay),
     dispose() {
-      transition('disposed');
+      phase = PHASE.DISPOSED;
       if (timer !== null) clearTimeout(timer);
       timer = null;
       stopRecovery();
