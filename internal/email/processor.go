@@ -942,17 +942,18 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 			slog.Debug("skipping attachment: exceeds max size", "filename", att.Filename, "size", att.Size)
 			continue
 		}
+		contentType := services.DetectAttachmentContentType(att.Data, att.Filename)
 		// Check MIME allowlist
 		if len(allowedTypes) > 0 {
 			allowed := false
 			for _, t := range allowedTypes {
-				if strings.HasPrefix(att.ContentType, t) {
+				if strings.HasPrefix(contentType, t) {
 					allowed = true
 					break
 				}
 			}
 			if !allowed {
-				slog.Debug("skipping attachment: MIME type not allowed", "filename", att.Filename, "type", att.ContentType)
+				slog.Debug("skipping attachment: MIME type not allowed", "filename", att.Filename, "type", contentType)
 				continue
 			}
 		}
@@ -964,7 +965,7 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		// Store the object under a root-relative key; the local backend resolves
 		// it against ATTACHMENT_PATH and S3 uses it directly.
 		relPath := filepath.Join("items", fmt.Sprintf("%d", itemID), uniqueFilename)
-		if err := p.storage.Put(ctx, relPath, bytes.NewReader(att.Data), int64(len(att.Data)), att.ContentType); err != nil {
+		if err := p.storage.Put(ctx, relPath, bytes.NewReader(att.Data), int64(len(att.Data)), contentType); err != nil {
 			slog.Error("failed to write attachment", "error", err, "filename", att.Filename, "path", relPath)
 			out.failed++
 			continue
@@ -976,7 +977,7 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		_, err := p.db.ExecWriteContext(ctx, `
 			INSERT INTO attachments (item_id, filename, original_filename, file_path, mime_type, file_size, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?)
-		`, itemID, uniqueFilename, att.Filename, relPath, att.ContentType, att.Size, now)
+		`, itemID, uniqueFilename, att.Filename, relPath, contentType, att.Size, now)
 		if err != nil {
 			slog.Error("failed to create attachment record, deleting orphaned object",
 				"error", err, "filename", att.Filename, "path", relPath)

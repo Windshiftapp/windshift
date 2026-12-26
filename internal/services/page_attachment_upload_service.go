@@ -295,6 +295,16 @@ func disallowedAttachmentMimeMessage(allowedMimeTypes, detectedMimeType string) 
 	return fmt.Sprintf("File type %s not allowed by server configuration", detectedMimeType)
 }
 
+// DetectAttachmentContentType returns the content type that an upload of the
+// same file would be stored with. It is for sources that keep files whose
+// content does not match their extension, which uploads reject.
+func DetectAttachmentContentType(fileData []byte, filename string) string {
+	if contentType, err := verifyAttachmentFileContent(fileData, filename); err == nil {
+		return contentType
+	}
+	return http.DetectContentType(fileData)
+}
+
 func verifyAttachmentFileContent(fileData []byte, filename string) (string, error) {
 	detectSize := 512
 	if len(fileData) < detectSize {
