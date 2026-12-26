@@ -3107,7 +3107,21 @@ func (h *JiraImportHandler) ensureJiraIssueKeyCustomField(jobID string) (int, er
 	return fieldID, nil
 }
 
-// ensureMilestones creates milestones for Jira versions in a workspace
+// jiraVersionMilestoneStatus maps a Jira version to a milestone status. Jira
+// hides archived versions, so one archived without a release is not planned work.
+func jiraVersionMilestoneStatus(m VersionMapping) string {
+	switch {
+	case m.Released:
+		return "completed"
+	case m.Archived:
+		return "cancelled" //nolint:misspell // Persisted API status.
+	default:
+		return "planning"
+	}
+}
+
+// ensureMilestones creates milestones for Jira versions in a workspace and
+// refreshes the ones an earlier import created.
 // Returns a map from Jira version ID to Windshift milestone ID
 //
 //nolint:unparam // error return kept for interface consistency with other ensure* methods
@@ -3117,6 +3131,35 @@ func (h *JiraImportHandler) ensureMilestones(_ context.Context, jobID string, wo
 
 	for _, m := range mappings {
 		if !m.CreateNew {
+			continue
+		}
+
+		params := services.CreateMilestoneParams{
+			Name:        m.JiraName,
+			Description: m.Description,
+			Status:      jiraVersionMilestoneStatus(m),
+			IsGlobal:    false,
+			WorkspaceID: &workspaceID,
+		}
+		if m.ReleaseDate != "" {
+			params.TargetDate = &m.ReleaseDate
+		}
+
+		imported, err := h.imports.FindImportedMilestone(jobID, m.JiraID, workspaceID)
+		if err != nil {
+			return result, err
+		}
+		if imported != nil {
+			if err := h.imports.RefreshMilestone(imported, params); err != nil {
+				slog.Error("Failed to refresh milestone", slog.String("component", "jira"), slog.String("version", m.JiraName), slog.Any("error", err))
+			}
+			result[m.JiraID] = imported.ID
+			if err := h.recordMapping(jobID, "milestone", m.JiraID, m.JiraName, imported.ID, map[string]any{
+				"action":      "update_existing",
+				"was_created": false,
+			}); err != nil {
+				return nil, fmt.Errorf("record Jira milestone mapping: %w", err)
+			}
 			continue
 		}
 
@@ -3136,24 +3179,8 @@ func (h *JiraImportHandler) ensureMilestones(_ context.Context, jobID string, wo
 			continue
 		}
 
-		// Determine status based on released flag
-		status := "planning"
-		if m.Released {
-			status = "completed"
-		}
-
 		// Create milestone
-		var jiraTargetDate *string
-		if m.ReleaseDate != "" {
-			jiraTargetDate = &m.ReleaseDate
-		}
-		milestone, err := planningSvc.CreateMilestone(services.CreateMilestoneParams{
-			Name:        m.JiraName,
-			TargetDate:  jiraTargetDate,
-			Status:      status,
-			IsGlobal:    false,
-			WorkspaceID: &workspaceID,
-		})
+		milestone, err := planningSvc.CreateMilestone(params)
 		if err != nil {
 			slog.Error("Failed to create milestone", slog.String("component", "jira"), slog.String("version", m.JiraName), slog.Any("error", err))
 			continue

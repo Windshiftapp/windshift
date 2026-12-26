@@ -245,7 +245,9 @@ type XrayImportOptions struct {
 type VersionMapping struct {
 	JiraID      string `json:"jiraId"`
 	JiraName    string `json:"jiraName"`
+	Description string `json:"description,omitempty"`
 	ProjectKey  string `json:"projectKey"`
+	Archived    bool   `json:"archived,omitempty"`
 	Released    bool   `json:"released"`
 	ReleaseDate string `json:"releaseDate,omitempty"`
 	CreateNew   bool   `json:"createNew"`
