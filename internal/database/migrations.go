@@ -5007,6 +5007,22 @@ END $$;
 		SQLite:        runnerInstanceWorkspace,
 		Postgres:      runnerInstanceWorkspace,
 	},
+	{
+		Version:       "20261231_email_reply_outbox_relay_message_id",
+		Name:          "Store the SMTP relay-assigned reply Message-ID on the outbox row",
+		CheckSQLite:   sqliteColumnCheck("email_reply_outbox", "relay_message_id"),
+		CheckPostgres: pgColumnCheck("email_reply_outbox", "relay_message_id"),
+		SQLite: `
+			ALTER TABLE email_reply_outbox ADD COLUMN relay_message_id TEXT NOT NULL DEFAULT '';
+			CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+				ON email_reply_outbox(relay_message_id);
+		`,
+		Postgres: `
+			ALTER TABLE email_reply_outbox ADD COLUMN IF NOT EXISTS relay_message_id TEXT NOT NULL DEFAULT '';
+			CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+				ON email_reply_outbox(relay_message_id);
+		`,
+	},
 }
 
 const runnerAdminIssuers = `

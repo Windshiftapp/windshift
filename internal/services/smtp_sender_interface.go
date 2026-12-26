@@ -47,8 +47,8 @@ type MentionEmailSender interface {
 // header stable across the email-tracking thread).
 type ThreadedEmailSender interface {
 	IsSMTPConfigured() bool
-	SendThreadedEmail(params smtp.ThreadedEmailParams) error
-	SendThreadedEmailContext(ctx context.Context, params smtp.ThreadedEmailParams) error
+	SendThreadedEmail(params smtp.ThreadedEmailParams) (smtp.DeliveryReceipt, error)
+	SendThreadedEmailContext(ctx context.Context, params smtp.ThreadedEmailParams) (smtp.DeliveryReceipt, error)
 	RenderEmail(templateName string, data any) (subject, htmlBody, textBody string, err error)
 	RenderEmailLocale(locale, templateName string, data any) (subject, htmlBody, textBody string, err error)
 }

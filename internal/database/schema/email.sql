@@ -190,6 +190,11 @@ CREATE TABLE IF NOT EXISTS email_reply_outbox (
 	html_body TEXT NOT NULL,
 	text_body TEXT NOT NULL,
 	message_id TEXT NOT NULL,
+	-- relay_message_id is the Message-ID the SMTP relay assigned (for example
+	-- SES's rewritten header), stored canonical with angle brackets. It is a
+	-- second key on the same recipient-bound outbox row so replies naming the
+	-- recipient-visible ID authorize exactly like the generated one.
+	relay_message_id TEXT NOT NULL DEFAULT '',
 	-- key_generation: see email_message_tracking for the reply-key contract.
 	key_generation INTEGER NOT NULL DEFAULT 0,
 	in_reply_to TEXT NOT NULL DEFAULT '',
@@ -228,6 +233,8 @@ CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_pending
 -- every inbound reply scans the retained outbox.
 CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_message_id
 	ON email_reply_outbox(message_id);
+CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+	ON email_reply_outbox(relay_message_id);
 CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_item_created
 	ON email_reply_outbox(item_id, created_at);
 
