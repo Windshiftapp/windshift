@@ -1894,6 +1894,7 @@ func (h *JiraImportHandler) importComments(jobID string, itemID int, issue *jira
 				slog.Any("error", importErr))
 			if progress != nil {
 				progress.FailedComments++
+				progress.AddError("comment", issue.Key, "", importErr)
 			}
 			continue
 		}
@@ -2200,6 +2201,7 @@ func (h *JiraImportHandler) importWorklogs(jobID string, itemID int, issue *jira
 				slog.Any("error", err))
 			if progress != nil {
 				progress.FailedWorklogs++
+				progress.AddError("worklog", issue.Key, "", err)
 			}
 			continue
 		}
@@ -2406,10 +2408,12 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		attachment := download.attachment
 		if errors.Is(download.err, errJiraAttachmentDownloadSkipped) {
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, download.err)
 			continue
 		}
 		if download.err != nil {
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, download.err)
 			slog.Error("Failed to store Jira attachment",
 				slog.String("component", "jira"),
 				slog.String("issue", issue.Key),
@@ -2442,6 +2446,7 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		if err != nil {
 			h.removeUnrecordedJiraFiles(ctx, download.storedPath, download.thumbnailPath)
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, err)
 			slog.Error("Failed to insert attachment record",
 				slog.String("component", "jira"),
 				slog.String("issue", issue.Key),

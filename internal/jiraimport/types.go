@@ -6,6 +6,7 @@ package jiraimport
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 )
 
@@ -54,6 +55,23 @@ type JobStatus struct {
 	CompletedAt  *time.Time     `json:"completed_at,omitempty"`
 }
 
+const (
+	// maxErrorsPerType bounds how many failures of one entity type keep their
+	// details; the failed counters still include every failure.
+	maxErrorsPerType = 100
+	// maxErrorMessageRunes bounds one stored reason, because Jira or a proxy can
+	// answer with a whole page.
+	maxErrorMessageRunes = 500
+)
+
+// ImportError identifies one Jira entity that could not be imported.
+type ImportError struct {
+	EntityType string `json:"entity_type"`
+	JiraKey    string `json:"jira_key,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Error      string `json:"error"`
+}
+
 type Progress struct {
 	Phase               string `json:"phase"`
 	CurrentProject      string `json:"current_project,omitempty"`
@@ -77,6 +95,36 @@ type Progress struct {
 	TotalWorklogs       int    `json:"total_worklogs"`
 	ImportedWorklogs    int    `json:"imported_worklogs"`
 	FailedWorklogs      int    `json:"failed_worklogs"`
+
+	Errors []ImportError `json:"errors,omitempty"`
+}
+
+// AddError keeps why an entity could not be imported. Request URLs are left
+// out, because Jira attachment downloads redirect to signed links.
+func (p *Progress) AddError(entityType, jiraKey, name string, err error) {
+	recorded := 0
+	for i := range p.Errors {
+		if p.Errors[i].EntityType == entityType {
+			recorded++
+		}
+	}
+	if recorded >= maxErrorsPerType {
+		return
+	}
+	var requestErr *url.Error
+	if errors.As(err, &requestErr) {
+		err = requestErr.Err
+	}
+	message := []rune(err.Error())
+	if len(message) > maxErrorMessageRunes {
+		message = append(message[:maxErrorMessageRunes], '…')
+	}
+	p.Errors = append(p.Errors, ImportError{
+		EntityType: entityType,
+		JiraKey:    jiraKey,
+		Name:       name,
+		Error:      string(message),
+	})
 }
 
 type ImportedWorkspace struct {
