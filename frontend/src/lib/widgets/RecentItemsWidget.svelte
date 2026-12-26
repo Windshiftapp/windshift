@@ -16,14 +16,21 @@
   let activeController = null;
 
   const itemsLoader = createAsyncLoader(async () => {
-    const response = await itemsApi.getAll({
-      workspace_id: workspaceId,
-      ql: collectionFilter?.trim(),
-      sort: '-updated_at',
-      limit: maxItems,
-      fields: 'summary',
-    }, { signal: activeController.signal });
-    return response.data ?? [];
+    try {
+      const response = await itemsApi.getAll({
+        workspace_id: workspaceId,
+        ql: collectionFilter?.trim(),
+        sort: '-updated_at',
+        limit: maxItems,
+        fields: 'summary',
+      }, { signal: activeController.signal });
+      return response.data ?? [];
+    } catch (error) {
+      if (error?.name === 'AbortError' && !activeController?.signal.aborted) {
+        throw new Error(error.message || 'Request canceled');
+      }
+      throw error;
+    }
   });
 
   const items = $derived(workspaceId ? itemsLoader.data : []);
