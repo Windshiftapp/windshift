@@ -57,9 +57,18 @@ export function configurePortalActivityStore(nextContext) {
   context = nextContext;
 }
 
+/**
+ * @param {ActivityView} view
+ * @param {boolean} visible
+ */
+function setViewVisibility(view, visible) {
+  if (visible) activeView = view;
+  else if (activeView === view) activeView = null;
+}
+
 /** @param {ActivityView} view */
 function selectView(view) {
-  activeView = view;
+  setViewVisibility(view, true);
   if (view !== VIEW.REQUESTS) clearRequestDetail();
   if (view !== VIEW.APPROVALS) clearApprovalDetail();
 }
@@ -210,7 +219,7 @@ function setShowRequests(value) {
     selectView(VIEW.REQUESTS);
     if (isAuthenticated()) void loadRequests();
   } else {
-    if (activeView === VIEW.REQUESTS) activeView = null;
+    setViewVisibility(VIEW.REQUESTS, false);
     clearRequestDetail();
   }
 }
@@ -263,8 +272,8 @@ function setShowDrafts(value) {
   if (value) {
     selectView(VIEW.DRAFTS);
     if (isAuthenticated()) void loadDrafts();
-  } else if (activeView === VIEW.DRAFTS) {
-    activeView = null;
+  } else {
+    setViewVisibility(VIEW.DRAFTS, false);
   }
 }
 
@@ -380,7 +389,7 @@ function setShowApprovals(value) {
     selectView(VIEW.APPROVALS);
     if (isAuthenticated()) void loadApprovals();
   } else {
-    if (activeView === VIEW.APPROVALS) activeView = null;
+    setViewVisibility(VIEW.APPROVALS, false);
     clearApprovalDetail();
   }
 }
@@ -430,8 +439,7 @@ export const portalRequestsStore = {
     return activeView === VIEW.REQUESTS;
   },
   set visible(value) {
-    if (value) activeView = VIEW.REQUESTS;
-    else if (activeView === VIEW.REQUESTS) activeView = null;
+    setViewVisibility(VIEW.REQUESTS, value);
   },
   get requests() {
     return requests;
@@ -488,8 +496,7 @@ export const portalDraftsStore = {
     return activeView === VIEW.DRAFTS;
   },
   set visible(value) {
-    if (value) activeView = VIEW.DRAFTS;
-    else if (activeView === VIEW.DRAFTS) activeView = null;
+    setViewVisibility(VIEW.DRAFTS, value);
   },
   get drafts() {
     return drafts;
@@ -511,8 +518,7 @@ export const portalApprovalsStore = {
     return activeView === VIEW.APPROVALS;
   },
   set visible(value) {
-    if (value) activeView = VIEW.APPROVALS;
-    else if (activeView === VIEW.APPROVALS) activeView = null;
+    setViewVisibility(VIEW.APPROVALS, value);
   },
   get approvals() {
     return approvals;
