@@ -165,6 +165,8 @@ export default {
       conflictDesc: 'Ponowny import aktualizuje zgłoszenia dopasowane po stałym identyfikatorze Jira, używa ponownie zaimportowanych komentarzy, dzienników pracy i załączników oraz zachowuje kolejność Jira Rank. Możesz też zamknąć kreator i usunąć dane poprzedniego importu w historii importów, aby zacząć od nowa.',
       conflictProjects: 'Projekty: {projects}',
       conflictDrift: 'Wybrany zakres lub mapowanie zmieniły się od tego importu.',
+      conflictImported: 'Co najmniej jeden z wybranych projektów Jira został już zaimportowany. Usuń dane poprzedniego importu lub zaimportuj projekty ponownie.',
+      conflictActive: 'Dla co najmniej jednego z wybranych projektów Jira import jest już w kolejce lub w toku.',
       xrayImported: 'Zaimportowane przypadki testowe Xray: {count}.',
       xrayFailed: 'Niezaimportowane przypadki testowe Xray: {count}.',
       projectsFailed: 'Niezaimportowane projekty Jira: {count}.',

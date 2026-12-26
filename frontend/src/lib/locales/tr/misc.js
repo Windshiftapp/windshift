@@ -158,6 +158,8 @@ export default {
       conflictDesc: 'Yeniden içe aktarma, işleri değişmeyen Jira kimliklerine göre eşleştirip günceller. Daha önce aktarılan yorumları, çalışma kayıtlarını ve ekleri yeniden kullanır ve Jira Rank sırasını korur. Sıfırdan başlamak için sihirbazı kapatıp önceki verileri içe aktarma geçmişinden silebilirsiniz.',
       conflictProjects: 'Projeler: {projects}',
       conflictDrift: 'Seçilen kapsam veya eşleştirme ayarları bu içe aktarmadan sonra değişmiş.',
+      conflictImported: 'Seçilen Jira projelerinden biri veya birkaçı zaten içe aktarılmış. Önceki içe aktarma verilerini silin veya projeleri yeniden içe aktarın.',
+      conflictActive: 'Seçilen Jira projelerinden biri veya birkaçı için sırada bekleyen veya çalışan bir içe aktarma zaten var.',
       xrayImported: 'İçe aktarılan Xray test senaryosu sayısı: {count}.',
       xrayFailed: 'İçe aktarılamayan Xray test senaryosu sayısı: {count}.',
       projectsFailed: 'İçe aktarılamayan Jira projesi sayısı: {count}.',

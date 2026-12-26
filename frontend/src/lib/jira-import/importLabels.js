@@ -21,6 +21,15 @@ export function importStatusLabel(status) {
 }
 
 /**
+ * @param {Array<{status: string}>} conflicts
+ * @returns {string}
+ */
+export function importConflictMessage(conflicts) {
+  const active = conflicts.some(({ status }) => status === 'queued' || status === 'running');
+  return t(active ? 'jiraImport.import.conflictActive' : 'jiraImport.import.conflictImported');
+}
+
+/**
  * @param {string|null|undefined} phase
  * @returns {string|undefined}
  */

@@ -165,6 +165,8 @@ export default {
       conflictDesc: 'Opnieuw importeren werkt items bij op basis van hun vaste Jira-ID, hergebruikt geïmporteerde reacties, werklogs en bijlagen en behoudt de volgorde van Jira Rank. Je kunt de wizard ook sluiten en de eerdere importgegevens in de importgeschiedenis verwijderen om opnieuw te beginnen.',
       conflictProjects: 'Projecten: {projects}',
       conflictDrift: 'Het geselecteerde bereik of de toewijzing is sinds deze import gewijzigd.',
+      conflictImported: 'Een of meer geselecteerde Jira-projecten zijn al geïmporteerd. Verwijder de gegevens van de vorige import of importeer de projecten opnieuw.',
+      conflictActive: 'Voor een of meer geselecteerde Jira-projecten staat al een import in de wachtrij of wordt er al een uitgevoerd.',
       xrayImported: 'Geïmporteerde Xray-testcases: {count}.',
       xrayFailed: 'Niet-geïmporteerde Xray-testcases: {count}.',
       projectsFailed: 'Niet-geïmporteerde Jira-projecten: {count}.',

@@ -157,6 +157,8 @@ export default {
       conflictDesc: 'Der erneute Import aktualisiert Vorgänge anhand ihrer unveränderlichen Jira-ID, verwendet importierte Kommentare, Arbeitsprotokolle und Anhänge weiter und behält die Reihenfolge nach Jira Rank bei. Sie können den Assistenten auch schließen und die Daten des früheren Imports im Importverlauf löschen, um neu zu beginnen.',
       conflictProjects: 'Projekte: {projects}',
       conflictDrift: 'Der ausgewählte Umfang oder die Zuordnung hat sich seit diesem Import geändert.',
+      conflictImported: 'Mindestens eines der ausgewählten Jira-Projekte wurde bereits importiert. Löschen Sie die Daten des vorherigen Imports oder importieren Sie die Projekte erneut.',
+      conflictActive: 'Für mindestens eines der ausgewählten Jira-Projekte läuft bereits ein Import oder er befindet sich in der Warteschlange.',
       xrayImported: 'Importierte Xray-Testfälle: {count}.',
       xrayFailed: 'Nicht importierte Xray-Testfälle: {count}.',
       projectsFailed: 'Nicht importierte Jira-Projekte: {count}.',

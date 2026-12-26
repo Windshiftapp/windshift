@@ -151,6 +151,8 @@ export default {
       conflictDesc: '重新导入会更新按固定 Jira ID 匹配的问题，复用已导入的评论、工作日志和附件，并保留 Jira Rank 顺序。您也可以关闭向导，在导入历史中删除以前的导入数据，然后重新开始。',
       conflictProjects: '项目：{projects}',
       conflictDrift: '自该次导入以来，所选范围或映射配置已更改。',
+      conflictImported: '一个或多个所选 Jira 项目已导入过。请删除之前的导入数据，或重新导入这些项目。',
+      conflictActive: '一个或多个所选 Jira 项目已有正在排队或运行的导入。',
       xrayImported: '已导入的 Xray 测试用例：{count}。',
       xrayFailed: '导入失败的 Xray 测试用例：{count}。',
       projectsFailed: '导入失败的 Jira 项目：{count}。',
