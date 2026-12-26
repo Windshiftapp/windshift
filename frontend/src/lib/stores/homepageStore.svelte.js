@@ -25,6 +25,7 @@ import {
 } from '../utils/dateFormatter.js';
 import { backgroundPaintStyle, gradients } from '../utils/gradients.js';
 import { createId } from '../utils/uuid.js';
+import { DASHBOARD_MODE } from './dashboardMode.js';
 import { t } from './i18n.svelte.js';
 import { errorToast } from './toasts.svelte.js';
 
@@ -69,8 +70,8 @@ class HomepageStore {
   backgroundImageUrl = $state(null);
   layoutRevision = $state('');
   layoutLoaded = $state(false);
-  isEditMode = $state(false);
-  isCustomizeMode = $state(false);
+  /** @type {import('./dashboardMode.js').DashboardMode} */
+  #mode = $state(DASHBOARD_MODE.VIEW);
   _saveTimeout = null;
   _savePending = false;
   _pendingSaveQueued = false;
@@ -80,6 +81,14 @@ class HomepageStore {
   _generation = 0;
 
   // === Derived Values ===
+
+  get isEditMode() {
+    return this.#mode === DASHBOARD_MODE.EDIT;
+  }
+
+  get isCustomizeMode() {
+    return this.#mode === DASHBOARD_MODE.CUSTOMIZE;
+  }
 
   /**
    * Whether a custom background image is set on the dashboard.
@@ -255,21 +264,26 @@ class HomepageStore {
 
   // === Mode toggles ===
 
-  toggleEditMode() {
-    this.isEditMode = !this.isEditMode;
-    if (this.isEditMode && this.isCustomizeMode) {
-      this.isCustomizeMode = false;
+  setCustomizeOpen(open) {
+    if (open) {
+      this.#mode = DASHBOARD_MODE.CUSTOMIZE;
+    } else if (this.#mode === DASHBOARD_MODE.CUSTOMIZE) {
+      this.#mode = DASHBOARD_MODE.VIEW;
     }
-    if (!this.isEditMode) {
+  }
+
+  toggleEditMode() {
+    if (this.#mode === DASHBOARD_MODE.EDIT) {
+      this.#mode = DASHBOARD_MODE.VIEW;
       this.debouncedSaveLayout();
+    } else {
+      this.#mode = DASHBOARD_MODE.EDIT;
     }
   }
 
   toggleCustomizeMode() {
-    this.isCustomizeMode = !this.isCustomizeMode;
-    if (this.isCustomizeMode && this.isEditMode) {
-      this.isEditMode = false;
-    }
+    this.#mode =
+      this.#mode === DASHBOARD_MODE.CUSTOMIZE ? DASHBOARD_MODE.VIEW : DASHBOARD_MODE.CUSTOMIZE;
   }
 
   // === Section management ===
@@ -626,8 +640,7 @@ class HomepageStore {
     this.backgroundImageUrl = null;
     this.layoutRevision = '';
     this.layoutLoaded = false;
-    this.isEditMode = false;
-    this.isCustomizeMode = false;
+    this.#mode = DASHBOARD_MODE.VIEW;
     clearTimeout(this._saveTimeout);
     this._generation += 1;
     this._snapshot = null;

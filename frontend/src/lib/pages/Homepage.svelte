@@ -129,6 +129,10 @@
     homepageStore.toggleCustomizeMode();
   }
 
+  function setCustomizeOpen(open) {
+    homepageStore.setCustomizeOpen(open);
+  }
+
   async function addSection() {
     const created = homepageStore.addSection(t('dashboard.editor.newSection'), '');
     customization.beginNewSection(created);
@@ -237,7 +241,7 @@
 </script>
 
 <DashboardCustomizationSidebar
-  bind:isOpen={homepageStore.isCustomizeMode}
+  bind:isOpen={() => homepageStore.isCustomizeMode, setCustomizeOpen}
   bind:activeCategory={customizationCategory}
 />
 
