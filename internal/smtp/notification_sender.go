@@ -21,7 +21,6 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -64,88 +63,7 @@ func ValidateTransport(config *models.ChannelConfig) error {
 	if !AuthMethodAllowed(config.SMTPAuthMethod) {
 		return fmt.Errorf("SMTP auth method %q not allowed; use \"auto\", \"plain\", \"login\", \"cram-md5\", or \"none\"", config.SMTPAuthMethod)
 	}
-	if _, err := relayMessageIDRuleFor(config); err != nil {
-		return err
-	}
 	return nil
-}
-
-// relayMessageIDRule maps the final SMTP DATA response text (without the
-// status code) to the Message-ID the relay writes into the message. The
-// pattern must capture the local part, and the configured domain is appended
-// verbatim. Both fields are optional; setting only one is an error.
-type relayMessageIDRule struct {
-	pattern *regexp.Regexp
-	domain  string
-}
-
-func relayMessageIDRuleFor(config *models.ChannelConfig) (*relayMessageIDRule, error) {
-	if config == nil {
-		return nil, nil
-	}
-	pattern := strings.TrimSpace(config.SMTPRelayMessageIDPattern)
-	domain := strings.TrimSpace(config.SMTPRelayMessageIDDomain)
-	if pattern == "" && domain == "" {
-		return nil, nil
-	}
-	if pattern == "" || domain == "" {
-		return nil, fmt.Errorf("SMTP relay Message-ID pattern and domain must both be configured")
-	}
-	re, err := regexp.Compile(pattern)
-	if err != nil {
-		return nil, fmt.Errorf("SMTP relay Message-ID pattern is invalid: %w", err)
-	}
-	if re.NumSubexp() != 1 {
-		return nil, fmt.Errorf("SMTP relay Message-ID pattern must contain exactly one capture group")
-	}
-	if !validRelayMessageIDDomain(domain) {
-		return nil, fmt.Errorf("SMTP relay Message-ID domain must be a valid hostname")
-	}
-	return &relayMessageIDRule{pattern: re, domain: domain}, nil
-}
-
-func validRelayMessageIDDomain(domain string) bool {
-	if domain == "" || len(domain) > 253 || strings.Contains(domain, "..") {
-		return false
-	}
-	for _, label := range strings.Split(domain, ".") {
-		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return false
-		}
-		for i := 0; i < len(label); i++ {
-			c := label[i]
-			if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
-				continue
-			}
-			return false
-		}
-	}
-	return true
-}
-
-func (r *relayMessageIDRule) messageID(response string) string {
-	value := strings.TrimSpace(response)
-	loc := r.pattern.FindStringSubmatchIndex(value)
-	if len(loc) < 4 || loc[0] != 0 || loc[1] != len(value) || loc[2] < 0 || loc[3] < loc[2] {
-		return ""
-	}
-	local := strings.TrimSpace(value[loc[2]:loc[3]])
-	if !validRelayMessageIDLocal(local) {
-		return ""
-	}
-	return "<" + local + "@" + r.domain + ">"
-}
-
-func validRelayMessageIDLocal(local string) bool {
-	if local == "" || len(local) > 255 || strings.HasPrefix(local, ".") || strings.HasSuffix(local, ".") || strings.Contains(local, "..") {
-		return false
-	}
-	for _, r := range local {
-		if r <= 0x20 || r >= 0x7f || strings.ContainsRune("()<>[]:;@\\,\"", r) {
-			return false
-		}
-	}
-	return true
 }
 
 // ErrSMTPNotConfigured is returned when a transactional send is attempted but
@@ -796,12 +714,33 @@ func formatMessageIDHeader(value string) string {
 	return "<" + value + ">"
 }
 
-// DeliveryReceipt reports what the relay acknowledged for one SMTP DATA
-// transaction. RelayMessageID is populated only when the channel has a relay
-// Message-ID rule and the final response matches it.
+// DeliveryReceipt carries the recipient-visible Message-ID when the relay rewrote it.
 type DeliveryReceipt struct {
-	DataResponse   string
 	RelayMessageID string
+}
+
+// sesMessageID converts the SES "250 Ok <id>" acknowledgement to the delivered
+// Message-ID. Other SMTP servers may return unrelated queue numbers.
+func sesMessageID(host, response string) string {
+	service, endpoint, _ := strings.Cut(strings.ToLower(strings.TrimSuffix(host, ".")), ".")
+	if service != "email-smtp" && service != "email-smtp-fips" {
+		return ""
+	}
+	region, domain, _ := strings.Cut(endpoint, ".")
+	if domain != "amazonaws.com" && domain != "api.aws" {
+		return ""
+	}
+	if region == "" || strings.Trim(region, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+		return ""
+	}
+	id, ok := strings.CutPrefix(response, "Ok ")
+	if !ok || len(id) < 32 || len(id) > 128 || strings.Trim(id, "0123456789abcdefABCDEF-") != "" {
+		return ""
+	}
+	if region == "us-east-1" {
+		region = "email"
+	}
+	return "<" + id + "@" + region + ".amazonses.com>"
 }
 
 // dispatchContext picks the configured transport and sends the assembled MIME
@@ -892,18 +831,7 @@ func (s *NotificationSMTPSender) dispatchContext(ctx context.Context, config *mo
 	}
 	s.releaseSession(session, true)
 	s.observeDispatch(nil)
-	receipt := DeliveryReceipt{DataResponse: response}
-	rule, ruleErr := relayMessageIDRuleFor(config)
-	if ruleErr != nil {
-		slog.Warn("SMTP relay Message-ID rule is invalid after validation", "component", "smtp", "error", ruleErr)
-	} else if rule != nil {
-		if id := rule.messageID(response); id != "" {
-			receipt.RelayMessageID = id
-		} else {
-			slog.Warn("SMTP relay Message-ID pattern did not match final DATA response", "component", "smtp")
-		}
-	}
-	return receipt, nil
+	return DeliveryReceipt{RelayMessageID: sesMessageID(config.SMTPHost, response)}, nil
 }
 
 func managedSMTPConfig(policy *operatorcontrols.MailPolicy) *models.ChannelConfig {
@@ -1129,31 +1057,8 @@ func smtpTLSConfig(addr string, skipTLSVerify bool) *tls.Config {
 	return config
 }
 
-// sendPlaintext sends unauthenticated email over an unencrypted connection.
-// SafeNetDialer keeps the process-wide local-connection policy effective for
-// this transport just as it is for TLS SMTP. It backs the SMTP conversation
-// tests in core-tests.
-//
-//nolint:unused // Test-only entry point; production sends go through dispatchContext.
-func sendPlaintextContext(ctx context.Context, addr, from, to string, message []byte) error {
-	_, err := sendPlaintextContextWithResponse(ctx, addr, from, to, message)
-	return err
-}
-
-//nolint:unused // Test-only entry point; production sends go through dispatchContext.
-func sendPlaintextContextWithResponse(ctx context.Context, addr, from, to string, message []byte) (string, error) {
-	conn, client, err := openSMTPClient(ctx, addr, "none", false)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = conn.Close() }()
-	defer func() { _ = client.Close() }()
-	stopCancellation := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stopCancellation()
-	return sendMessageWithClient(ctx, client, from, to, message)
-}
-
-// sendMessageWithClient delivers one message on an already-authenticated client.
+// sendMessageWithClient reads the final DATA acknowledgement directly because
+// smtp.Client.Data discards the response text when its writer closes.
 func sendMessageWithClient(ctx context.Context, client *smtp.Client, from, to string, message []byte) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err

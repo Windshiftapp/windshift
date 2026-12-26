@@ -22,8 +22,6 @@
       encryption: 'tls',
       skip_tls_verify: false,
       auth_method: 'auto',
-      relay_message_id_pattern: '',
-      relay_message_id_domain: '',
       enabled: false
     }),
     onSave = () => {}
@@ -104,9 +102,7 @@
       smtp_from_name: formData.from_name || '',
       smtp_encryption: formData.encryption || 'tls',
       smtp_skip_tls_verify: plaintext ? false : formData.skip_tls_verify || false,
-      smtp_auth_method: plaintext ? 'none' : formData.auth_method || 'auto',
-      smtp_relay_message_id_pattern: (formData.relay_message_id_pattern || '').trim(),
-      smtp_relay_message_id_domain: (formData.relay_message_id_domain || '').trim()
+      smtp_auth_method: plaintext ? 'none' : formData.auth_method || 'auto'
     };
   }
 
@@ -250,35 +246,6 @@
             placeholder={t('channel.smtpFromNamePlaceholder')}
             bind:value={formData.from_name}
           />
-        </div>
-      </div>
-    </div>
-
-    <div class="pt-4 border-t border-ds-border">
-      <h5 class="text-sm font-medium mb-3 text-ds-text">{t('channel.relayMessageIDTitle')}</h5>
-      <DescriptionText>{t('channel.relayMessageIDDescription')}</DescriptionText>
-      <div class="space-y-4 mt-3">
-        <div>
-          <TextField
-            label={t('channel.relayMessageIDPattern')}
-            labelColor="default"
-            type="text"
-            placeholder="^Ok ([A-Za-z0-9._-]+)$"
-            dataTestid="smtp-relay-message-id-pattern"
-            bind:value={formData.relay_message_id_pattern}
-          />
-          <DescriptionText>{t('channel.relayMessageIDPatternDescription')}</DescriptionText>
-        </div>
-        <div>
-          <TextField
-            label={t('channel.relayMessageIDDomain')}
-            labelColor="default"
-            type="text"
-            placeholder="us-east-1.amazonses.com"
-            dataTestid="smtp-relay-message-id-domain"
-            bind:value={formData.relay_message_id_domain}
-          />
-          <DescriptionText>{t('channel.relayMessageIDDomainDescription')}</DescriptionText>
         </div>
       </div>
     </div>

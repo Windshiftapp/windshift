@@ -416,11 +416,12 @@ func newReplyMessageID(prefix string, scopeID int, domain string) (string, error
 // ToEmail is the intended recipient of an outbound row and empty for inbound
 // rows and synthetic thread anchors.
 type emailThreadRecord struct {
-	MessageID string
-	Subject   sql.NullString
-	Direction string
-	ToEmail   string
-	At        time.Time
+	MessageID      string
+	RelayMessageID string
+	Subject        sql.NullString
+	Direction      string
+	ToEmail        string
+	At             time.Time
 }
 
 // loadItemThread loads the item's conversation for building recipient-specific
@@ -459,8 +460,7 @@ func (s *EmailReplyService) loadItemThread(itemID int) ([]emailThreadRecord, err
 	// a pending or discarded row was never sent, and a generation-0 row is a
 	// pre-upgrade ID that must not be exposed.
 	keyRows, err := s.db.Query(`
-		SELECT CASE WHEN relay_message_id <> '' THEN relay_message_id ELSE message_id END,
-		       subject, to_email, delivered_at FROM email_reply_outbox
+		SELECT message_id, relay_message_id, subject, to_email, delivered_at FROM email_reply_outbox
 		WHERE item_id = ? AND message_id <> '' AND to_email <> ''
 		  AND delivered_at IS NOT NULL AND discarded_at IS NULL AND key_generation >= 1
 		ORDER BY delivered_at ASC, id ASC
@@ -471,7 +471,7 @@ func (s *EmailReplyService) loadItemThread(itemID int) ([]emailThreadRecord, err
 	defer keyRows.Close()
 	for keyRows.Next() {
 		var rec emailThreadRecord
-		if err := keyRows.Scan(&rec.MessageID, &rec.Subject, &rec.ToEmail, &rec.At); err != nil {
+		if err := keyRows.Scan(&rec.MessageID, &rec.RelayMessageID, &rec.Subject, &rec.ToEmail, &rec.At); err != nil {
 			continue
 		}
 		rec.Direction = "outbound"
@@ -500,7 +500,10 @@ func threadHeadersForRecipient(records []emailThreadRecord, recipient string) (i
 			continue
 		}
 		references = append(references, rec.MessageID)
-		inReplyTo = rec.MessageID
+		if rec.RelayMessageID != "" {
+			references = append(references, rec.RelayMessageID)
+		}
+		inReplyTo = references[len(references)-1]
 	}
 	return inReplyTo, references
 }
