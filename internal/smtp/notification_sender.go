@@ -21,6 +21,7 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -63,7 +64,88 @@ func ValidateTransport(config *models.ChannelConfig) error {
 	if !AuthMethodAllowed(config.SMTPAuthMethod) {
 		return fmt.Errorf("SMTP auth method %q not allowed; use \"auto\", \"plain\", \"login\", \"cram-md5\", or \"none\"", config.SMTPAuthMethod)
 	}
+	if _, err := relayMessageIDRuleFor(config); err != nil {
+		return err
+	}
 	return nil
+}
+
+// relayMessageIDRule maps the final SMTP DATA response text (without the
+// status code) to the Message-ID the relay writes into the message. The
+// pattern must capture the local part, and the configured domain is appended
+// verbatim. Both fields are optional; setting only one is an error.
+type relayMessageIDRule struct {
+	pattern *regexp.Regexp
+	domain  string
+}
+
+func relayMessageIDRuleFor(config *models.ChannelConfig) (*relayMessageIDRule, error) {
+	if config == nil {
+		return nil, nil
+	}
+	pattern := strings.TrimSpace(config.SMTPRelayMessageIDPattern)
+	domain := strings.TrimSpace(config.SMTPRelayMessageIDDomain)
+	if pattern == "" && domain == "" {
+		return nil, nil
+	}
+	if pattern == "" || domain == "" {
+		return nil, fmt.Errorf("SMTP relay Message-ID pattern and domain must both be configured")
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("SMTP relay Message-ID pattern is invalid: %w", err)
+	}
+	if re.NumSubexp() != 1 {
+		return nil, fmt.Errorf("SMTP relay Message-ID pattern must contain exactly one capture group")
+	}
+	if !validRelayMessageIDDomain(domain) {
+		return nil, fmt.Errorf("SMTP relay Message-ID domain must be a valid hostname")
+	}
+	return &relayMessageIDRule{pattern: re, domain: domain}, nil
+}
+
+func validRelayMessageIDDomain(domain string) bool {
+	if domain == "" || len(domain) > 253 || strings.Contains(domain, "..") {
+		return false
+	}
+	for _, label := range strings.Split(domain, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
+				continue
+			}
+			return false
+		}
+	}
+	return true
+}
+
+func (r *relayMessageIDRule) messageID(response string) string {
+	value := strings.TrimSpace(response)
+	loc := r.pattern.FindStringSubmatchIndex(value)
+	if len(loc) < 4 || loc[0] != 0 || loc[1] != len(value) || loc[2] < 0 || loc[3] < loc[2] {
+		return ""
+	}
+	local := strings.TrimSpace(value[loc[2]:loc[3]])
+	if !validRelayMessageIDLocal(local) {
+		return ""
+	}
+	return "<" + local + "@" + r.domain + ">"
+}
+
+func validRelayMessageIDLocal(local string) bool {
+	if local == "" || len(local) > 255 || strings.HasPrefix(local, ".") || strings.HasSuffix(local, ".") || strings.Contains(local, "..") {
+		return false
+	}
+	for _, r := range local {
+		if r <= 0x20 || r >= 0x7f || strings.ContainsRune("()<>[]:;@\\,\"", r) {
+			return false
+		}
+	}
+	return true
 }
 
 // ErrSMTPNotConfigured is returned when a transactional send is attempted but
@@ -714,6 +796,14 @@ func formatMessageIDHeader(value string) string {
 	return "<" + value + ">"
 }
 
+// DeliveryReceipt reports what the relay acknowledged for one SMTP DATA
+// transaction. RelayMessageID is populated only when the channel has a relay
+// Message-ID rule and the final response matches it.
+type DeliveryReceipt struct {
+	DataResponse   string
+	RelayMessageID string
+}
+
 // dispatchContext picks the configured transport and sends the assembled MIME
 // message. Shared by sendEmail and SendThreadedEmail so the encryption switch
 // lives in exactly one place. Plaintext SMTP is allowed only without
@@ -723,66 +813,66 @@ func formatMessageIDHeader(value string) string {
 // SMTPPassword before passing it to SMTP AUTH — every caller goes through the
 // encryption-aware sender, even the channel-test path that loads raw config
 // from the DB on its own.
-func (s *NotificationSMTPSender) dispatchContext(ctx context.Context, config *models.ChannelConfig, toEmail string, message []byte) error {
+func (s *NotificationSMTPSender) dispatchContext(ctx context.Context, config *models.ChannelConfig, toEmail string, message []byte) (DeliveryReceipt, error) {
 	controls := operatorcontrols.From(s.db)
 	if err := controls.Check(operatorcontrols.MailSend); err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	if managed := controls.Mail(); managed != nil && managed.Mode == "managed" {
 		if config == nil || config.SMTPFromEmail != managed.FromAddress {
-			return &operatorcontrols.DeniedError{Capability: operatorcontrols.MailTransport}
+			return DeliveryReceipt{}, &operatorcontrols.DeniedError{Capability: operatorcontrols.MailTransport}
 		}
 		config = managedSMTPConfig(managed)
 	} else if err := controls.Check(operatorcontrols.GenericMail); err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	if config == nil {
-		return fmt.Errorf("SMTP config is required")
+		return DeliveryReceipt{}, fmt.Errorf("SMTP config is required")
 	}
 	fromEmail, err := normalizeEnvelopeAddress(config.SMTPFromEmail)
 	if err != nil {
-		return fmt.Errorf("invalid SMTP from address: %w", err)
+		return DeliveryReceipt{}, fmt.Errorf("invalid SMTP from address: %w", err)
 	}
 	toEmail, err = normalizeEnvelopeAddress(toEmail)
 	if err != nil {
-		return fmt.Errorf("invalid SMTP recipient address: %w", err)
+		return DeliveryReceipt{}, fmt.Errorf("invalid SMTP recipient address: %w", err)
 	}
 	if strings.TrimSpace(config.SMTPHost) == "" || config.SMTPPort <= 0 || config.SMTPPort > 65535 {
-		return fmt.Errorf("invalid SMTP host or port")
+		return DeliveryReceipt{}, fmt.Errorf("invalid SMTP host or port")
 	}
 	if err := ValidateTransport(config); err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	if err := controls.Consume(ctx, "mail_recipients", 1, controls.Limits().MailRecipientsPerDay, 24*time.Hour); err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	password := config.SMTPPassword
 	if managed := controls.Mail(); managed == nil || managed.Mode != "managed" {
 		password, err = decryptOrLegacy(s.encryption, config.SMTPPassword)
 	}
 	if err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 
 	auth, err := newSMTPAuth(config.SMTPAuthMethod, config.SMTPUsername, password, config.SMTPHost)
 	if err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 
 	addr := fmt.Sprintf("%s:%d", config.SMTPHost, config.SMTPPort)
 
 	if s.breakerOpen() {
-		return ErrSMTPCircuitOpen
+		return DeliveryReceipt{}, ErrSMTPCircuitOpen
 	}
 
 	mode := strings.ToLower(strings.TrimSpace(config.SMTPEncryption))
 	switch mode {
 	case "tls", "starttls", "ssl", "none":
 	default:
-		return fmt.Errorf("SMTP encryption %q not allowed", config.SMTPEncryption)
+		return DeliveryReceipt{}, fmt.Errorf("SMTP encryption %q not allowed", config.SMTPEncryption)
 	}
 
 	fingerprint := fmt.Sprintf("%s|%d|%s|%s|%s|%s|%t",
@@ -792,16 +882,28 @@ func (s *NotificationSMTPSender) dispatchContext(ctx context.Context, config *mo
 	session, err := s.acquireSession(ctx, fingerprint, addr, mode, auth, config.SMTPSkipTLSVerify)
 	if err != nil {
 		s.observeDispatch(err)
-		return err
+		return DeliveryReceipt{}, err
 	}
-	if err := session.send(ctx, fromEmail, toEmail, message); err != nil {
+	response, err := session.send(ctx, fromEmail, toEmail, message)
+	if err != nil {
 		s.releaseSession(session, false)
 		s.observeDispatch(err)
-		return err
+		return DeliveryReceipt{}, err
 	}
 	s.releaseSession(session, true)
 	s.observeDispatch(nil)
-	return nil
+	receipt := DeliveryReceipt{DataResponse: response}
+	rule, ruleErr := relayMessageIDRuleFor(config)
+	if ruleErr != nil {
+		slog.Warn("SMTP relay Message-ID rule is invalid after validation", "component", "smtp", "error", ruleErr)
+	} else if rule != nil {
+		if id := rule.messageID(response); id != "" {
+			receipt.RelayMessageID = id
+		} else {
+			slog.Warn("SMTP relay Message-ID pattern did not match final DATA response", "component", "smtp")
+		}
+	}
+	return receipt, nil
 }
 
 func managedSMTPConfig(policy *operatorcontrols.MailPolicy) *models.ChannelConfig {
@@ -885,17 +987,18 @@ func (s *NotificationSMTPSender) releaseSession(session *smtpSession, healthy bo
 
 // send delivers one message on the cached connection and refreshes its idle
 // clock. A failed send poisons the session; the caller closes it.
-func (session *smtpSession) send(ctx context.Context, from, to string, message []byte) error {
+func (session *smtpSession) send(ctx context.Context, from, to string, message []byte) (string, error) {
 	if err := setSMTPDeadline(ctx, session.conn); err != nil {
-		return err
+		return "", err
 	}
 	stop := context.AfterFunc(ctx, func() { _ = session.conn.Close() })
 	defer stop()
-	if err := sendMessageWithClient(ctx, session.client, from, to, message); err != nil {
-		return err
+	response, err := sendMessageWithClient(ctx, session.client, from, to, message)
+	if err != nil {
+		return "", err
 	}
 	session.lastUsed = time.Now()
-	return nil
+	return response, nil
 }
 
 // openSMTPClient dials and authenticates the transport for one connection.
@@ -1016,7 +1119,8 @@ func (s *NotificationSMTPSender) sendEmailContext(ctx context.Context, config *m
 	if err != nil {
 		return err
 	}
-	return s.dispatchContext(ctx, config, toEmail, message)
+	_, err = s.dispatchContext(ctx, config, toEmail, message)
+	return err
 }
 
 func smtpTLSConfig(addr string, skipTLSVerify bool) *tls.Config {
@@ -1032,9 +1136,15 @@ func smtpTLSConfig(addr string, skipTLSVerify bool) *tls.Config {
 //
 //nolint:unused // Test-only entry point; production sends go through dispatchContext.
 func sendPlaintextContext(ctx context.Context, addr, from, to string, message []byte) error {
+	_, err := sendPlaintextContextWithResponse(ctx, addr, from, to, message)
+	return err
+}
+
+//nolint:unused // Test-only entry point; production sends go through dispatchContext.
+func sendPlaintextContextWithResponse(ctx context.Context, addr, from, to string, message []byte) (string, error) {
 	conn, client, err := openSMTPClient(ctx, addr, "none", false)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = conn.Close() }()
 	defer func() { _ = client.Close() }()
@@ -1044,36 +1154,48 @@ func sendPlaintextContext(ctx context.Context, addr, from, to string, message []
 }
 
 // sendMessageWithClient delivers one message on an already-authenticated client.
-func sendMessageWithClient(ctx context.Context, client *smtp.Client, from, to string, message []byte) error {
+func sendMessageWithClient(ctx context.Context, client *smtp.Client, from, to string, message []byte) (string, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return "", err
 	}
 	if err := client.Mail(from); err != nil { //nolint:gocritic
-		return err
+		return "", err
 	}
 
 	if err := ctx.Err(); err != nil {
-		return err
+		return "", err
 	}
 	if err := client.Rcpt(to); err != nil { //nolint:gocritic
-		return err
+		return "", err
 	}
 
 	if err := ctx.Err(); err != nil {
-		return err
+		return "", err
 	}
-	writer, err := client.Data()
+	text := client.Text
+	id, err := text.Cmd("DATA")
 	if err != nil {
-		return err
+		return "", err
 	}
-	if _, err = writer.Write(message); err != nil {
+	text.StartResponse(id)
+	_, _, err = text.ReadResponse(354)
+	text.EndResponse(id)
+	if err != nil {
+		return "", err
+	}
+	writer := text.DotWriter()
+	if _, err := writer.Write(message); err != nil {
 		_ = writer.Close()
-		return err
+		return "", err
 	}
-	// DATA is not accepted until the writer is closed; servers report final
-	// policy/recipient failures (for example 550) here. Discarding this error
-	// falsely reported rejected mail as delivered.
-	return writer.Close()
+	if err := writer.Close(); err != nil {
+		return "", err
+	}
+	_, response, err := text.ReadResponse(250)
+	if err != nil {
+		return "", err
+	}
+	return response, nil
 }
 
 func setSMTPDeadline(ctx context.Context, conn net.Conn) error {
@@ -1120,16 +1242,16 @@ type ThreadedEmailParams struct {
 // SendThreadedEmail sends an email with RFC 5322 threading headers
 // (Message-ID, In-Reply-To, References) so reply-tracking email clients
 // keep the conversation grouped.
-func (s *NotificationSMTPSender) SendThreadedEmail(params ThreadedEmailParams) error {
+func (s *NotificationSMTPSender) SendThreadedEmail(params ThreadedEmailParams) (DeliveryReceipt, error) {
 	return s.SendThreadedEmailContext(context.Background(), params)
 }
 
 // SendThreadedEmailContext is SendThreadedEmail with cancellation propagated
 // through SMTP dialing, handshake, commands, and DATA completion.
-func (s *NotificationSMTPSender) SendThreadedEmailContext(ctx context.Context, params ThreadedEmailParams) error {
+func (s *NotificationSMTPSender) SendThreadedEmailContext(ctx context.Context, params ThreadedEmailParams) (DeliveryReceipt, error) {
 	config, err := s.getSMTPConfig()
 	if err != nil {
-		return fmt.Errorf("failed to get SMTP config: %w", err)
+		return DeliveryReceipt{}, fmt.Errorf("failed to get SMTP config: %w", err)
 	}
 	message, err := buildMime(mimeOptions{
 		FromEmail:    config.SMTPFromEmail,
@@ -1146,7 +1268,7 @@ func (s *NotificationSMTPSender) SendThreadedEmailContext(ctx context.Context, p
 		References:   params.References,
 	})
 	if err != nil {
-		return err
+		return DeliveryReceipt{}, err
 	}
 	return s.dispatchContext(ctx, config, params.ToEmail, message)
 }

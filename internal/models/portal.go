@@ -105,6 +105,12 @@ type ChannelConfig struct {
 	SMTPEncryption    string `json:"smtp_encryption,omitempty"` // tls/starttls, ssl, none
 	SMTPSkipTLSVerify bool   `json:"smtp_skip_tls_verify,omitempty"`
 	SMTPAuthMethod    string `json:"smtp_auth_method,omitempty"` // auto (default), plain, login, cram-md5, none
+	// Optional relay Message-ID rewrite rule. The pattern matches the final SMTP
+	// DATA response text (without status code) with one capture group holding
+	// the relay's local part; the domain is appended to form the recipient-visible
+	// Message-ID. Both fields must be set together.
+	SMTPRelayMessageIDPattern string `json:"smtp_relay_message_id_pattern,omitempty"`
+	SMTPRelayMessageIDDomain  string `json:"smtp_relay_message_id_domain,omitempty"`
 
 	// Webhook Configuration
 	WebhookURL              string            `json:"webhook_url,omitempty"`

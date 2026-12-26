@@ -152,8 +152,6 @@ func (p *Processor) ProcessEmailWithIntake(
 		}, nil
 	}
 
-	// Check thread references before granting customer access. A reply that
-	// cannot be matched is kept separate from both the thread and the portal.
 	var parentItemID *int
 	if email.IsReply() {
 		parentItemID = p.findParentItem(ctx, email)
@@ -548,22 +546,45 @@ const ReplyKeyValidity = 30 * 24 * time.Hour
 
 // lookupReplyKey resolves a Message-ID to the request and intended recipient of
 // a Windshift-issued outbound delivery. The durable reply outbox persists item,
-// recipient and Message-ID together, so it is the sole source of reply keys: an
-// inbound (customer-generated) Message-ID is never found here (WI-2365).
+// recipient and both the generated and relay-assigned Message-IDs together, so
+// it is the sole source of reply keys: an inbound (customer-generated)
+// Message-ID is never found here (WI-2365).
 func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (itemID int, recipient string, ok bool) {
 	bareID := bareMessageID(canonicalID)
-	err := p.db.QueryRowContext(ctx, `
-		SELECT item_id, to_email FROM email_reply_outbox
-		WHERE message_id IN (?, ?) AND item_id IS NOT NULL AND to_email <> ''
+	rows, err := p.db.QueryContext(ctx, `
+		SELECT item_id, to_email,
+		       CASE WHEN COALESCE(delivered_at, created_at) < ? THEN 1 ELSE 0 END
+		FROM email_reply_outbox
+		WHERE (message_id IN (?, ?) OR relay_message_id IN (?, ?))
+		  AND item_id IS NOT NULL AND to_email <> ''
 		  AND key_generation >= 1
-		  AND COALESCE(delivered_at, created_at) >= ?
 		ORDER BY id DESC
-		LIMIT 1
-	`, canonicalID, bareID, time.Now().Add(-ReplyKeyValidity)).Scan(&itemID, &recipient)
+		LIMIT 2
+	`, time.Now().Add(-ReplyKeyValidity), canonicalID, bareID, canonicalID, bareID)
 	if err != nil {
-		if !errors.Is(err, sql.ErrNoRows) {
-			slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
+		slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
+		return 0, "", false
+	}
+	defer func() { _ = rows.Close() }()
+
+	matches := 0
+	var expired int
+	for rows.Next() {
+		matches++
+		if matches > 1 {
+			slog.Warn("ignoring ambiguous reply key", "message_id", canonicalID)
+			return 0, "", false
 		}
+		if err := rows.Scan(&itemID, &recipient, &expired); err != nil {
+			slog.Warn("failed to scan reply key", "message_id", canonicalID, "error", err)
+			return 0, "", false
+		}
+	}
+	if err := rows.Err(); err != nil {
+		slog.Warn("failed to iterate reply keys", "message_id", canonicalID, "error", err)
+		return 0, "", false
+	}
+	if matches == 0 || expired != 0 {
 		return 0, "", false
 	}
 	return itemID, recipient, true
