@@ -63,9 +63,9 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   async function onTouchEnd() {
     if (phase !== 'tracking' && phase !== 'pulling') return;
     const shouldRefresh = phase === 'pulling' && pullDistance >= threshold;
-    phase = 'idle';
     if (!shouldRefresh) {
       // Under threshold — snap back without firing.
+      phase = 'idle';
       pullDistance = 0;
       return;
     }
