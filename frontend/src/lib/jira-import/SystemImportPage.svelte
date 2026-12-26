@@ -6,6 +6,7 @@
   import { toHotkeyString, getShortcutDisplay } from '../utils/keyboardShortcuts.js';
   import JiraImportWizard from './JiraImportWizard.svelte';
   import JiraCsvWizard from './JiraCsvWizard.svelte';
+  import JiraImportErrorsDialog from './JiraImportErrorsDialog.svelte';
   import { jiraCsv } from '../api/jiraCsv.js';
   import { jiraImport as jiraImportApi } from '../api/misc.js';
   import Button from '../components/Button.svelte';
@@ -59,6 +60,7 @@
     csvJob = id;
     csvOpen = true;
   }
+  let errorsJob = $state(null);
   let deleteJob = $state(null);
   let deleteConfirmation = $state('');
   let isDeletingImportedData = $state(false);
@@ -188,6 +190,12 @@
     return job && !['queued', 'running', 'data_deleted'].includes(job.status);
   }
 
+  function hasImportErrors(job) {
+    return Object.entries(job.progress ?? {}).some(
+      ([counter, count]) => counter.startsWith('failed_') && count > 0
+    );
+  }
+
   function openDeleteImportedData(job) {
     deleteJob = job;
     deleteConfirmation = '';
@@ -280,6 +288,15 @@
         testid: `jira-import-history-repeat-${job.id}`,
         disabled: loadingRepeat,
         onClick: () => repeatImport(job)
+      });
+    }
+    if (hasImportErrors(job)) {
+      items.unshift({
+        id: 'errors',
+        icon: AlertTriangle,
+        title: t('systemImport.importErrors'),
+        testid: `jira-import-history-errors-${job.id}`,
+        onClick: () => (errorsJob = job)
       });
     }
     if (canDeleteImportedData(job)) {
@@ -539,6 +556,10 @@
     </div>
   </div>
 </div>
+
+{#if errorsJob}
+  <JiraImportErrorsDialog job={errorsJob} onClose={() => (errorsJob = null)} />
+{/if}
 
 {#if deleteJob}
   <Modal
