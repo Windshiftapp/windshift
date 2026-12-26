@@ -766,7 +766,7 @@
     <!-- Story Map Container -->
     <div
       bind:this={mapScrollElement}
-      class="min-h-0 flex-1 overflow-auto px-6 pb-6"
+      class="min-h-0 flex-1 overflow-auto p-6"
       style:scroll-padding-top="{backboneHeight}px"
       data-testid="map-scroll-container"
     >
@@ -961,8 +961,9 @@
         <!-- Backbone (Horizontal) -->
         <div
           bind:clientHeight={backboneHeight}
-          class="sticky top-0 z-10 -mx-6 grid gap-x-6 px-6 py-4"
-          style="grid-template-columns: repeat({backboneItems.length}, 16rem); background-color: var(--ctx-surface); backdrop-filter: var(--ctx-backdrop);"
+          class="sticky top-0 z-10 -mx-6 grid gap-x-6 px-6"
+          class:mb-8={Boolean(swimlanes)}
+          style="grid-template-columns: repeat({backboneItems.length}, 16rem);"
         >
           {#each backboneItems as backboneItem (backboneItem.id)}
             <div class="self-start">
@@ -1009,7 +1010,7 @@
             </section>
           {/each}
         {:else}
-          <div class="grid gap-x-6" style="grid-template-columns: repeat({backboneItems.length}, 16rem);">
+          <div class="mt-10 grid gap-x-6" style="grid-template-columns: repeat({backboneItems.length}, 16rem);">
             {#each backboneItems as backboneItem (backboneItem.id)}
               {@render columnContent(backboneItem.id, null, childItemsByParent[backboneItem.id] || [], true)}
             {/each}
