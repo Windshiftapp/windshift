@@ -10,7 +10,16 @@ let context = {
   getSlug: () => null,
 };
 
-let showRequests = $state(false);
+const VIEW = Object.freeze({
+  REQUESTS: 'requests',
+  DRAFTS: 'drafts',
+  APPROVALS: 'approvals',
+});
+
+/** @typedef {(typeof VIEW)[keyof typeof VIEW]} ActivityView */
+
+/** @type {ActivityView | null} */
+let activeView = $state(null);
 let requests = $state([]);
 let loadingRequests = $state(false);
 let selectedRequest = $state(null);
@@ -21,11 +30,9 @@ let addingComment = $state(false);
 let attachments = $state([]);
 let uploadingAttachment = $state(false);
 
-let showDrafts = $state(false);
 let drafts = $state([]);
 let loadingDrafts = $state(false);
 
-let showApprovals = $state(false);
 let approvals = $state([]);
 let loadingApprovals = $state(false);
 let selectedApproval = $state(null);
@@ -50,12 +57,20 @@ export function configurePortalActivityStore(nextContext) {
   context = nextContext;
 }
 
+/**
+ * @param {ActivityView} view
+ * @param {boolean} visible
+ */
+function setViewVisibility(view, visible) {
+  if (visible) activeView = view;
+  else if (activeView === view) activeView = null;
+}
+
+/** @param {ActivityView} view */
 function selectView(view) {
-  showRequests = view === 'requests';
-  showDrafts = view === 'drafts';
-  showApprovals = view === 'approvals';
-  if (view !== 'requests') clearRequestDetail();
-  if (view !== 'approvals') clearApprovalDetail();
+  setViewVisibility(view, true);
+  if (view !== VIEW.REQUESTS) clearRequestDetail();
+  if (view !== VIEW.APPROVALS) clearApprovalDetail();
 }
 
 async function loadRequests() {
@@ -201,22 +216,22 @@ function closeRequestDetail() {
 
 function setShowRequests(value) {
   if (value) {
-    selectView('requests');
+    selectView(VIEW.REQUESTS);
     if (isAuthenticated()) void loadRequests();
   } else {
-    showRequests = false;
+    setViewVisibility(VIEW.REQUESTS, false);
     clearRequestDetail();
   }
 }
 
 async function toggleRequests() {
   context.closeProfileMenu();
-  if (showRequests) {
+  if (activeView === VIEW.REQUESTS) {
     setShowRequests(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('requests');
+  selectView(VIEW.REQUESTS);
   navigate(`/portal/${context.getSlug()}?view=requests`);
   if (isAuthenticated()) await loadRequests();
 }
@@ -255,21 +270,21 @@ async function deleteDraft(requestTypeId) {
 
 function setShowDrafts(value) {
   if (value) {
-    selectView('drafts');
+    selectView(VIEW.DRAFTS);
     if (isAuthenticated()) void loadDrafts();
   } else {
-    showDrafts = false;
+    setViewVisibility(VIEW.DRAFTS, false);
   }
 }
 
 async function toggleDrafts() {
   context.closeProfileMenu();
-  if (showDrafts) {
-    showDrafts = false;
+  if (activeView === VIEW.DRAFTS) {
+    setShowDrafts(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('drafts');
+  selectView(VIEW.DRAFTS);
   navigate(`/portal/${context.getSlug()}?view=drafts`);
   if (isAuthenticated()) await loadDrafts();
 }
@@ -371,22 +386,22 @@ function closeApprovalDetail() {
 
 function setShowApprovals(value) {
   if (value) {
-    selectView('approvals');
+    selectView(VIEW.APPROVALS);
     if (isAuthenticated()) void loadApprovals();
   } else {
-    showApprovals = false;
+    setViewVisibility(VIEW.APPROVALS, false);
     clearApprovalDetail();
   }
 }
 
 async function toggleApprovals() {
   context.closeProfileMenu();
-  if (showApprovals) {
+  if (activeView === VIEW.APPROVALS) {
     setShowApprovals(false);
     navigate(`/portal/${context.getSlug()}`);
     return;
   }
-  selectView('approvals');
+  selectView(VIEW.APPROVALS);
   navigate(`/portal/${context.getSlug()}?view=approvals`);
   if (isAuthenticated()) await loadApprovals();
 }
@@ -405,16 +420,14 @@ function reset() {
   requestsLoadId++;
   draftsLoadId++;
   approvalsLoadId++;
-  showRequests = false;
+  activeView = null;
   requests = [];
   loadingRequests = false;
   clearRequestDetail();
   addingComment = false;
   uploadingAttachment = false;
-  showDrafts = false;
   drafts = [];
   loadingDrafts = false;
-  showApprovals = false;
   approvals = [];
   loadingApprovals = false;
   clearApprovalDetail();
@@ -423,10 +436,10 @@ function reset() {
 
 export const portalRequestsStore = {
   get visible() {
-    return showRequests;
+    return activeView === VIEW.REQUESTS;
   },
   set visible(value) {
-    showRequests = value;
+    setViewVisibility(VIEW.REQUESTS, value);
   },
   get requests() {
     return requests;
@@ -480,10 +493,10 @@ export const portalRequestsStore = {
 
 export const portalDraftsStore = {
   get visible() {
-    return showDrafts;
+    return activeView === VIEW.DRAFTS;
   },
   set visible(value) {
-    showDrafts = value;
+    setViewVisibility(VIEW.DRAFTS, value);
   },
   get drafts() {
     return drafts;
@@ -502,10 +515,10 @@ export const portalDraftsStore = {
 
 export const portalApprovalsStore = {
   get visible() {
-    return showApprovals;
+    return activeView === VIEW.APPROVALS;
   },
   set visible(value) {
-    showApprovals = value;
+    setViewVisibility(VIEW.APPROVALS, value);
   },
   get approvals() {
     return approvals;
