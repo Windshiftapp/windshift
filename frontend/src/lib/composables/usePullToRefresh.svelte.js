@@ -1,3 +1,12 @@
+const PHASE = Object.freeze({
+  IDLE: 'idle',
+  TRACKING: 'tracking',
+  PULLING: 'pulling',
+  REFRESHING: 'refreshing',
+});
+
+/** @typedef {(typeof PHASE)[keyof typeof PHASE]} GesturePhase */
+
 /**
  * Adds pull-to-refresh to a scroll container. It engages only at scroll top,
  * damps and caps the gesture, and ignores pulls while refresh is in flight.
@@ -13,8 +22,8 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   const maxPull = opts.maxPull ?? 96;
   const resistance = opts.resistance ?? 2;
 
-  /** @type {'idle' | 'tracking' | 'pulling' | 'pulling-disarmed' | 'refreshing'} */
-  let phase = $state('idle');
+  /** @type {GesturePhase} */
+  let phase = $state(PHASE.IDLE);
   let pullDistance = $state(0);
   let startY = 0;
 
@@ -29,58 +38,53 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
   }
 
   function onTouchStart(e) {
-    if (phase === 'refreshing') return;
+    if (phase === PHASE.REFRESHING) return;
     // Only pull from the top.
     const el = getTarget();
     if (!el || el.scrollTop > 0) {
-      if (phase === 'tracking') phase = 'idle';
-      else if (phase === 'pulling') phase = 'pulling-disarmed';
+      cancelPull();
       return;
     }
     const touch = e.touches[0];
     startY = touch.clientY;
-    if (phase === 'idle') phase = 'tracking';
-    else if (phase === 'pulling-disarmed') phase = 'pulling';
+    if (phase === PHASE.IDLE) phase = PHASE.TRACKING;
   }
 
   function onTouchMove(e) {
-    if (phase !== 'tracking' && phase !== 'pulling') return;
+    if (phase !== PHASE.TRACKING && phase !== PHASE.PULLING) return;
     const touch = e.touches[0];
     const delta = touch.clientY - startY;
     if (delta <= 0) {
       // Dragging up — reset and let the browser scroll normally.
-      if (phase === 'pulling') phase = 'tracking';
+      phase = PHASE.TRACKING;
       pullDistance = 0;
       return;
     }
     // The container is at the top and the drag is downward: claim the gesture
     // so the page doesn't also rubber-band-scroll, and translate the content.
     if (e.cancelable) e.preventDefault();
-    phase = 'pulling';
+    phase = PHASE.PULLING;
     pullDistance = clamp(resistanceOffset(delta), maxPull);
   }
 
   async function onTouchEnd() {
-    if (phase !== 'tracking' && phase !== 'pulling') return;
-    const shouldRefresh = phase === 'pulling' && pullDistance >= threshold;
-    if (!shouldRefresh) {
-      // Under threshold — snap back without firing.
-      phase = 'idle';
-      pullDistance = 0;
+    if (phase === PHASE.REFRESHING) return;
+    if (phase !== PHASE.PULLING || pullDistance < threshold) {
+      cancelPull();
       return;
     }
-    phase = 'refreshing';
+    phase = PHASE.REFRESHING;
     pullDistance = threshold;
     try {
       await onRefresh();
     } finally {
-      phase = 'idle';
+      phase = PHASE.IDLE;
       pullDistance = 0;
     }
   }
 
-  function onTouchCancel() {
-    if (phase !== 'refreshing') phase = 'idle';
+  function cancelPull() {
+    if (phase !== PHASE.REFRESHING) phase = PHASE.IDLE;
     pullDistance = 0;
   }
 
@@ -91,24 +95,24 @@ export function usePullToRefresh(getTarget, onRefresh, opts = {}) {
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
-    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    el.addEventListener('touchcancel', cancelPull, { passive: true });
     return () => {
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onTouchMove);
       el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchCancel);
+      el.removeEventListener('touchcancel', cancelPull);
     };
   });
 
   return {
     get pulling() {
-      return phase === 'pulling' || phase === 'pulling-disarmed';
+      return phase === PHASE.PULLING;
     },
     get pullDistance() {
       return pullDistance;
     },
     get refreshing() {
-      return phase === 'refreshing';
+      return phase === PHASE.REFRESHING;
     },
     get threshold() {
       return threshold;
