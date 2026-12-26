@@ -261,19 +261,23 @@
         </h4>
         {#if showMoveMenu || cardActions.length}
           <div class="board-card-menu -mr-1 -mt-1 shrink-0 transition-opacity">
-            <DropdownMenu
-              items={showMoveMenu ? [...resolvedMoveMenuItems,...cardActions] : cardActions}
-              placement="bottom-end"
-              maxWidth="max-w-xs"
-              triggerIcon={MoreHorizontal}
-              triggerClass="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)] focus:ring-2 focus:ring-[var(--ds-border-focused)]"
-              triggerStyle="color: var(--ds-text-subtle);"
-              iconOnly
-              showChevron={false}
-              triggerLabel={t('collections.boardCardActions', { title: item.title })}
-              triggerTooltip={t('collections.boardCardActions', { title: item.title })}
-              triggerTestid={`board-card-move-menu-${item.id}`}
-            />
+            {#if visible || focused}
+              <DropdownMenu
+                items={showMoveMenu ? [...resolvedMoveMenuItems,...cardActions] : cardActions}
+                placement="bottom-end"
+                maxWidth="max-w-xs"
+                triggerIcon={MoreHorizontal}
+                triggerClass="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)] focus:ring-2 focus:ring-[var(--ds-border-focused)]"
+                triggerStyle="color: var(--ds-text-subtle);"
+                iconOnly
+                showChevron={false}
+                triggerLabel={t('collections.boardCardActions', { title: item.title })}
+                triggerTooltip={t('collections.boardCardActions', { title: item.title })}
+                triggerTestid={`board-card-move-menu-${item.id}`}
+              />
+            {:else}
+              <MoreHorizontal class="m-1 h-4 w-4" style="color: var(--ds-text-subtle);" />
+            {/if}
           </div>
         {/if}
       </div>
