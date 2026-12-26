@@ -1,6 +1,8 @@
 <script>
+  import { onDestroy } from 'svelte';
   import Clock from '@lucide/svelte/icons/clock';
   import { items as itemsApi } from '../api/items.js';
+  import { createAsyncLoader } from '../composables/createAsyncLoader.svelte.js';
   import { formatRelativeCompact } from '../utils/dateFormatter.js';
   import WidgetState from './WidgetState.svelte';
   import ItemKey from '../components/ItemKey.svelte';
@@ -10,41 +12,40 @@
 
   let { workspaceId = null, collectionFilter = null, maxItems = 10 } = $props();
 
-  let items = $state([]);
-  let loading = $state(false);
-  let error = $state(null);
   let retry = $state(0);
+  let activeController = null;
+
+  const itemsLoader = createAsyncLoader(async () => {
+    const response = await itemsApi.getAll({
+      workspace_id: workspaceId,
+      ql: collectionFilter?.trim(),
+      sort: '-updated_at',
+      limit: maxItems,
+      fields: 'summary',
+    }, { signal: activeController.signal });
+    return response.data ?? [];
+  });
+
+  const items = $derived(workspaceId ? itemsLoader.data : []);
+  const loading = $derived(Boolean(workspaceId) && itemsLoader.loading);
+  const error = $derived(
+    workspaceId && itemsLoader.error ? t('widgets.recentItems.loadError') : null
+  );
+
+  onDestroy(() => itemsLoader.dispose());
 
   $effect(() => {
     void retry;
+    void collectionFilter;
+    void maxItems;
+    activeController?.abort();
+    activeController = null;
+    if (!workspaceId) return;
     const controller = new AbortController();
-    void loadRecentActivity(controller.signal);
+    activeController = controller;
+    void itemsLoader.refetch();
     return () => controller.abort();
   });
-
-  async function loadRecentActivity(signal) {
-    items = [];
-    error = null;
-    loading = Boolean(workspaceId);
-    if (!workspaceId) return;
-
-    try {
-      const response = await itemsApi.getAll({
-        workspace_id: workspaceId,
-        ql: collectionFilter?.trim(),
-        sort: '-updated_at',
-        limit: maxItems,
-        fields: 'summary',
-      }, { signal });
-      if (!signal.aborted) items = response.data ?? [];
-    } catch (err) {
-      if (signal.aborted) return;
-      console.error('Failed to load recent items widget:', err);
-      error = t('widgets.recentItems.loadError');
-    } finally {
-      if (!signal.aborted) loading = false;
-    }
-  }
 </script>
 
 <WidgetState
