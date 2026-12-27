@@ -565,7 +565,7 @@
 					/>
 				</div>
 				<div class="flex-1 min-w-0">
-					<div class="py-1">
+					<div class="relative py-1">
 						<div class="flex items-center justify-between mb-2">
 							<div class="flex items-center space-x-2">
 								{#if comment.source === 'approval'}
