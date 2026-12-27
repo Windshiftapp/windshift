@@ -1,6 +1,11 @@
+import AlertCircle from '@lucide/svelte/icons/alert-circle';
+import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+import CircleCheck from '@lucide/svelte/icons/circle-check';
+import Info from '@lucide/svelte/icons/info';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
+import { mount, unmount } from 'svelte';
 
 const CALLOUT_MARKER = /^\[!([a-z]+)\]\s*$/i;
 
@@ -16,7 +21,24 @@ const CALLOUT_VARIANTS = new Map([
   ['custom', 'neutral'],
 ]);
 
+const CALLOUT_ICONS = {
+  info: Info,
+  note: Info,
+  success: CircleCheck,
+  warning: AlertTriangle,
+  error: AlertCircle,
+  neutral: Info,
+};
+
 const calloutPluginKey = new PluginKey('callout');
+const mountedIcons = new WeakMap();
+
+function createIcon(variant) {
+  const dom = document.createElement('span');
+  dom.className = 'callout-icon';
+  mountedIcons.set(dom, mount(CALLOUT_ICONS[variant], { target: dom, props: { size: 20 } }));
+  return dom;
+}
 
 function buildDecorations(doc) {
   const decorations = [];
@@ -36,6 +58,14 @@ function buildDecorations(doc) {
     );
 
     const paragraphStart = pos + 1;
+    decorations.push(
+      Decoration.widget(paragraphStart, () => createIcon(variant), {
+        key: `callout-icon-${variant}`,
+        side: -1,
+        destroy: (dom) => unmount(mountedIcons.get(dom)),
+      })
+    );
+
     if (paragraph.childCount === 1) {
       decorations.push(
         Decoration.node(paragraphStart, paragraphStart + paragraph.nodeSize, {
