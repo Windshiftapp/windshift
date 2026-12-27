@@ -83,6 +83,8 @@ func registerScopedCatalogRoutes(builder *routeBuilder, catalog catalogReader, w
 	builder.Command(http.MethodDelete, "/workspaces/{workspace_id}/item-templates/{template_id}", AuthAuthenticated, []string{"item-templates:write"}, deleteItemTemplate(templates))
 }
 
+// workspaceDTO represents a workspace. TimeProjectCategories is loaded for
+// single-workspace responses and omitted from the directory.
 type workspaceDTO struct {
 	ID                      int    `json:"id"`
 	Name                    string `json:"name"`
@@ -90,6 +92,7 @@ type workspaceDTO struct {
 	Description             string `json:"description"`
 	Active                  bool   `json:"active"`
 	TimeProjectID           *int   `json:"time_project_id"`
+	TimeProjectCategories   *[]int `json:"time_project_categories,omitempty"`
 	IsPersonal              bool   `json:"is_personal"`
 	OwnerID                 *int   `json:"owner_id"`
 	IsTemplate              bool   `json:"is_template"`
@@ -792,9 +795,14 @@ func itemTemplateMutationError(err error) error {
 }
 
 func workspaceFromModel(workspace *models.Workspace) workspaceDTO {
+	var categories *[]int
+	if workspace.TimeProjectCategories != nil {
+		ids := append([]int{}, workspace.TimeProjectCategories...)
+		categories = &ids
+	}
 	return workspaceDTO{
 		ID: workspace.ID, Name: workspace.Name, Key: workspace.Key, Description: workspace.Description,
-		Active: workspace.Active, TimeProjectID: workspace.TimeProjectID, IsPersonal: workspace.IsPersonal,
+		Active: workspace.Active, TimeProjectID: workspace.TimeProjectID, TimeProjectCategories: categories, IsPersonal: workspace.IsPersonal,
 		OwnerID: workspace.OwnerID, IsTemplate: workspace.IsTemplate, IsRestricted: workspace.IsRestricted,
 		InternalCommentsEnabled: workspace.InternalCommentsEnabled, Icon: workspace.Icon, Color: workspace.Color,
 		RestrictAssigneesToMembers: workspace.RestrictAssigneesToMembers,
