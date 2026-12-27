@@ -120,6 +120,7 @@ export function markdownExcerpt(markdown, maxLength = DEFAULT_EXCERPT_LENGTH) {
     plain = plain.replace(new RegExp(`${ESCAPE_START}(\\d+)${ESCAPE_END}`, 'g'), (_, code) =>
       String.fromCodePoint(Number(code))
     );
+    plain = plain.replace(/^\s*\[![a-z]+\]/i, '');
     plain = decodeEntities(plain).replace(/\s+/g, ' ').trim();
     if (plain) return truncate(plain, maxLength);
   }
