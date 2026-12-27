@@ -24,6 +24,10 @@ import (
 	"golang.org/x/time/rate"
 )
 
+// jiraMediaFilePattern matches the Media Services id in a file address such as
+// https://api.media.atlassian.com/file/<id>/binary.
+var jiraMediaFilePattern = regexp.MustCompile(`/file/([0-9a-fA-F-]{36})/`)
+
 // Client provides methods to interact with the Jira Cloud REST API
 type Client interface {
 	// Connection
@@ -1891,6 +1895,38 @@ func (c *cloudClient) DownloadAttachment(ctx context.Context, attachmentID, cont
 		return nil, "", fmt.Errorf("%w: attachment has no download URL", ErrAPIError)
 	}
 	return jiraDownloadAttachment(ctx, jiraAttachmentHTTPClient(c.httpClient, c.attachmentTimeout), c.limiter, c.throttle, c.authHeader, downloadURL)
+}
+
+// GetAttachmentMediaID reads the Media Services id from the address the
+// attachment-content endpoint redirects to, without downloading the file. It
+// returns "" when Jira serves the file without such a redirect.
+func (c *cloudClient) GetAttachmentMediaID(ctx context.Context, attachmentID string) (string, error) {
+	httpClient := *c.httpClient
+	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := jiraRetryRequest(ctx, &httpClient, c.limiter, c.throttle, 0, nil, func() (*http.Request, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/attachment/content/"+url.PathEscape(attachmentID), http.NoBody)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", c.authHeader)
+		req.Header.Set("Accept", "application/json")
+		return req, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= http.StatusBadRequest {
+		return "", jiraErrorFromResponse(resp)
+	}
+	match := jiraMediaFilePattern.FindStringSubmatch(resp.Header.Get("Location"))
+	if match == nil {
+		return "", nil
+	}
+	return match[1], nil
 }
 
 // ================================================================

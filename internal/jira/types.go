@@ -407,6 +407,13 @@ type JiraIssueFields struct {
 	WatcherFetchError          string     `json:"-"`
 }
 
+// AttachmentMediaClient is the optional Cloud capability to look up the Media
+// Services id of an attachment. ADF media nodes carry that id, while the issue
+// payload lists attachments only by their Jira id.
+type AttachmentMediaClient interface {
+	GetAttachmentMediaID(ctx context.Context, attachmentID string) (string, error)
+}
+
 // IssueWatchersClient is the optional per-issue watcher capability shared by
 // Jira Cloud and Data Center. Jira can withhold watcher identities even when
 // it exposes a count; callers preserve that distinction in import metadata.
@@ -566,6 +573,7 @@ type JiraAttachment struct {
 	MimeType  string    `json:"mimeType"`
 	Content   string    `json:"content"` // URL to download
 	Thumbnail string    `json:"thumbnail"`
+	MediaID   string    `json:"-"` // Media Services id used by ADF media nodes, see AttachmentMediaClient
 }
 
 // JiraCommentContainer holds comments with pagination info

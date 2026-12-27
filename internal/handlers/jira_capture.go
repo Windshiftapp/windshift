@@ -420,6 +420,14 @@ func (r *recordingClient) GetFilter(ctx context.Context, filterID string) (*jira
 	return resp, err
 }
 
+func (r *recordingClient) GetAttachmentMediaID(ctx context.Context, attachmentID string) (string, error) {
+	capable, ok := r.inner.(jira.AttachmentMediaClient)
+	if !ok {
+		return "", fmt.Errorf("jira attachment media capability unavailable")
+	}
+	return capable.GetAttachmentMediaID(ctx, attachmentID)
+}
+
 func (r *recordingClient) DownloadAttachment(ctx context.Context, attachmentID, contentURL string) (io.ReadCloser, string, error) {
 	return r.inner.DownloadAttachment(ctx, attachmentID, contentURL)
 }
