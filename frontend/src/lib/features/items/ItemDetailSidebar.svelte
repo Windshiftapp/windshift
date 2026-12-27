@@ -613,7 +613,7 @@
   onclickOutside={handleClickOutsideSidebar}
 >
   <!-- Panel Content -->
-  <div class="flex-1 px-3 py-3 overflow-y-auto">
+  <div class="flex-1 px-3 py-3 overflow-y-auto [--editor-text-size:var(--ds-text-body-size)]">
     {#snippet customFieldLabel(name)}
       <Text variant="subtle" size="sm">{name}</Text>
     {/snippet}

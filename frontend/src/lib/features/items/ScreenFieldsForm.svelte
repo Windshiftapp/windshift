@@ -83,7 +83,7 @@
   }
 </script>
 
-<div class="space-y-3" data-testid="screen-fields-form">
+<div class="space-y-3 [--editor-text-size:var(--ds-text-body-size)]" data-testid="screen-fields-form">
   {#each systemFields as field (field.field_identifier)}
     {@const identifier = field.field_identifier}
     {#if identifier === 'title'}

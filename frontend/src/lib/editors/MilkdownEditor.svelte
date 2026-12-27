@@ -1743,10 +1743,11 @@
     position: relative;
     padding: 0.5rem 0.75rem;
     min-height: 150px;
-    /* Override Nord theme CSS variables for typography */
-    --text-base: 0.8125rem;
-    --text-base--line-height: calc(1.5 / 0.8125);
-    font-size: 13px;
+    /* Override Nord theme CSS variables for typography. Containers with compact
+       form fields set --editor-text-size to match the fields around the editor. */
+    --text-base: var(--editor-text-size, 0.875rem);
+    --text-base--line-height: 1.5rem;
+    font-size: var(--text-base);
   }
 
   :global(.milkdown-editor.readonly .milkdown) {
