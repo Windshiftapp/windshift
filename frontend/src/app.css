@@ -405,11 +405,10 @@ a.link:hover {
 }
 
 .html-content blockquote {
-  border-left: 3px solid var(--ds-border-bold);
+  border-left: 4px solid var(--ds-border-bold);
+  background-color: var(--ds-background-neutral);
+  padding: 0.75rem 1rem;
   margin: 0.75rem 0;
-  padding-left: 1rem;
-  font-style: italic;
-  color: var(--ds-text-subtle);
 }
 
 .html-content code {
