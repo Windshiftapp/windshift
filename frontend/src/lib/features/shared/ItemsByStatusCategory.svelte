@@ -4,6 +4,7 @@
   import EmptyState from '../../components/EmptyState.svelte';
   import WorkItemRow from '../items/WorkItemRow.svelte';
   import { t } from '../../stores/i18n.svelte.js';
+  import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
   import { objectDisplayName } from '../../utils/systemLabels.js';
 
   let {
@@ -16,6 +17,12 @@
     emptyDescription = '',
     ontoggle,
   } = $props();
+
+  function openItem(event, item) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    itemModalStore.open(item.id, item.workspace_id);
+  }
 </script>
 
 <div class="space-y-4">
@@ -57,6 +64,8 @@
             {#each items as item (item.id)}
               <WorkItemRow
                 item={{ ...item, workspace_item_number: item.item_number }}
+                href={`/workspaces/${item.workspace_id}/items/${item.id}`}
+                onclick={(event) => openItem(event, item)}
                 showPriority
                 showAssignee
                 showStatus
