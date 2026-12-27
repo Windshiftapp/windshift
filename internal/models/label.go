@@ -5,7 +5,16 @@ import (
 	"time"
 )
 
-const DefaultLabelColor = "#3B82F6"
+var labelColors = [...]string{
+	"#3B82F6", "#10B981", "#F59E0B", "#8B5CF6",
+	"#EF4444", "#EC4899", "#06B6D4", "#84CC16",
+}
+
+// LabelColor returns the color of a label that has none of its own. It depends
+// only on the ID, so a label keeps it when it is renamed.
+func LabelColor(id int) string {
+	return labelColors[id%len(labelColors)]
+}
 
 var hexColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 

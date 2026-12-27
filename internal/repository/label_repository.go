@@ -24,17 +24,21 @@ func NewLabelRepository(db database.Database) *LabelRepository {
 
 const labelColumns = "id, name, color, created_at, updated_at"
 
-type storedLabelColor string
+// storedLabelColor scans the color of a label. The ID of the label has to be
+// scanned before it, because a label without a color gets one by its ID.
+type storedLabelColor struct {
+	label *models.Label
+}
 
-func (color *storedLabelColor) Scan(src any) error {
+func (color storedLabelColor) Scan(src any) error {
 	var value sql.NullString
 	if err := value.Scan(src); err != nil {
 		return err
 	}
 	if !models.IsHexColor(value.String) {
-		value.String = models.DefaultLabelColor
+		value.String = models.LabelColor(color.label.ID)
 	}
-	*color = storedLabelColor(value.String)
+	color.label.Color = value.String
 	return nil
 }
 
@@ -69,7 +73,7 @@ func (r *LabelRepository) ListAllWithUsage() ([]models.LabelUsage, error) {
 	labels := []models.LabelUsage{}
 	for rows.Next() {
 		var label models.LabelUsage
-		if err := rows.Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color),
+		if err := rows.Scan(&label.ID, &label.Name, storedLabelColor{&label.Label},
 			&label.CreatedAt, &label.UpdatedAt, &label.ItemCount); err != nil {
 			return nil, fmt.Errorf("scan label usage: %w", err)
 		}
@@ -87,7 +91,7 @@ func (r *LabelRepository) GetByID(id int) (*models.Label, error) {
 	err := r.db.QueryRow(
 		"SELECT "+labelColumns+" FROM labels WHERE id = ?",
 		id,
-	).Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color), &label.CreatedAt, &label.UpdatedAt)
+	).Scan(&label.ID, &label.Name, storedLabelColor{&label}, &label.CreatedAt, &label.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -440,7 +444,7 @@ func (r *LabelRepository) LoadForItemsContext(ctx context.Context, items []model
 	for rows.Next() {
 		var itemID int
 		var label models.Label
-		if err := rows.Scan(&itemID, &label.ID, &label.Name, (*storedLabelColor)(&label.Color),
+		if err := rows.Scan(&itemID, &label.ID, &label.Name, storedLabelColor{&label},
 			&label.CreatedAt, &label.UpdatedAt); err != nil {
 			return fmt.Errorf("scan label: %w", err)
 		}
@@ -462,7 +466,7 @@ func scanLabels(rows *sql.Rows) ([]models.Label, error) {
 	labels := []models.Label{}
 	for rows.Next() {
 		var label models.Label
-		if err := rows.Scan(&label.ID, &label.Name, (*storedLabelColor)(&label.Color),
+		if err := rows.Scan(&label.ID, &label.Name, storedLabelColor{&label},
 			&label.CreatedAt, &label.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan label: %w", err)
 		}

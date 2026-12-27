@@ -57,10 +57,7 @@ func (s *LabelApplicationService) Get(id int) (*models.Label, error) {
 }
 
 func labelWriteColor(color string) (string, error) {
-	if color == "" {
-		return models.DefaultLabelColor, nil
-	}
-	if !models.IsHexColor(color) {
+	if color != "" && !models.IsHexColor(color) {
 		return "", ErrLabelColorInvalid
 	}
 	return color, nil
