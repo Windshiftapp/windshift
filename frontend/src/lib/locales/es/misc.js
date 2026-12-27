@@ -382,6 +382,7 @@ export default {
     workItems: 'Elementos de trabajo',
     noItemsAssigned: 'No hay elementos asignados',
     assignItemsHint: 'Asigna elementos de trabajo a este hito para seguir el progreso',
+    copyReleaseNotes: 'Copiar notas de versión',
     milestoneName: 'Nombre del hito',
     milestoneNamePlaceholder: 'Ej.: Lanzamiento Q1, Beta',
     targetDate: 'Fecha objetivo',

@@ -379,6 +379,7 @@ export default {
     workItems: 'عناصر العمل',
     noItemsAssigned: 'لم يتم تعيين عناصر',
     assignItemsHint: 'قم بتعيين عناصر العمل لهذا المعلم لتتبع التقدم',
+    copyReleaseNotes: 'نسخ ملاحظات الإصدار',
     milestoneName: 'اسم المعلم',
     milestoneNamePlaceholder: 'مثال: إصدار الربع الأول، إطلاق النسخة التجريبية',
     targetDate: 'التاريخ المستهدف',

@@ -384,6 +384,7 @@ export default {
     workItems: 'Elementi di lavoro',
     noItemsAssigned: 'Nessun elemento assegnato',
     assignItemsHint: 'Assegna elementi di lavoro a questa milestone per monitorarne l’avanzamento',
+    copyReleaseNotes: 'Copia note di rilascio',
     milestoneName: 'Nome della milestone',
     milestoneNamePlaceholder: 'es. Release T1, Lancio beta',
     targetDate: 'Data obiettivo',
