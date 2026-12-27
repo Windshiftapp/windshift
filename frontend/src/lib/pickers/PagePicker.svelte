@@ -57,8 +57,7 @@
   <button
     type="button"
     data-testid="page-create-option"
-    class="w-full px-4 py-3 flex items-center gap-2 text-sm text-left cursor-pointer transition-colors hover:bg-ds-background-neutral-hovered"
-    style="color: var(--ds-interactive);"
+    class="w-full px-4 py-3 flex items-center gap-2 text-sm text-left text-ds-interactive cursor-pointer transition-colors hover:bg-ds-background-neutral-hovered"
     onclick={() => onCreate(title)}
   >
     <Plus class="w-4 h-4 flex-shrink-0" />
