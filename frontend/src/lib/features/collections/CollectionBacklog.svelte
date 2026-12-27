@@ -1187,6 +1187,7 @@
   <StaticViewBackground
     backgroundStyle={styles.stationaryBackgroundStyle}
     contextVars={styles.contextVars}
+    fullWidth
     testid="backlog-view"
   >
     <!-- Content Container -->
