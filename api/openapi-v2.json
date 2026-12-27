@@ -28898,6 +28898,18 @@
                         "description": "The item number value.",
                         "type": "integer"
                       },
+                      "item_type_color": {
+                        "description": "The item type color value.",
+                        "type": "string"
+                      },
+                      "item_type_icon": {
+                        "description": "The item type icon value.",
+                        "type": "string"
+                      },
+                      "item_type_name": {
+                        "description": "The item type name value.",
+                        "type": "string"
+                      },
                       "priority_builtin_key": {
                         "description": "The priority builtin key value.",
                         "type": "string"
@@ -30300,6 +30312,18 @@
                       "item_number": {
                         "description": "The item number value.",
                         "type": "integer"
+                      },
+                      "item_type_color": {
+                        "description": "The item type color value.",
+                        "type": "string"
+                      },
+                      "item_type_icon": {
+                        "description": "The item type icon value.",
+                        "type": "string"
+                      },
+                      "item_type_name": {
+                        "description": "The item type name value.",
+                        "type": "string"
                       },
                       "priority_builtin_key": {
                         "description": "The priority builtin key value.",
@@ -92909,6 +92933,18 @@
                             "item_number": {
                               "description": "The item number value.",
                               "type": "integer"
+                            },
+                            "item_type_color": {
+                              "description": "The item type color value.",
+                              "type": "string"
+                            },
+                            "item_type_icon": {
+                              "description": "The item type icon value.",
+                              "type": "string"
+                            },
+                            "item_type_name": {
+                              "description": "The item type name value.",
+                              "type": "string"
                             },
                             "priority_builtin_key": {
                               "description": "The priority builtin key value.",

@@ -18,7 +18,7 @@
   import Modal from '../../dialogs/Modal.svelte';
   import ModalHeader from '../../dialogs/ModalHeader.svelte';
   import ProgressSummary from '../../components/ProgressSummary.svelte';
-  import ItemsByStatusCategory from '../../components/ItemsByStatusCategory.svelte';
+  import ItemsByStatusCategory from '../shared/ItemsByStatusCategory.svelte';
   import TabStrip from '../../components/TabStrip.svelte';
   import { milestonesStore } from '../../stores/milestones.js';
   import { formatDateOnly, formatDateShort } from '../../utils/dateFormatter.js';

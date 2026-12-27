@@ -4,7 +4,7 @@
   import Button from '../../components/Button.svelte';
   import DropdownMenu from '../../layout/DropdownMenu.svelte';
   import ProgressSummary from '../../components/ProgressSummary.svelte';
-  import ItemsByStatusCategory from '../../components/ItemsByStatusCategory.svelte';
+  import ItemsByStatusCategory from './ItemsByStatusCategory.svelte';
   import { t } from '../../stores/i18n.svelte.js';
 
   let {
@@ -27,7 +27,7 @@
 </script>
 
 <div class="flex min-h-screen" style="background-color: var(--ds-surface);">
-  <div class="flex-1 max-w-5xl mx-auto p-6">
+  <div class="min-w-0 flex-1 max-w-5xl mx-auto p-6">
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
       <BackButton onclick={onBack} label={backLabel} />
