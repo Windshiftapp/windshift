@@ -263,8 +263,8 @@
         if (sysDef?.type === 'date') {
           opts.push({ value: sysDef.identifier, label: sysDef.name });
         }
-      } else if (sf.field_type === 'custom' && sf.custom_field_id) {
-        const cf = customFields.find(c => String(c.id) === String(sf.custom_field_id));
+      } else if (sf.field_type === 'custom') {
+        const cf = customFields.find(c => String(c.id) === String(sf.field_identifier));
         if (cf?.field_type === 'date') {
           opts.push({ value: `cf_${cf.id}`, label: cf.name });
         }
