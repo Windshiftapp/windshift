@@ -1,0 +1,52 @@
+/* Quotes that start with a `[!TYPE]` line: GitHub alerts and imported Jira panels. */
+.milkdown-editor .ProseMirror blockquote.callout {
+  --callout-color: var(--ds-icon);
+  position: relative;
+  margin: 0.75rem 0;
+  padding: 0.25rem 1rem 0.25rem 2.75rem;
+  border-left: 4px solid var(--callout-color);
+  border-radius: 0.25rem;
+  background-color: color-mix(in srgb, var(--callout-color) 15%, transparent);
+  color: var(--ds-text);
+  font-family: inherit;
+  font-style: normal;
+}
+
+.milkdown-editor .callout-icon {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.875rem;
+  color: var(--callout-color);
+  pointer-events: none;
+}
+
+.milkdown-editor .ProseMirror blockquote.callout-info {
+  --callout-color: var(--ds-icon-info);
+}
+
+.milkdown-editor .ProseMirror blockquote.callout-note {
+  --callout-color: var(--ds-icon-accent-purple);
+}
+
+.milkdown-editor .ProseMirror blockquote.callout-success {
+  --callout-color: var(--ds-icon-success);
+}
+
+.milkdown-editor .ProseMirror blockquote.callout-warning {
+  --callout-color: var(--ds-icon-warning);
+}
+
+.milkdown-editor .ProseMirror blockquote.callout-error {
+  --callout-color: var(--ds-icon-danger);
+}
+
+/* The marker stays visible while editing, so the type can still be changed. */
+.milkdown-editor .callout-marker {
+  display: block;
+  color: var(--ds-text-subtle);
+}
+
+.milkdown-editor.readonly .callout-marker,
+.milkdown-editor .callout-marker-break {
+  display: none;
+}

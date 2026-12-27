@@ -35,6 +35,7 @@
   import { nord } from '@milkdown/theme-nord';
   import '@milkdown/theme-nord/style.css';
   import './milkdown-table-block.css';
+  import './milkdown-callout.css';
   import { imageBlockComponent } from '@milkdown/kit/component/image-block';
   import Bold from '@lucide/svelte/icons/bold';
   import Italic from '@lucide/svelte/icons/italic';
@@ -66,6 +67,7 @@
   import { imageBlockerPlugin } from './milkdown-image-blocker.js';
   import { rewriteBreakHTML } from './milkdown-hardbreak.js';
   import { taskListPlugin, toggleTaskListCommand } from './milkdown-task-list.js';
+  import { calloutPlugin } from './milkdown-callout.js';
   import { tableBlockIcons } from './milkdown-table-block-icons.js';
   import { excalidrawBlock } from './milkdown-excalidraw-block.svelte.js';
   import PageDiagramModal from '../features/pages/PageDiagramModal.svelte';
@@ -1006,6 +1008,7 @@
         .use(mentionDecorationPlugin)  // Add mention chip decorations
         .use(taskListPlugin)           // Render/toggle GFM task-list checkboxes
         .use(toggleTaskListCommand)    // Task List toolbar command
+        .use(calloutPlugin)
         .use(linkSanitizerPlugin);     // Sanitize dangerous URL schemes in links/images
 
       if (enableDiagrams) {
