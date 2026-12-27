@@ -575,7 +575,7 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 		}
 		return text
 	case "hardBreak":
-		return "\n"
+		return "  \n"
 	case "mention":
 		attrs, ok := nodeMap["attrs"].(map[string]any)
 		if !ok {
@@ -841,12 +841,33 @@ func convertADFStatus(nodeMap map[string]any) string {
 	return "[" + strings.TrimSpace(text) + "]"
 }
 
+// atlassianEmojis maps Atlassian's own emojis to their closest Unicode
+// character. Jira sends only the short name for them, while standard emojis
+// already carry the character in `text`.
+var atlassianEmojis = map[string]string{
+	":check_mark:":    "✅",
+	":cross_mark:":    "❌",
+	":warning:":       "⚠️",
+	":info:":          "ℹ️",
+	":question_mark:": "❓",
+	":note:":          "📝",
+	":plus:":          "➕",
+	":minus:":         "➖",
+	":light_bulb_on:": "💡",
+	":yellow_star:":   "⭐",
+	":flag_on:":       "🚩",
+}
+
 func convertADFEmoji(nodeMap map[string]any) string {
 	attrs, ok := nodeMap["attrs"].(map[string]any)
 	if !ok {
 		return ""
 	}
-	return firstADFAttrString(attrs, "text", "shortName", "id")
+	text := firstADFAttrString(attrs, "text", "shortName", "id")
+	if emoji, known := atlassianEmojis[text]; known {
+		return emoji
+	}
+	return text
 }
 
 func convertADFDate(nodeMap map[string]any) string {
