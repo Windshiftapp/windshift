@@ -251,7 +251,8 @@ var unsortableCustomFieldTypes = map[string]bool{
 	"linking":         true,
 }
 
-// numericCustomFieldSortTypes store scalar numbers or entity/option IDs.
+// numericCustomFieldSortTypes store scalar numbers, entity/option IDs, or
+// references that carry the entity ID next to its display name.
 var numericCustomFieldSortTypes = map[string]bool{
 	"number":               true,
 	"select":               true,
@@ -1155,15 +1156,17 @@ func (r *ItemRepository) buildOrderByClause(params ItemListParams) string {
 	}
 
 	// Use the JSON extraction syntax supported by the active database.
-	var expr string
+	var expr, referenceID string
 	if database.IsPostgresDriver(r.db.GetDriverName()) {
 		expr = fmt.Sprintf("(i.custom_field_values->>'%s')", sortBy)
+		referenceID = fmt.Sprintf("(i.custom_field_values->'%s'->>'id')", sortBy)
 	} else {
 		expr = fmt.Sprintf(`NULLIF(i.custom_field_values, '') ->> '$.%q'`, sortBy)
+		referenceID = fmt.Sprintf(`NULLIF(i.custom_field_values, '') ->> '$.%q.id'`, sortBy)
 	}
 
 	if numericCustomFieldSortTypes[fieldType] {
-		expr = fmt.Sprintf("CAST(%s AS NUMERIC)", expr)
+		expr = fmt.Sprintf("CAST(COALESCE(%s, %s) AS NUMERIC)", referenceID, expr)
 	}
 
 	return fmt.Sprintf(" ORDER BY %s %s, i.id ASC", expr, direction)
