@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 7494,
+  "total": 7477,
   "files": [
     {
       "file": "src/App.svelte",
@@ -225,10 +225,6 @@
     {
       "file": "src/lib/components/GradientSelector.svelte",
       "count": 3
-    },
-    {
-      "file": "src/lib/components/ItemsByStatusCategory.svelte",
-      "count": 18
     },
     {
       "file": "src/lib/components/LazyRootDialog.svelte",
@@ -1049,6 +1045,10 @@
     {
       "file": "src/lib/features/shared/DynamicFilterPopover.svelte",
       "count": 3
+    },
+    {
+      "file": "src/lib/features/shared/ItemsByStatusCategory.svelte",
+      "count": 1
     },
     {
       "file": "src/lib/features/shared/PlanningEntityDetail.svelte",

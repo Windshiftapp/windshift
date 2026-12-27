@@ -30,6 +30,9 @@ type ProgressItem struct {
 	WorkspaceID        int    `json:"workspace_id"`
 	WorkspaceKey       string `json:"workspace_key"`
 	ItemNumber         int    `json:"item_number"`
+	ItemTypeName       string `json:"item_type_name,omitempty"`
+	ItemTypeIcon       string `json:"item_type_icon,omitempty"`
+	ItemTypeColor      string `json:"item_type_color,omitempty"`
 	StatusName         string `json:"status_name,omitempty"`
 	StatusBuiltinKey   string `json:"status_builtin_key,omitempty"`
 	StatusColor        string `json:"status_color,omitempty"`
@@ -121,6 +124,9 @@ func (a *progressAccumulator) addItem(item repository.ProgressItemRow) {
 		WorkspaceID:        item.WorkspaceID,
 		WorkspaceKey:       item.WorkspaceKey,
 		ItemNumber:         item.WorkspaceItemNumber,
+		ItemTypeName:       item.ItemTypeName,
+		ItemTypeIcon:       item.ItemTypeIcon,
+		ItemTypeColor:      item.ItemTypeColor,
 		StatusName:         item.StatusName.String,
 		StatusBuiltinKey:   item.StatusBuiltinKey,
 		StatusColor:        statusColor,
