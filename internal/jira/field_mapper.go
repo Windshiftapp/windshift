@@ -373,10 +373,11 @@ type MediaLookup func(MediaReference) string
 // NewMediaLookup indexes the complete issue before downloads. A failed download
 // must not make a duplicate filename unique or redirect a known attachment ID.
 func NewMediaLookup(attachments []JiraAttachment) MediaLookup {
-	ids := make(map[string]bool, len(attachments))
+	ids := make(map[string]string, len(attachments))
 	byFilename := make(map[string]string, len(attachments))
 	for _, attachment := range attachments {
-		ids[attachment.ID] = true
+		ids[attachment.ID] = attachment.ID
+		ids[attachment.MediaID] = attachment.ID
 		name := strings.TrimSpace(attachment.Filename)
 		if name == "" {
 			continue
@@ -388,8 +389,8 @@ func NewMediaLookup(attachments []JiraAttachment) MediaLookup {
 		byFilename[name] = attachment.ID
 	}
 	return func(media MediaReference) string {
-		if media.ID != "" && ids[media.ID] {
-			return media.ID
+		if id := ids[media.ID]; media.ID != "" && id != "" {
+			return id
 		}
 		return byFilename[strings.TrimSpace(media.Filename)]
 	}

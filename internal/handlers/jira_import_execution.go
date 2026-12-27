@@ -900,6 +900,7 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 				slog.Any("error", err))
 		}
 		failures[idx] = subresourceFailures{comments: comments, worklogs: worklogs, err: err}
+		h.completeAttachmentMediaIDs(ctx, &issues[idx], im.client)
 		if h.importWatchers {
 			h.completeIssueWatchers(ctx, &issues[idx], im.client)
 		}
@@ -1651,6 +1652,51 @@ func (h *JiraImportHandler) completeJiraIssueSubresources(ctx context.Context, i
 		errs = append(errs, err)
 	}
 	return failedComments, failedWorklogs, errors.Join(errs...)
+}
+
+// completeAttachmentMediaIDs loads the Media Services ids of an issue's
+// attachments when a description or comment embeds a file that neither its id
+// nor its name identifies. Each attachment costs one request, so issues whose
+// media already resolves are left alone.
+func (h *JiraImportHandler) completeAttachmentMediaIDs(ctx context.Context, issue *jira.JiraIssue, client jira.Client) {
+	mediaClient, ok := client.(jira.AttachmentMediaClient)
+	if !ok || issue == nil || !h.storage.Enabled() || !jiraIssueHasUnidentifiedMedia(issue) {
+		return
+	}
+	for idx := range issue.Fields.Attachment {
+		attachment := &issue.Fields.Attachment[idx]
+		if attachment.ID == "" {
+			continue
+		}
+		mediaID, err := mediaClient.GetAttachmentMediaID(ctx, attachment.ID)
+		if err != nil {
+			slog.Warn("Failed to load Jira attachment media id",
+				slog.String("component", "jira"),
+				slog.String("issue", issue.Key),
+				slog.String("attachmentID", attachment.ID),
+				slog.Any("error", err))
+			continue
+		}
+		attachment.MediaID = mediaID
+	}
+}
+
+// jiraIssueHasUnidentifiedMedia reports whether the description or a comment
+// embeds a file that matches no attachment by id or file name.
+func jiraIssueHasUnidentifiedMedia(issue *jira.JiraIssue) bool {
+	if len(issue.Fields.Attachment) == 0 {
+		return false
+	}
+	media := jira.CollectADFMedia(issue.Fields.Description)
+	if issue.Fields.Comment != nil {
+		for _, comment := range issue.Fields.Comment.Comments {
+			media = append(media, jira.CollectADFMedia(comment.Body)...)
+		}
+	}
+	lookup := jira.NewMediaLookup(issue.Fields.Attachment)
+	return slices.ContainsFunc(media, func(reference jira.MediaReference) bool {
+		return lookup(reference) == ""
+	})
 }
 
 func (h *JiraImportHandler) completeIssueWatchers(ctx context.Context, issue *jira.JiraIssue, client jira.Client) {
