@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // jiraTimestampLayouts covers the shapes Jira Cloud and Data Center actually
@@ -534,12 +536,16 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 		return convertADFPanel(nodeMap, mentionResolver, mediaResolver)
 	case "taskList":
 		return convertADFTaskList(nodeMap, mentionResolver, mediaResolver)
-	case "inlineCard", "blockCard":
+	case "inlineCard":
 		return convertADFCard(nodeMap)
+	case "blockCard", "embedCard":
+		return convertADFCard(nodeMap) + "\n\n"
 	case "mediaSingle", "mediaGroup":
 		return strings.TrimSpace(convertADFContent(nodeMap, mentionResolver, mediaResolver)) + "\n\n"
 	case "media":
 		return convertADFMedia(nodeMap, mediaResolver) + "\n\n"
+	case "mediaInline":
+		return convertADFMedia(nodeMap, mediaResolver)
 	case "expand", "nestedExpand":
 		return convertADFExpand(nodeMap, mentionResolver, mediaResolver)
 	case "status":
@@ -552,27 +558,8 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 		return "---\n\n"
 	case "text":
 		text, _ := nodeMap["text"].(string)
-		// Apply marks (bold, italic, etc.)
-		if marks, ok := nodeMap["marks"].([]any); ok {
-			for _, mark := range marks {
-				markMap, _ := mark.(map[string]any)
-				markType, _ := markMap["type"].(string)
-				switch markType {
-				case "strong":
-					text = "**" + text + "**"
-				case "em":
-					text = "*" + text + "*"
-				case "code":
-					text = "`" + text + "`"
-				case "strike":
-					text = "~~" + text + "~~"
-				case "link":
-					if attrs, ok := markMap["attrs"].(map[string]any); ok {
-						href, _ := attrs["href"].(string)
-						text = "[" + text + "](" + href + ")"
-					}
-				}
-			}
+		if adfMarkValue(node, "code") != "" {
+			return "`" + text + "`"
 		}
 		return text
 	case "hardBreak":
@@ -603,6 +590,91 @@ func convertADFNode(node any, mentionResolver MentionResolver, mediaResolver Med
 		// For unknown types, try to extract content
 		return convertADFContent(nodeMap, mentionResolver, mediaResolver)
 	}
+}
+
+// adfSpanMarks lists the marks that can span several text nodes, outermost first.
+var adfSpanMarks = []string{"link", "strong", "em", "strike"}
+
+var adfMarkDelimiters = map[string]string{"strong": "**", "em": "*", "strike": "~~", "code": "`"}
+
+// joinADFNodes renders sibling nodes in order. Neighboring text that shares a
+// mark is wrapped once, because Markdown shows the asterisks of `**a****b**`.
+// The before and after strings hold what surrounds the nodes.
+func joinADFNodes(nodes []any, marks []string, before, after string, convert func(node any) string) string {
+	var out strings.Builder
+	if len(marks) == 0 {
+		for _, node := range nodes {
+			out.WriteString(convert(node))
+		}
+		return out.String()
+	}
+
+	for start, end := 0, 0; start < len(nodes); start = end {
+		value := adfMarkValue(nodes[start], marks[0])
+		for end = start + 1; end < len(nodes) && adfMarkValue(nodes[end], marks[0]) == value; {
+			end++
+		}
+		if marks[0] == "link" && value != "" {
+			out.WriteString("[" + joinADFNodes(nodes[start:end], marks[1:], "", "", convert) + "](" + value + ")")
+			continue
+		}
+		previous, next := before+out.String(), after
+		if end < len(nodes) {
+			next = convert(nodes[end])
+		}
+		text := joinADFNodes(nodes[start:end], marks[1:], previous, next, convert)
+		if value != "" {
+			text = emphasizeMarkdown(previous, text, next, value)
+		}
+		out.WriteString(text)
+	}
+	return out.String()
+}
+
+// adfMarkValue returns the address of a link mark or the Markdown delimiter of
+// another mark. It returns "" when the node is not text with that mark.
+func adfMarkValue(node any, markType string) string {
+	nodeMap, _ := node.(map[string]any)
+	if nodeMap["type"] != "text" {
+		return ""
+	}
+	marks, _ := nodeMap["marks"].([]any)
+	for _, mark := range marks {
+		markMap, _ := mark.(map[string]any)
+		if markMap["type"] != markType {
+			continue
+		}
+		if markType == "link" {
+			attrs, _ := markMap["attrs"].(map[string]any)
+			href, _ := attrs["href"].(string)
+			return href
+		}
+		return adfMarkDelimiters[markType]
+	}
+	return ""
+}
+
+// emphasizeMarkdown wraps text in delimiter. Markdown shows a delimiter as plain
+// characters when a space is on its inner side, or punctuation is there and a
+// letter on the outer side, so these stay outside the emphasis.
+func emphasizeMarkdown(before, text, after, delimiter string) string {
+	const punctuation = `.,:;?!/"'“”‘’«»…-–—(`
+	isWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
+
+	body := strings.TrimLeftFunc(text, unicode.IsSpace)
+	if previous, _ := utf8.DecodeLastRuneInString(before + text[:len(text)-len(body)]); isWord(previous) {
+		body = strings.TrimLeft(body, punctuation)
+	}
+	leading := text[:len(text)-len(body)]
+
+	inner := strings.TrimRightFunc(body, unicode.IsSpace)
+	if next, _ := utf8.DecodeRuneInString(body[len(inner):] + after); isWord(next) {
+		inner = strings.TrimRight(inner, punctuation)
+	}
+	if inner == "" {
+		return text
+	}
+	return leading + delimiter + inner + delimiter + body[len(inner):]
 }
 
 func convertADFTable(nodeMap map[string]any, mentionResolver MentionResolver, mediaResolver MediaResolver) string {
@@ -719,6 +791,10 @@ func convertADFTaskList(nodeMap map[string]any, mentionResolver MentionResolver,
 		if !ok {
 			continue
 		}
+		if itemMap["type"] == "taskList" {
+			out.WriteString(markdownListItem("  ", convertADFTaskList(itemMap, mentionResolver, mediaResolver)))
+			continue
+		}
 		state := "TODO"
 		if attrs, ok := itemMap["attrs"].(map[string]any); ok {
 			state, _ = attrs["state"].(string)
@@ -793,9 +869,9 @@ func (r MediaReference) Resolve(mediaResolver MediaResolver) MediaResolution {
 	return mediaResolver(r)
 }
 
-// CollectADFMedia returns every file referenced by `media` nodes in an ADF
-// document. Callers use it to decide which imported attachments are linked from
-// a body a portal customer can see.
+// CollectADFMedia returns every file referenced by `media` and `mediaInline`
+// nodes in an ADF document. Callers use it to decide which imported attachments
+// are linked from a body a portal customer can see.
 func CollectADFMedia(adf any) []MediaReference {
 	switch typed := adf.(type) {
 	case []any:
@@ -806,7 +882,7 @@ func CollectADFMedia(adf any) []MediaReference {
 		return references
 	case map[string]any:
 		references := CollectADFMedia(typed["content"])
-		if nodeType, _ := typed["type"].(string); nodeType == "media" {
+		if nodeType, _ := typed["type"].(string); nodeType == "media" || nodeType == "mediaInline" {
 			attrs, _ := typed["attrs"].(map[string]any)
 			if reference := adfMediaReference(attrs); reference.ID != "" {
 				references = append(references, reference)
@@ -919,11 +995,9 @@ func convertADFContent(nodeMap map[string]any, mentionResolver MentionResolver, 
 		return ""
 	}
 
-	var result strings.Builder
-	for _, child := range content {
-		result.WriteString(convertADFNode(child, mentionResolver, mediaResolver))
-	}
-	return result.String()
+	return joinADFNodes(content, adfSpanMarks, "", "", func(child any) string {
+		return convertADFNode(child, mentionResolver, mediaResolver)
+	})
 }
 
 func convertADFList(nodeMap map[string]any, prefix string, mentionResolver MentionResolver, mediaResolver MediaResolver) string {
@@ -938,7 +1012,7 @@ func convertADFList(nodeMap map[string]any, prefix string, mentionResolver Menti
 		if !ok {
 			continue
 		}
-		result.WriteString(prefix + strings.TrimSpace(convertADFContent(itemMap, mentionResolver, mediaResolver)) + "\n")
+		result.WriteString(markdownListItem(prefix, convertADFContent(itemMap, mentionResolver, mediaResolver)))
 	}
 	return result.String() + "\n"
 }
@@ -949,13 +1023,33 @@ func convertADFOrderedList(nodeMap map[string]any, mentionResolver MentionResolv
 		return ""
 	}
 
+	first := 1
+	if attrs, ok := nodeMap["attrs"].(map[string]any); ok {
+		if order, ok := attrs["order"].(float64); ok && order >= 0 {
+			first = int(order)
+		}
+	}
+
 	var result strings.Builder
 	for i, item := range items {
 		itemMap, ok := item.(map[string]any)
 		if !ok {
 			continue
 		}
-		fmt.Fprintf(&result, "%d. %s\n", i+1, strings.TrimSpace(convertADFContent(itemMap, mentionResolver, mediaResolver)))
+		prefix := strconv.Itoa(first+i) + ". "
+		result.WriteString(markdownListItem(prefix, convertADFContent(itemMap, mentionResolver, mediaResolver)))
 	}
 	return result.String() + "\n"
+}
+
+// markdownListItem writes one list item. Further lines are indented to the item
+// text, which keeps nested lists, code and images inside the item.
+func markdownListItem(prefix, content string) string {
+	lines := strings.Split(strings.TrimSpace(content), "\n")
+	for i := 1; i < len(lines); i++ {
+		if lines[i] != "" {
+			lines[i] = strings.Repeat(" ", len(prefix)) + lines[i]
+		}
+	}
+	return prefix + strings.Join(lines, "\n") + "\n"
 }
