@@ -107,6 +107,16 @@ func (h *SetupHandler) CompleteInitialSetup(w http.ResponseWriter, r *http.Reque
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	claimed, err := claimSetup(tx)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if !claimed {
+		respondBadRequest(w, r, "Setup has already been completed")
+		return
+	}
+
 	// Create admin user
 	adminUser := req.AdminUser
 	language := adminUser.Language
@@ -167,17 +177,6 @@ func (h *SetupHandler) CompleteInitialSetup(w http.ResponseWriter, r *http.Reque
 			respondInternalError(w, r, fmt.Errorf("failed to update module setting %s: %w", setting.key, err))
 			return
 		}
-	}
-
-	// Mark setup as completed
-	_, err = tx.Exec(`
-		UPDATE system_settings
-		SET value = 'true', updated_at = CURRENT_TIMESTAMP
-		WHERE key = 'setup_completed'
-	`)
-	if err != nil {
-		respondInternalError(w, r, err)
-		return
 	}
 
 	_, err = tx.Exec(`
@@ -252,6 +251,21 @@ func (h *SetupHandler) CompleteInitialSetup(w http.ResponseWriter, r *http.Reque
 		"message": "Initial setup completed successfully",
 		"status":  status,
 	})
+}
+
+// claimSetup marks setup as completed and reports whether this transaction did
+// it. Concurrent requests wait on the row, so only the first one succeeds.
+func claimSetup(tx database.Tx) (bool, error) {
+	result, err := tx.Exec(`
+		UPDATE system_settings
+		SET value = 'true', updated_at = CURRENT_TIMESTAMP
+		WHERE key = 'setup_completed' AND value <> 'true'
+	`)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows == 1, err
 }
 
 // GetModuleSettings returns the current module visibility settings

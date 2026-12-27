@@ -236,12 +236,8 @@ func (am *AuthMiddleware) shouldSkipAuth(r *http.Request) bool {
 		return true
 	}
 
-	// Check if setup is completed using cached atomic value (no database query)
-	// This value is determined at startup and can only transition from false→true
-	setupCompleted := am.setupCompleted.Load()
-
-	if !setupCompleted {
-		return true // Setup mode - skip authentication
+	if am.inSetupMode(r.Context()) {
+		return true
 	}
 
 	// For completed setup, only skip auth for specific public endpoints
@@ -262,6 +258,27 @@ func (am *AuthMiddleware) shouldSkipAuth(r *http.Request) bool {
 	}
 
 	return false
+}
+
+// inSetupMode reports whether initial setup is still open. The cached value can
+// only transition from false→true, so the database is queried only until setup
+// completes. Another replica may have completed it since this one started. A
+// failed query enables authentication.
+func (am *AuthMiddleware) inSetupMode(ctx context.Context) bool {
+	if am.setupCompleted.Load() {
+		return false
+	}
+	var value string
+	err := am.db.QueryRowContext(ctx, `SELECT value FROM system_settings WHERE key = 'setup_completed'`).Scan(&value)
+	if err != nil {
+		slog.Error("error checking setup status", slog.Any("error", err))
+		return false
+	}
+	if value == "true" {
+		am.MarkSetupCompleted()
+		return false
+	}
+	return true
 }
 
 // MarkSetupCompleted transitions the authentication middleware from setup mode to production mode.
