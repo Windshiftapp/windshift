@@ -242,6 +242,8 @@ func (s *Service) CustomFieldOptions(fieldID int) string {
 	return options
 }
 
+// UpdateItemDescription replaces an imported description. It leaves updated_at
+// alone, so the item keeps the date it was last changed in Jira.
 func (s *Service) UpdateItemDescription(itemID int, description string, metadata itemevents.Metadata) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -252,8 +254,8 @@ func (s *Service) UpdateItemDescription(itemID int, description string, metadata
 	if err != nil {
 		return err
 	}
-	if err := s.items.UpdateFields(tx, itemID, map[string]any{"description": description}); err != nil {
-		return err
+	if _, err := tx.ExecWrite(`UPDATE items SET description = ? WHERE id = ?`, description, itemID); err != nil {
+		return fmt.Errorf("update Jira item description: %w", err)
 	}
 	updated, err := s.items.FindByIDForUpdate(tx, itemID)
 	if err != nil {
