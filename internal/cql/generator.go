@@ -125,11 +125,13 @@ func (g *SQLGenerator) GenerateSQLAt(ast *ASTNode, evaluationTime time.Time) (sq
 	return fmt.Sprintf("(%s) AND %si.workspace_id IN (%s)", clause, local.aliasPrefix, strings.Join(placeholders, ",")), args, nil
 }
 
+// innerGenerator builds the generator for a nested item query. Nested queries
+// have no permission filter of their own, so they always apply a known scope.
 func (g *SQLGenerator) innerGenerator(fields CustomFieldMap) *SQLGenerator {
 	inner := NewInnerSQLGenerator(g.workspaceMap, fields, g.dbDriver)
 	inner.legacyNameKeyFallback = g.legacyNameKeyFallback
 	inner.itemWorkspaceScope = g.itemWorkspaceScope
-	inner.itemWorkspaceScoped = g.itemWorkspaceScoped
+	inner.itemWorkspaceScoped = g.itemWorkspaceScoped || g.itemWorkspaceScope != nil
 	return inner
 }
 
