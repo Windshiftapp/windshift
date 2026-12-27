@@ -1428,10 +1428,9 @@ func (h *JiraImportHandler) applyJiraCustomFieldMappings(im *jiraImportContext, 
 // upsertJiraIssueItem creates the Windshift item, or updates the previously
 // imported item when reimporting the same issue into the same workspace.
 func (h *JiraImportHandler) upsertJiraIssueItem(im *jiraImportContext, issue *jira.JiraIssue, refs *jiraIssueReferences, description, customFieldValuesJSON string) (itemID int64, previous *previousJiraImportMapping, forked bool, err error) {
-	// The summary gets the same title sanitize the normal item-create path applies.
 	itemParams := services.ItemCreationParams{
 		WorkspaceID:             im.workspaceID,
-		Title:                   sanitize.PlainTextField.Sanitize(issue.Fields.Summary),
+		Title:                   strings.TrimSpace(issue.Fields.Summary),
 		Description:             description,
 		StatusID:                refs.statusID,
 		ItemTypeID:              refs.itemTypeID,
