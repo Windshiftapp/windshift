@@ -14,6 +14,7 @@
   import ExternalLink from '@tabler/icons-svelte-runes/icons/external-link';
   import { milestones } from '../../api/planning.js';
   import { navigate } from '../../router.js';
+  import CopyButton from '../../components/CopyButton.svelte';
   import Lozenge from '../../components/Lozenge.svelte';
   import Modal from '../../dialogs/Modal.svelte';
   import ModalHeader from '../../dialogs/ModalHeader.svelte';
@@ -37,6 +38,7 @@
   import MilestoneActivity from './MilestoneActivity.svelte';
   import { canManageMilestone, milestoneWorkspaceId } from './milestoneScope.js';
   import { milestoneEditForm } from './milestoneEditForm.js';
+  import { milestoneReleaseNotes } from './milestoneReleaseNotes.js';
   import { categoriesStore } from '../../stores/categories.js';
 
   let { milestoneId, workspaceId = null } = $props();
@@ -326,6 +328,19 @@
 
   {#snippet body(progress)}
     <TabStrip tabs={[...detailTabs,...pluginTabs]} bind:activeTab ariaLabel={progress.milestone_name} class="mb-6">
+    {#snippet trailing()}
+      {#if progress.total_items > 0}
+        <CopyButton
+          getText={() => milestoneReleaseNotes(progress)}
+          title={t('milestones.copyReleaseNotes')}
+          label={t('milestones.copyReleaseNotes')}
+          copiedLabel={t('toast.copied')}
+          dataTestid="milestone-copy-release-notes"
+          class="max-sm:[&>span]:hidden"
+          onError={() => errorToast(t('items.failedToCopyToClipboard'))}
+        />
+      {/if}
+    {/snippet}
     {#if activePlugin}
       <FragmentFrame entry={activePlugin} context={fragmentContext} />
     {/if}

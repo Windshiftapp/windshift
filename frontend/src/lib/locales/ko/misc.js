@@ -333,6 +333,7 @@ export default {
     "workItems": "작업",
     "noItemsAssigned": "지정된 작업이 없습니다",
     "assignItemsHint": "진행 상황을 추적하려면 이 마일스톤에 작업을 지정하세요",
+    "copyReleaseNotes": "릴리스 노트 복사",
     "milestoneName": "마일스톤 이름",
     "milestoneNamePlaceholder": "예: 1분기 릴리스, 베타 출시",
     "targetDate": "목표일",

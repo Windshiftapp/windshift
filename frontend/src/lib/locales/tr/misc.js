@@ -431,6 +431,7 @@ export default {
     workItems: 'İşler',
     noItemsAssigned: 'Atanmış iş yok',
     assignItemsHint: 'İlerlemeyi takip etmek için bu hedefe işler atayın',
+    copyReleaseNotes: 'Sürüm notlarını kopyala',
     milestoneName: 'Hedef adı',
     milestoneNamePlaceholder: 'örn. 1. çeyrek satış hedefi, Yeni site yayını',
     targetDate: 'Hedef tarih',

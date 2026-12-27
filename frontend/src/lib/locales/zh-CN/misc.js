@@ -425,6 +425,7 @@ export default {
     workItems: '工作项',
     noItemsAssigned: '未分配事项',
     assignItemsHint: '将工作项分配到此里程碑以跟踪进度',
+    copyReleaseNotes: '复制发布说明',
     milestoneName: '里程碑名称',
     milestoneNamePlaceholder: '例如，Q1 发布、Beta 上线',
     targetDate: '目标日期',

@@ -402,6 +402,7 @@ export default {
     "workItems": "اقلام کار",
     "noItemsAssigned": "هیچ موردی اختصاص داده نشده است",
     "assignItemsHint": "برای پیگیری پیشرفت، موارد کاری را به این نقطه عطف اختصاص دهید",
+    "copyReleaseNotes": "کپی یادداشت های انتشار",
     "milestoneName": "نام نقطه عطف",
     "milestoneNamePlaceholder": "به عنوان مثال، نسخه Q1، راه اندازی بتا",
     "targetDate": "تاریخ هدف",

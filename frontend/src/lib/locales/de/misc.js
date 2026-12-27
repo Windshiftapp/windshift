@@ -325,6 +325,7 @@ export default {
     workItems: 'Vorgänge',
     noItemsAssigned: 'Keine Vorgänge zugewiesen',
     assignItemsHint: 'Weisen Sie diesem Meilenstein Vorgänge zu, um den Fortschritt zu verfolgen',
+    copyReleaseNotes: 'Release Notes kopieren',
     milestoneName: 'Meilenstein-Name',
     milestoneNamePlaceholder: 'z.B. Q1 Release, Beta-Launch',
     targetDate: 'Zieldatum',

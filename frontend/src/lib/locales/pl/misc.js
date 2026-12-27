@@ -461,6 +461,7 @@ export default {
     workItems: 'Elementy pracy',
     noItemsAssigned: 'Brak przypisanych elementów',
     assignItemsHint: 'Przypisz elementy pracy do tego kamienia milowego, aby śledzić postęp',
+    copyReleaseNotes: 'Kopiuj informacje o wydaniu',
     milestoneName: 'Nazwa kamienia milowego',
     milestoneNamePlaceholder: 'np. Wydanie Q1, Premiera beta',
     targetDate: 'Data docelowa',

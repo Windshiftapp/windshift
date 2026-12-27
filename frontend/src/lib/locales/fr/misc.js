@@ -448,6 +448,7 @@ export default {
     workItems: 'Éléments de travail',
     noItemsAssigned: 'Aucun élément attribué',
     assignItemsHint: 'Attribuez des éléments de travail à ce jalon pour suivre la progression',
+    copyReleaseNotes: 'Copier les notes de version',
     milestoneName: 'Nom du jalon',
     milestoneNamePlaceholder: 'ex. Version T1, Lancement Bêta',
     targetDate: 'Date cible',

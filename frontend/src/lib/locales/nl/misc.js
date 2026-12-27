@@ -451,6 +451,7 @@ export default {
     workItems: 'Werkitems',
     noItemsAssigned: 'Geen items toegewezen',
     assignItemsHint: 'Wijs werkitems aan deze mijlpaal toe om de voortgang te volgen',
+    copyReleaseNotes: 'Release-opmerkingen kopiëren',
     milestoneName: 'Naam van mijlpaal',
     milestoneNamePlaceholder: 'bijv. Q1-release, bètalancering',
     targetDate: 'Streefdatum',

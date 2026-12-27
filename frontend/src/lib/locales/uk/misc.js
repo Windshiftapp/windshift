@@ -461,6 +461,7 @@ export default {
     workItems: 'Робочі елементи',
     noItemsAssigned: 'Немає призначених елементів',
     assignItemsHint: 'Додайте робочі елементи до цієї віхи, щоб відстежувати прогрес',
+    copyReleaseNotes: 'Копіювати примітки до релізу',
     milestoneName: 'Назва віхи',
     milestoneNamePlaceholder: 'Наприклад, реліз Q1, запуск бета-версії',
     targetDate: 'Цільова дата',
