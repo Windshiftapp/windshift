@@ -565,12 +565,12 @@ export default {
       autoProvisionUsers: 'Aprovisionar usuarios automáticamente',
       autoProvisionUsersDesc: 'Crear cuentas de usuario automáticamente en el primer inicio de sesión SSO',
       manualUserCreationOnly: 'Solo creación manual de usuarios',
-      trustIdpEmailVerification: 'Vincular cuentas sin verificación de correo del IdP',
-      trustIdpEmailVerificationDesc: 'Cuando está activado, las identidades de este proveedor se vinculan por correo con cuentas de Windshift existentes incluso cuando el proveedor no verifica la dirección. Cuando está desactivado, la vinculación requiere un correo verificado por el proveedor.',
-      idpVerificationNotEnforced: 'Se requiere correo verificado para vincular cuentas',
-      unsafeProvisioningWarningTitle: 'Vinculación sin verificación activada',
-      unsafeProvisioningWarningBody:
-        'Las identidades de este proveedor se vinculan por correo con cuentas existentes incluso cuando el proveedor marca la dirección como no verificada. Actívalo solo si el proveedor controla las direcciones de correo de sus usuarios.',
+      trustProviderEmail: 'Confiar en las direcciones de correo de este proveedor',
+      trustProviderEmailDesc: 'Usa esta opción si los administradores asignan las direcciones y el proveedor no siempre indica si están verificadas. Si la desactivas, el proveedor debe confirmar la dirección antes de que Windshift vincule las cuentas.',
+      verifiedEmailRequired: 'Se requiere correo verificado para vincular cuentas',
+      providerEmailTrustEnabled: 'Windshift confía en las direcciones de correo de este proveedor',
+      providerEmailTrustWarning:
+        'Windshift vincula los inicios de sesión a cuentas existentes por correo aunque el proveedor marque la dirección como no verificada. Activa esta opción solo si los usuarios no pueden asignarse la dirección de otra persona.',
       testConnection: 'Probar conexión',
       testing: 'Probando...',
       connectionSuccessful: 'Conexión exitosa',

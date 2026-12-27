@@ -102,7 +102,7 @@ type SSOProviderResponse struct {
 	HasClientSecret        bool   `json:"has_client_secret"`
 	Scopes                 string `json:"scopes"`
 	AutoProvisionUsers     bool   `json:"auto_provision_users"`
-	RequireVerifiedEmail   bool   `json:"require_verified_email"` // Provider is authoritative for email: auto-links to existing accounts by email even when the provider reports the address unverified.
+	TrustProviderEmail     bool   `json:"require_verified_email"`
 	AttributeMapping       string `json:"attribute_mapping"`
 	GitHubOrganization     string `json:"github_organization,omitempty"`
 	AccountType            string `json:"account_type"`
@@ -132,7 +132,7 @@ type SSOProviderRequest struct {
 	ClientSecret           string  `json:"client_secret,omitempty"`
 	Scopes                 string  `json:"scopes"`
 	AutoProvisionUsers     *bool   `json:"auto_provision_users,omitempty"`
-	RequireVerifiedEmail   *bool   `json:"require_verified_email"` // Pointer distinguishes false from an omitted trust setting.
+	TrustProviderEmail     *bool   `json:"require_verified_email"`
 	AttributeMapping       string  `json:"attribute_mapping"`
 	GitHubOrganization     *string `json:"github_organization,omitempty"`
 	AccountType            string  `json:"account_type,omitempty"`
@@ -866,11 +866,9 @@ func (h *SSOHandler) CreateProvider(w http.ResponseWriter, r *http.Request) {
 		req.Scopes = "openid email profile"
 	}
 
-	// Preserve the existing default: trust provider-managed email when the
-	// provider omits verification status.
 	trustProviderEmail := true
-	if req.RequireVerifiedEmail != nil {
-		trustProviderEmail = *req.RequireVerifiedEmail
+	if req.TrustProviderEmail != nil {
+		trustProviderEmail = *req.TrustProviderEmail
 	}
 	if req.ProviderType == sso.ProviderTypeGitHub {
 		trustProviderEmail = false
@@ -887,7 +885,7 @@ func (h *SSOHandler) CreateProvider(w http.ResponseWriter, r *http.Request) {
 		ClientSecretEncrypted:  encryptedSecret,
 		Scopes:                 req.Scopes,
 		AutoProvisionUsers:     boolValue(req.AutoProvisionUsers),
-		RequireVerifiedEmail:   trustProviderEmail,
+		TrustProviderEmail:     trustProviderEmail,
 		AttributeMapping:       req.AttributeMapping,
 		GitHubOrganization:     githubOrganizationValue(req.GitHubOrganization),
 		AccountType:            req.AccountType,
@@ -908,7 +906,7 @@ func (h *SSOHandler) CreateProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if provider.RequireVerifiedEmail {
+	if provider.TrustProviderEmail {
 		slog.Warn("SSO provider saved with provider-managed email trust enabled — a provider that lets users self-assert email addresses can link identities to existing accounts",
 			slog.String("component", "sso"),
 			slog.String("provider", provider.Slug),
@@ -1005,14 +1003,14 @@ func (h *SSOHandler) UpdateProvider(w http.ResponseWriter, r *http.Request) {
 	if req.AutoProvisionUsers != nil {
 		existing.AutoProvisionUsers = *req.AutoProvisionUsers
 	}
-	if req.RequireVerifiedEmail != nil {
-		existing.RequireVerifiedEmail = *req.RequireVerifiedEmail
+	if req.TrustProviderEmail != nil {
+		existing.TrustProviderEmail = *req.TrustProviderEmail
 	}
 	if req.AttributeMapping != "" {
 		existing.AttributeMapping = req.AttributeMapping
 	}
 	if existing.ProviderType == sso.ProviderTypeGitHub {
-		existing.RequireVerifiedEmail = false
+		existing.TrustProviderEmail = false
 		existing.IssuerURL = ""
 		existing.AttributeMapping = "{}"
 		existing.Scopes = strings.Join(sso.GitHubScopes(existing.GitHubOrganization), " ")
@@ -1039,7 +1037,7 @@ func (h *SSOHandler) UpdateProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if existing.RequireVerifiedEmail {
+	if existing.TrustProviderEmail {
 		slog.Warn("SSO provider saved with provider-managed email trust enabled — a provider that lets users self-assert email addresses can link identities to existing accounts",
 			slog.String("component", "sso"),
 			slog.String("provider", existing.Slug),
@@ -1325,7 +1323,7 @@ func (h *SSOHandler) providerToResponse(p *sso.SSOProvider) *SSOProviderResponse
 		HasClientSecret:        p.ClientSecretEncrypted != "",
 		Scopes:                 p.Scopes,
 		AutoProvisionUsers:     p.AutoProvisionUsers,
-		RequireVerifiedEmail:   p.RequireVerifiedEmail,
+		TrustProviderEmail:     p.TrustProviderEmail,
 		AttributeMapping:       p.AttributeMapping,
 		GitHubOrganization:     p.GitHubOrganization,
 		AccountType:            p.AccountType,

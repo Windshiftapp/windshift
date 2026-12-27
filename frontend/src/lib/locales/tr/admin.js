@@ -668,13 +668,13 @@ export default {
       noCustomerOrganisation: 'Kuruluş yok',
       customerOrganisationHelp: 'İsterseniz yeni müşterileri bu kuruluşa atayın ve mevcut müşterilerin bu kuruluşa bağlı olmasını zorunlu tutun. Kuruluş kısıtlaması istemiyorsanız boş bırakın. Bu ayar hiçbir zaman arka uç erişimi vermez. Hesap türü ve kuruluş ataması, sağlayıcı oluşturulduktan sonra değiştirilemez.',
       manualUserCreationOnly: 'Kullanıcılar yalnızca elle oluşturulur',
-      trustIdpEmailVerification: 'IdP e-posta doğrulaması olmadan hesapları eşleştir',
-      trustIdpEmailVerificationDesc:
-        "Açıkken bu sağlayıcıdan gelen kimlikler, sağlayıcı adresi doğrulamasa bile e-posta üzerinden mevcut Windshift hesaplarıyla eşleştirilir. Kapalıyken hesap eşleştirmek için sağlayıcıdan gelen doğrulanmış e-posta claim'i gerekir.",
-      idpVerificationNotEnforced: 'Hesap eşleştirme için doğrulanmış e-posta gerekli',
-      unsafeProvisioningWarningTitle: 'Doğrulanmamış eşleştirme açık',
-      unsafeProvisioningWarningBody:
-        'Bu sağlayıcıdan gelen kimlikler, sağlayıcı adresi doğrulanmamış olarak bildirse bile e-posta üzerinden mevcut hesaplarla eşleştirilir. Bunu yalnızca sağlayıcı, kullanıcılarının e-posta adreslerini kendisi yönetiyorsa açın.',
+      trustProviderEmail: 'Bu sağlayıcının bildirdiği e-posta adreslerine güven',
+      trustProviderEmailDesc:
+        'E-posta adreslerini yöneticiler atıyorsa ve sağlayıcı doğrulama durumunu her zaman bildirmiyorsa bu seçeneği kullanın. Seçenek kapalıyken Windshift hesapları eşleştirmeden önce sağlayıcı adresi doğrulamalıdır.',
+      verifiedEmailRequired: 'Hesap eşleştirme için doğrulanmış e-posta gerekli',
+      providerEmailTrustEnabled: 'Windshift bu sağlayıcının bildirdiği e-posta adreslerine güvenir',
+      providerEmailTrustWarning:
+        'Sağlayıcı adresi doğrulanmamış olarak bildirse bile Windshift oturum açan kişiyi e-posta adresine göre mevcut hesapla eşleştirir. Bu seçeneği yalnızca kullanıcılar başkasının adresini kendilerine atayamıyorsa açın.',
       testConnection: 'Bağlantıyı test et',
       testing: 'Test ediliyor...',
       connectionSuccessful: 'Bağlantı başarılı',

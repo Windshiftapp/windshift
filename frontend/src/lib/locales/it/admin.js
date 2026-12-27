@@ -619,13 +619,13 @@ export default {
       autoProvisionUsers: 'Crea utenti automaticamente',
       autoProvisionUsersDesc: 'Crea automaticamente gli account utente al primo accesso SSO',
       manualUserCreationOnly: 'Solo creazione manuale degli utenti',
-      trustIdpEmailVerification: 'Collega gli account senza verifica dell’email da parte dell’IdP',
-      trustIdpEmailVerificationDesc:
-        'Se attivo, le identità di questo provider vengono collegate agli account Windshift esistenti tramite email anche quando il provider non verifica l’indirizzo. Se disattivato, il collegamento richiede un claim di email verificata dal provider.',
-      idpVerificationNotEnforced: 'Email verificata richiesta per il collegamento degli account',
-      unsafeProvisioningWarningTitle: 'Collegamento non verificato attivo',
-      unsafeProvisioningWarningBody:
-        'Le identità di questo provider vengono collegate agli account esistenti tramite email anche quando il provider segnala l’indirizzo come non verificato. Attiva questa opzione solo se il provider controlla gli indirizzi email dei suoi utenti.',
+      trustProviderEmail: 'Considera attendibili gli indirizzi email di questo provider',
+      trustProviderEmailDesc:
+        'Usa questa opzione se gli amministratori assegnano gli indirizzi e il provider non sempre ne indica lo stato di verifica. Se è disattivata, il provider deve confermare l’indirizzo prima che Windshift colleghi gli account.',
+      verifiedEmailRequired: 'Email verificata richiesta per il collegamento degli account',
+      providerEmailTrustEnabled: 'Windshift considera attendibili gli indirizzi email di questo provider',
+      providerEmailTrustWarning:
+        'Windshift collega gli accessi agli account esistenti tramite email anche se il provider segnala l’indirizzo come non verificato. Attiva questa opzione solo se gli utenti non possono assegnarsi l’indirizzo di un’altra persona.',
       testConnection: 'Verifica connessione',
       testing: 'Verifica in corso...',
       connectionSuccessful: 'Connessione riuscita',

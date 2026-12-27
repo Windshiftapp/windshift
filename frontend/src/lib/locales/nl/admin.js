@@ -685,13 +685,13 @@ export default {
       noCustomerOrganisation: 'Geen organisatie',
       customerOrganisationHelp: 'Wijs nieuwe klanten optioneel aan deze organisatie toe en vereis dat bestaande klanten erbij horen. Laat leeg om klanten zonder organisatiebeperking toe te staan. Verleent nooit backendtoegang. Accounttype en organisatietoewijzing kunnen na aanmaak van de provider niet worden gewijzigd.',
       manualUserCreationOnly: 'Alleen handmatige gebruikersaanmaak',
-      trustIdpEmailVerification: 'Accounts koppelen zonder e-mailverificatie door IdP',
-      trustIdpEmailVerificationDesc:
-        'Indien ingeschakeld, worden identiteiten van deze provider op basis van e-mail aan bestaande Windshift-accounts gekoppeld, zelfs wanneer de provider het adres niet verifieert. Indien uitgeschakeld, vereist accountkoppeling een geverifieerde e-mailclaim van de provider.',
-      idpVerificationNotEnforced: 'Geverifieerd e-mailadres vereist voor accountkoppeling',
-      unsafeProvisioningWarningTitle: 'Ongeverifieerde koppeling ingeschakeld',
-      unsafeProvisioningWarningBody:
-        'Identiteiten van deze provider worden op basis van e-mail aan bestaande accounts gekoppeld, zelfs wanneer de provider het adres als ongeverifieerd rapporteert. Schakel dit alleen in wanneer de provider de e-mailadressen van zijn gebruikers beheert.',
+      trustProviderEmail: 'E-mailadressen van deze provider vertrouwen',
+      trustProviderEmailDesc:
+        'Gebruik dit als beheerders e-mailadressen toewijzen en de provider de verificatiestatus soms weglaat. Als dit uitstaat, moet de provider het adres bevestigen voordat Windshift accounts koppelt.',
+      verifiedEmailRequired: 'Geverifieerd e-mailadres vereist voor accountkoppeling',
+      providerEmailTrustEnabled: 'Windshift vertrouwt de e-mailadressen van deze provider',
+      providerEmailTrustWarning:
+        'Windshift koppelt aanmeldingen via het e-mailadres aan bestaande accounts, ook als de provider het adres als ongeverifieerd markeert. Schakel dit alleen in als gebruikers zichzelf niet het adres van iemand anders kunnen toewijzen.',
       testConnection: 'Verbinding testen',
       testing: 'Testen...',
       connectionSuccessful: 'Verbinding geslaagd',

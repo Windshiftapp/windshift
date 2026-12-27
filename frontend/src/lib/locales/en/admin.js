@@ -688,13 +688,13 @@ export default {
       noCustomerOrganisation: 'No organisation',
       customerOrganisationHelp: 'Optionally assign new customers to this organisation and require existing customers to belong to it. Leave empty to allow customers without an organisation restriction. Never grants backend access. Account type and organisation assignment cannot be changed after provider creation.',
       manualUserCreationOnly: 'Manual user creation only',
-      trustIdpEmailVerification: 'Link accounts without IdP email verification',
-      trustIdpEmailVerificationDesc:
-        'When enabled, identities from this provider are linked to existing Windshift accounts by email even when the provider does not verify the address. When disabled, account linking requires a verified email claim from the provider.',
-      idpVerificationNotEnforced: 'Verified email required for account linking',
-      unsafeProvisioningWarningTitle: 'Unverified linking enabled',
-      unsafeProvisioningWarningBody:
-        "Identities from this provider are linked to existing accounts by email even when the provider reports the address unverified. Enable this only when the provider controls its users' email addresses.",
+      trustProviderEmail: 'Trust this provider for email addresses',
+      trustProviderEmailDesc:
+        'Use this when administrators assign email addresses and the provider may omit verification status. When off, the provider must confirm the address before Windshift links accounts by email.',
+      verifiedEmailRequired: 'Verified email required for account linking',
+      providerEmailTrustEnabled: 'Windshift trusts this provider’s email addresses',
+      providerEmailTrustWarning:
+        'Windshift links sign-ins to existing accounts by email even if the provider marks the address as unverified. Enable this only if users cannot claim someone else’s address.',
       testConnection: 'Test Connection',
       testing: 'Testing...',
       connectionSuccessful: 'Connection successful',

@@ -534,12 +534,12 @@ export default {
       noCustomerOrganisation: '无组织',
       customerOrganisationHelp: '可选择将新客户分配到此组织，并要求现有客户已属于该组织。留空则不限制客户所属组织。绝不会授予后台访问权限。提供商创建后，账户类型和组织分配不可更改。',
       manualUserCreationOnly: '仅手动创建用户',
-      trustIdpEmailVerification: '在 IdP 未验证邮箱的情况下关联账户',
-      trustIdpEmailVerificationDesc: '启用后，即使提供商未验证邮箱地址，其身份也会通过邮箱与现有 Windshift 账户关联。禁用后，账户关联需要提供商验证过的邮箱。',
-      idpVerificationNotEnforced: '关联账户需要已验证的邮箱',
-      unsafeProvisioningWarningTitle: '已启用未验证邮箱关联',
-      unsafeProvisioningWarningBody:
-        '即使提供商报告地址未验证，其身份也会通过邮箱与现有账户关联。仅当提供商控制其用户邮箱地址时启用。',
+      trustProviderEmail: '信任此提供商提供的邮箱地址',
+      trustProviderEmailDesc: '如果邮箱地址由管理员分配，而提供商有时会省略验证状态，可启用此选项。关闭后，提供商必须先确认邮箱地址，Windshift 才能关联账户。',
+      verifiedEmailRequired: '关联账户需要已验证的邮箱',
+      providerEmailTrustEnabled: 'Windshift 信任此提供商提供的邮箱地址',
+      providerEmailTrustWarning:
+        '即使提供商将邮箱标记为未验证，Windshift 也会按邮箱地址将登录身份关联到现有账户。仅当用户无法将他人的邮箱设为自己的邮箱时，才可启用此选项。',
       testConnection: '测试连接',
       testing: '测试中...',
       connectionSuccessful: '连接成功',

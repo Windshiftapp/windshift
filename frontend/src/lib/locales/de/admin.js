@@ -647,12 +647,12 @@ export default {
       noCustomerOrganisation: 'Keine Organisation',
       customerOrganisationHelp: 'Optional neue Kunden dieser Organisation zuweisen und die Zugehörigkeit bestehender Kunden verlangen. Leer lassen, um keine Organisationseinschränkung anzuwenden. Gewährt niemals Backend-Zugriff. Kontotyp und Organisationszuweisung können nach Erstellung des Anbieters nicht geändert werden.',
       manualUserCreationOnly: 'Nur manuelle Benutzererstellung',
-      trustIdpEmailVerification: 'Konten auch ohne IdP-E-Mail-Verifizierung verknüpfen',
-      trustIdpEmailVerificationDesc: 'Wenn aktiviert, werden Identitäten dieses Anbieters auch dann per E-Mail mit bestehenden Windshift-Konten verknüpft, wenn der Anbieter die Adresse nicht verifiziert. Wenn deaktiviert, erfordert die Verknüpfung eine vom Anbieter verifizierte E-Mail.',
-      idpVerificationNotEnforced: 'Verifizierte E-Mail für Kontoverknüpfung erforderlich',
-      unsafeProvisioningWarningTitle: 'Verknüpfung ohne Verifizierung aktiviert',
-      unsafeProvisioningWarningBody:
-        'Identitäten dieses Anbieters werden auch dann per E-Mail mit bestehenden Konten verknüpft, wenn der Anbieter die Adresse als nicht verifiziert meldet. Nur aktivieren, wenn der Anbieter die E-Mail-Adressen seiner Benutzer kontrolliert.',
+      trustProviderEmail: 'Diesem Anbieter bei E-Mail-Adressen vertrauen',
+      trustProviderEmailDesc: 'Für zentral vergebene E-Mail-Adressen, wenn der Anbieter den Verifizierungsstatus nicht immer übermittelt. Ist die Option aus, muss der Anbieter die Adresse vor der Kontoverknüpfung bestätigen.',
+      verifiedEmailRequired: 'Verifizierte E-Mail-Adresse für Kontoverknüpfung erforderlich',
+      providerEmailTrustEnabled: 'Windshift vertraut den E-Mail-Adressen dieses Anbieters',
+      providerEmailTrustWarning:
+        'Windshift verknüpft Anmeldungen auch dann mit bestehenden Konten, wenn der Anbieter die E-Mail-Adresse als nicht verifiziert meldet. Nur aktivieren, wenn Benutzer keine fremde Adresse für sich eintragen können.',
       testConnection: 'Verbindung testen',
       testing: 'Teste...',
       connectionSuccessful: 'Verbindung erfolgreich',

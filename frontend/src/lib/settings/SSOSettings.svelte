@@ -73,7 +73,7 @@
     client_secret: '',
     scopes: 'openid email profile',
     auto_provision_users: false,
-    require_verified_email: true,
+    trustProviderEmail: true,
     github_organization: '',
     account_type: 'internal',
     customer_organisation_id: null,
@@ -131,6 +131,10 @@
     return JSON.stringify(mapping);
   }
 
+  function trustsProviderEmail(provider) {
+    return provider.provider_type !== 'github' && provider.require_verified_email !== false;
+  }
+
   function buildPayload() {
     if (formData.provider_type === 'github') {
       return {
@@ -147,7 +151,12 @@
         customer_organisation_id: formData.account_type === 'customer' ? formData.customer_organisation_id : undefined,
       };
     }
-    return { ...formData, attribute_mapping: serializeAttributeMapping() };
+    const { trustProviderEmail, ...provider } = formData;
+    return {
+      ...provider,
+      require_verified_email: trustProviderEmail,
+      attribute_mapping: serializeAttributeMapping(),
+    };
   }
 
   // Load providers on mount
@@ -184,7 +193,7 @@
       client_secret: '',
       scopes: 'openid email profile',
       auto_provision_users: false,
-      require_verified_email: true,
+      trustProviderEmail: true,
       github_organization: '',
       account_type: 'internal',
       customer_organisation_id: null,
@@ -206,7 +215,7 @@
       if (formData.name === 'GitHub') formData.name = '';
       if (formData.slug === 'github') formData.slug = '';
     }
-    formData.require_verified_email = providerType !== 'github';
+    formData.trustProviderEmail = providerType !== 'github';
     formErrors = {};
   }
 
@@ -223,7 +232,7 @@
       client_secret: '', // Never pre-fill secret
       scopes: provider.scopes || 'openid email profile',
       auto_provision_users: provider.auto_provision_users,
-      require_verified_email: provider.require_verified_email !== false, // Default to true
+      trustProviderEmail: trustsProviderEmail(provider),
       github_organization: provider.github_organization || '',
       account_type: provider.account_type || 'internal',
       customer_organisation_id: provider.customer_organisation_id || null,
@@ -513,12 +522,12 @@
                 {/if}
               </div>
               <div class="flex items-center gap-2">
-                {#if provider.require_verified_email !== false}
-                  <CheckCircle class="w-4 h-4" style="color: var(--ds-text-success);" />
-                  <span style="color: var(--ds-text);">{t('settings.sso.trustIdpEmailVerification')}</span>
+                {#if trustsProviderEmail(provider)}
+                  <AlertCircle class="w-4 h-4 text-ds-text-warning" />
+                  <span class="text-ds-text">{t('settings.sso.providerEmailTrustEnabled')}</span>
                 {:else}
-                  <XCircle class="w-4 h-4" style="color: var(--ds-text-warning);" />
-                  <span style="color: var(--ds-text-warning);">{t('settings.sso.idpVerificationNotEnforced')}</span>
+                  <CheckCircle class="w-4 h-4 text-ds-text-success" />
+                  <span class="text-ds-text">{t('settings.sso.verifiedEmailRequired')}</span>
                 {/if}
               </div>
             </div>
@@ -838,19 +847,20 @@
         />
 
         {#if formData.provider_type !== 'github'}
-        <Checkbox
-          bind:checked={formData.require_verified_email}
-          label={t('settings.sso.trustIdpEmailVerification')}
-          hint={t('settings.sso.trustIdpEmailVerificationDesc')}
-          size="small"
-        />
+          <Checkbox
+            id="sso-trust-provider-email"
+            bind:checked={formData.trustProviderEmail}
+            label={t('settings.sso.trustProviderEmail')}
+            hint={t('settings.sso.trustProviderEmailDesc')}
+            size="small"
+          />
 
-        {#if formData.require_verified_email}
-          <AlertBox type="warning">
-            <strong>{t('settings.sso.unsafeProvisioningWarningTitle')}</strong>
-            <div class="mt-1">{t('settings.sso.unsafeProvisioningWarningBody')}</div>
-          </AlertBox>
-        {/if}
+          {#if formData.trustProviderEmail}
+            <AlertBox type="warning">
+              <strong>{t('settings.sso.providerEmailTrustEnabled')}</strong>
+              <div class="mt-1">{t('settings.sso.providerEmailTrustWarning')}</div>
+            </AlertBox>
+          {/if}
         {/if}
       </div>
 

@@ -228,15 +228,12 @@ func (s *UserStore) CreateUser(claims *OIDCClaims, emailVerified bool) (*models.
 // session. Refusals for agents and disabled accounts are returned as errors
 // before any link, name sync, or last_login_at write.
 //
-// Email and linking policy:
-//   - SSO authentication is itself evidence that the identity controls the
-//     account: every user returned from a successful login is treated as
-//     email-verified. Nothing in the app gates on the verification column.
-//   - require_verified_email (provider trust) only governs auto-linking to
-//     pre-existing accounts. When enabled (the default), the provider is
-//     authoritative for the email: linking needs no verified claim, and an
-//     explicit email_verified=false is deliberately overridden. When disabled,
-//     linking requires a verified email claim from the provider.
+// TrustProviderEmail governs only the first link to an existing account by
+// email. A trusted directory controls address assignment, so its address is
+// authoritative even if email_verified is missing or false. Otherwise the
+// provider must positively verify the address. See SECURITY.md.
+// Existing links use the provider and subject. Auto-provisioning is separate:
+// newly created SSO accounts are marked verified regardless of this setting.
 func (s *UserStore) FindOrCreateUser(provider *SSOProvider, claims *OIDCClaims) (*FindOrCreateResult, error) {
 	result := &FindOrCreateResult{}
 
@@ -278,8 +275,7 @@ func (s *UserStore) FindOrCreateUser(provider *SSOProvider, claims *OIDCClaims) 
 			if existingUser.IsAgent {
 				return nil, ErrAgentAccountNotAllowed
 			}
-			// Never grant an unverified SSO identity access to an existing account.
-			if !claimVerifiesEmail && !provider.RequireVerifiedEmail {
+			if !provider.TrustProviderEmail && !claimVerifiesEmail {
 				return nil, fmt.Errorf("%w: cannot automatically link to existing account '%s' without verified email from identity provider", ErrAccountLinkingRequiresVerification, claims.Email)
 			}
 			// Do not link a disabled account: the failed attempt would leave an
