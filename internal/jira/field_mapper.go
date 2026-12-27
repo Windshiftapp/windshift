@@ -696,7 +696,7 @@ func convertADFPanel(nodeMap map[string]any, mentionResolver MentionResolver, me
 		return ""
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "> [!%s]\n", strings.ToUpper(panelType))
+	fmt.Fprintf(&out, "> [!%s]\n>\n", strings.ToUpper(panelType))
 	for _, line := range strings.Split(content, "\n") {
 		if strings.TrimSpace(line) == "" {
 			out.WriteString(">\n")
