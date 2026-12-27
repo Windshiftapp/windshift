@@ -1095,12 +1095,14 @@ func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config m
 	}
 
 	var parsed struct {
-		Data []docmostSearchHit `json:"data"`
+		Data struct {
+			Items []docmostSearchHit `json:"items"`
+		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Knowledge base search failed")
 	}
-	for _, hit := range parsed.Data {
+	for _, hit := range parsed.Data.Items {
 		if hit.SlugID == "" {
 			continue
 		}
