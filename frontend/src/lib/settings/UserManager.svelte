@@ -526,10 +526,11 @@
 		subtitle={t('users.subtitle')}
 	>
 		{#snippet actions()}
-			<div class="flex gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<SearchInput
 					bind:value={searchQuery}
 					placeholder={t('users.searchUsers')}
+					size="small"
 					class="w-64"
 				/>
 				<Button
