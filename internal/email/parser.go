@@ -305,14 +305,18 @@ func decodeHeaderWord(s string) string {
 }
 
 // sanitizeAttachmentFilename strips control characters (0x00-0x1F, 0x7F) from
-// a decoded attachment filename. Also collapses whitespace so a filename
-// can't hide its real extension behind a huge run of spaces.
+// a decoded attachment filename and replaces path separators, so the sender
+// cannot choose a directory for the downloaded file. Also collapses whitespace
+// so a filename can't hide its real extension behind a huge run of spaces.
 func sanitizeAttachmentFilename(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
 		if r < 0x20 || r == 0x7F {
 			continue
+		}
+		if r == '/' || r == '\\' {
+			r = '_'
 		}
 		b.WriteRune(r)
 	}
