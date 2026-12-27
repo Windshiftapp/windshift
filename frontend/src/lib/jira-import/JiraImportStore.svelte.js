@@ -573,7 +573,9 @@ export const jiraImport = {
     mappingsState.versions = (analysis.versions || []).map((v) => ({
       jiraId: v.id,
       jiraName: v.name,
+      description: v.description,
       projectKey: v.project_key,
+      archived: v.archived,
       released: v.released,
       releaseDate: v.release_date,
       createNew: true,
