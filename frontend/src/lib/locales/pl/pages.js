@@ -12,6 +12,7 @@ export default {
     backWorkspace: 'Przestrzeń robocza',
     treeHeading: 'Strony',
     addPageAria: 'Dodaj stronę',
+    createPage: 'Utwórz stronę',
     untitled: 'Bez tytułu',
     treeLoading: 'Ładowanie…',
     treeEmptyTitle: 'Brak stron',

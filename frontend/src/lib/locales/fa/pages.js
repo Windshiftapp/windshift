@@ -3,6 +3,7 @@ export default {
     "backWorkspace": "فضای کار",
     "treeHeading": "صفحات",
     "addPageAria": "افزودن صفحه",
+    "createPage": "ایجاد صفحه",
     "untitled": "بدون عنوان",
     "treeLoading": "در حال بارگیری…",
     "treeEmptyTitle": "هنوز صفحه ای وجود ندارد",

@@ -12,6 +12,7 @@ export default {
     backWorkspace: 'Werkruimte',
     treeHeading: "Pagina's",
     addPageAria: 'Pagina toevoegen',
+    createPage: 'Pagina aanmaken',
     untitled: 'Naamloos',
     treeLoading: 'Laden…',
     treeEmptyTitle: "Nog geen pagina's",

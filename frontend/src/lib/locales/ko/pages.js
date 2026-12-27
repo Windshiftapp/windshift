@@ -4,6 +4,7 @@ export default {
     "backWorkspace": "워크스페이스",
     "treeHeading": "페이지",
     "addPageAria": "페이지 추가",
+    "createPage": "페이지 만들기",
     "untitled": "제목 없음",
     "treeLoading": "불러오는 중…",
     "treeEmptyTitle": "아직 페이지가 없습니다",

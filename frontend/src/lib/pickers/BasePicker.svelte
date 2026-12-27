@@ -59,6 +59,7 @@
     iconSnippet = null,
     chipSnippet = null,
     noResultsSnippet = null,
+    emptyMessage = '',
     createOptionSnippet = null,
     children = null,    // popover mode: custom trigger content
     footer = null,      // popover mode: rendered below items in dropdown
@@ -440,7 +441,7 @@
 
     // The modal scope handles Tab across the popup and its in-dialog trigger.
     if (event.key === 'Tab') {
-      if (keepOpenOnTab) event.stopPropagation();
+      if (keepOpenOnTab || keepOpenOnFooterTab) event.stopPropagation();
       return;
     }
 
@@ -824,12 +825,12 @@
       {:else if !popoverMode}
         <!-- No results (combobox mode) -->
         <div class="p-4 text-center text-sm" style="color: var(--ds-text-subtle);">
-          {t('pickers.noItemsFound')}
+          {emptyMessage || t('pickers.noItemsFound')}
         </div>
       {/if}
 
       {#if footer}
-        <div class="border-t" style="border-color: var(--ds-border);">{@render footer()}</div>
+        <div class="border-t" style="border-color: var(--ds-border);">{@render footer({ searchQuery: getCreateQuery() })}</div>
       {/if}
     </div>
   {/if}

@@ -7,6 +7,7 @@ export default {
     "backWorkspace": "工作区",
     "treeHeading": "页面",
     "addPageAria": "添加页面",
+    "createPage": "创建页面",
     "untitled": "无标题",
     "treeLoading": "正在加载...",
     "treeEmptyTitle": "还没有页面",
