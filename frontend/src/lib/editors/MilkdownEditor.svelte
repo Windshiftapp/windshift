@@ -1687,7 +1687,7 @@
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 8px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -1702,7 +1702,7 @@
 
   .link-action {
     flex-shrink: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 10px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -1717,7 +1717,7 @@
 
   .link-error {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-danger, #ae2a19);
   }
 
@@ -1746,7 +1746,7 @@
     /* Override Nord theme CSS variables for typography */
     --text-base: 0.8125rem;
     --text-base--line-height: calc(1.5 / 0.8125);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   :global(.milkdown-editor.readonly .milkdown) {
@@ -2274,7 +2274,7 @@
   .page-link-input {
     width: 100%;
     box-sizing: border-box;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 8px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -2289,7 +2289,7 @@
   }
 
   .page-link-empty {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-subtle, #6b778c);
     padding: 6px 4px;
   }
@@ -2312,7 +2312,7 @@
     border: none;
     border-radius: 4px;
     padding: 6px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ds-text, #172b4d);
     cursor: pointer;
   }
@@ -2341,7 +2341,7 @@
   }
 
   .hc-loading, .hc-not-found {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ds-text-subtle, #6b778c);
     padding: 4px;
   }
@@ -2373,7 +2373,7 @@
   .hc-initials {
     color: white;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .hc-info {
@@ -2383,18 +2383,18 @@
   .hc-name {
     font-weight: 600;
     color: var(--ds-text, #172b4d);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .hc-email {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-subtle, #6b778c);
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .hc-username {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-accent-blue, #0052cc);
   }
 
@@ -2406,7 +2406,7 @@
   }
 
   .hc-candidates-title {
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;

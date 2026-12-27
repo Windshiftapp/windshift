@@ -329,7 +329,7 @@
         </span>
         {#if showsDueDate}
           <span
-            class="inline-flex items-center gap-1 text-[11px] leading-4"
+            class="inline-flex items-center gap-1 text-[0.6875rem] leading-4"
             style="color: var(--ds-text-subtle);"
             title="Due date"
           >

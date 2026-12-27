@@ -354,6 +354,9 @@ export default {
       themeLight: 'فاتح',
       themeDark: 'داكن',
       themeSystem: 'النظام',
+      textSizeTitle: 'حجم النص: {size}',
+      textSizeDefault: 'افتراضي',
+      textSizeLarge: 'كبير',
     },
   },
   aria: {

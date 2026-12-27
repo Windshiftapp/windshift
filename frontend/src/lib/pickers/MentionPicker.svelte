@@ -260,7 +260,7 @@
   .loading, .no-results {
     padding: 12px 16px;
     color: var(--ds-text-subtle, #6b7280);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .mention-option {
@@ -298,7 +298,7 @@
 
   .personal-warning {
     padding: 8px 12px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: #92400e;
     background: #fef3c7;
     border-top: 1px solid #fcd34d;

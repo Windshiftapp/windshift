@@ -35293,6 +35293,10 @@
                 "description": "The saved filters value.",
                 "type": "object"
               },
+              "text_size": {
+                "description": "The text size value.",
+                "type": "string"
+              },
               "theme": {
                 "additionalProperties": false,
                 "description": "The theme value.",
@@ -35454,6 +35458,7 @@
               "due_date_reminder_days",
               "due_date_reminders_enabled",
               "saved_filters",
+              "text_size",
               "tui",
               "view_state",
               "week_start"
@@ -66126,6 +66131,11 @@
             "nullable": true,
             "type": "object"
           },
+          "text_size": {
+            "description": "The text size value.",
+            "nullable": true,
+            "type": "string"
+          },
           "theme_id": {
             "description": "The theme id value.",
             "nullable": true,
@@ -66205,6 +66215,10 @@
                 },
                 "description": "The saved filters value.",
                 "type": "object"
+              },
+              "text_size": {
+                "description": "The text size value.",
+                "type": "string"
               },
               "theme": {
                 "additionalProperties": false,
@@ -66367,6 +66381,7 @@
               "due_date_reminder_days",
               "due_date_reminders_enabled",
               "saved_filters",
+              "text_size",
               "tui",
               "view_state",
               "week_start"

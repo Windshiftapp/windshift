@@ -42,10 +42,10 @@
               transform="rotate(-90 70 70)"
             />
           {/each}
-          <text class="text-2xl font-semibold" x="70" y="68" text-anchor="middle" fill="var(--ds-text)">
+          <text class="text-[24px] font-semibold" x="70" y="68" text-anchor="middle" fill="var(--ds-text)">
             {percentComplete}%
           </text>
-          <text class="text-xs uppercase" x="70" y="86" text-anchor="middle" fill="var(--ds-text-subtle)">
+          <text class="text-[12px] uppercase" x="70" y="86" text-anchor="middle" fill="var(--ds-text-subtle)">
             {completeLabel}
           </text>
         </svg>

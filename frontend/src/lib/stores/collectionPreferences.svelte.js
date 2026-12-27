@@ -1,5 +1,6 @@
 import { userPreferences } from '../api/users.js';
 import { setCalendarPreference, setWeekStartPreference } from './calendar.svelte.js';
+import { themeStore } from './theme.svelte.js';
 
 // Per-user collection view configuration and other top-level user
 // preferences, stored in user_preferences so they follow the user across
@@ -62,6 +63,7 @@ class CollectionPreferencesStore {
         this.savedFilters = prefs?.saved_filters ?? {};
         setCalendarPreference(prefs?.calendar);
         setWeekStartPreference(prefs?.week_start);
+        themeStore.setTextSize(prefs?.text_size);
         this.commentSortOrder = prefs?.comment_sort_order === 'newest' ? 'newest' : 'oldest';
         this.loaded = true;
       })

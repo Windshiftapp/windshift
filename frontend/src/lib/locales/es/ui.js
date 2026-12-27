@@ -354,6 +354,9 @@ export default {
       themeLight: 'Claro',
       themeDark: 'Oscuro',
       themeSystem: 'Sistema',
+      textSizeTitle: 'Tamaño del texto: {size}',
+      textSizeDefault: 'Predeterminado',
+      textSizeLarge: 'Grande',
     },
   },
   aria: {

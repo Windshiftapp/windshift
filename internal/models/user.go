@@ -116,6 +116,7 @@ type UserPreferencesData struct {
 	WeekStart       string               `json:"week_start,omitempty"`
 	Calendar        string               `json:"calendar,omitempty"`
 	ColorMode       string               `json:"color_mode,omitempty"` // "light", "dark", or "system"
+	TextSize        string               `json:"text_size,omitempty"`  // "default" or "large"
 	ThemeID         *int                 `json:"theme_id,omitempty"`
 	DashboardLayout *UserDashboardLayout `json:"dashboard_layout,omitempty"`
 	TUI             *UserTUIPreferences  `json:"tui,omitempty"`
