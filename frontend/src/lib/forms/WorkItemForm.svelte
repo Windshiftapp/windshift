@@ -133,7 +133,7 @@
   />
 {/snippet}
 
-<div class="space-y-3 [--editor-text-size:var(--ds-text-body-size)]">
+<div class="space-y-3">
   <!-- Validation Errors -->
   {#if store.itemTypeError}
     <AlertBox variant="error">{store.itemTypeError}</AlertBox>

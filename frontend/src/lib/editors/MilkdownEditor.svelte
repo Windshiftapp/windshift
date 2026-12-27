@@ -1743,11 +1743,10 @@
     position: relative;
     padding: 0.5rem 0.75rem;
     min-height: 150px;
-    /* Override Nord theme CSS variables for typography. Containers with compact
-       form fields set --editor-text-size to match the fields around the editor. */
-    --text-base: var(--editor-text-size, 0.875rem);
-    --text-base--line-height: 1.5rem;
-    font-size: var(--text-base);
+    /* Override Nord theme CSS variables for typography */
+    --text-base: 0.8125rem;
+    --text-base--line-height: calc(1.5 / 0.8125);
+    font-size: 13px;
   }
 
   :global(.milkdown-editor.readonly .milkdown) {
@@ -1874,7 +1873,7 @@
     padding: 0.125rem 0.25rem;
     border-radius: 0.25rem;
     font-family: ui-monospace, monospace;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   :global(.milkdown-editor .ProseMirror pre:not(.shiki)) {
@@ -1899,7 +1898,7 @@
     overflow-x: auto;
     margin: 0.75rem 0;
     border: 1px solid var(--ds-border);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--shiki-light);
     background-color: var(--shiki-light-bg);
   }
