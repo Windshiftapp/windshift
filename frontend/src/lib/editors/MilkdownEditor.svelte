@@ -1861,11 +1861,11 @@
   }
 
   :global(.milkdown-editor .ProseMirror blockquote) {
-    border-left: 4px solid var(--ds-border);
-    padding-left: 1rem;
+    border-left: 4px solid var(--ds-border-bold);
+    background-color: var(--ds-background-neutral);
+    padding: 0.25rem 1rem;
     margin: 0.75rem 0;
-    font-style: italic;
-    color: var(--ds-text-subtle);
+    font-family: inherit;
   }
 
   :global(.milkdown-editor .ProseMirror code) {
