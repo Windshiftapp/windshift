@@ -20,7 +20,7 @@
   import { ensureExtensionsLoaded, invalidateExtensions } from '../stores/extensions.svelte.js';
   import { fetchAPI } from '../api/core.js';
   import { t } from '../stores/i18n.svelte.js';
-  import { surfaceError } from '../stores/toasts.svelte.js';
+  import { errorToast, successToast, surfaceError } from '../stores/toasts.svelte.js';
   import { confirm } from '../composables/useConfirm.js';
   import DescriptionText from '../components/DescriptionText.svelte';
   import EmptyState from '../components/EmptyState.svelte';
@@ -28,8 +28,6 @@
   import CopyButton from '../components/CopyButton.svelte';
 
   let saving = $state(false);
-  let error = $state('');
-  let successMessage = $state('');
 
   // Plugin management
   let plugins = $state([]);
@@ -142,17 +140,16 @@
   
   async function uploadPlugin() {
     if (!selectedFile) {
-      error = t('settings.modules.pleaseSelectPlugin');
+      errorToast(t('settings.modules.pleaseSelectPlugin'));
       return;
     }
 
     if (selectedFile.name.endsWith('.wasm') && !selectedManifest) {
-      error = t('settings.modules.wasmNeedsManifest');
+      errorToast(t('settings.modules.wasmNeedsManifest'));
       return;
     }
 
     uploadingPlugin = true;
-    error = '';
 
     const formData = new FormData();
     formData.append('plugin', selectedFile);
@@ -175,19 +172,15 @@
         throw new Error(errorData || 'Upload failed');
       }
 
-      successMessage = t('settings.modules.pluginUploadedSuccess');
+      successToast(t('settings.modules.pluginUploadedSuccess'));
       selectedFile = null;
       selectedManifest = null;
       selectedLicense = null;
       invalidateExtensions();
       await ensureExtensionsLoaded();
       await loadPlugins();
-
-      setTimeout(() => {
-        successMessage = '';
-      }, 3000);
     } catch (err) {
-      error = t('settings.modules.failedToUpload', { error: err.message });
+      errorToast(t('settings.modules.failedToUpload', { error: err.message }));
     } finally {
       uploadingPlugin = false;
     }
@@ -213,13 +206,12 @@
         method: 'POST'
       });
 
-      successMessage = t('settings.modules.pluginReloadedSuccess', { name: plugin.name });
+      successToast(t('settings.modules.pluginReloadedSuccess', { name: plugin.name }));
       invalidateExtensions();
       await ensureExtensionsLoaded();
       await loadPlugins();
-      setTimeout(() => successMessage = '', 3000);
     } catch (err) {
-      error = t('settings.modules.failedToReload', { error: err.message });
+      errorToast(t('settings.modules.failedToReload', { error: err.message }));
     }
   }
 
@@ -238,20 +230,17 @@
         method: 'DELETE'
       });
 
-      successMessage = t('settings.modules.pluginDeletedSuccess', { name: plugin.name });
+      successToast(t('settings.modules.pluginDeletedSuccess', { name: plugin.name }));
       invalidateExtensions();
       await ensureExtensionsLoaded();
       await loadPlugins();
-      setTimeout(() => successMessage = '', 3000);
     } catch (err) {
-      error = t('settings.modules.failedToDelete', { error: err.message });
+      errorToast(t('settings.modules.failedToDelete', { error: err.message }));
     }
   }
 
   async function saveSettings() {
     saving = true;
-    error = '';
-    successMessage = '';
 
     try {
       const newSettings = {
@@ -261,14 +250,8 @@
       };
 
       await moduleSettings.update(newSettings);
-      successMessage = t('settings.modules.settingsSavedSuccess');
-
-      // Clear success message after 3 seconds
-      setTimeout(() => {
-        successMessage = '';
-      }, 3000);
+      successToast(t('settings.modules.settingsSavedSuccess'));
     } catch (err) {
-      error = t('settings.modules.failedToSave');
       surfaceError(err, { context: 'saveModuleSettings' });
     } finally {
       saving = false;
@@ -280,7 +263,6 @@
 
     try {
       saving = true;
-      error = '';
 
       const newSettings = {
         time_tracking_enabled: true, // Always enabled
@@ -290,7 +272,6 @@
 
       await moduleSettings.update(newSettings);
     } catch (err) {
-      error = t('settings.modules.failedToSave');
       surfaceError(err, { context: 'autoSaveModuleSettings' });
     } finally {
       saving = false;
@@ -308,20 +289,6 @@
   {#if $moduleSettings.loading}
     <StateDisplay type="loading" />
   {:else}
-    <!-- Success Message -->
-    {#if successMessage}
-      <div class="mb-6">
-        <AlertBox type="success">{successMessage}</AlertBox>
-      </div>
-    {/if}
-
-    <!-- Error Message -->
-    {#if error}
-      <div class="mb-6">
-        <AlertBox type="error">{error}</AlertBox>
-      </div>
-    {/if}
-
     <div class="space-y-6">
       <!-- Test Management Module -->
       <Panel padding="spacious">

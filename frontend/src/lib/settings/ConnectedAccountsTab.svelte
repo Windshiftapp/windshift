@@ -11,23 +11,20 @@
  import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Github from '@tabler/icons-svelte-runes/icons/brand-github';
 	import Button from '../components/Button.svelte';
-	import AlertBox from '../components/AlertBox.svelte';
 	import EmptyState from '../components/EmptyState.svelte';
 	import TodoistSyncSettings from './TodoistSyncSettings.svelte';
 	import { t } from '../stores/i18n.svelte.js';
-	import { successToast, surfaceError } from '../stores/toasts.svelte.js';
+	import { errorToast, successToast, surfaceError } from '../stores/toasts.svelte.js';
 	import { formatDateSimple } from '../utils/dateFormatter.js';
 
 	let loading = $state(true);
 	let providers = $state([]);
-	let error = $state('');
 	let disconnecting = $state(null);
 
 	// Integration connections
 	let intLoading = $state(true);
 	let intConnections = $state([]);
 	let intAvailable = $state([]);
-	let intError = $state('');
 	let intDisconnecting = $state(null);
 
 	onMount(() => {
@@ -38,7 +35,7 @@
 			successToast(t('settings.connectedAccounts.oauthConnected'));
 			window.history.replaceState({}, '', window.location.pathname);
 		} else if (oauthParams.get('oauth') === 'error') {
-			error = oauthParams.get('message') || t('settings.connectedAccounts.oauthFailedCallback');
+			errorToast(oauthParams.get('message') || t('settings.connectedAccounts.oauthFailedCallback'));
 			window.history.replaceState({}, '', window.location.pathname);
 		}
 		loadProviders();
@@ -47,11 +44,9 @@
 
 	async function loadProviders() {
 		loading = true;
-		error = '';
 		try {
 			providers = await userSCM.getAvailableProviders() || [];
 		} catch (err) {
-			error = t('settings.connectedAccounts.failedToLoad');
 			providers = [];
 			surfaceError(err, { context: 'loadScmProviders' });
 		} finally {
@@ -61,13 +56,11 @@
 
 	async function disconnect(providerId) {
 		disconnecting = providerId;
-		error = '';
 		try {
 			await userSCM.disconnect(providerId);
 			// Refresh providers list
 			await loadProviders();
 		} catch (err) {
-			error = t('settings.connectedAccounts.failedToDisconnect');
 			surfaceError(err, { context: 'disconnectScmProvider' });
 		} finally {
 			disconnecting = null;
@@ -83,7 +76,6 @@
 				window.location.href = result.auth_url;
 			}
 		}).catch(err => {
-			error = t('settings.connectedAccounts.failedToStartConnection');
 			surfaceError(err, { context: 'startScmOAuth' });
 		});
 	}
@@ -99,7 +91,6 @@
 
 	async function loadIntegrations() {
 		intLoading = true;
-		intError = '';
 		try {
 			const [connections, available] = await Promise.all([
 				userIntegrations.getConnections(),
@@ -108,7 +99,6 @@
 			intConnections = connections || [];
 			intAvailable = available || [];
 		} catch (err) {
-			intError = 'Failed to load integration connections';
 			surfaceError(err, { context: 'loadIntegrationConnections' });
 		} finally {
 			intLoading = false;
@@ -121,7 +111,6 @@
 			await userIntegrations.disconnect(providerId);
 			await loadIntegrations();
 		} catch (err) {
-			intError = t('integrations.failedToLoadLinks');
 			surfaceError(err, { context: 'disconnectIntegration' });
 		} finally {
 			intDisconnecting = null;
@@ -135,7 +124,6 @@
 				window.location.href = result.auth_url;
 			}
 		}).catch(err => {
-			intError = 'Failed to start connection';
 			surfaceError(err, { context: 'startIntegrationOAuth' });
 		});
 	}
@@ -163,12 +151,6 @@
 </script>
 
 <div>
-	{#if error}
-		<div class="mb-4">
-			<AlertBox message={error} />
-		</div>
-	{/if}
-
 	{#if loading}
 		<StateDisplay type="loading" />
 	{:else if providers.length === 0}
@@ -286,12 +268,6 @@
 			<h3 class="text-base mb-4" style="color: var(--ds-text);">
 				{t('integrations.title')}
 			</h3>
-
-			{#if intError}
-				<div class="mb-4">
-					<AlertBox message={intError} />
-				</div>
-			{/if}
 
 			<div class="space-y-4">
 				{#each intAvailable as provider}

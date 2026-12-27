@@ -5,6 +5,7 @@
   import Card from '../../components/Card.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
   import Spinner from '../../components/Spinner.svelte';
+  import StateDisplay from '../../components/StateDisplay.svelte';
   import { formatRelativeCompact } from '../../utils/dateFormatter.js';
   import { workspaceIconMap } from '../../utils/icons.js';
   import { t } from '../../stores/i18n.svelte.js';
@@ -62,13 +63,7 @@
       <Spinner />
     </div>
   {:else if error}
-    <div
-      class="rounded-sm bg-ds-status-danger-bg px-4 py-3 text-[0.875rem] text-ds-text-danger"
-      role="alert"
-      data-testid="pages-overview-error"
-    >
-      {error}
-    </div>
+    <StateDisplay type="error" message={error} onRetry={() => load(workspaceId)} dataTestid="pages-overview-error" />
   {:else if items.length === 0}
     <EmptyState
       icon={Book}

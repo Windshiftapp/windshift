@@ -1,5 +1,7 @@
 <script>
   import FragmentSlot from '../../components/FragmentSlot.svelte';
+  import StateDisplay from '../../components/StateDisplay.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import { appendFragmentMenu } from '../../services/fragments.js';
   import { onMount, onDestroy } from 'svelte';
   import { pageLabels, pages } from '../../api/pages.js';
@@ -56,7 +58,7 @@
   let draftContent = $state('');
   let dirty = $state(false);
   let loadingPage = $state(pageId != null);
-  let error = $state('');
+  let loadError = $state('');
   // Monotonic token for loadPage. A user who clicks page A then quickly
   // page B can get the slow A response back after B's fast response —
   // without this guard, the late A response would clobber selectedPage and
@@ -157,6 +159,7 @@
       // Bump the token so any in-flight loadPage can't write back into
       // the cleared state when its response eventually lands.
       loadPageRequestSeq++;
+      loadError = '';
       selectedPage = null;
       draftTitle = '';
       draftContent = '';
@@ -188,7 +191,7 @@
   async function loadPage(id) {
     const requestSeq = ++loadPageRequestSeq;
     loadingPage = true;
-    error = '';
+    loadError = '';
     try {
       const page = await pages.getPage(workspaceId, id);
       if (requestSeq !== loadPageRequestSeq) return;
@@ -210,7 +213,7 @@
       void loadPagePublication(id);
     } catch (err) {
       if (requestSeq !== loadPageRequestSeq) return;
-      error = err?.message || t('pages.errorLoadPage');
+      loadError = err?.message || t('pages.errorLoadPage');
       selectedPage = null;
       pageEffectiveLevel = '';
       pagePermissionsLoaded = false;
@@ -281,7 +284,7 @@
       }
       pagesTreeRefresh.bump();
     } catch (err) {
-      error = err?.message || t('requirements.updateError');
+      errorToast(err?.message || t('requirements.updateError'));
     }
   }
 
@@ -319,9 +322,6 @@
     }
   }
 
-  // Label chip helpers — attach/detach mutate the local selectedPage.labels
-  // optimistically so the chip row reflects state instantly; on error we
-  // roll back and surface the failure in the error banner.
   let selectedLabelIds = $derived(
     new Set((selectedPage?.labels || []).map((l) => l.id))
   );
@@ -343,7 +343,7 @@
       pagesTreeRefresh.bump();
     } catch (err) {
       selectedPage.labels = previous;
-      error = err?.message || t(isAttached ? 'pages.labelsErrorDetach' : 'pages.labelsErrorAttach');
+      errorToast(err?.message || t(isAttached ? 'pages.labelsErrorDetach' : 'pages.labelsErrorAttach'));
     }
   }
 
@@ -388,7 +388,6 @@
     const { workspaceId: targetWorkspaceId, pageId: targetId } = snapshot;
     if (selectedPage?.id === targetId) {
       saveStatus = 'saving';
-      error = '';
     }
     saveInFlight = true;
     try {
@@ -430,7 +429,7 @@
     } catch (err) {
       if (selectedPage?.id === targetId) {
         saveStatus = 'error';
-        error = err?.message || t('pages.errorSave');
+        errorToast(err?.message || t('pages.errorSave'));
       } else {
         console.error(`failed to save page ${targetId}`, err);
       }
@@ -462,7 +461,7 @@
       pagesTreeRefresh.bump();
       navigate(`/workspaces/${workspaceId}/pages`);
     } catch (err) {
-      error = err?.message || t('pages.errorArchive');
+      errorToast(err?.message || t('pages.errorArchive'));
     }
   }
 
@@ -543,7 +542,7 @@
           selectedPage.metadata = previous;
           selectedPage = selectedPage;
         }
-        error = err?.message || t('pages.errorSave');
+        errorToast(err?.message || t('pages.errorSave'));
       } else {
         console.error(`failed to update appearance for page ${targetPageId}`, err);
       }
@@ -687,17 +686,9 @@
   class="flex h-full min-h-0 flex-col overflow-y-auto @container/pages [--page-gutter:clamp(1rem,4cqi,3rem)]"
   data-testid="pages-view"
 >
-  {#if error}
-    <div
-      class="mx-auto mb-4 max-w-[880px] rounded-sm bg-ds-status-danger-bg px-4 py-3 text-[0.875rem] text-ds-text-danger"
-      role="alert"
-      data-testid="page-error"
-    >
-      {error}
-    </div>
-  {/if}
-
-  {#if !selectedPage && !loadingPage}
+  {#if loadError}
+    <StateDisplay type="error" message={loadError} onRetry={() => loadPage(pageId)} dataTestid="page-error" />
+  {:else if !selectedPage && !loadingPage}
     <PagesOverview {workspaceId} />
   {:else if loadingPage}
     <p class="mx-auto max-w-[880px] p-4 px-12 text-[0.875rem] text-ds-text-subtle">

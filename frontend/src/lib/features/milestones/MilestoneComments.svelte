@@ -6,7 +6,6 @@
 	import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
 	import Button from '../../components/Button.svelte';
 	import Avatar from '../../components/Avatar.svelte';
-	import AlertBox from '../../components/AlertBox.svelte';
 	import StateDisplay from '../../components/StateDisplay.svelte';
 	import { formatRelativeTime } from '../../utils/dateFormatter.js';
 	import { getShortcut, matchesShortcut } from '../../utils/keyboardShortcuts.js';
@@ -35,7 +34,7 @@
 
 	let comments = $state([]);
 	let loading = $state(true);
-	let error = $state('');
+	let loadFailed = $state(false);
 	let hasMore = $state(false);
 	let isLoadingMore = $state(false);
 	let olderCursor = $state('');
@@ -64,7 +63,7 @@
 
 	async function loadComments() {
 		loading = true;
-		error = '';
+		loadFailed = false;
 		try {
 			const response = await milestonesApi.getComments(milestoneId, { limit: COMMENT_PAGE_SIZE });
 			const loaded = response?.comments || [];
@@ -76,8 +75,8 @@
 			const loadedTotal = Number.isInteger(response?.total) ? response.total : loaded.length;
 			totalCount = loadedTotal + localOnly.length;
 		} catch (err) {
-			console.error('Failed to load milestone comments:', err);
-			error = t('comments.failedToLoad');
+			surfaceError(err, { context: 'loadMilestoneComments', silent: true });
+			loadFailed = true;
 			hasMore = false;
 			olderCursor = '';
 			totalCount = comments.length;
@@ -89,7 +88,6 @@
 	async function loadMoreComments() {
 		if (isLoadingMore || !hasMore || !olderCursor) return;
 		isLoadingMore = true;
-		error = '';
 		try {
 			const response = await milestonesApi.getComments(milestoneId, {
 				limit: COMMENT_PAGE_SIZE,
@@ -100,8 +98,7 @@
 			hasMore = Boolean(response?.has_more);
 			olderCursor = response?.next_cursor || '';
 		} catch (err) {
-			console.error('Failed to load older milestone comments:', err);
-			error = t('comments.failedToLoad');
+			surfaceError(err, { context: 'loadMoreMilestoneComments', title: t('comments.failedToLoad') });
 		} finally {
 			isLoadingMore = false;
 		}
@@ -110,7 +107,6 @@
 	async function submitComment() {
 		if (!canComment || !newCommentContent.trim() || isSubmitting) return;
 		isSubmitting = true;
-		error = '';
 		try {
 			const created = await milestonesApi.createComment(milestoneId, newCommentContent);
 			if (!comments.some((comment) => comment.id === created.id)) totalCount += 1;
@@ -118,8 +114,7 @@
 			newCommentContent = '';
 			editorRef?.clear();
 		} catch (err) {
-			error = t('comments.failedToCreate');
-			surfaceError(err, { context: 'createMilestoneComment' });
+			surfaceError(err, { context: 'createMilestoneComment', title: t('comments.failedToCreate') });
 		} finally {
 			isSubmitting = false;
 		}
@@ -140,8 +135,7 @@
 			comments = comments.filter((comment) => comment.id !== commentId);
 			totalCount = Math.max(0, totalCount - 1);
 		} catch (err) {
-			error = t('comments.failedToDelete');
-			surfaceError(err, { context: 'deleteMilestoneComment' });
+			surfaceError(err, { context: 'deleteMilestoneComment', title: t('comments.failedToDelete') });
 		}
 	}
 
@@ -160,14 +154,12 @@
 	async function saveEdit() {
 		if (!editingContent.trim() || !editingCommentId || isSavingEdit) return;
 		isSavingEdit = true;
-		error = '';
 		try {
 			const updated = await milestonesApi.updateComment(milestoneId, editingCommentId, editingContent);
 			comments = comments.map((comment) => (comment.id === updated.id ? updated : comment));
 			cancelEdit();
 		} catch (err) {
-			error = t('comments.failedToUpdate');
-			surfaceError(err, { context: 'updateMilestoneComment' });
+			surfaceError(err, { context: 'updateMilestoneComment', title: t('comments.failedToUpdate') });
 		} finally {
 			isSavingEdit = false;
 		}
@@ -194,10 +186,6 @@
 		{/if}
 	</h2>
 
-	{#if error}
-		<AlertBox variant="error" message={error} class="mb-4" />
-	{/if}
-
 	{#if canComment}
 		<div class="mb-6">
 			<CommentComposer
@@ -219,7 +207,9 @@
 	{#if loading}
 		<StateDisplay type="loading" />
 	{:else}
-		{#if comments.length === 0}
+		{#if loadFailed}
+			<StateDisplay type="error" message={t('comments.failedToLoad')} onRetry={loadComments} />
+		{:else if comments.length === 0}
 			<p class="text-sm mb-4" style="color: var(--ds-text-subtle);">{t('comments.noComments')}</p>
 		{/if}
 

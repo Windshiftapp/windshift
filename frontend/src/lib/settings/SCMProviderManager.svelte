@@ -44,7 +44,6 @@
 
   let providers = $state([]);
   let loading = $state(true);
-  let error = $state(null);
   let showCreateModal = $state(false);
   let showEditModal = $state(false);
   let editingProvider = $state(null);
@@ -129,7 +128,7 @@
     // (/admin/scm-providers?oauth=error&message=...), then clean the URL.
     const params = new URLSearchParams(window.location.search);
     if (params.get('oauth') === 'error') {
-      error = params.get('message') || t('settings.scmProviders.oauthCallbackError');
+      errorToast(params.get('message') || t('settings.scmProviders.oauthCallbackError'));
       window.history.replaceState({}, '', window.location.pathname);
     }
     const githubOutcome = params.get('github_app');
@@ -140,7 +139,7 @@
         successToast(t('settings.scmProviders.githubSetupPending'), t('settings.scmProviders.githubSetupTitle'));
       } else {
         const code = params.get('code') || 'unknown';
-        error = `${t('settings.scmProviders.githubSetupFailed')} (${code})`;
+        errorToast(`${t('settings.scmProviders.githubSetupFailed')} (${code})`);
       }
       window.history.replaceState({}, '', window.location.pathname);
     }
@@ -150,12 +149,11 @@
   async function loadProviders() {
     try {
       loading = true;
-      error = null;
       const response = await scmProviders.getAll();
       providers = response || [];
     } catch (err) {
       console.error('Failed to load SCM providers:', err);
-      error = t('settings.scmProviders.failedToLoad');
+      errorToast(t('settings.scmProviders.failedToLoad'));
     } finally {
       loading = false;
     }
@@ -329,7 +327,7 @@
       await loadProviders();
     } catch (err) {
       console.error('Failed to delete provider:', err);
-      error = t('settings.scmProviders.failedToDelete');
+      errorToast(t('settings.scmProviders.failedToDelete'));
     }
   }
 
@@ -476,13 +474,6 @@
       </Button>
     {/snippet}
   </PageHeader>
-
-  <!-- Error -->
-  {#if error}
-    <AlertBox type="error" dismissible ondismiss={() => error = null}>
-      {error}
-    </AlertBox>
-  {/if}
 
   <!-- Loading -->
   {#if loading}

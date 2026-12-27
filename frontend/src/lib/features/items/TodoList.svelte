@@ -375,10 +375,6 @@
     itemToDelete = null;
   }
 
-  function handleDeleteError(error) {
-    surfaceError(error, { context: 'deleteTodo' });
-  }
-
   function handleKeydown(event) {
     if (event.key === 'Enter') {
       saveTodo();
@@ -677,7 +673,6 @@
   bind:show={showDeleteConfirm}
   item={itemToDelete}
   ondeleted={handleDeleteComplete}
-  onerror={handleDeleteError}
 />
 
 <style>

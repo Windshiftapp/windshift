@@ -7,7 +7,6 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import User from '@lucide/svelte/icons/user';
 	import Bot from '@lucide/svelte/icons/bot';
-	import AlertBox from '../../components/AlertBox.svelte';
 	import Button from '../../components/Button.svelte';
 	import ItemDescriptionHistoryDialog from './ItemDescriptionHistoryDialog.svelte';
 	import EmptyState from '../../components/EmptyState.svelte';
@@ -320,7 +319,7 @@
 	{#if loading}
 		<StateDisplay type="loading" />
 	{:else if error}
-		<AlertBox message={error} />
+		<StateDisplay type="error" message={error} onRetry={loadHistory} />
 	{:else if groupedHistory.length === 0}
 		<EmptyState
 			icon={Clock}

@@ -236,7 +236,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   let typeChangeTarget = $state(null);
   let selectedTypeChangeStatusId = $state(null);
   let changingItemType = $state(false);
-  let typeChangeError = $state(null);
 
   let availableSubIssueTypes = $derived(itemDetailStore.availableSubIssueTypes);
 
@@ -788,7 +787,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 
   async function handleItemTypeChange(targetType) {
     if (!targetType || !item || targetType.id === item.item_type_id) return;
-    typeChangeError = null;
     typeChangeTarget = targetType;
 
     try {
@@ -816,7 +814,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 
     try {
       changingItemType = true;
-      typeChangeError = null;
       const updated = await itemsApi.changeType(item.id, {
         target_item_type_id: itemTypeId,
         ...(targetStatusId ? { target_status_id: targetStatusId } : {})
@@ -830,10 +827,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       successToast(t('items.itemTypeChanged'));
     } catch (error) {
       console.error('Failed to change item type:', error);
-      typeChangeError = error.message || String(error);
-      if (!showTypeChangeModal) {
-        errorToast(typeChangeError);
-      }
+      errorToast(error.message || String(error));
     } finally {
       changingItemType = false;
     }
@@ -845,7 +839,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     typeChangeAnalysis = null;
     typeChangeTarget = null;
     selectedTypeChangeStatusId = null;
-    typeChangeError = null;
   }
 
   function handleDeleteItem() {
@@ -895,11 +888,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
         : `/workspaces/${workspaceId}/list`;
       navigate(url);
     }
-  }
-
-  function handleDeleteError(err) {
-    console.error('Failed to delete item:', err);
-    showError(t('items.failedToDelete'), err.message || String(err));
   }
 
   async function toggleWatch() {
@@ -1618,12 +1606,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
         </p>
       </div>
 
-      {#if typeChangeError}
-        <div class="rounded border px-3 py-2 text-sm" style="border-color: var(--ds-border-danger); color: var(--ds-text-danger); background-color: var(--ds-background-danger);">
-          {typeChangeError}
-        </div>
-      {/if}
-
       <div class="rounded p-3" style="background-color: var(--ds-surface-raised);">
         <div class="text-sm mb-2" style="color: var(--ds-text-subtle);">
           Current status: <span style="color: var(--ds-text);">{objectDisplayName({ id: typeChangeAnalysis.current_status_id, name: typeChangeAnalysis.current_status_name }, 'status') || 'None'}</span>
@@ -1661,7 +1643,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   bind:show={itemDetailStore.showDeleteDialog}
   item={itemDetailStore.item}
   ondeleted={handleDeleteComplete}
-  onerror={handleDeleteError}
 />
 
 <!-- Link Item Modal -->

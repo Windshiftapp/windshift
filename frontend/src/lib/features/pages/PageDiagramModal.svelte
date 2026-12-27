@@ -67,7 +67,6 @@
       initialData = await preparePageDiagramScene(await res.json());
     } catch (err) {
       console.error('Failed to load diagram for edit:', err);
-      errorToast(t('editors.diagramLoadError'));
       loadError = err?.message || t('editors.diagramLoadError');
       initialData = null;
     } finally {

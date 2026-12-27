@@ -9,7 +9,6 @@
   import { errorToast, successToast, surfaceError } from '../stores/toasts.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
   import { copyToClipboard } from '../utils/clipboard.js';
-  import AlertBox from '../components/AlertBox.svelte';
   import BoardPublicationLocations from '../features/collections/BoardPublicationLocations.svelte';
   import { publicBaseURL } from '../runtime/contextPath.js';
   import DataTable from '../components/DataTable.svelte';
@@ -28,7 +27,6 @@
   let rows = $state([]);
   let total = $state(0);
   let loading = $state(true);
-  let error = $state('');
   let selected = $state(null);
   let revokeTarget = $state(null);
   let showRevoke = $state(false);
@@ -40,12 +38,11 @@
     const admin = $isSystemAdmin;
     refresh;
     loading = true;
-    error = '';
     boardPublications.list(filters, { admin, signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
       rows = result.data;
       total = result.pagination.total_items;
-    }).catch(err => { if (!controller.signal.aborted) error = err.message; })
+    }).catch(err => { if (!controller.signal.aborted) surfaceError(err, { context: 'loadPublicBoards' }); })
       .finally(() => { if (!controller.signal.aborted) loading = false; });
     return () => controller.abort();
   });
@@ -162,7 +159,6 @@
     <SelectField label="Publication state" value={publicationState} onchange={value => { publicationState = value; page = 1; }} options={[{ value: 'all', label: 'All' }, { value: 'enabled', label: 'Enabled' }, { value: 'disabled', label: 'Disabled' }, { value: 'revoked', label: 'Revoked' }]} dataTestid="public-boards-state" class="w-44" />
     <SelectField label="Audience" value={accessMode} onchange={value => { accessMode = value; page = 1; }} options={[{ value: '', label: 'All audiences' }, { value: 'public', label: 'Unrestricted' }, { value: 'organisations', label: 'Windshift organisations' }]} dataTestid="public-boards-access-mode" class="w-56" />
   </div>
-  {#if error}<AlertBox variant="error" message={error} />{/if}
   <DataTable {columns} data={rows} keyField="collection_id" {loading} pagination totalItems={total} pageSize={25} bind:currentPage={page} emptyMessage="No previously published boards" actionItems={buildActionItems} actionTriggerTestid={item => `public-board-actions-${item.collection_id}`} rowAttrs={item => ({ 'data-testid': `public-board-row-${item.collection_id}` })}>
     {#snippet locations(item)}<BoardPublicationLocations publication={item} />{/snippet}
   </DataTable>

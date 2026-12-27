@@ -16,6 +16,7 @@
   import { navigate } from '../../router.js';
   import PageHeader from '../../layout/PageHeader.svelte';
   import AlertBox from '../../components/AlertBox.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import BackButton from '../../components/BackButton.svelte';
   import Button from '../../components/Button.svelte';
   import Card from '../../components/Card.svelte';
@@ -40,7 +41,6 @@
   let loading = $state(true);
   let saving = $state(false);
   let error = $state('');
-  let submitError = $state('');
 
   let templateKey = $state('');
   let profileType = $state('standard');
@@ -316,7 +316,6 @@
   async function createProfile() {
     if (!canSubmit) return;
     saving = true;
-    submitError = '';
     try {
       const body = {
         template_key: templateKey,
@@ -365,7 +364,7 @@
       draftReady = false;
       navigate(`/workspaces/${workspaceId}/agents/${created.id}`);
     } catch (err) {
-      submitError = err.message || 'The agent could not be created.';
+      errorToast(err.message || 'The agent could not be created.');
     } finally {
       saving = false;
     }
@@ -621,9 +620,6 @@
             variant="warning"
             message="No enabled LLM connection is available. Ask a system administrator to configure one."
           />
-        {/if}
-        {#if submitError}
-          <AlertBox variant="error" message={submitError} class="mt-4" />
         {/if}
 
         <div class="mt-6 flex justify-end gap-3">

@@ -9,7 +9,6 @@
   import Palette from '@lucide/svelte/icons/palette';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
-  import AlertBox from '../components/AlertBox.svelte';
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
@@ -33,7 +32,6 @@
   let themes = $state([]);
   let activeTheme = $state(null);
   let loading = $state(true);
-  let error = $state(null);
   let showCreateForm = $state(false);
   let editingTheme = $state(null);
   let translationEditor = $state(null);
@@ -74,10 +72,8 @@
   async function loadThemes() {
     try {
       loading = true;
-      error = null;
       themes = await themesApi.getAll();
     } catch (err) {
-      error = t('settings.themeManager.failedToLoad');
       surfaceError(err, { context: 'loadThemes' });
     } finally {
       loading = false;
@@ -94,7 +90,6 @@
 
   async function createTheme() {
     try {
-      error = null;
       const created = await themesApi.create(newTheme);
       themes = [...themes, created];
 
@@ -102,7 +97,6 @@
       newTheme = createDefaultTheme();
       showCreateForm = false;
     } catch (err) {
-      error = t('settings.themeManager.failedToCreate');
       surfaceError(err, { context: 'createTheme' });
     }
   }
@@ -127,7 +121,6 @@
         target[field] = result.logo_url;
       }
     } catch (err) {
-      error = t('settings.themeManager.failedToUploadLogo');
       surfaceError(err, { context: 'uploadThemeLogo' });
     } finally {
       uploadingLogo = false;
@@ -136,7 +129,6 @@
 
   async function updateTheme(id, data) {
     try {
-      error = null;
       const updated = await themesApi.update(id, data);
       themes = themes.map(t => t.id === id ? updated : t);
       // If this theme is active, update active theme
@@ -144,10 +136,10 @@
         activeTheme = updated;
       }
       await brandStore.reload();
+      return true;
     } catch (err) {
-      error = t('settings.themeManager.failedToUpdate');
-      console.error('Error updating theme:', err);
-      throw err;
+      surfaceError(err, { context: 'updateTheme' });
+      return false;
     }
   }
 
@@ -162,18 +154,15 @@
     if (!confirmed) return;
 
     try {
-      error = null;
       await themesApi.delete(id);
       themes = themes.filter(t => t.id !== id);
     } catch (err) {
-      error = t('settings.themeManager.failedToDelete');
       surfaceError(err, { context: 'deleteTheme' });
     }
   }
 
   async function activateTheme(id) {
     try {
-      error = null;
       await themesApi.activate(id);
       
       // Update local state
@@ -184,7 +173,6 @@
       applyTheme(activeTheme);
       await brandStore.reload();
     } catch (err) {
-      error = t('settings.themeManager.failedToActivate');
       surfaceError(err, { context: 'activateTheme' });
     }
   }
@@ -231,7 +219,7 @@
   async function handleEditSubmit(e) {
     e.preventDefault();
     translationEditor?.validate();
-    await updateTheme(editingTheme.id, {
+    const updated = await updateTheme(editingTheme.id, {
       name: editingTheme.name,
       description: editingTheme.description,
       nav_background_color_light: editingTheme.nav_background_color_light,
@@ -248,6 +236,7 @@
       button_color_dark: editingTheme.button_color_dark || '',
       is_active: editingTheme.is_active
     });
+    if (!updated) return;
     await translationEditor?.save();
     await Promise.all([loadThemes(), loadActiveTheme()]);
     editingTheme = null;
@@ -373,10 +362,6 @@
       <Palette class="w-4 h-4" />
       <span>{t('common.active')}: <strong style="color: var(--ds-text);">{getThemeDisplayValue(activeTheme, 'name')}</strong></span>
     </div>
-  {/if}
-
-  {#if error}
-    <AlertBox variant="error" message={error} class="mb-6" />
   {/if}
 
 <Modal isOpen={showCreateForm} onclose={() => showCreateForm = false} maxWidth="max-w-2xl">

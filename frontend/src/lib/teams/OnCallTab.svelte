@@ -15,7 +15,6 @@
   import Card from '../components/Card.svelte';
   import Lozenge from '../components/Lozenge.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
   import ScheduleEditor from './ScheduleEditor.svelte';
   import LayerEditor from './LayerEditor.svelte';
   import OverrideEditor from './OverrideEditor.svelte';
@@ -27,7 +26,6 @@
   let schedules = $state([]);
   let currentByScheduleId = $state(new Map());
   let loading = $state(false);
-  let error = $state('');
 
   let showScheduleEditor = $state(false);
   let editingSchedule = $state(null);
@@ -41,9 +39,8 @@
       const overview = await loadTeamOnCallOverview(team.id);
       schedules = overview.schedules;
       currentByScheduleId = overview.currentByScheduleId;
-      error = '';
     } catch (err) {
-      error = err.message || t('teams.oncall.failedToLoad');
+      errorToast(err.message || t('teams.oncall.failedToLoad'));
     } finally {
       loading = false;
     }
@@ -148,10 +145,6 @@
       </Button>
     {/if}
   </div>
-
-  {#if error}
-    <AlertBox message={error} />
-  {/if}
 
   {#if loading}
     <div class="text-center py-8" style="color: var(--ds-text-subtle)">

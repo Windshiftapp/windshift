@@ -11,6 +11,7 @@
   import EntityRowActions from './EntityRowActions.svelte';
   import { confirm } from '../composables/useConfirm.js';
   import { t } from '../stores/i18n.svelte.js';
+  import { errorToast, userErrorMessage } from '../stores/toasts.svelte.js';
   import { toHotkeyString } from '../utils/keyboardShortcuts.js';
   import './settings-form.css';
 
@@ -50,7 +51,6 @@
    *   actionTriggerTestid?: ((item: any) => string) | null,
    *   confirmTestid?: string,
    *   formMaxWidth?: string,
-   *   errorTestid?: string,
    *   canActOn?: (item: any) => boolean,
    *   rowTestid?: (item: any) => string,
    *   rowAttrs?: (item: any) => Record<string, any>,
@@ -100,7 +100,6 @@
     actionTriggerTestid = null,
     confirmTestid = 'entity-form-confirm',
     formMaxWidth = 'max-w-lg',
-    errorTestid = undefined,
     canActOn = () => true,
     rowTestid = undefined,
     rowAttrs = undefined,
@@ -125,7 +124,6 @@
   let items = $state([]);
   let loading = $state(true);
   let saving = $state(false);
-  let error = $state(null);
   let showForm = $state(false);
   let editingItem = $state(null);
   let searchQuery = $state('');
@@ -138,7 +136,6 @@
   const hasNoMatches = $derived(items.length > 0 && visibleItems.length === 0);
 
   function reportError(err, phase, item = editingItem) {
-    // Returning false lets the scaffold fall back to its own error banner.
     if (onError && onError(err, phase, item) !== false) {
       return;
     }
@@ -147,13 +144,12 @@
       save: t('dialogs.alerts.failedToSave', { error: title }),
       delete: t('dialogs.alerts.failedToDelete', { error: title }),
     }[phase];
-    error = err?.message || errorLabels[phase] || fallback;
+    errorToast(userErrorMessage(err, errorLabels[phase] || fallback));
   }
 
   async function reload() {
     try {
       loading = true;
-      error = null;
       items = (await load()) ?? [];
     } catch (err) {
       reportError(err, 'load');
@@ -188,7 +184,7 @@
     if (saving || submitDisabled()) return;
     const validationError = onValidate?.();
     if (validationError) {
-      error = validationError;
+      errorToast(validationError);
       return;
     }
     saving = true;
@@ -278,10 +274,6 @@
     </Button>
   {/snippet}
 </PageHeader>
-
-{#if error}
-  <div class="error" data-testid={errorTestid}>{error}</div>
-{/if}
 
 {#if searchText}
   <div class="mb-6">

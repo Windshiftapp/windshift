@@ -12,7 +12,6 @@
 		IconHistory
 	} from '@tabler/icons-svelte-runes';
 	import { milestones as milestonesApi } from '../../api/planning.js';
-	import AlertBox from '../../components/AlertBox.svelte';
 	import Button from '../../components/Button.svelte';
 	import StateDisplay from '../../components/StateDisplay.svelte';
 	import LinkComponent from '../../components/Link.svelte';
@@ -105,13 +104,11 @@
 	style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
 	data-testid="milestone-activity"
 >
-	{#if error}
-		<AlertBox variant="error" message={error} class="mb-4" />
-	{/if}
-
 	{#if loading}
 		<StateDisplay type="loading" />
-	{:else if entries.length === 0 && !error}
+	{:else if error && entries.length === 0}
+		<StateDisplay type="error" message={error} onRetry={loadFirstPage} />
+	{:else if entries.length === 0}
 		<div class="flex items-center gap-2 text-sm" style="color: var(--ds-text-subtle);">
 			<IconHistory class="w-4 h-4" />
 			{t('milestones.activity.empty')}
@@ -149,6 +146,9 @@
 
 		{#if hasMore}
 			<div class="mt-4">
+				{#if error}
+					<p role="alert" class="text-sm text-ds-text-danger mb-2">{error}</p>
+				{/if}
 				<Button size="small" onclick={loadMore} loading={loadingMore} dataTestid="milestone-activity-load-more">
 					{t('common.loadMore')}
 				</Button>

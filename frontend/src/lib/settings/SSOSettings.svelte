@@ -51,7 +51,6 @@
 
   let providers = $state([]);
   let loading = $state(true);
-  let error = $state(null);
   let showCreateModal = $state(false);
   let showEditModal = $state(false);
   /** @type {{ id: string, name: string, slug: string, type: string, enabled: boolean, [key: string]: any } | null} */
@@ -167,14 +166,12 @@
   async function loadProviders() {
     try {
       loading = true;
-      error = null;
       await ssoStore.loadProviders();
       // Get providers from store
       ssoStore.subscribe(state => {
         providers = state.adminProviders || [];
       })();
     } catch (err) {
-      error = t('settings.sso.failedToLoad');
       surfaceError(err, { context: 'loadSsoProviders' });
     } finally {
       loading = false;
@@ -296,7 +293,6 @@
 
     try {
       saving = true;
-      error = null;
       await ssoStore.createProvider(buildPayload());
       closeModals();
       await loadProviders();
@@ -305,7 +301,7 @@
         ...formErrors,
         submit: err.message || t('settings.sso.failedToCreate')
       };
-      surfaceError(err, { context: 'createSsoProvider' });
+      surfaceError(err, { context: 'createSsoProvider', silent: true });
     } finally {
       saving = false;
     }
@@ -316,7 +312,6 @@
 
     try {
       saving = true;
-      error = null;
       await ssoStore.updateProvider(editingProvider.id, buildPayload());
       closeModals();
       await loadProviders();
@@ -325,7 +320,7 @@
         ...formErrors,
         submit: err.message || t('settings.sso.failedToUpdate')
       };
-      surfaceError(err, { context: 'updateSsoProvider' });
+      surfaceError(err, { context: 'updateSsoProvider', silent: true });
     } finally {
       saving = false;
     }
@@ -342,11 +337,9 @@
 
     try {
       saving = true;
-      error = null;
       await ssoStore.deleteProvider(provider.id);
       await loadProviders();
     } catch (err) {
-      error = err.message || t('settings.sso.failedToDelete');
       surfaceError(err, { context: 'deleteSsoProvider' });
     } finally {
       saving = false;
@@ -357,13 +350,12 @@
     try {
       testLoading = true;
       testResult = null;
-      error = null;
 
       const result = await ssoStore.testProvider(editingProvider.id);
       testResult = result;
     } catch (err) {
       testResult = { success: false, error: err.message || t('settings.sso.connectionTestFailed') };
-      surfaceError(err, { context: 'testSsoProvider' });
+      surfaceError(err, { context: 'testSsoProvider', silent: true });
     } finally {
       testLoading = false;
     }
@@ -405,11 +397,6 @@
       {/if}
     {/snippet}
   </PageHeader>
-
-  <!-- Error Message -->
-  {#if error}
-    <AlertBox type="error">{error}</AlertBox>
-  {/if}
 
   <!-- Missing BASE_URL makes every generated callback point at the fallback -->
   {#if baseURLUnconfigured}

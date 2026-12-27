@@ -36,6 +36,7 @@
   import Input from '../../components/Input.svelte';
   import Select from '../../components/Select.svelte';
   import StateDisplay from '../../components/StateDisplay.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import Tabs from '../../components/Tabs.svelte';
   import Textarea from '../../components/Textarea.svelte';
   import ConfirmDialog from '../../dialogs/ConfirmDialog.svelte';
@@ -58,7 +59,7 @@
   let checking = $state(false);
   let activating = $state(false);
   let error = $state('');
-  let actionError = $state('');
+  let testPollError = $state('');
   let activeTab = $state('overview');
   let profileRuns = $state([]);
   let archiveDialogOpen = $state(false);
@@ -269,11 +270,11 @@
   async function checkReadiness() {
     if (!canAdmin) return;
     checking = true;
-    actionError = '';
     try {
       validation = await agentBindings.validateProfile(workspaceId, agentId);
     } catch (err) {
-      actionError = err.message || 'Readiness could not be checked.';
+      validation = null;
+      errorToast(err.message || 'Readiness could not be checked.');
     } finally {
       checking = false;
     }
@@ -281,7 +282,6 @@
 
   async function activate() {
     activating = true;
-    actionError = '';
     try {
       adminProfile = await agentBindings.activateProfile(workspaceId, agentId);
       validation = { ready: true, errors: [] };
@@ -293,8 +293,8 @@
         profile_version: adminProfile.profile_version,
       };
     } catch (err) {
-      if (err?.data?.errors) validation = err.data;
-      actionError = err.message || 'The agent could not be made Ready.';
+      if (err?.data?.errors?.length) validation = err.data;
+      else errorToast(err.message || 'The agent could not be made Ready.');
     } finally {
       activating = false;
     }
@@ -302,13 +302,12 @@
 
   async function archiveProfile() {
     lifecycleChanging = true;
-    actionError = '';
     try {
       await agentBindings.remove(workspaceId, agentId);
       agent = { ...agent, lifecycle: 'archived', availability: 'archived', available: false };
       adminProfile = { ...adminProfile, lifecycle: 'archived' };
     } catch (err) {
-      actionError = err.message || 'The agent could not be archived.';
+      errorToast(err.message || 'The agent could not be archived.');
     } finally {
       lifecycleChanging = false;
     }
@@ -316,13 +315,12 @@
 
   async function restoreProfile() {
     lifecycleChanging = true;
-    actionError = '';
     try {
       adminProfile = await agentBindings.restore(workspaceId, agentId);
       agent = { ...agent, lifecycle: 'draft', availability: 'draft', available: false };
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'The agent could not be restored.';
+      errorToast(err.message || 'The agent could not be restored.');
     } finally {
       lifecycleChanging = false;
     }
@@ -335,7 +333,6 @@
     const submitted = instructionsDraft;
     savingInstructions = true;
     instructionsSaved = false;
-    actionError = '';
     try {
       await agentBindings.updateAgentConfig(workspaceId, agentId, {
         instructions: submitted,
@@ -350,7 +347,7 @@
       instructionsSaved = true;
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'Instructions could not be saved.';
+      errorToast(err.message || 'Instructions could not be saved.');
     } finally {
       savingInstructions = false;
     }
@@ -383,7 +380,6 @@
     if (!canAdmin || !adminProfile || !knowledgeChanged || savingKnowledge) return;
     savingKnowledge = true;
     knowledgeSaved = false;
-    actionError = '';
     try {
       await agentBindings.updateAgentConfig(workspaceId, agentId, {
         instructions: adminProfile.instructions || '',
@@ -398,7 +394,7 @@
       knowledgeSaved = true;
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'Knowledge sources could not be saved.';
+      errorToast(err.message || 'Knowledge sources could not be saved.');
     } finally {
       savingKnowledge = false;
     }
@@ -420,7 +416,6 @@
     ) return;
     savingTools = true;
     toolsSaved = false;
-    actionError = '';
     try {
       const updated = await agentBindings.update(workspaceId, agentId, {
         repos: [],
@@ -449,7 +444,7 @@
       toolsSaved = true;
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'Tools and access could not be saved.';
+      errorToast(err.message || 'Tools and access could not be saved.');
     } finally {
       savingTools = false;
     }
@@ -463,7 +458,6 @@
     const submittedConnectionId = Number(modelConnectionId);
     savingModel = true;
     modelSaved = false;
-    actionError = '';
     try {
       await agentBindings.updateAgentConfig(workspaceId, agentId, {
         instructions: adminProfile.instructions || '',
@@ -486,7 +480,7 @@
       modelSaved = Number(modelConnectionId) === submittedConnectionId;
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'The model could not be changed.';
+      errorToast(err.message || 'The model could not be changed.');
     } finally {
       savingModel = false;
     }
@@ -496,7 +490,6 @@
     if (!canAdmin || !adminProfile || !overviewChanged || savingOverview) return;
     savingOverview = true;
     overviewSaved = false;
-    actionError = '';
     try {
       const updated = await agentBindings.updateProfile(workspaceId, agentId, {
         expected_version: adminProfile.profile_version,
@@ -524,7 +517,7 @@
       overviewSaved = true;
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'Profile overview could not be saved.';
+      errorToast(err.message || 'Profile overview could not be saved.');
     } finally {
       savingOverview = false;
     }
@@ -533,7 +526,6 @@
   async function connectRunner() {
     if (!selectedRunnerPoolId || connectingRunner || runnerAssignmentLocked) return;
     connectingRunner = true;
-    actionError = '';
     try {
       const updated =
         agent.profile_type === 'legacy'
@@ -559,7 +551,7 @@
       };
       await checkReadiness();
     } catch (err) {
-      actionError = err.message || 'The runner pool could not be authorized.';
+      errorToast(err.message || 'The runner pool could not be authorized.');
     } finally {
       connectingRunner = false;
     }
@@ -585,6 +577,7 @@
     if (!activeTestRunId || activeTab !== 'test') return;
     try {
       const current = await agentRuns.get(activeTestRunId);
+      testPollError = '';
       testRun = current;
       if (['succeeded', 'failed', 'canceled'].includes(current.status)) {
         activeTestRunId = null;
@@ -598,7 +591,7 @@
       testPollAttempt += 1;
       scheduleTestPoll(Math.min(10_000, 1_500 * 2 ** Math.min(testPollAttempt, 3)));
     } catch (err) {
-      actionError = err.message || 'The verification run could not be refreshed.';
+      testPollError = err.message || 'The verification run could not be refreshed.';
       testPollAttempt += 1;
       scheduleTestPoll(Math.min(10_000, 1_500 * 2 ** Math.min(testPollAttempt, 3)));
     }
@@ -610,7 +603,7 @@
     testResult = null;
     testRun = null;
     activeTestRunId = null;
-    actionError = '';
+    testPollError = '';
     try {
       const result = await agentBindings.testProfile(workspaceId, agentId, testPrompt);
       if (result.mode === 'standard') {
@@ -620,7 +613,7 @@
         activeTestRunId = result.run_id;
       }
     } catch (err) {
-      actionError = err.message || 'The private test could not be started.';
+      errorToast(err.message || 'The private test could not be started.');
     } finally {
       testing = false;
     }
@@ -629,12 +622,11 @@
   async function cancelTestRun() {
     if (!testRun?.id || cancellingTest) return;
     cancellingTest = true;
-    actionError = '';
     try {
       await agentRuns.cancel(testRun.id);
       await pollTestRun();
     } catch (err) {
-      actionError = err.message || 'The verification run could not be cancelled.';
+      errorToast(err.message || 'The verification run could not be cancelled.');
     } finally {
       cancellingTest = false;
     }
@@ -678,9 +670,6 @@
 {#snippet saveFeedback(saved, message)}
   {#if saved}
     <AlertBox variant="success" {message} class="mt-4" />
-  {/if}
-  {#if actionError}
-    <AlertBox variant="error" message={actionError} class="mt-4" />
   {/if}
 {/snippet}
 
@@ -927,10 +916,6 @@
               Check again
             </Button>
           </div>
-
-          {#if actionError}
-            <AlertBox variant="error" message={actionError} class="mt-4" />
-          {/if}
 
           {#if validation?.ready}
             <AlertBox variant="success" class="mt-4">
@@ -1209,9 +1194,6 @@
                   {adminProfile?.repos?.length || 0} configured repository/repositories · Token
                   lifetime {adminProfile?.token_ttl_minutes || 60} minutes
                 </p>
-                {#if actionError}
-                  <AlertBox variant="error" message={actionError} />
-                {/if}
               </div>
             {/if}
           </Card>
@@ -1312,11 +1294,11 @@
                   {#if testRun.error}
                     <p class="mt-1 text-xs">{testRun.error}</p>
                   {/if}
+                  {#if testPollError}
+                    <p class="mt-1 text-xs text-ds-text-danger">{testPollError}</p>
+                  {/if}
                 </div>
               </AlertBox>
-            {/if}
-            {#if actionError}
-              <AlertBox variant="error" message={actionError} class="mt-4" />
             {/if}
           </Card>
         {:else}

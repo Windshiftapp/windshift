@@ -3,7 +3,7 @@
 	import { FileText, Plus, Trash2 } from '@lucide/svelte';
 	import { pages as pagesApi } from '../../api/pages.js';
 	import { milestones as milestonesApi } from '../../api/planning.js';
-	import AlertBox from '../../components/AlertBox.svelte';
+	import StateDisplay from '../../components/StateDisplay.svelte';
 	import LinkComponent from '../../components/Link.svelte';
 	import DialogFooter from '../../dialogs/DialogFooter.svelte';
 	import Modal from '../../dialogs/Modal.svelte';
@@ -161,7 +161,7 @@
 		</div>
 
 		{#if error}
-			<AlertBox variant="error" message={error} class="mb-3" />
+			<StateDisplay type="error" message={error} onRetry={loadLinks} />
 		{/if}
 
 		{#if links.length > 0}

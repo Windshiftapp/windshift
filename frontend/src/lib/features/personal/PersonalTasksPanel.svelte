@@ -15,7 +15,7 @@
   import Input from '../../components/Input.svelte';
   import Button from '../../components/Button.svelte';
   import { t } from '../../stores/i18n.svelte.js';
-  import { surfaceError } from '../../stores/toasts.svelte.js';
+  import { errorToast, surfaceError } from '../../stores/toasts.svelte.js';
 
   let {
     itemId,
@@ -170,13 +170,12 @@
     if (!personalWorkspace) {
       // Reachable only if the store failed to provision a personal workspace;
       // surface it instead of silently dropping the action (WI-1390).
-      error = t('personal.noPersonalWorkspace');
+      errorToast(t('personal.noPersonalWorkspace'));
       return;
     }
 
     try {
       adding = true;
-      error = null;
 
       const newTask = await items.create({
         workspace_id: personalWorkspace.id,
@@ -191,7 +190,6 @@
       newTaskTitle = '';
       showAddForm = false;
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'createPersonalTask' });
     } finally {
       adding = false;
@@ -211,7 +209,6 @@
         t.id === task.id ? { ...t, status_id: newStatusId } : t
       );
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'togglePersonalTask' });
     }
   }
@@ -224,7 +221,6 @@
       // Remove from list
       personalTasks = personalTasks.filter(t => t.id !== task.id);
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'unlinkPersonalTask' });
     }
   }
@@ -232,7 +228,7 @@
   // Navigate to task detail
   function handleNavigateToTask(task) {
     if (!personalWorkspace) {
-      error = t('personal.noPersonalWorkspace');
+      errorToast(t('personal.noPersonalWorkspace'));
       return;
     }
     navigate(`/personal/items/${task.id}`);

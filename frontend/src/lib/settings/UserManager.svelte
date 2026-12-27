@@ -42,7 +42,6 @@
 
 	let users = $state([]);
 	let loading = $state(false);
-	let error = $state('');
 	let searchQuery = $state('');
 	let showCreateForm = $state(false);
 	let editingUser = $state(null);
@@ -106,17 +105,15 @@
 		loading = true;
 		try {
 			users = await getAdminUsers();
-			error = '';
 		} catch (err) {
-			error = userErrorMessage(err, t('users.failedToLoad'));
+			reportUserError(err, t('users.failedToLoad'));
 		} finally {
 			loading = false;
 		}
 	}
 
 	function reportUserError(err, fallback) {
-		error = userErrorMessage(err, fallback);
-		surfaceError(err, { context: 'UserManager', message: error });
+		surfaceError(err, { context: 'UserManager', message: userErrorMessage(err, fallback) });
 	}
 
 	async function saveUser() {
@@ -555,10 +552,6 @@
 			</div>
 		{/snippet}
 	</PageHeader>
-
-	{#if error}
-		<AlertBox message={error} />
-	{/if}
 
 	<Modal isOpen={showCreateForm} onclose={resetForm} maxWidth="max-w-2xl">
 		<ModalHeader

@@ -408,8 +408,7 @@
       await loadFolders();
       showCaseForm = false;
     } catch (error) {
-      caseFormError = error?.message || t('testing.failedToSaveCase');
-      surfaceError(error, { context: 'saveTestCase' });
+      surfaceError(error, { context: 'saveTestCase', title: t('testing.failedToSaveCase') });
     }
   }
 

@@ -8,7 +8,7 @@
   import Button from '../components/Button.svelte';
   import ModalBackdrop from '../components/ModalBackdrop.svelte';
   import Spinner from '../components/Spinner.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
+  import { errorToast } from '../stores/toasts.svelte.js';
   import FormField from '../components/FormField.svelte';
   import Input from '../components/Input.svelte';
   import Radio from '../components/Radio.svelte';
@@ -20,7 +20,6 @@
     show = $bindable(false),
     item = null, // { id, title, parentId }
     ondeleted = null, // callback when deletion completes
-    onerror = null, // callback on error
     oncancel = null
   } = $props();
 
@@ -140,7 +139,6 @@
     if (!canConfirmDelete) return;
 
     loading = true;
-    error = null;
 
     try {
       if (selectedMode === 'reparent') {
@@ -154,9 +152,7 @@
       }
       show = false;
     } catch (err) {
-      console.error('Delete failed:', err);
-      error = err.message;
-      onerror?.(err);
+      errorToast(err.message || String(err), t('items.failedToDelete'));
     } finally {
       loading = false;
     }
@@ -213,6 +209,8 @@
       <div class="px-6 py-4">
         {#if loadingInfo}
           <StateDisplay type="loading" />
+        {:else if error}
+          <StateDisplay type="error" message={error} onRetry={() => loadDeleteInfo(item.id)} />
         {:else if hasChildren}
           <!-- Has children - show options -->
           <p class="text-sm mb-4" style="color: var(--ds-text-subtle);">
@@ -329,10 +327,6 @@
           </p>
         {/if}
 
-        <!-- Error message -->
-        {#if error}
-          <AlertBox variant="error" message={error} class="mt-4" />
-        {/if}
       </div>
 
       <!-- Footer -->

@@ -26,7 +26,7 @@
   import { t } from '../stores/i18n.svelte.js';
   import { fieldValue, toIdKeyedCustomFieldValues } from '../utils/customFieldValues.js';
   import DescriptionText from '../components/DescriptionText.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
+  import StateDisplay from '../components/StateDisplay.svelte';
   import { formatAuthenticatedDateTime } from '../utils/authenticatedDateFormatter.js';
   import { itemUrl } from '../utils/urls.js';
   import { getChannelTypeIcon } from '../features/channels/channelTypes.js';
@@ -256,7 +256,7 @@
       <Spinner />
     </div>
   {:else if error}
-    <AlertBox variant="error" message={error} />
+    <StateDisplay type="error" message={error} onRetry={loadCustomer} />
   {:else if customer}
     <FragmentSlot point="contact.detail.content" context={{contactId:customer.id,organizationId:customer.customer_organisation_id,canEdit:canManage}} />
     <!-- Header Section -->

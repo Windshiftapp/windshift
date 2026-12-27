@@ -25,7 +25,6 @@
 
   let leavePeriods = $state([]);
   let loading = $state(false);
-  let error = $state('');
   let showModal = $state(false);
   let editing = $state(null);
   let busy = $state(false);
@@ -50,9 +49,8 @@
     loading = true;
     try {
       leavePeriods = (await leave.list(userId)) || [];
-      error = '';
     } catch (err) {
-      error = err.message || t('profile.leave.failedToLoad');
+      errorToast(err.message || t('profile.leave.failedToLoad'));
     } finally {
       loading = false;
     }
@@ -130,7 +128,7 @@
       closeModal();
       await load();
     } catch (err) {
-      formError = err.message || t('profile.leave.failedToSave');
+      errorToast(err.message || t('profile.leave.failedToSave'));
     } finally {
       busy = false;
     }
@@ -231,10 +229,6 @@
       {t('profile.leave.scheduleLeave')}
     </Button>
   </div>
-
-  {#if error}
-    <AlertBox message={error} />
-  {/if}
 
   {#if loading}
     <div class="text-center py-8" style="color: var(--ds-text-subtle)">

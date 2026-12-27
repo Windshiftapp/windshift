@@ -10,6 +10,7 @@
   import CustomerPolicyFields from '../../customer/CustomerPolicyFields.svelte';
   import BoardPublicationLocations from './BoardPublicationLocations.svelte';
   import { publicBaseURL } from '../../runtime/contextPath.js';
+  import { surfaceError } from '../../stores/toasts.svelte.js';
 
   let { collectionId, onsaved = null, oncancel = null, onbeforesave = null } = $props();
   let original = $state(null);
@@ -75,7 +76,7 @@
     try {
       const rows = await boardPublications.history(collectionId);
       if (current === generation) history = rows;
-    } catch (err) { if (current === generation) error = err.message; }
+    } catch (err) { if (current === generation) surfaceError(err, { context: 'loadBoardSharingHistory' }); }
     finally { if (current === generation) historyLoading = false; }
   }
 

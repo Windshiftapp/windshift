@@ -14,9 +14,9 @@
 	import { formatHistoryTimestamp, formatRelativeTime, getUserTimezone } from '../../utils/dateFormatter.js';
 	import { getShortcut, matchesShortcut } from '../../utils/keyboardShortcuts.js';
 	import { t } from '../../stores/i18n.svelte.js';
-	import { surfaceError } from '../../stores/toasts.svelte.js';
+	import { errorToast, surfaceError } from '../../stores/toasts.svelte.js';
 	import Badge from '../../components/Badge.svelte';
-	import AlertBox from '../../components/AlertBox.svelte';
+	import StateDisplay from '../../components/StateDisplay.svelte';
 	import Tooltip from '../../components/Tooltip.svelte';
 	import Shield from '@lucide/svelte/icons/shield';
 	import Bot from '@lucide/svelte/icons/bot';
@@ -43,7 +43,7 @@
 	let comments = $state([]);
 	let newCommentContent = $state('');
 	let isSubmitting = $state(false);
-	let error = $state('');
+	let loadFailed = $state(false);
 	let editorRef = $state(null);
 	let attachmentPreview = $state(null);
 	let isInternalComment = $state(false);
@@ -185,8 +185,8 @@
 			// That is expected lifecycle control flow, not a failed comment load.
 			if (isExpectedBackgroundSyncError(err)) return;
 			if (initial) {
-				console.error('Failed to load comments:', err);
-				error = t('comments.failedToLoad');
+				surfaceError(err, { context: 'loadComments', silent: true });
+				loadFailed = true;
 				comments = [];
 				hasMore = false;
 				totalCount = 0;
@@ -199,6 +199,7 @@
 		}
 		if (version !== reconciliationVersion) return;
 
+		loadFailed = false;
 		comments = response?.comments || [];
 		hasMore = Boolean(response?.has_more);
 		olderCursor = response?.next_cursor || '';
@@ -238,6 +239,7 @@
 
 		comments = mergeCommentRows(comments, next);
 		if (!hadRefreshCursor) {
+			loadFailed = false;
 			hasMore = Boolean(response?.has_more);
 			olderCursor = response?.next_cursor || '';
 			totalCount = Number.isInteger(response?.total) ? response.total : comments.length;
@@ -300,6 +302,7 @@
 			comment.author_id !== currentUserId &&
 			(!previousNewest || compareFeedRows(comment, previousNewest) > 0)
 		).length;
+		loadFailed = false;
 		comments = mergeCommentRows([], fresh);
 		totalCount = Number.isInteger(firstResponse?.total) ? firstResponse.total : comments.length;
 		hasMore = Boolean(lastResponse?.has_more);
@@ -328,7 +331,6 @@
 		if (!olderCursor) return;
 
 		isLoadingMore = true;
-		error = '';
 		try {
 			const response = await loadAttributedComments(itemId, {
 				limit: COMMENT_PAGE_SIZE,
@@ -340,8 +342,7 @@
 			olderCursor = response?.next_cursor || '';
 			onCommentsLoaded?.({ count: totalCount });
 		} catch (err) {
-			console.error('Failed to load older comments:', err);
-			error = t('comments.failedToLoad');
+			surfaceError(err, { context: 'loadMoreComments', title: t('comments.failedToLoad') });
 		} finally {
 			isLoadingMore = false;
 		}
@@ -394,7 +395,6 @@
 		if (!canComment || !newCommentContent.trim() || isSubmitting) return;
 
 		isSubmitting = true;
-		error = '';
 
 		try {
 			const newComment = await createComment(itemId, {
@@ -416,8 +416,7 @@
 			// Update comment count
 			onCommentsLoaded?.({ count: totalCount });
 		} catch (err) {
-			error = t('comments.failedToCreate');
-			surfaceError(err, { context: 'createComment' });
+			surfaceError(err, { context: 'createComment', title: t('comments.failedToCreate') });
 		} finally {
 			isSubmitting = false;
 		}
@@ -444,8 +443,7 @@
 			// Update comment count
 			onCommentsLoaded?.({ count: totalCount });
 		} catch (err) {
-			error = t('comments.failedToDelete');
-			surfaceError(err, { context: 'deleteComment' });
+			surfaceError(err, { context: 'deleteComment', title: t('comments.failedToDelete') });
 		}
 	}
 
@@ -465,7 +463,6 @@
 		if (!editingContent.trim() || !editingCommentId) return;
 
 		isSavingEdit = true;
-		error = '';
 
 		try {
 			const updated = await updateComment(editingCommentId, {
@@ -482,8 +479,7 @@
 			editingCommentId = null;
 			editingContent = '';
 		} catch (err) {
-			error = t('comments.failedToUpdate');
-			surfaceError(err, { context: 'updateComment' });
+			surfaceError(err, { context: 'updateComment', title: t('comments.failedToUpdate') });
 		} finally {
 			isSavingEdit = false;
 		}
@@ -499,10 +495,8 @@
 </script>
 
 <div class="comments-section" data-testid="comments-section">
-	{#if error}
-		<div data-testid="comments-error">
-			<AlertBox variant="error" message={error} class="mb-4" />
-		</div>
+	{#if loadFailed}
+		<StateDisplay type="error" message={t('comments.failedToLoad')} onRetry={pollForNewComments} />
 	{/if}
 
 	<!-- Agent status + new-comments badge + sort toggle -->
@@ -636,7 +630,7 @@
 									{comment}
 									canReact={canComment}
 									onChange={(reactions) => setReactions(comment.id, reactions)}
-									onError={(message) => (error = message)}
+									onError={errorToast}
 								/>
 							{/if}
 						{/if}

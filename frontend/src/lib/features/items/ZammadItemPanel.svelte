@@ -478,8 +478,7 @@
     } catch (err) {
       if (!isCurrentContext(version, currentItemId)) return;
       console.error('Failed to create Zammad ticket:', err);
-      formError = err.message || t('zammad.ticketCreateFailed');
-      errorToast(t('zammad.ticketCreateFailed'));
+      errorToast(err.message || t('zammad.ticketCreateFailed'));
       await load(currentItemId, workspaceId, version, { preserveExisting: true });
     } finally {
       if (isCurrentContext(version, currentItemId)) creating = false;
@@ -507,8 +506,7 @@
     } catch (err) {
       if (!isCurrentContext(version, currentItemId)) return;
       console.error('Failed to link existing Zammad ticket:', err);
-      formError = err.message || t('zammad.ticketLinkFailed');
-      errorToast(t('zammad.ticketLinkFailed'));
+      errorToast(err.message || t('zammad.ticketLinkFailed'));
     } finally {
       if (isCurrentContext(version, currentItemId)) linking = false;
     }
@@ -652,8 +650,7 @@
     } catch (err) {
       if (version !== editVersion || !isCurrentContext(context, currentItemId)) return;
       console.error('Failed to update Zammad ticket:', err);
-      editError = err.message || t('zammad.ticketUpdateFailed');
-      errorToast(t('zammad.ticketUpdateFailed'));
+      errorToast(err.message || t('zammad.ticketUpdateFailed'));
     } finally {
       if (version === editVersion && isCurrentContext(context, currentItemId)) savingEdit = false;
     }

@@ -38,7 +38,6 @@
 
 	let clients = $state([]);
 	let loading = $state(true);
-	let error = $state('');
 	let showFormModal = $state(false);
 	let editingClient = $state(null);
 	let saving = $state(false);
@@ -63,12 +62,11 @@
 
 	async function loadClients() {
 		loading = true;
-		error = '';
 		try {
 			clients = (await oauthClients.getAll()) || [];
 		} catch (err) {
 			console.error('Failed to load OAuth clients:', err);
-			error = t('integrations.oauthClients.loadFailed');
+			errorToast(t('integrations.oauthClients.loadFailed'));
 		} finally {
 			loading = false;
 		}
@@ -267,12 +265,6 @@
 			</div>
 		{/snippet}
 	</SectionHeader>
-
-	{#if error}
-		<div class="mb-4">
-			<AlertBox message={error} />
-		</div>
-	{/if}
 
 	{#if loading}
 		<StateDisplay type="loading" />

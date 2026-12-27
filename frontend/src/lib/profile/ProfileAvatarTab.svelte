@@ -4,7 +4,7 @@
   import User from '@lucide/svelte/icons/user';
   import { attachments } from '../api/misc.js';
   import { updateUserAvatar } from '../api/users.js';
-  import AlertBox from '../components/AlertBox.svelte';
+  import { errorToast } from '../stores/toasts.svelte.js';
   import Button from '../components/Button.svelte';
   import DescriptionText from '../components/DescriptionText.svelte';
   import FileInput from '../components/FileInput.svelte';
@@ -15,7 +15,6 @@
 
   let { user = $bindable(null), userId = null } = $props();
 
-  let error = $state('');
   let showUpload = $state(false);
   let uploading = $state(false);
 
@@ -24,12 +23,11 @@
 
     const file = files[0];
     if (!file.type.startsWith('image/')) {
-      error = t('dialogs.alerts.pleaseSelectImage');
+      errorToast(t('dialogs.alerts.pleaseSelectImage'));
       return;
     }
 
     uploading = true;
-    error = '';
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -43,7 +41,7 @@
         showUpload = false;
       }
     } catch (err) {
-      error = err.message || t('dialogs.alerts.failedToUpload', { error: 'avatar' });
+      errorToast(err.message || t('dialogs.alerts.failedToUpload', { error: 'avatar' }));
     } finally {
       uploading = false;
     }
@@ -64,14 +62,10 @@
       user = await updateUserAvatar(userId, null);
       authStore.patchCurrentUser({ avatar_url: '' });
     } catch (err) {
-      error = err.message || t('dialogs.alerts.failedToDelete', { error: 'avatar' });
+      errorToast(err.message || t('dialogs.alerts.failedToDelete', { error: 'avatar' }));
     }
   }
 </script>
-
-{#if error}
-  <AlertBox message={error} />
-{/if}
 
 <div class="flex items-center justify-between mb-6">
   <div>

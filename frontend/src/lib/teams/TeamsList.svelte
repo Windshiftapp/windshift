@@ -22,7 +22,6 @@
   import Textarea from '../components/Textarea.svelte';
   import DataTable from '../components/DataTable.svelte';
   import Lozenge from '../components/Lozenge.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
   import Modal from '../dialogs/Modal.svelte';
   import ModalHeader from '../dialogs/ModalHeader.svelte';
   import DialogFooter from '../dialogs/DialogFooter.svelte';
@@ -31,7 +30,6 @@
   let teams = $state([]);
   let myTeamRoles = $state(new Map());
   let loading = $state(false);
-  let error = $state('');
 
   let showCreateForm = $state(false);
   let editingTeam = $state(null);
@@ -60,9 +58,8 @@
     loading = true;
     try {
       teams = await teamsApi.getAll();
-      error = '';
     } catch (err) {
-      error = err.message || t('teams.failedToLoad');
+      errorToast(err.message || t('teams.failedToLoad'));
     } finally {
       loading = false;
     }
@@ -121,7 +118,7 @@
 
   async function saveTeam() {
     if (!formData.name?.trim()) {
-      error = t('teams.nameRequired');
+      errorToast(t('teams.nameRequired'));
       return;
     }
     try {
@@ -135,7 +132,7 @@
       resetForm();
       await loadTeams();
     } catch (err) {
-      error = err.message || t('teams.failedToSave');
+      errorToast(err.message || t('teams.failedToSave'));
     }
   }
 
@@ -232,10 +229,6 @@
       {/if}
     {/snippet}
   </PageHeader>
-
-  {#if error}
-    <AlertBox message={error} />
-  {/if}
 
   <Modal isOpen={showCreateForm} onclose={resetForm} onSubmit={saveTeam} maxWidth="max-w-lg">
     <ModalHeader

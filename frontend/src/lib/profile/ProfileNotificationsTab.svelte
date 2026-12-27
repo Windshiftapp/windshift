@@ -1,6 +1,7 @@
 <script>
   import Bell from '@lucide/svelte/icons/bell';
-  import AlertBox from '../components/AlertBox.svelte';
+  import { onMount } from 'svelte';
+  import { errorToast, successToast } from '../stores/toasts.svelte.js';
   import Button from '../components/Button.svelte';
   import FormField from '../components/FormField.svelte';
   import Input from '../components/Input.svelte';
@@ -11,18 +12,10 @@
 
   let loading = $state(true);
   let saving = $state(false);
-  let saved = $state(false);
-  let error = $state('');
   let enabled = $state(false);
   let days = $state(3);
-  let savedTimer = null;
 
-  $effect(() => {
-    void load();
-    return () => {
-      if (savedTimer) clearTimeout(savedTimer);
-    };
-  });
+  onMount(load);
 
   async function load() {
     try {
@@ -31,7 +24,7 @@
       const configured = Number(prefs?.due_date_reminder_days);
       days = Number.isFinite(configured) && configured >= 1 && configured <= 30 ? configured : 3;
     } catch (err) {
-      error = err?.message || String(err);
+      errorToast(err?.message || String(err));
     } finally {
       loading = false;
     }
@@ -39,8 +32,6 @@
 
   async function save() {
     saving = true;
-    saved = false;
-    error = '';
     try {
       const clamped = Math.min(30, Math.max(1, Number(days) || 3));
       days = clamped;
@@ -49,11 +40,9 @@
         due_date_reminder_days: clamped
       });
       enabled = prefs?.due_date_reminders_enabled === true;
-      saved = true;
-      if (savedTimer) clearTimeout(savedTimer);
-      savedTimer = setTimeout(() => (saved = false), 3000);
+      successToast(t('users.settingsSaved'));
     } catch (err) {
-      error = err?.message || String(err);
+      errorToast(err?.message || String(err));
     } finally {
       saving = false;
     }
@@ -67,10 +56,6 @@
   </h2>
   <p class="text-sm" style="color: var(--ds-text-subtle);">{t('users.dueDateRemindersDesc')}</p>
 </div>
-
-{#if error}
-  <AlertBox message={error} />
-{/if}
 
 <div class="space-y-4" data-testid="profile-due-date-reminders">
   <div class="flex items-center justify-between">
@@ -104,9 +89,6 @@
   <Button variant="primary" onclick={save} disabled={loading || saving} size="medium" dataTestid="due-date-reminders-save">
     {saving ? t('common.saving') : t('users.saveSettings')}
   </Button>
-  {#if saved}
-    <AlertBox variant="success" message={t('users.settingsSaved')} />
-  {/if}
 </div>
 
 <ProfileWorkspaceAlerts />
