@@ -613,36 +613,35 @@
 				</div>
 
 				{#if !editingUser && !isInviteMode}
-					<TextField
-						label={formData.is_agent ? `${t('common.password')} (not used for agents)` : t('common.password')}
-						id="password"
-						labelColor="default"
-						type="password"
-						required={!formData.is_agent}
-						disabled={formData.is_agent}
-						placeholder={formData.is_agent ? 'Agents authenticate via API token only' : t('placeholders.enterPassword')}
-						bind:value={formData.password}
+					<div>
+						<TextField
+							label={formData.is_agent ? `${t('common.password')} (not used for agents)` : t('common.password')}
+							id="password"
+							labelColor="default"
+							type="password"
+							required={!formData.is_agent}
+							disabled={formData.is_agent}
+							placeholder={formData.is_agent ? 'Agents authenticate via API token only' : t('placeholders.enterPassword')}
+							bind:value={formData.password}
+						/>
+					</div>
+
+					<Checkbox
+						bind:checked={formData.is_agent}
+						label="Service user (agent)"
+						hint="Agents are non-human identities that authenticate via API tokens only — they cannot log in interactively. This flag is permanent and cannot be changed later."
 					/>
 
-					<div class="flex items-start gap-3 p-3 rounded border" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
-						<Checkbox
-							bind:checked={formData.is_agent}
-							label="Service user (agent)"
-							hint="Agents are non-human identities that authenticate via API tokens only — they cannot log in interactively. This flag is permanent and cannot be changed later."
-						/>
-					</div>
-
-					<div class="flex items-start gap-3 p-3 rounded border" data-testid="create-user-active-row" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
-						<Checkbox
-							bind:checked={formData.is_active}
-							label={t('users.activeLabel')}
-							hint={t('users.activeHint')}
-						/>
-					</div>
+					<Checkbox
+						bind:checked={formData.is_active}
+						label={t('users.activeLabel')}
+						hint={t('users.activeHint')}
+						dataTestid="create-user-active-row"
+					/>
 				{/if}
 
 				{#if editingUser && editingUser.is_agent}
-					<div class="flex items-center gap-2 p-3 rounded border" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
+					<div class="flex items-center gap-2">
 						<Lozenge appearance="new">Service user (agent)</Lozenge>
 						<span class="text-xs" style="color: var(--ds-text-subtle);">
 							The agent flag is immutable once set at creation.
