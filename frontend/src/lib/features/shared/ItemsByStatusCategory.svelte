@@ -25,11 +25,11 @@
     {#each statusBreakdown as category}
       {@const items = itemsByCategory[category.category_name] || []}
       {@const expanded = expandedCategories[category.category_name]}
-      <div>
+      <div class="rounded-xl border border-ds-border bg-ds-surface-raised overflow-hidden">
         <button
           type="button"
           onclick={() => ontoggle(category.category_name)}
-          class="w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors hover:bg-ds-background-neutral-hovered"
+          class="w-full flex items-center gap-2 px-4 py-3 bg-ds-background-neutral transition-colors hover:bg-ds-background-neutral-hovered"
           aria-expanded={!!expanded}
         >
           {#if expanded}
@@ -53,7 +53,7 @@
         </button>
 
         {#if expanded && items.length > 0}
-          <div class="mt-1 flex flex-col gap-0.5">
+          <div class="flex flex-col gap-0.5 p-2">
             {#each items as item (item.id)}
               <WorkItemRow
                 item={{ ...item, workspace_item_number: item.item_number }}
