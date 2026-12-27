@@ -109,7 +109,7 @@
 					aria-pressed={mine(group)}
 					class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors disabled:cursor-default"
 					style={mine(group)
-						? 'border-color: var(--ds-interactive); background: var(--ds-interactive-subtle); color: var(--ds-interactive);'
+						? 'border-color: var(--ds-interactive); background: color-mix(in srgb, var(--ds-interactive) 12%, transparent); color: var(--ds-text);'
 						: 'border-color: var(--ds-border); background: var(--ds-surface); color: var(--ds-text);'}
 				>
 					<span aria-hidden="true">{byKey.get(group.reaction).emoji}</span>
