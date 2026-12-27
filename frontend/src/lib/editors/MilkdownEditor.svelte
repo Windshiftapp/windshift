@@ -65,6 +65,7 @@
   import { isSafeUrl, linkSanitizerPlugin } from './milkdown-link-sanitizer.js';
   import { imageBlockerPlugin } from './milkdown-image-blocker.js';
   import { rewriteBreakHTML } from './milkdown-hardbreak.js';
+  import { orderedListStart } from './milkdown-ordered-list.js';
   import { taskListPlugin, toggleTaskListCommand } from './milkdown-task-list.js';
   import { tableBlockIcons } from './milkdown-table-block-icons.js';
   import { excalidrawBlock } from './milkdown-excalidraw-block.svelte.js';
@@ -1004,6 +1005,7 @@
         .use(imageBlockComponent)  // Enable image resizing
         .use(tableBlock)               // Row/column hover controls and drag handles
         .use(mentionDecorationPlugin)  // Add mention chip decorations
+        .use(orderedListStart)
         .use(taskListPlugin)           // Render/toggle GFM task-list checkboxes
         .use(toggleTaskListCommand)    // Task List toolbar command
         .use(linkSanitizerPlugin);     // Sanitize dangerous URL schemes in links/images
