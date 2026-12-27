@@ -7,6 +7,7 @@ export default {
     "backWorkspace": "Espaço de trabalho",
     "treeHeading": "Páginas",
     "addPageAria": "Adicionar página",
+    "createPage": "Criar página",
     "untitled": "Sem título",
     "treeLoading": "Carregando…",
     "treeEmptyTitle": "Nenhuma página ainda",

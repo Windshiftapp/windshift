@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { FileText, Plus, Trash2 } from '@lucide/svelte';
+	import { pages as pagesApi } from '../../api/pages.js';
 	import { milestones as milestonesApi } from '../../api/planning.js';
 	import AlertBox from '../../components/AlertBox.svelte';
 	import LinkComponent from '../../components/Link.svelte';
@@ -8,8 +9,11 @@
 	import Modal from '../../dialogs/Modal.svelte';
 	import ModalHeader from '../../dialogs/ModalHeader.svelte';
 	import PagePicker from '../../pickers/PagePicker.svelte';
+	import { navigate } from '../../router.js';
 	import { errorToast } from '../../stores/toasts.svelte.js';
 	import { t } from '../../stores/i18n.svelte.js';
+	import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
+	import { pagesFocusTitle } from '../pages/pagesFocusTitle.svelte.js';
 
 	// Pages linked to a workspace milestone, shown as a list in the
 	// milestone header card. Global milestones have no workspace and
@@ -75,19 +79,41 @@
 	}
 
 	async function linkSelectedPage() {
-		if (!canSubmit) return;
+		if (!canSubmit) return false;
 		linking = true;
 		try {
 			const created = await milestonesApi.linkPage(milestoneId, selectedPage.id);
 			links = [...links.filter((link) => link.id !== created.id), created];
 			linking = false;
 			closeDialog();
+			return true;
 		} catch (err) {
 			console.error('Failed to link page to milestone:', err);
 			errorToast(err?.message || String(err), t('errors.failedToUpdate'));
+			return false;
 		} finally {
 			linking = false;
 		}
+	}
+
+	async function createPage(title) {
+		if (linking) return;
+		linking = true;
+		let page;
+		try {
+			page = await pagesApi.createPage(workspaceId, { title: title || t('pages.untitled') });
+		} catch (err) {
+			console.error('Failed to create page for milestone:', err);
+			errorToast(err?.message || t('pages.errorCreate'));
+			return;
+		} finally {
+			linking = false;
+		}
+		selectedPageId = page.id;
+		selectedPage = page;
+		if (!(await linkSelectedPage())) return;
+		if (!title) pagesFocusTitle.request(page.id);
+		navigate(`/workspaces/${workspaceId}/pages/${page.id}`);
 	}
 
 	async function unlinkPage(linkId) {
@@ -218,6 +244,7 @@
 						disabled={linking}
 						inputTestid="milestone-page-picker"
 						onSelect={handleSelectPage}
+						onCreate={workspacePermissions.canCreatePages(workspaceId) ? createPage : null}
 					/>
 					{#if selectedAlreadyLinked}
 						<p class="text-xs" style="color: var(--ds-text-subtle);" data-testid="milestone-page-already-linked">

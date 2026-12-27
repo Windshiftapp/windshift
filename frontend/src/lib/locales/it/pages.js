@@ -7,6 +7,7 @@ export default {
     backWorkspace: 'Workspace',
     treeHeading: 'Pagine',
     addPageAria: 'Aggiungi pagina',
+    createPage: 'Crea pagina',
     untitled: 'Senza titolo',
     treeLoading: 'Caricamento…',
     treeEmptyTitle: 'Ancora nessuna pagina',

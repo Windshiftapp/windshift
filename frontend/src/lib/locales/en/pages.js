@@ -12,6 +12,7 @@ export default {
     backWorkspace: 'Workspace',
     treeHeading: 'Pages',
     addPageAria: 'Add page',
+    createPage: 'Create page',
     untitled: 'Untitled',
     treeLoading: 'Loading…',
     treeEmptyTitle: 'No pages yet',

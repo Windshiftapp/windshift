@@ -7,6 +7,7 @@ export default {
     "backWorkspace": "مساحة العمل",
     "treeHeading": "الصفحات",
     "addPageAria": "إضافة صفحة",
+    "createPage": "إنشاء صفحة",
     "untitled": "بدون عنوان",
     "treeLoading": "جارٍ التحميل...",
     "treeEmptyTitle": "لا توجد صفحات بعد",

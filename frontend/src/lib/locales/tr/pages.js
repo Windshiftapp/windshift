@@ -3,6 +3,7 @@ export default {
     backWorkspace: 'Çalışma alanı',
     treeHeading: 'Sayfalar',
     addPageAria: 'Sayfa ekle',
+    createPage: 'Sayfa oluştur',
     untitled: 'Adsız',
     treeLoading: 'Yükleniyor…',
     treeEmptyTitle: 'Henüz sayfa yok',

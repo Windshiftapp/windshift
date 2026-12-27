@@ -7,6 +7,7 @@ export default {
     "backWorkspace": "Arbeitsbereich",
     "treeHeading": "Seiten",
     "addPageAria": "Seite hinzufügen",
+    "createPage": "Seite erstellen",
     "untitled": "Ohne Titel",
     "treeLoading": "Wird geladen…",
     "treeEmptyTitle": "Noch keine Seiten",
