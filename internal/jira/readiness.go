@@ -115,6 +115,7 @@ var supportedADFNodes = map[string]bool{
 	"mediaSingle": true,
 	"mediaGroup":  true,
 	"media":       true,
+	"mediaInline": true,
 	// Inline content.
 	"text":       true,
 	"hardBreak":  true,
@@ -124,6 +125,7 @@ var supportedADFNodes = map[string]bool{
 	"date":       true,
 	"inlineCard": true,
 	"blockCard":  true,
+	"embedCard":  true,
 }
 
 // ScanADF walks an ADF document (the shape Jira returns for description and
