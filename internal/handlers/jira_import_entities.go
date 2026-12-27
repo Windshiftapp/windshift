@@ -510,13 +510,14 @@ func extractCustomFieldValueWithOptions(
 		if !ok {
 			return nil, false
 		}
-		return uid, true
+		displayName, _ := userObj["displayName"].(string)
+		return userFieldReference(uid, displayName), true
 	case "multi_user":
 		users, ok := value.([]any)
 		if !ok {
 			return nil, false
 		}
-		var userIDs []int
+		var references []any
 		for _, u := range users {
 			userObj, ok := u.(map[string]any)
 			if !ok {
@@ -527,13 +528,14 @@ func extractCustomFieldValueWithOptions(
 				continue
 			}
 			if uid, ok := userMap[accountID]; ok {
-				userIDs = append(userIDs, uid)
+				displayName, _ := userObj["displayName"].(string)
+				references = append(references, userFieldReference(uid, displayName))
 			}
 		}
-		if len(userIDs) == 0 {
+		if len(references) == 0 {
 			return nil, false
 		}
-		return userIDs, true
+		return references, true
 	case "number":
 		if n, ok := numericCustomFieldValue(value); ok {
 			return n, true
@@ -680,6 +682,17 @@ func userIdentifierFromObject(userObj map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// userFieldReference returns the user field value that the user picker saves:
+// the id with the display name. Accounts that never signed in are missing from
+// the user directory, so without the name the field shows an unknown user.
+func userFieldReference(userID int, displayName string) any {
+	displayName = strings.TrimSpace(displayName)
+	if displayName == "" {
+		return userID
+	}
+	return map[string]any{"id": userID, "name": displayName}
 }
 
 func numericCustomFieldValue(value any) (float64, bool) {
