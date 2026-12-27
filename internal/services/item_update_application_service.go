@@ -336,6 +336,9 @@ func (s *ItemUpdateApplicationService) updateItemWithMetadata(
 		UserID:        actorUserID,
 		EventMetadata: metadata,
 	}
+	if actionContext != nil {
+		request.ExpectedWorkspaceID = actionContext.ScriptWorkspaceID
+	}
 	if len(expected) > 0 {
 		request.ExpectedUpdatedAt = &expected[0]
 	}

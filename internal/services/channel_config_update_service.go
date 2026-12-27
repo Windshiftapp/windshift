@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -67,8 +68,7 @@ type ChannelConfigUpdateService struct {
 var channelSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
 
 // channelSecretFields are stored encrypted and scrubbed from read responses.
-// A partial update treats an omitted or blank value as "keep the stored
-// ciphertext" so a form that echoes back an unedited secret cannot delete it.
+// A partial update keeps omitted or blank secrets only for the same destination.
 // JSON null is the explicit way to clear one.
 var channelSecretFields = []string{"smtp_password", "imap_password", "webhook_secret", "email_oauth_client_secret"}
 
@@ -484,6 +484,43 @@ func (s *ChannelConfigUpdateService) prepareSMTPEnable(config *models.ChannelCon
 	return nil
 }
 
+func sameSMTPDestination(a, b *models.ChannelConfig) bool {
+	return a.SMTPHost == b.SMTPHost && a.SMTPPort == b.SMTPPort && a.SMTPUsername == b.SMTPUsername &&
+		a.SMTPEncryption == b.SMTPEncryption && a.SMTPSkipTLSVerify == b.SMTPSkipTLSVerify && a.SMTPAuthMethod == b.SMTPAuthMethod
+}
+
+func clearReboundChannelSecrets(merged, incoming map[string]any, stored *models.ChannelConfig) error {
+	data, err := json.Marshal(merged)
+	if err != nil {
+		return err
+	}
+	var next models.ChannelConfig
+	if err := json.Unmarshal(data, &next); err != nil {
+		return channelConfigInvalid("Channel config fields have invalid types")
+	}
+	clearUnlessReplaced := func(field string) {
+		replacement, _ := incoming[field].(string)
+		for key := range merged {
+			if strings.EqualFold(field, key) && (key != field || replacement == "") {
+				delete(merged, key)
+			}
+		}
+	}
+	if !sameSMTPDestination(stored, &next) {
+		clearUnlessReplaced("smtp_password")
+	}
+	if stored.IMAPHost != next.IMAPHost || stored.IMAPPort != next.IMAPPort || stored.IMAPUsername != next.IMAPUsername || stored.IMAPEncryption != next.IMAPEncryption {
+		clearUnlessReplaced("imap_password")
+	}
+	if stored.WebhookURL != next.WebhookURL {
+		clearUnlessReplaced("webhook_secret")
+		if _, replaced := incoming["webhook_headers"]; !replaced {
+			delete(merged, "webhook_headers")
+		}
+	}
+	return nil
+}
+
 func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[string]any, models.ChannelConfig, error) {
 	merged := make(map[string]any)
 	var stored models.ChannelConfig
@@ -533,6 +570,9 @@ func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[strin
 				delete(merged, "email_oauth_client_secret")
 			}
 		}
+	}
+	if err := clearReboundChannelSecrets(merged, incoming, &stored); err != nil {
+		return nil, stored, err
 	}
 	return merged, stored, nil
 }
@@ -889,15 +929,19 @@ func (s *ChannelConfigUpdateService) validatePublicChannel(ctx context.Context, 
 // Docmost search endpoint below it. A query or fragment is rejected, because it
 // would replace the endpoint path.
 func DocmostSearchURL(baseURL string) (string, error) {
-	if err := utils.ValidateExternalURL(baseURL); err != nil {
-		return "", err
-	}
 	parsed, err := url.Parse(baseURL)
 	if err != nil {
 		return "", err
 	}
-	if parsed.ForceQuery || parsed.RawQuery != "" || parsed.Fragment != "" {
+	if parsed.Scheme != "https" || parsed.User != nil || parsed.Hostname() == "" {
+		return "", errors.New("knowledge base requires a public HTTPS URL without credentials")
+	}
+	if parsed.ForceQuery || parsed.RawQuery != "" || strings.Contains(baseURL, "#") {
 		return "", errors.New("URL must not include a query or fragment")
+	}
+	ips, err := net.LookupIP(parsed.Hostname())
+	if err != nil || len(ips) == 0 || slices.ContainsFunc(ips, func(ip net.IP) bool { return !utils.IsPublicDestination(ip) }) {
+		return "", errors.New("knowledge base must resolve to public addresses")
 	}
 	return parsed.JoinPath("api", "search", "share-search").String(), nil
 }

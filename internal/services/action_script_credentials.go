@@ -24,19 +24,6 @@ const ActionScriptTokenTTL = 60 * time.Second
 // Scopes constrain the token, they never grant permissions the executor lacks.
 var ActionScriptScopes = []string{
 	auth.ScopeItemsRead, auth.ScopeItemsWrite,
-	auth.ScopeLinksRead, auth.ScopeLinksWrite,
-	auth.ScopeWorkspacesRead,
-	auth.ScopeUsersRead,
-	auth.ScopeStatusesRead,
-	auth.ScopeWorkflowsRead,
-	auth.ScopeItemTypesRead,
-	auth.ScopePrioritiesRead,
-	auth.ScopeCustomFieldsRead,
-	auth.ScopeMilestonesRead, auth.ScopeMilestonesWrite,
-	auth.ScopeIterationsRead, auth.ScopeIterationsWrite,
-	auth.ScopePagesRead, auth.ScopePagesWrite,
-	auth.ScopeTimeRead, auth.ScopeTimeWrite,
-	auth.ScopeApprovalsRead,
 }
 
 // ActionScriptTokenManager is the narrow slice of *auth.TokenManager the
@@ -61,22 +48,27 @@ type ActionScriptCredential struct {
 // effective executor with the fixed action scope allowlist. It fails closed on
 // an unidentified or inactive user (CreateToken rejects inactive users) so a
 // script can never run as creator/admin/system.
-func MintActionScriptCredential(_ context.Context, tm ActionScriptTokenManager, actorUserID int) (*ActionScriptCredential, error) {
+func MintActionScriptCredential(ctx context.Context, tm ActionScriptTokenManager, actorUserID int) (*ActionScriptCredential, error) {
 	if tm == nil {
 		return nil, errors.New("action script: token manager is required")
 	}
 	if actorUserID <= 0 {
 		return nil, errors.New("action script: no effective executor identity")
 	}
+	provenance, ok := ActionScriptProvenanceFrom(ctx)
+	if !ok || provenance.WorkspaceID <= 0 {
+		return nil, errors.New("action script: no action workspace")
+	}
 	if err := auth.ValidateScopes(ActionScriptScopes); err != nil {
 		return nil, fmt.Errorf("action script: invalid scope allowlist: %w", err)
 	}
 	expiresAt := time.Now().UTC().Add(ActionScriptTokenTTL)
 	resp, err := tm.CreateToken(actorUserID, models.APITokenCreate{
-		Name:        fmt.Sprintf("action-script:%d", actorUserID),
-		Permissions: ActionScriptScopes,
-		ExpiresAt:   &expiresAt,
-		IsTemporary: true,
+		Name:          fmt.Sprintf("action-script:%d", actorUserID),
+		Permissions:   ActionScriptScopes,
+		ExpiresAt:     &expiresAt,
+		IsTemporary:   true,
+		OAuthResource: auth.ActionScriptResource(provenance.WorkspaceID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("action script: mint executor credential: %w", err)

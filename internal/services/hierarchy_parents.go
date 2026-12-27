@@ -76,6 +76,9 @@ func (h *HierarchyService) ResolveParentSummaries(ctx context.Context, userID in
 
 		crossWorkspace := parentWorkspaceID != ref.ChildWorkspaceID
 		if crossWorkspace {
+			if _, script := ActionScriptProvenanceFrom(ctx); script {
+				continue
+			}
 			allowed, ok := viewable[parentWorkspaceID]
 			if !ok {
 				allowed, err = h.perm.HasWorkspacePermission(userID, parentWorkspaceID, models.PermissionItemView)

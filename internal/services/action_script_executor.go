@@ -160,6 +160,10 @@ func (e *ExecuteScriptExecutor) Execute(node *models.ActionNode, ctx *models.Exe
 	if ctx.EffectiveActorID <= 0 {
 		return errors.New("execute_script: no effective executor identity; configure an actor override or trigger with an authenticated user")
 	}
+	if ctx.Action != nil && ((ctx.Event != nil && ctx.Event.WorkspaceID != ctx.Action.WorkspaceID) ||
+		(ctx.Item != nil && ctx.Item.WorkspaceID != ctx.Action.WorkspaceID)) {
+		return errors.New("execute_script: trigger outside action workspace")
+	}
 	if ctx.Variables == nil {
 		ctx.Variables = make(map[string]any)
 	}

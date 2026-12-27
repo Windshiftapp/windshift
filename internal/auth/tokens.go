@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -142,8 +143,33 @@ func (tm *TokenManager) GetTokenPrefix(token string) string {
 	return token
 }
 
-// ValidateToken checks if a token is valid and returns the associated user
+const actionScriptResourcePrefix = "urn:windshift:action-script:workspace:"
+
+func ActionScriptResource(workspaceID int) string {
+	return fmt.Sprintf("%s%d", actionScriptResourcePrefix, workspaceID)
+}
+
+// ValidateToken accepts general bearer credentials, never in-process script credentials.
 func (tm *TokenManager) ValidateToken(token string) (*models.User, *models.APIToken, error) {
+	user, credential, err := tm.validateToken(token)
+	if err == nil && strings.HasPrefix(credential.OAuthResource, actionScriptResourcePrefix) {
+		return nil, nil, ErrTokenNotFound
+	}
+	return user, credential, err
+}
+
+func (tm *TokenManager) ValidateActionScriptToken(token string, workspaceID int) (*models.User, *models.APIToken, error) {
+	user, credential, err := tm.validateToken(token)
+	if err != nil {
+		return nil, nil, err
+	}
+	if workspaceID <= 0 || !credential.IsTemporary || credential.OAuthResource != ActionScriptResource(workspaceID) {
+		return nil, nil, ErrTokenNotFound
+	}
+	return user, credential, nil
+}
+
+func (tm *TokenManager) validateToken(token string) (*models.User, *models.APIToken, error) {
 	if err := checkTokenFormat(token, TokenPrefix, 20); err != nil {
 		return nil, nil, err
 	}

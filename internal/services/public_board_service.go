@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"windshift/internal/database"
+	"windshift/internal/fileserve"
 	"windshift/internal/models"
 	"windshift/internal/repository"
 )
@@ -120,7 +121,7 @@ func (s *PublicBoardService) Attachment(ctx context.Context, req PublicBoardRequ
 		return nil, repository.ErrNotFound
 	}
 	a, err := s.boards.Attachment(ctx, attachmentID)
-	if err != nil || !strings.HasPrefix(a.MimeType, "image/") || a.MimeType == "image/svg+xml" {
+	if err != nil || !strings.HasPrefix(a.MimeType, "image/") || !fileserve.IsInlineSafeMimeType(a.MimeType) {
 		return nil, repository.ErrNotFound
 	}
 	if err := s.requireItem(ctx, req, source, ids, a.ItemID); err != nil {

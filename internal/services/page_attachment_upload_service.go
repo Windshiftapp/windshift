@@ -62,7 +62,7 @@ func (s *PageAttachmentUploadService) UploadPolicy() (ItemAttachmentUploadPolicy
 	if !s.storage.Enabled() {
 		return ItemAttachmentUploadPolicy{}, nil
 	}
-	settings, err := loadAttachmentSettings(s.db)
+	settings, err := LoadAttachmentSettings(s.db)
 	if err != nil {
 		return ItemAttachmentUploadPolicy{}, err
 	}
@@ -245,10 +245,10 @@ func (s *PageAttachmentUploadService) checkPageAccess(userID, wsID, pageID int, 
 	return nil
 }
 
-// loadAttachmentSettings loads the system-wide attachment settings, falling
+// LoadAttachmentSettings loads the system-wide attachment settings, falling
 // back to permissive defaults when no row exists. Shared by the page and item
 // attachment upload services so both surfaces read storage limits identically.
-func loadAttachmentSettings(db database.Database) (*models.AttachmentSettings, error) {
+func LoadAttachmentSettings(db database.Database) (*models.AttachmentSettings, error) {
 	settings := &models.AttachmentSettings{
 		MaxFileSize:      52428800, // 50MB default
 		AllowedMimeTypes: "",
@@ -293,16 +293,6 @@ func disallowedAttachmentMimeMessage(allowedMimeTypes, detectedMimeType string) 
 		}
 	}
 	return fmt.Sprintf("File type %s not allowed by server configuration", detectedMimeType)
-}
-
-// DetectAttachmentContentType returns the content type that an upload of the
-// same file would be stored with. It is for sources that keep files whose
-// content does not match their extension, which uploads reject.
-func DetectAttachmentContentType(fileData []byte, filename string) string {
-	if contentType, err := verifyAttachmentFileContent(fileData, filename); err == nil {
-		return contentType
-	}
-	return http.DetectContentType(fileData)
 }
 
 func verifyAttachmentFileContent(fileData []byte, filename string) (string, error) {

@@ -60,6 +60,9 @@ func (u *itemUpdateOperation) apply() error {
 		return fmt.Errorf("failed to load item: %w", err)
 	}
 	u.original = original
+	if expected := u.req.ExpectedWorkspaceID; expected > 0 && original.WorkspaceID != expected {
+		return repository.ErrNotFound
+	}
 	if expected := u.req.ExpectedUpdatedAt; expected != nil && !original.UpdatedAt.Equal(*expected) {
 		return fmt.Errorf("item changed since it was read")
 	}

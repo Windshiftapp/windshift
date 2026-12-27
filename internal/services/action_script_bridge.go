@@ -47,37 +47,6 @@ func scriptAPIPolicyErrorf(format string, args ...any) error {
 	return &ErrScriptAPIPolicy{Reason: fmt.Sprintf(format, args...)}
 }
 
-// actionScriptAllowedResources is the initial bridge allowlist of v2 top-level
-// resources. It deliberately excludes admin, actions, agent-runs, api-tokens,
-// oauth, mcp, configuration-sets, screens, workspace-roles, packs, assets, and
-// tests: those surfaces can mint credentials, delegate identity, or author
-// further automations, which a script must never reach even when the executor
-// could. Reads and writes inside the allowlist still require the matching
-// token scope and the executor's own resource permissions.
-var actionScriptAllowedResources = map[string]bool{
-	"items":             true,
-	"comments":          true,
-	"links":             true,
-	"link-types":        true,
-	"watchers":          true,
-	"milestones":        true,
-	"iterations":        true,
-	"time":              true,
-	"users":             true,
-	"workspaces":        true,
-	"statuses":          true,
-	"status-categories": true,
-	"workflows":         true,
-	"item-types":        true,
-	"priorities":        true,
-	"custom-fields":     true,
-	"labels":            true,
-	"planning":          true,
-	"story-points":      true,
-	"pages":             true,
-	"attachments":       true,
-}
-
 // actionScriptAllowedMethods excludes DELETE: destructive writes need explicit
 // scopes the action allowlist does not grant, and denying the method here is a
 // second, independent guard.
@@ -187,7 +156,7 @@ func ValidateScriptAPIRequest(method, path string) (string, error) {
 	if resource == "rest" || resource == "api" {
 		return "", scriptAPIPolicyErrorf("path must be relative to the v2 REST root")
 	}
-	if !actionScriptAllowedResources[resource] {
+	if resource != "items" {
 		return "", scriptAPIPolicyErrorf("resource %q is not available to scripts", resource)
 	}
 	for _, denied := range actionScriptDeniedPaths {

@@ -205,9 +205,6 @@ func (sm *SessionManager) CreateSession(userID int, ipAddress, userAgent string,
 	)
 
 	// Insert session into database using RETURNING clause (supported by both SQLite 3.35+ and PostgreSQL).
-	// Store only a hash of the bearer token; the plaintext token is returned to
-	// the caller once and lives in the secure cookie. Validation keeps a legacy
-	// plaintext fallback so existing sessions survive the upgrade.
 	query := `
 		INSERT INTO user_sessions (user_id, session_token, expires_at, ip_address, user_agent, is_active, created_at, remember_me)
 		VALUES (?, ?, ?, ?, ?, true, ?, ?)
@@ -237,8 +234,8 @@ func (sm *SessionManager) CreateSession(userID int, ipAddress, userAgent string,
 // DeleteSession invalidates a session
 // last review: ser, 210426, NOTE: all the following still in use
 func (sm *SessionManager) DeleteSession(token string) error {
-	query := `UPDATE user_sessions SET is_active = false, sso_logout_context = '' WHERE session_token IN (?, ?)`
-	_, err := sm.db.ExecWrite(query, hashSessionToken(token), token)
+	query := `UPDATE user_sessions SET is_active = false, sso_logout_context = '' WHERE session_token = ?`
+	_, err := sm.db.ExecWrite(query, hashSessionToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to delete session: %w", err)
 	}
@@ -318,8 +315,8 @@ func (sm *SessionManager) RefreshSession(token string, rememberMe bool) error {
 
 	now := time.Now()
 	newExpiresAt := now.Add(duration)
-	query := `UPDATE user_sessions SET expires_at = ? WHERE session_token IN (?, ?) AND is_active = true AND expires_at > ?`
-	result, err := sm.db.ExecWrite(query, newExpiresAt, hashSessionToken(token), token, now)
+	query := `UPDATE user_sessions SET expires_at = ? WHERE session_token = ? AND is_active = true AND expires_at > ?`
+	result, err := sm.db.ExecWrite(query, newExpiresAt, hashSessionToken(token), now)
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %w", err)
 	}
@@ -336,12 +333,10 @@ func (sm *SessionManager) RefreshSession(token string, rememberMe bool) error {
 
 // UpdateSessionIP rebinds a session to a new client IP. It is used by the log
 // SESSION_IP_BINDING mode, where a session that moves between networks is
-// followed rather than rejected. Sessions are stored as token digests with a
-// legacy plaintext fallback, so the predicate matches both forms — a
-// plaintext-only predicate would match zero rows for every current session.
+// followed rather than rejected.
 func (sm *SessionManager) UpdateSessionIP(token, ipAddress string) error {
-	query := `UPDATE user_sessions SET ip_address = ? WHERE session_token IN (?, ?) AND is_active = true`
-	_, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token), token)
+	query := `UPDATE user_sessions SET ip_address = ? WHERE session_token = ? AND is_active = true`
+	_, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to update session IP: %w", err)
 	}

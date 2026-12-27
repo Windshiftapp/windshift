@@ -476,21 +476,23 @@ func (pam *PortalAuthMiddleware) tryPortalAuthenticate(r *http.Request) (context
 		return r.Context(), true
 	}
 	clientIP := pam.clientIP(r)
-
-	if sessionToken := r.Header.Get("X-Session-Token"); sessionToken != "" {
-		if session, err := pam.sessionManager.ValidateSessionContext(r.Context(), sessionToken, clientIP); err == nil {
-			ctx := context.WithValue(r.Context(), ContextKeySession, session)
-			ctx = context.WithValue(ctx, ContextKeyUser, session.User)
-			ctx = context.WithValue(ctx, ContextKeyAuthMethod, "session-header")
+	internalSession := func(token, method string) (context.Context, bool) {
+		session, err := pam.sessionManager.ValidateSessionContext(r.Context(), token, clientIP)
+		if err != nil || session.EnrollmentRequired || session.AuthPendingType != "" {
+			return nil, false
+		}
+		ctx := context.WithValue(r.Context(), ContextKeySession, session)
+		ctx = context.WithValue(ctx, ContextKeyUser, session.User)
+		return context.WithValue(ctx, ContextKeyAuthMethod, method), true
+	}
+	if token := r.Header.Get("X-Session-Token"); token != "" {
+		if ctx, ok := internalSession(token, "session-header"); ok {
 			return ctx, true
 		}
 	}
 
 	if token, err := pam.sessionManager.GetSessionFromRequest(r); err == nil {
-		if session, err := pam.sessionManager.ValidateSessionContext(r.Context(), token, clientIP); err == nil {
-			ctx := context.WithValue(r.Context(), ContextKeySession, session)
-			ctx = context.WithValue(ctx, ContextKeyUser, session.User)
-			ctx = context.WithValue(ctx, ContextKeyAuthMethod, "session")
+		if ctx, ok := internalSession(token, "session"); ok {
 			return ctx, true
 		}
 	}

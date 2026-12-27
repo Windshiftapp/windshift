@@ -795,21 +795,6 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 		respondInternalError(w, r, err)
 		return
 	}
-	if channelType == "smtp" && testData.Config.SMTPPassword == "" {
-		rawConfig, configErr := h.service.GetConfig(ctx, id)
-		if configErr != nil {
-			respondInternalError(w, r, configErr)
-			return
-		}
-		var stored models.ChannelConfig
-		if configErr = json.Unmarshal([]byte(rawConfig), &stored); configErr != nil {
-			respondInternalError(w, r, configErr)
-			return
-		}
-		// Preserve an omitted password for tests just as config updates do. The
-		// SMTP sender owns decryption immediately before authentication.
-		testData.Config.SMTPPassword = stored.SMTPPassword
-	}
 	if channelType == "webhook" && testData.Config.WebhookSecret == "" {
 		rawConfig, configErr := h.service.GetConfig(ctx, id)
 		if configErr != nil {
@@ -821,12 +806,14 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 			respondInternalError(w, r, configErr)
 			return
 		}
-		secret, decryptErr := email.DecryptOrLegacy(h.encryption, stored.WebhookSecret)
-		if decryptErr != nil {
-			respondInternalError(w, r, decryptErr)
-			return
+		if testData.Config.WebhookURL == stored.WebhookURL {
+			secret, decryptErr := email.DecryptOrLegacy(h.encryption, stored.WebhookSecret)
+			if decryptErr != nil {
+				respondInternalError(w, r, decryptErr)
+				return
+			}
+			testData.Config.WebhookSecret = secret
 		}
-		testData.Config.WebhookSecret = secret
 	}
 
 	result := make(map[string]any)

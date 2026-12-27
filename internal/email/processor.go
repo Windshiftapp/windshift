@@ -894,27 +894,14 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		return out // Attachments not enabled — silently skip
 	}
 
-	// Load attachment settings
-	var maxFileSize int64
-	var allowedMimeJSON string
-	var enabled bool
-	err := p.db.QueryRowContext(ctx, `
-		SELECT max_file_size, allowed_mime_types, enabled
-		FROM attachment_settings ORDER BY id DESC LIMIT 1
-	`).Scan(&maxFileSize, &allowedMimeJSON, &enabled)
+	settings, err := services.LoadAttachmentSettings(p.db)
 	if err != nil {
-		// No settings row = use defaults (enabled, 50MB, all types)
-		maxFileSize = 52428800
-		enabled = true
-	}
-	if !enabled {
+		slog.Error("failed to load email attachment settings", "error", err)
+		out.failed = len(attachments)
 		return out
 	}
-
-	// Parse allowed MIME types
-	var allowedTypes []string
-	if allowedMimeJSON != "" {
-		_ = json.Unmarshal([]byte(allowedMimeJSON), &allowedTypes)
+	if !settings.Enabled {
+		return out
 	}
 
 	// Abuse bound (WI-1142): a single message cannot flood the ticket with
@@ -932,30 +919,11 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 			)
 			continue
 		}
-		// Check size limit
-		if att.Size > maxFileSize {
-			slog.Debug("skipping attachment: exceeds max size", "filename", att.Filename, "size", att.Size)
+		att.Filename = sanitizeAttachmentFilename(att.Filename)
+		contentType, validationErr := services.ValidateEmailAttachment(settings, att.Filename, att.Data)
+		if validationErr != nil {
+			slog.Debug("skipping invalid email attachment", "filename", att.Filename, "error", validationErr)
 			continue
-		}
-		// Check size limit
-		if att.Size > maxFileSize {
-			slog.Debug("skipping attachment: exceeds max size", "filename", att.Filename, "size", att.Size)
-			continue
-		}
-		contentType := services.DetectAttachmentContentType(att.Data, att.Filename)
-		// Check MIME allowlist
-		if len(allowedTypes) > 0 {
-			allowed := false
-			for _, t := range allowedTypes {
-				if strings.HasPrefix(contentType, t) {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
-				slog.Debug("skipping attachment: MIME type not allowed", "filename", att.Filename, "type", contentType)
-				continue
-			}
 		}
 
 		// Generate unique filename
@@ -977,7 +945,7 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		_, err := p.db.ExecWriteContext(ctx, `
 			INSERT INTO attachments (item_id, filename, original_filename, file_path, mime_type, file_size, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?)
-		`, itemID, uniqueFilename, att.Filename, relPath, contentType, att.Size, now)
+		`, itemID, uniqueFilename, att.Filename, relPath, contentType, len(att.Data), now)
 		if err != nil {
 			slog.Error("failed to create attachment record, deleting orphaned object",
 				"error", err, "filename", att.Filename, "path", relPath)

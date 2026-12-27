@@ -516,6 +516,9 @@ func (s *WorkflowService) PerformTransition(
 	if err != nil {
 		return nil, err
 	}
+	if p, script := ActionScriptProvenanceFrom(ctx); script && p.WorkspaceID != item.WorkspaceID {
+		return nil, repository.ErrNotFound
+	}
 	if err := validation.ValidateTaskState(s.db, item.WorkspaceID, req.ActorUserID, item.IsTask, &req.ToStatusID); err != nil {
 		return nil, err
 	}
@@ -785,6 +788,15 @@ func (s *WorkflowService) recordStatusLoop(ctx context.Context, itemRepo *reposi
 		metadata.OccurredAt = changedAt
 	}
 	return database.WithTx(s.db, func(tx database.Tx) error {
+		if p, script := ActionScriptProvenanceFrom(ctx); script {
+			locked, err := itemRepo.FindByIDForUpdate(tx, item.ID)
+			if err != nil {
+				return err
+			}
+			if locked.WorkspaceID != p.WorkspaceID {
+				return repository.ErrNotFound
+			}
+		}
 		if err := itemRepo.RecordHistory(tx, repository.HistoryEntry{
 			ItemID:     item.ID,
 			UserID:     actorUserID,

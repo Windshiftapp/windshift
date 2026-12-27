@@ -21,6 +21,7 @@ type ActionEventEmitter interface {
 // ActionContext carries cascade context through event emission,
 // enabling cross-application loop prevention.
 type ActionContext struct {
+	ScriptWorkspaceID int
 	TriggeredByAction bool
 	ExecutionChainID  string
 	CausationEventKey string

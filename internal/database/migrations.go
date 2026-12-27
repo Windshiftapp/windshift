@@ -5016,6 +5016,16 @@ END $$;
 		Postgres:      "ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS sso_logout_context TEXT NOT NULL DEFAULT ''",
 	},
 	{
+		Version:       "20261227_hash_legacy_sessions",
+		Name:          "Hash legacy internal and portal session tokens",
+		CheckSQLite:   checkLegacySessionsHashed,
+		CheckPostgres: checkLegacySessionsHashed,
+		SQLite:        "hash-legacy-sessions-v1",
+		Postgres:      "hash-legacy-sessions-v1",
+		ApplySQLite:   hashLegacySessions,
+		ApplyPostgres: hashLegacySessions,
+	},
+	{
 		Version:       "20261231_email_reply_outbox_relay_message_id",
 		Name:          "Store the SMTP relay-assigned reply Message-ID on the outbox row",
 		CheckSQLite:   sqliteColumnCheck("email_reply_outbox", "relay_message_id"),
@@ -6189,6 +6199,49 @@ func checkEmailTrackingCompletedBackfill(db Database) (bool, error) {
 		return false, err
 	}
 	return pending == 0, nil
+}
+
+const checkLegacySessionsHashed = `SELECT CASE WHEN
+	EXISTS (SELECT 1 FROM user_sessions WHERE session_token NOT LIKE 'sha256:%') OR
+	EXISTS (SELECT 1 FROM portal_customer_sessions WHERE session_token NOT LIKE 'sha256:%')
+	THEN 0 ELSE 1 END`
+
+func hashLegacySessions(db Database) error {
+	return WithTx(db, func(tx Tx) error {
+		for _, table := range []string{"user_sessions", "portal_customer_sessions"} {
+			var lastID int64
+			for {
+				rows, err := tx.Query(`SELECT id, session_token FROM `+table+` WHERE id > ? AND session_token NOT LIKE 'sha256:%' ORDER BY id LIMIT 500`, lastID)
+				if err != nil {
+					return err
+				}
+				digests := make(map[int64]string)
+				for rows.Next() {
+					var raw string
+					if err := rows.Scan(&lastID, &raw); err != nil {
+						rows.Close()
+						return err
+					}
+					digests[lastID] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(raw)))
+				}
+				if err := rows.Close(); err != nil {
+					return err
+				}
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				if len(digests) == 0 {
+					break
+				}
+				for id, digest := range digests {
+					if _, err := tx.Exec(`UPDATE `+table+` SET session_token = ? WHERE id = ?`, digest, id); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // checkNotificationDigestLinksMigration reports the migration as already

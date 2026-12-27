@@ -35,10 +35,14 @@ func MaskInaccessibleRelatedWorkItems(
 			continue
 		}
 
-		item.RelatedWorkItemID = nil
-		item.RelatedWorkItemTitle = ""
-		item.RelatedWorkItemWorkspaceKey = ""
-		item.RelatedWorkItemWorkspaceID = 0
-		item.RelatedWorkItemNumber = 0
+		clearRelatedWorkItem(item)
 	}
+}
+
+func clearRelatedWorkItem(item *models.Item) {
+	item.RelatedWorkItemID = nil
+	item.RelatedWorkItemTitle = ""
+	item.RelatedWorkItemWorkspaceKey = ""
+	item.RelatedWorkItemWorkspaceID = 0
+	item.RelatedWorkItemNumber = 0
 }

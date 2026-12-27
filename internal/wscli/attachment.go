@@ -118,7 +118,7 @@ Examples:
 		}
 
 		if destName == "" {
-			destName = filepath.Base(serverName)
+			destName = serverName
 		}
 		finalPath := filepath.Join(destDir, destName)
 		if err := os.Rename(tmpPath, finalPath); err != nil {

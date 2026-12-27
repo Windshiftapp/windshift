@@ -1035,6 +1035,12 @@ func knowledgeBaseSearchFailed(configuredSources, failedSources int) bool {
 	return configuredSources > 0 && failedSources == configuredSources
 }
 
+var docmostSearchClient = &http.Client{
+	Timeout:       10 * time.Second,
+	Transport:     &http.Transport{DialContext: utils.PublicNetDialer(10 * time.Second).DialContext, IdleConnTimeout: 90 * time.Second},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 // docmostSearchHit lists the result fields the portal shows. Other fields of the
 // response stay on the server.
 type docmostSearchHit struct {
@@ -1067,8 +1073,7 @@ func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config m
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	client := utils.NewSSRFSafeHTTPClient(10 * time.Second)
-	resp, err := client.Do(req)
+	resp, err := docmostSearchClient.Do(req)
 	if err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Failed to connect to knowledge base")
 	}

@@ -444,6 +444,9 @@ func commentItem(r *http.Request, deps Deps) (*models.User, *models.Item, error)
 	if err != nil {
 		return nil, nil, commentError(err)
 	}
+	if p, script := services.ActionScriptProvenanceFrom(r.Context()); script && p.WorkspaceID != item.WorkspaceID {
+		return nil, nil, newError(http.StatusNotFound, "not_found", "Item not found")
+	}
 	return user, item, nil
 }
 

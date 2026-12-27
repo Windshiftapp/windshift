@@ -1861,7 +1861,7 @@ func registerMount(mux *http.ServeMux, prefix string, routes []route, deps Deps,
 					handler = requireSession(handler)
 				} else {
 					handler = limitConcurrency(deps.Concurrency)(handler)
-					handler = requireBearer(deps.Tokens, selected.Scopes, selected.ScopesAny)(handler)
+					handler = requireBearer(deps.Tokens, selected.Path, selected.Scopes, selected.ScopesAny)(handler)
 				}
 			}
 			// One recorder per request: handlers append, and the middleware
@@ -2095,7 +2095,30 @@ func hasCRWBearer(header string) bool {
 	return strings.HasPrefix(header, "Bearer crw_")
 }
 
-func requireBearer(tokens tokenAuthenticator, scopes, anyScopes []string) Middleware {
+type scriptTokenAuthenticator interface {
+	ValidateActionScriptToken(string, int) (*models.User, *models.APIToken, error)
+}
+
+func authenticateBearer(r *http.Request, tokens tokenAuthenticator, raw, path string) (*models.User, *models.APIToken, error) {
+	provenance, script := services.ActionScriptProvenanceFrom(r.Context())
+	if !script {
+		return tokens.ValidateToken(raw)
+	}
+	validator, ok := tokens.(scriptTokenAuthenticator)
+	if !ok || provenance.WorkspaceID <= 0 {
+		return nil, nil, tokenauth.ErrTokenNotFound
+	}
+	switch r.Method + " " + path {
+	case "GET /items", "GET /items/search", "GET /items/{item_id}", "GET /items/{item_id}/comments",
+		"POST /items", "PATCH /items/{item_id}", "POST /items/{item_id}/comments",
+		"POST /items/{item_id}/transition", "POST /items/bulk-transition":
+		return validator.ValidateActionScriptToken(raw, provenance.WorkspaceID)
+	default:
+		return nil, nil, repository.ErrNotFound
+	}
+}
+
+func requireBearer(tokens tokenAuthenticator, path string, scopes, anyScopes []string) Middleware {
 	return func(next Handler) Handler {
 		return func(w http.ResponseWriter, r *http.Request) error {
 			header := r.Header.Get("Authorization")
@@ -2109,7 +2132,10 @@ func requireBearer(tokens tokenAuthenticator, scopes, anyScopes []string) Middle
 			if !strings.HasPrefix(raw, "crw_") {
 				return bearerError("invalid_token", "Bearer token is invalid")
 			}
-			user, token, err := tokens.ValidateToken(raw)
+			user, token, err := authenticateBearer(r, tokens, raw, path)
+			if errors.Is(err, repository.ErrNotFound) {
+				return newError(http.StatusNotFound, "not_found", "Resource not found")
+			}
 			if err != nil || user == nil || token == nil {
 				return bearerError("invalid_token", "Bearer token is invalid")
 			}
