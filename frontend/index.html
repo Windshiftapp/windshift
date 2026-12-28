@@ -128,6 +128,8 @@
         try {
           storedColorMode = localStorage.getItem('windshift-color-mode');
           storedLocale = localStorage.getItem('windshift-locale');
+          document.documentElement.dataset.textSize =
+            localStorage.getItem('windshift-text-size') ?? 'default';
         } catch {
           // Storage can be unavailable in hardened/private browser contexts.
         }

@@ -386,6 +386,9 @@ export default {
       "themeLight": "라이트",
       "themeDark": "다크",
       "themeSystem": "시스템",
+      "textSizeTitle": "텍스트 크기: {size}",
+      "textSizeDefault": "기본",
+      "textSizeLarge": "크게",
       "desktopSite": "데스크톱 사이트",
       "addToHomeScreen": "홈 화면에 추가"
     }

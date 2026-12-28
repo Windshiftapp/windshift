@@ -351,7 +351,7 @@
               {/if}
             </div>
             <ChevronDown
-              class="w-4 h-4 flex-shrink-0 transition-transform duration-200 {accordionExpanded ? 'rotate-180' : ''}"
+              class="w-4 h-4 ms-2 flex-shrink-0 transition-transform duration-200 {accordionExpanded ? 'rotate-180' : ''}"
               style="color: var(--ds-icon-subtle);"
             />
           </button>

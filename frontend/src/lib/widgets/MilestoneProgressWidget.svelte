@@ -82,8 +82,8 @@
               {#if milestone.total_items > 0}
                 <svg class="size-24 overflow-visible" viewBox="0 0 140 140" role="img" aria-label={t('widgets.milestoneProgress.chartAria')}>
                   <PieChartSegments {segments} {radius} strokeWidth={10} />
-                  <text text-anchor="middle" class="fill-ds-text text-[1.75rem] font-medium tabular-nums" x="70" y="68">{milestone.total_items || 0}</text>
-                  <text text-anchor="middle" class="fill-ds-text-subtle text-sm" x="70" y="84">{t('widgets.milestoneProgress.items')}</text>
+                  <text text-anchor="middle" class="fill-ds-text text-[28px] font-medium tabular-nums" x="70" y="68">{milestone.total_items || 0}</text>
+                  <text text-anchor="middle" class="fill-ds-text-subtle text-[13px]" x="70" y="84">{t('widgets.milestoneProgress.items')}</text>
                 </svg>
               {:else}
                 <div class="flex size-20 items-center justify-center rounded-full border border-dashed border-ds-border text-center text-xs text-ds-text-subtle">

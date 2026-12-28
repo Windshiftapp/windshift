@@ -208,6 +208,14 @@ html:has(.desktop-app-shell) {
   overscroll-behavior: none;
 }
 
+/* The user's text size preference. Most sizes use rem, so the root scales them.
+   Printouts keep the default size. */
+@media screen {
+  html[data-text-size="large"] {
+    font-size: 112.5%;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;

@@ -18,6 +18,7 @@ type preferencesDTO struct {
 	WeekStart    string                    `json:"week_start"`
 	Calendar     string                    `json:"calendar"`
 	ColorMode    string                    `json:"color_mode"`
+	TextSize     string                    `json:"text_size"`
 	ThemeID      *int                      `json:"theme_id"`
 	Theme        *models.Theme             `json:"theme"`
 	TUI          models.UserTUIPreferences `json:"tui"`
@@ -41,6 +42,7 @@ type preferencesPatchRequest struct {
 	WeekStart    Optional[string]                    `json:"week_start"`
 	Calendar     Optional[string]                    `json:"calendar"`
 	ColorMode    Optional[string]                    `json:"color_mode"`
+	TextSize     Optional[string]                    `json:"text_size"`
 	ThemeID      Optional[int]                       `json:"theme_id"`
 	TUI          Optional[tuiPreferencesPatch]       `json:"tui"`
 	ViewState    Optional[map[string]map[string]any] `json:"view_state"`
@@ -79,6 +81,7 @@ func updatePreferences(preferences preferencesApplication) jsonOperation[prefere
 			WeekStartSet: input.WeekStart.Set, WeekStart: input.WeekStart.Value,
 			CalendarSet: input.Calendar.Set, Calendar: input.Calendar.Value,
 			ColorModeSet: input.ColorMode.Set, ColorMode: input.ColorMode.Value,
+			TextSizeSet: input.TextSize.Set, TextSize: input.TextSize.Value,
 			ThemeIDSet: input.ThemeID.Set,
 		}
 		if input.Calendar.Null {
@@ -154,7 +157,8 @@ func preferencesFromSnapshot(snapshot services.UserPreferencesSnapshot) preferen
 	return preferencesDTO{
 		WeekStart: snapshot.WeekStart,
 		Calendar:  snapshot.Calendar, ColorMode: snapshot.ColorMode, ThemeID: snapshot.ThemeID,
-		Theme: snapshot.Theme, TUI: snapshot.TUI,
+		TextSize: snapshot.TextSize,
+		Theme:    snapshot.Theme, TUI: snapshot.TUI,
 		ViewState: viewState, SavedFilters: savedFilters,
 		DueDateRemindersEnabled: snapshot.DueDateRemindersEnabled,
 		DueDateReminderDays:     snapshot.DueDateReminderDays,
@@ -172,6 +176,8 @@ func preferenceMutationError(err error) error {
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, services.ErrInvalidColorMode):
 		return newError(http.StatusBadRequest, "invalid_request", "color_mode must be light, dark, or system")
+	case errors.Is(err, services.ErrInvalidTextSize):
+		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, services.ErrInvalidReminderDays):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, services.ErrInvalidCommentSortOrder):
