@@ -1,3 +1,5 @@
+//go:build !windshift_model_binding
+
 package llm
 
 import (

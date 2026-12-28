@@ -55,7 +55,8 @@ func (r *ItemRepository) GetDetailSummaryPresenceContext(ctx context.Context, wo
 	var presence DetailSummaryPresence
 	genericTypes := integrations.GenericItemLinkProviderTypes()
 	genericFilter := "1 = 0"
-	args := []any{workspaceID, itemID, itemID, itemID}
+	integrationItemID := strconv.Itoa(itemID)
+	args := []any{workspaceID, itemID, itemID, integrationItemID}
 	if len(genericTypes) > 0 {
 		genericFilter = "ip.provider_type IN (" + placeholders(len(genericTypes)) + ")"
 		for _, providerType := range genericTypes {

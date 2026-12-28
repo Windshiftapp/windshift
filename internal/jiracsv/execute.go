@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -240,7 +239,7 @@ func (s *Service) run(ctx context.Context, actor services.AuditActor, path strin
 	}
 	p.Phase = "completed"
 	if e := s.store.Finish(c.UploadID, status, p.Phase, p.json(), message); e == nil {
-		_ = os.RemoveAll(filepath.Dir(path))
+		_ = csvimport.RemoveUpload(path)
 	}
 }
 

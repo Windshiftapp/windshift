@@ -905,7 +905,7 @@ func detachMoveChildren(tx database.Tx, itemID int, changedAt time.Time) ([]int,
 	for _, child := range children {
 		oldPrefix := child.path + strconv.Itoa(child.id) + "/"
 		newPrefix := "/" + strconv.Itoa(child.id) + "/"
-		if _, err := tx.Exec(`UPDATE items SET path = ? || SUBSTR(path, ?) WHERE path LIKE ?`, newPrefix, len(oldPrefix)+1, oldPrefix+"%"); err != nil {
+		if _, err := tx.Exec(`UPDATE items SET path = ? || SUBSTR(path, ?) WHERE SUBSTR(path, 1, ?) = ?`, newPrefix, len(oldPrefix)+1, len(oldPrefix), oldPrefix); err != nil {
 			return nil, fmt.Errorf("rewrite detached child descendants: %w", err)
 		}
 		if _, err := tx.Exec(`UPDATE items SET parent_id = NULL, path = '/', updated_at = ? WHERE id = ?`, changedAt, child.id); err != nil {

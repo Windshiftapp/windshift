@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -427,7 +429,7 @@ func (r *ItemRepository) FindAllWithDetailsPageContext(ctx context.Context, para
 	}
 	defer func() { _ = rows.Close() }()
 
-	items, err := r.scanItemList(rows)
+	items, err := r.scanItemList(rows, min(fetchLimit, max(0, total-offset)))
 	if err != nil {
 		return ItemListPage{}, err
 	}
@@ -1053,14 +1055,23 @@ type QueueCountQuery struct {
 	Filters ItemFilters
 }
 
-// CountQLQueries runs one COUNT per query in a single statement, reusing the
+// CountQLQueries runs one COUNT per query in bounded batches, reusing the
 // same filter and QL plan as the item list. Results are keyed by Key. The
 // workspace ids apply to every query, so a queue count never crosses the
 // caller's accessible workspaces.
 func (r *ItemRepository) CountQLQueries(ctx context.Context, workspaceIDs []int, queries []QueueCountQuery) (map[string]int64, error) {
-	if len(queries) == 0 {
-		return map[string]int64{}, nil
+	result := make(map[string]int64, len(queries))
+	for batch := range slices.Chunk(queries, database.MaxCompoundSelectTerms) {
+		counts, err := r.countQLBatch(ctx, workspaceIDs, batch)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(result, counts)
 	}
+	return result, nil
+}
+
+func (r *ItemRepository) countQLBatch(ctx context.Context, workspaceIDs []int, queries []QueueCountQuery) (map[string]int64, error) {
 	from := ItemListFilterFromClause()
 	var builder strings.Builder
 	args := make([]any, 0, len(queries)*2)
@@ -1277,7 +1288,7 @@ func scanItemRow(scanner interface{ Scan(dest ...any) error }, extra ...any) (mo
 	// populated, so scan through a nullable and fall back to updated_at.
 	var lastActiveAt sql.NullTime
 
-	dest := make([]any, 0, 58+len(extra))
+	dest := make([]any, 0, 60+len(extra))
 	dest = append(dest,
 		&item.ID, &item.WorkspaceID, &item.WorkspaceItemNumber, &itemTypeID, &item.Title, &item.Description,
 		&statusID, &priorityID, &dueDate, &startDate, &endDate, &item.IsTask, &iterationID, &projectID, &inheritProject, &timeProjectID, &assigneeID, &creatorID, &customFieldValuesJSON, &calendarDataJSON, &parentID,
@@ -1374,9 +1385,10 @@ func scanItemRow(scanner interface{ Scan(dest ...any) error }, extra ...any) (mo
 	return item, nil
 }
 
-// scanItemList scans rows into a slice of items.
-func (r *ItemRepository) scanItemList(rows *sql.Rows) ([]models.Item, error) {
-	var items []models.Item
+// Reserve only the expected page. A hydrated item is large, and repeatedly
+// growing the slice can copy several pages' worth of data on a board read.
+func (r *ItemRepository) scanItemList(rows *sql.Rows, capacity int) ([]models.Item, error) {
+	items := make([]models.Item, 0, capacity)
 	for rows.Next() {
 		item, err := scanItemRow(rows)
 		if err != nil {
@@ -1384,8 +1396,8 @@ func (r *ItemRepository) scanItemList(rows *sql.Rows) ([]models.Item, error) {
 		}
 		items = append(items, item)
 	}
-	if items == nil {
-		items = []models.Item{}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read item list: %w", err)
 	}
 	return items, nil
 }

@@ -96,7 +96,7 @@ func (s *EmailVerificationService) SendVerificationEmail(user *models.User, toke
 func (s *EmailVerificationService) VerifyEmail(token string) (*models.User, error) {
 	// Find user by token
 	query := `
-		SELECT id, email, username, first_name, last_name, is_active, avatar_url,
+		SELECT id, email, username, first_name, last_name, is_active, COALESCE(avatar_url, ''),
 		       email_verified, email_verification_expires
 		FROM users
 		WHERE email_verification_token = ?
@@ -144,7 +144,8 @@ func (s *EmailVerificationService) ResendVerification(userID int) error {
 	// Get user details. is_agent is loaded so SendVerificationEmail can
 	// refuse agent/service-user recipients (see ErrRecipientIsAgent).
 	query := `
-		SELECT id, email, username, first_name, last_name, is_active, avatar_url, email_verified, COALESCE(is_agent, false)
+		SELECT id, email, username, first_name, last_name, is_active, COALESCE(avatar_url, ''),
+		       email_verified, COALESCE(is_agent, false), COALESCE(language, '')
 		FROM users
 		WHERE id = ?
 	`
@@ -152,7 +153,7 @@ func (s *EmailVerificationService) ResendVerification(userID int) error {
 	var user models.User
 	err := s.db.QueryRow(query, userID).Scan(
 		&user.ID, &user.Email, &user.Username, &user.FirstName, &user.LastName,
-		&user.IsActive, &user.AvatarURL, &user.EmailVerified, &user.IsAgent,
+		&user.IsActive, &user.AvatarURL, &user.EmailVerified, &user.IsAgent, &user.Language,
 	)
 	if err != nil {
 		return ErrUserNotFound

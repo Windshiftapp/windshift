@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"net/http"
+	"runtime"
 	"time"
 
 	"windshift/internal/models"
@@ -10,7 +11,12 @@ import (
 	"windshift/internal/services"
 )
 
-const sseHeartbeatInterval = 20 * time.Second
+func sseHeartbeatInterval() time.Duration {
+	if runtime.GOOS == "js" {
+		return 350 * time.Millisecond
+	}
+	return 20 * time.Second
+}
 
 // prepareEventStream keeps intermediaries from buffering frames or retaining
 // a compressor for the lifetime of each subscription.
@@ -97,7 +103,7 @@ func (h *ItemHandler) Events(w http.ResponseWriter, r *http.Request) {
 	writeSSEEvent(w, "connected", itemID)
 	flusher.Flush()
 
-	heartbeat := time.NewTicker(sseHeartbeatInterval)
+	heartbeat := time.NewTicker(sseHeartbeatInterval())
 	defer heartbeat.Stop()
 	ctx := r.Context()
 

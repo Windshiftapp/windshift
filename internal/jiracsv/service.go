@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -84,7 +83,7 @@ func (s *Service) expireUploads(ctx context.Context) error {
 		return err
 	}
 	for _, id := range ids {
-		if err := os.RemoveAll(filepath.Dir(csvimport.UploadPath(s.root, id))); err != nil {
+		if err := csvimport.RemoveUpload(csvimport.UploadPath(s.root, id)); err != nil {
 			return err
 		}
 	}
@@ -344,7 +343,7 @@ func (s *Service) prepare(ctx context.Context, c Config) (*mapper, error) {
 func bindingPrefix(c Config) string { return sourceRef(c.Deployment, c.Source) + ":" }
 
 func (s *Service) walk(ctx context.Context, path string, m *mapper, fn func(Row, error) error) error {
-	file, err := os.Open(path) //nolint:gosec // ownership was checked before resolving the staged path
+	file, err := csvimport.OpenUpload(path)
 	if err != nil {
 		return err
 	}

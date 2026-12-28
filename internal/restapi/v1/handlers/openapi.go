@@ -6,7 +6,7 @@ import (
 	apispec "windshift/api"
 )
 
-// OpenAPISpecJSON serves the embedded OpenAPI 3.0 spec as JSON.
+// OpenAPISpecJSON serves the OpenAPI 3.0 spec as JSON.
 //
 // Public route — discovery documents are meant to be readable before
 // the caller has a bearer token. Individual endpoints described by the
@@ -18,8 +18,8 @@ import (
 // @Produce      json
 // @Success      200  {string}  string  "OpenAPI 3.0 document"
 // @Router       /openapi.json [get]
-func OpenAPISpecJSON(w http.ResponseWriter, _ *http.Request) {
+func OpenAPISpecJSON(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(apispec.SpecJSON)
+	apispec.WriteV1(w, r)
 }

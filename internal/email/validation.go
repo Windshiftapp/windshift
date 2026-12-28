@@ -14,6 +14,18 @@ import (
 // concrete missing field instead of a generic enable failure.
 var ErrConfigNotReady = errors.New("email channel config is not ready")
 
+// ValidateRoutedConfig accepts only push delivery to configured intakes.
+func ValidateRoutedConfig(config *models.ChannelConfig) error {
+	if config == nil || config.EmailAuthMethod != "routing" || config.EmailProviderID != nil ||
+		config.IMAPHost != "" || config.IMAPUsername != "" || config.IMAPPassword != "" ||
+		config.EmailOAuthClientID != "" || config.EmailOAuthClientSecret != "" ||
+		config.EmailOAuthAccessToken != "" || config.EmailOAuthRefreshToken != "" ||
+		config.EmailWorkspaceID != 0 || config.EmailConnectedPortalID != nil {
+		return fmt.Errorf("%w: use email routing with intakes and no mailbox credentials", ErrConfigNotReady)
+	}
+	return nil
+}
+
 // ValidateConfigForEnable verifies that an inbound email channel has the
 // minimum fields needed to ingest mail without immediately error-spinning in
 // the scheduler. It mirrors the frontend's ChannelEmailConfig.validate plus

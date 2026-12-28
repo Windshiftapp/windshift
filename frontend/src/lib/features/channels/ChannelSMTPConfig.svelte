@@ -1,5 +1,6 @@
 <script>
   import { t } from '../../stores/i18n.svelte.js';
+  import { capabilitiesStore } from '../../stores/capabilities.svelte.js';
   import { channels } from '../../api/channels.js';
   import AlertBox from '../../components/AlertBox.svelte';
   import Button from '../../components/Button.svelte';
@@ -30,11 +31,12 @@
   let testResult = $state(null);
   let testEmail = $state('');
   let loading = $state(false);
+  const mail = $derived(capabilitiesStore.mailBinding);
 
   async function testSmtpSettings() {
     if (!$isSystemAdmin || loading) return;
-    if (!channelId || !formData.host || !formData.from_email) {
-      testResult = { success: false, message: t('channel.smtpHostAndFromRequired') };
+    if (!channelId || (!mail && !formData.host) || !formData.from_email) {
+      testResult = { success: false, message: t(mail ? 'channel.smtpFromEmailRequired' : 'channel.smtpHostAndFromRequired') };
       return;
     }
 
@@ -56,7 +58,7 @@
       if (result.success) {
         testResult = {
           success: true,
-          message: t('channel.testEmailSent'),
+          message: t(mail ? 'channel.testEmailCaptured' : 'channel.testEmailSent'),
           loading: false
         };
         onSave();
@@ -80,7 +82,7 @@
   }
 
   export function validate() {
-    if (!formData.host?.trim()) {
+    if (!mail && !formData.host?.trim()) {
       return { valid: false, message: t('channel.smtpHostRequired') };
     }
     if (!formData.from_email?.trim()) {
@@ -90,6 +92,19 @@
   }
 
   export function getConfig() {
+    if (mail) {
+      return {
+        smtp_host: mail.host,
+        smtp_port: mail.port,
+        smtp_from_email: formData.from_email,
+        smtp_from_name: formData.from_name || '',
+        smtp_username: '',
+        smtp_password: null,
+        smtp_encryption: 'tls',
+        smtp_skip_tls_verify: false,
+        smtp_auth_method: 'none'
+      };
+    }
     const plaintext = formData.encryption === 'none';
     return {
       smtp_host: formData.host,
@@ -112,9 +127,12 @@
 </script>
 
 <div class="pt-6 border-t" style="border-color: var(--ds-border);">
-  <h4 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{t('channel.smtpConfiguration')}</h4>
+  <h4 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{mail?.name ?? t('channel.smtpConfiguration')}</h4>
 
   <div class="space-y-6">
+    {#if mail}
+      <DescriptionText>{t('channel.emailCaptureHelp')}</DescriptionText>
+    {:else}
     <!-- Server Settings -->
     <div class="space-y-4">
       <div class="grid grid-cols-2 gap-4">
@@ -224,6 +242,7 @@
       </div>
     {/if}
 
+    {/if}
     <!-- Sender Settings -->
     <div class="pt-4 border-t" style="border-color: var(--ds-border);">
       <h5 class="text-sm font-medium mb-3" style="color: var(--ds-text);">{t('channel.senderSettings')}</h5>
@@ -253,10 +272,10 @@
     <div class="flex items-center justify-between pt-4 border-t" style="border-color: var(--ds-border);">
       <div>
         <div class="text-sm" style="color: var(--ds-text);">
-          {t('channel.enableSmtp', 'Enable SMTP Channel')}
+          {mail ? t('channel.enableEmail') : t('channel.enableSmtp', 'Enable SMTP Channel')}
         </div>
         <div class="text-xs mt-1" style="color: var(--ds-text-subtle);">
-          {formData.enabled
+          {mail ? t('channel.emailCaptureStatus') : formData.enabled
             ? t('channel.smtpIsActive', 'SMTP channel is active')
             : t('channel.smtpIsInactive', 'SMTP channel is currently disabled')}
         </div>
@@ -268,7 +287,7 @@
   {#if $isSystemAdmin}
     <!-- Test SMTP Section -->
     <div class="mt-6 pt-6 border-t" style="border-color: var(--ds-border);">
-      <h5 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{t('channel.testSmtp')}</h5>
+      <h5 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{t(mail ? 'channel.sendTestEmail' : 'channel.testSmtp')}</h5>
       <div class="space-y-4">
         <div>
           <TextField
@@ -279,7 +298,7 @@
             bind:value={testEmail}
           />
         </div>
-        <Button onclick={testSmtpSettings} variant="secondary" disabled={!formData.host || !formData.from_email || loading}>
+        <Button onclick={testSmtpSettings} variant="secondary" disabled={(!mail && !formData.host) || !formData.from_email || loading}>
           {t('channel.sendTestEmail')}
         </Button>
       </div>

@@ -123,23 +123,22 @@ func (h *JiraImportHandler) importJiraAvatar(ctx context.Context, source string,
 	filename := uuid.New().String() + jiraAvatarExtensions[mimeType]
 	storedPath := h.storage.Path("avatars", filename)
 	size := int64(len(data))
-	if err = h.storage.Put(ctx, storedPath, bytes.NewReader(data), size, mimeType); err != nil {
+	attachments := services.NewAttachmentService(h.db)
+	upload, err := attachments.StoreUpload(ctx, h.storage, storedPath, "", bytes.NewReader(data), size, mimeType)
+	if err != nil {
 		return fmt.Errorf("store avatar: %w", err)
 	}
-
-	attachments := services.NewAttachmentService(h.db)
-	attachmentID, err := attachments.CreateRecord(services.CreateAttachmentParams{
+	attachmentID, err := upload.Commit(ctx, services.CreateAttachmentParams{
 		EntityType:       kind,
 		Filename:         filename,
 		OriginalFilename: "avatar" + jiraAvatarExtensions[mimeType],
-		FilePath:         storedPath,
 		MimeType:         mimeType,
 		FileSize:         size,
 		UploadedBy:       uploader,
 		Category:         kind,
 	})
 	if err != nil {
-		return errors.Join(err, h.storage.Remove(context.WithoutCancel(ctx), storedPath))
+		return err
 	}
 
 	replaced, err := attach(int(attachmentID), fmt.Sprintf("/api/attachments/%d/download", attachmentID))

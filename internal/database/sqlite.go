@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 // toUTCArgs walks the parameter list and converts any time.Time / *time.Time

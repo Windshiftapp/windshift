@@ -159,6 +159,10 @@ func (h *SCMWorkspaceHandler) GetAccessibleSCMConnections(w http.ResponseWriter,
 
 // CreateWorkspaceSCMConnection creates a new SCM connection for a workspace
 func (h *SCMWorkspaceHandler) CreateWorkspaceSCMConnection(w http.ResponseWriter, r *http.Request) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
+		return
+	}
 	workspaceID, ok := requireIDParam(w, r, "id")
 	if !ok {
 		return
@@ -209,12 +213,7 @@ func (h *SCMWorkspaceHandler) CreateWorkspaceSCMConnection(w http.ResponseWriter
 		}
 	}
 
-	var createdBy *int
-	if userID, ok := r.Context().Value("user_id").(int); ok {
-		createdBy = &userID
-	}
-
-	id, err := h.repo.CreateConnection(workspaceID, req.SCMProviderID, req.DefaultBranchPattern, req.ItemKeyPattern, createdBy)
+	id, err := h.repo.CreateConnection(workspaceID, req.SCMProviderID, req.DefaultBranchPattern, req.ItemKeyPattern, &user.ID)
 	if err != nil {
 		slog.Error("failed to create connection", slog.String("component", "scm"), slog.Any("error", err))
 		respondConflict(w, r, "Failed to create SCM connection. It may already exist.")

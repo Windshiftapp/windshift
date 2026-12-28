@@ -3437,7 +3437,7 @@ func (as *ActionService) doHTTPRequest(ctx context.Context, method, targetURL, b
 		if as.workspaceHTTPTransport == nil || !validWorkspaceDestination(targetURL) {
 			return "", errors.New("workspace HTTP destination not allowed")
 		}
-		client.Transport = as.workspaceHTTPTransport
+		client.Transport = utils.ServiceTransport(as.workspaceHTTPTransport)
 		client.CheckRedirect = sameOriginRedirect(client.CheckRedirect)
 	}
 	resp, err := client.Do(req)

@@ -16,7 +16,13 @@ import (
 // GenerateAttachmentThumbnailJPEG scales an uploaded image down to a 200px
 // JPEG. It works from bytes so the same path serves local and object storage.
 func GenerateAttachmentThumbnailJPEG(data []byte) ([]byte, error) {
-	reader := bytes.NewReader(data)
+	return generateAttachmentThumbnailJPEG(bytes.NewReader(data))
+}
+
+func generateAttachmentThumbnailJPEG(reader io.ReadSeeker) ([]byte, error) {
+	if _, err := reader.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
 	// Reject pixel bombs before the full decode allocates.
 	if err := utils.EnsureImageDimensionsBounded(reader, maxAttachmentThumbnailSourcePixels); err != nil {
 		return nil, err

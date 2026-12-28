@@ -58,6 +58,7 @@ type ChannelConfigUpdateService struct {
 	permission    *PermissionService
 	secret        func(string) (string, error)
 	validateEmail func(*models.Channel, *models.ChannelConfig) error
+	relay         windshiftsmtp.Relay
 	validateURL   func(string, bool) error
 	refresh       func()
 	// validatePageSource checks that a knowledge-base root page exists,
@@ -86,6 +87,11 @@ func (s *ChannelConfigUpdateService) SetSecretEncryptor(encrypt func(string) (st
 
 func (s *ChannelConfigUpdateService) SetEmailConfigValidator(validate func(*models.Channel, *models.ChannelConfig) error) {
 	s.validateEmail = validate
+}
+
+// SetRelay restricts embedded mail channels to the supplied service.
+func (s *ChannelConfigUpdateService) SetRelay(relay windshiftsmtp.Relay) {
+	s.relay = relay
 }
 
 func (s *ChannelConfigUpdateService) SetURLValidator(validate func(string, bool) error) {
@@ -166,6 +172,18 @@ func (s *ChannelConfigUpdateService) Update(ctx context.Context, actorUserID, ch
 	}
 	if err := s.channels.CheckTransportConfig(ctx, channelID, string(configJSON)); err != nil {
 		return false, err
+	}
+	if s.relay != nil {
+		switch channel.Type {
+		case "smtp":
+			if err := s.relay.Validate(&final); err != nil {
+				return false, channelConfigInvalid(err.Error())
+			}
+		case "email":
+			if err := validateEnabledChannel(channel, &final, s.validateEmail); err != nil {
+				return false, err
+			}
+		}
 	}
 
 	if err := s.validate(ctx, actorUserID, channel, incoming, stored, &final); err != nil {
@@ -472,6 +490,11 @@ func (s *ChannelConfigUpdateService) prepareWebhookEnable(config *models.Channel
 // prepareSMTPEnable validates an outbound SMTP channel before activation:
 // host, port, from address, transport mode, and authentication policy.
 func (s *ChannelConfigUpdateService) prepareSMTPEnable(config *models.ChannelConfig) error {
+	if s.relay != nil {
+		if err := s.relay.Validate(config); err != nil {
+			return channelConfigInvalid(err.Error())
+		}
+	}
 	if strings.TrimSpace(config.SMTPHost) == "" || config.SMTPPort <= 0 || config.SMTPPort > 65535 || strings.TrimSpace(config.SMTPFromEmail) == "" {
 		return channelConfigInvalid("SMTP host, port, and from address are required before enabling this channel")
 	}
@@ -939,9 +962,15 @@ func DocmostSearchURL(baseURL string) (string, error) {
 	if parsed.ForceQuery || parsed.RawQuery != "" || strings.Contains(baseURL, "#") {
 		return "", errors.New("URL must not include a query or fragment")
 	}
-	ips, err := net.LookupIP(parsed.Hostname())
-	if err != nil || len(ips) == 0 || slices.ContainsFunc(ips, func(ip net.IP) bool { return !utils.IsPublicDestination(ip) }) {
-		return "", errors.New("knowledge base must resolve to public addresses")
+	handled, err := utils.CheckServiceBinding(parsed)
+	if err != nil {
+		return "", err
+	}
+	if !handled {
+		ips, err := net.LookupIP(parsed.Hostname())
+		if err != nil || len(ips) == 0 || slices.ContainsFunc(ips, func(ip net.IP) bool { return !utils.IsPublicDestination(ip) }) {
+			return "", errors.New("knowledge base must resolve to public addresses")
+		}
 	}
 	return parsed.JoinPath("api", "search", "share-search").String(), nil
 }

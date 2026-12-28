@@ -80,7 +80,7 @@ func DetectDelimiter(path string) rune {
 // ParsePreview returns the header row, up to limit preview rows, and the
 // total row count of the staged file.
 func ParsePreview(path string, delimiter rune, hasHeader bool, limit int) (headers []string, rows [][]string, total int, err error) {
-	file, err := os.Open(path) //nolint:gosec // G304 cannot follow validation across the asynchronous boundary.
+	file, err := OpenUpload(path)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -175,8 +175,12 @@ func StageUploadContext(ctx context.Context, store *Store, storageRoot, kind str
 		}
 		return nil, "", err
 	}
-	if err := store.CreateUploadContext(ctx, kind, scopeID, userID, uploadID, nowUTC()); err != nil {
+	if err := persistUpload(ctx, path, written); err != nil {
 		_ = os.RemoveAll(dir)
+		return nil, "", fmt.Errorf("persist import upload: %w", err)
+	}
+	if err := store.CreateUploadContext(ctx, kind, scopeID, userID, uploadID, nowUTC()); err != nil {
+		_ = RemoveUpload(path)
 		return nil, "", err
 	}
 	return &StagedUpload{

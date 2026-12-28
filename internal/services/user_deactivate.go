@@ -55,6 +55,23 @@ func (s *UserDeactivationService) DeactivateUser(ownerID int) (AgentDeactivation
 	return result, nil
 }
 
+// DeleteOwnedAgent revokes the agent's credentials in the same transaction
+// as the deletion. A foreign key cascade alone would leave cached tokens valid.
+func (s *UserDeactivationService) DeleteOwnedAgent(agentID, ownerID int) error {
+	result, err := database.WithTxResult(s.db, func(tx database.Tx) (AgentDeactivationResult, error) {
+		cascade, err := s.DeactivateUserTx(tx, agentID)
+		if err != nil {
+			return cascade, err
+		}
+		return cascade, repository.DeleteOwnedAgentTx(tx, agentID, ownerID)
+	})
+	if err != nil {
+		return err
+	}
+	s.InvalidateDeprovisionCaches(result, agentID)
+	return nil
+}
+
 // InvalidateDeprovisionCaches evicts the security caches touched by a
 // committed deprovisioning: the validation-cache entries of every revoked
 // token, the owner's and agents' session validations, and the owner's

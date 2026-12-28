@@ -5,6 +5,8 @@
 // parses so subgraph lookups resolve; without it the converter throws
 // "SubGraph element not found" and silently degrades to a static image.
 
+import { loadExcalidraw } from '../components/excalidrawSetup.js';
+
 const CONVERTER_RENDER_ID_PREFIX = 'mermaid-to-excalidraw-';
 
 let mermaidModulePromise = null;
@@ -69,6 +71,6 @@ export async function parseMermaidToExcalidrawElements(source) {
 
 export async function convertMermaidToExcalidraw(source) {
   const { elements, files } = await parseMermaidToExcalidrawElements(source);
-  const { convertToExcalidrawElements } = await import('@excalidraw/excalidraw');
+  const { convertToExcalidrawElements } = await loadExcalidraw();
   return { elements: convertToExcalidrawElements(elements), files };
 }

@@ -1,0 +1,50 @@
+package attachmentjson
+
+import (
+	"bufio"
+	"io"
+	"unicode"
+)
+
+// Document matches the attachment check in Windshift: trim Unicode
+// space at the edges, require an object or array, and run json.Valid.
+// Use the pinned toolchain's scanner without buffering a whole token.
+func Document(r io.Reader) (bool, error) {
+	reader := bufio.NewReaderSize(r, 64<<10)
+	start, err := firstNonSpace(reader)
+	if err != nil {
+		return false, err
+	}
+	if start != '{' && start != '[' {
+		return false, nil
+	}
+	var s scanner
+	s.reset()
+	s.step(&s, byte(start))
+	for !s.endTop {
+		b, err := reader.ReadByte()
+		if err == io.EOF {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if s.step(&s, b) == scanError {
+			return false, nil
+		}
+	}
+	end, err := firstNonSpace(reader)
+	return end < 0, err
+}
+
+func firstNonSpace(r *bufio.Reader) (rune, error) {
+	for {
+		ch, _, err := r.ReadRune()
+		if err == io.EOF {
+			return -1, nil
+		}
+		if err != nil || !unicode.IsSpace(ch) {
+			return ch, err
+		}
+	}
+}

@@ -51,9 +51,9 @@
     <div data-testid="public-board-item-detail" data-item-key={item.key}>
       <ModalHeader title={item.title} subtitle={item.key} onClose={onclose} />
 
-      <div class="flex overflow-hidden" style="min-height: 60vh; max-height: 70vh;">
+      <div class="flex flex-col overflow-y-auto md:flex-row md:overflow-hidden" style="min-height: 60vh; max-height: 70vh;">
       <!-- Left column: Description + Comments -->
-      <div class="flex-1 min-w-0 overflow-y-auto pt-5 pb-5 px-6">
+      <div class="shrink-0 min-w-0 md:flex-1 md:overflow-y-auto pt-5 pb-5 px-6">
         <!-- Description -->
         <div class="mb-6">
           <h4 class="text-xs font-medium uppercase tracking-wider mb-2" style="color: var(--ds-text-subtle);">Description</h4>
@@ -106,7 +106,7 @@
       </div>
 
       <!-- Right column: Properties sidebar -->
-      <div class="w-72 flex-shrink-0 overflow-y-auto px-4 py-4" style="border-left: 1px solid var(--ds-border); background-color: var(--ds-surface);">
+      <div class="w-full md:w-72 flex-shrink-0 md:overflow-y-auto border-t md:border-t-0 md:border-l px-4 py-4" style="border-color: var(--ds-border); background-color: var(--ds-surface);">
         {#if item.status_name}
           <div class="mb-3">
             <div class="w-full flex items-center justify-between px-2 py-1.5 text-sm rounded">

@@ -1,3 +1,5 @@
+//go:build !js
+
 // Package ldap provides LDAP directory integration for user synchronization.
 package ldap
 
@@ -11,16 +13,6 @@ import (
 
 	goldap "github.com/go-ldap/ldap/v3"
 )
-
-// LDAPUser represents a user entry found in LDAP.
-type LDAPUser struct {
-	DN          string
-	UID         string
-	Email       string
-	FirstName   string
-	LastName    string
-	DisplayName string
-}
 
 // Client wraps an LDAP connection for searching users and groups.
 type Client struct {

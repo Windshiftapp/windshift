@@ -11,10 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lib/pq"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
-
 	"windshift/internal/database"
 )
 
@@ -62,19 +58,15 @@ func IsFracIndexUniqueViolation(err error) bool {
 	if err == nil {
 		return false
 	}
-	var pqErr *pq.Error
-	if errors.As(err, &pqErr) {
-		return pqErr.Code == "23505" && pqErr.Constraint == "idx_items_frac_index"
+	if code, constraint, ok := database.PostgresError(err); ok {
+		return code == "23505" && constraint == "idx_items_frac_index"
 	}
 	return isSQLiteUniqueViolation(err, "items.frac_index")
 }
 
 func isFracIndexRetryableTransactionError(err error) bool {
-	var pqErr *pq.Error
-	if !errors.As(err, &pqErr) {
-		return false
-	}
-	return pqErr.Code == "40P01" || pqErr.Code == "40001"
+	code, _, _ := database.PostgresError(err)
+	return code == "40P01" || code == "40001"
 }
 
 // IsSerializationAbort reports PostgreSQL serialization failures and
@@ -94,19 +86,14 @@ func IsWorkspaceItemNumberUniqueViolation(err error) bool {
 	if err == nil {
 		return false
 	}
-	var pqErr *pq.Error
-	if errors.As(err, &pqErr) {
-		return pqErr.Code == "23505" && pqErr.Constraint == "items_workspace_id_workspace_item_number_key"
+	if code, constraint, ok := database.PostgresError(err); ok {
+		return code == "23505" && constraint == "items_workspace_id_workspace_item_number_key"
 	}
 	return isSQLiteUniqueViolation(err, "items.workspace_id, items.workspace_item_number")
 }
 
 func isSQLiteUniqueViolation(err error, columns string) bool {
-	var sqliteErr *sqlite.Error
-	return errors.As(err, &sqliteErr) &&
-		(sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE ||
-			sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY) &&
-		strings.Contains(sqliteErr.Error(), "UNIQUE constraint failed: "+columns)
+	return database.IsSQLiteUniqueViolation(err, columns)
 }
 
 // Fractional indexing implementation based on https://github.com/rocicorp/fracdex

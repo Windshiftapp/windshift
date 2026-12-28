@@ -67,6 +67,7 @@ type ItemAttachmentUploadInput struct {
 	OriginalFilename         string
 	FileData                 []byte
 	FileSize                 int64
+	StagedFile               blobstore.Object `json:"-"`
 }
 
 // ItemAttachmentUploadPolicy is the public-safe subset of attachment settings.
@@ -216,6 +217,7 @@ func (s *ItemAttachmentService) validateUpload(in ItemAttachmentUploadInput) err
 	_, err := validateAttachmentUpload(s.db, s.storage.Enabled(), attachmentFileInput{
 		originalFilename: in.OriginalFilename,
 		data:             in.FileData,
+		staged:           in.StagedFile,
 		validationSize:   int64(len(in.FileData)),
 	}, attachmentValidationErrors{disabled: ErrItemAttachmentDisabled, invalid: ErrItemAttachmentInvalid})
 	return err
@@ -241,6 +243,7 @@ func (s *ItemAttachmentService) uploadItemAttachment(ctx context.Context, in Ite
 	fileInput := attachmentFileInput{
 		originalFilename: in.OriginalFilename,
 		data:             in.FileData,
+		staged:           in.StagedFile,
 		validationSize:   int64(len(in.FileData)),
 	}
 	detectedMimeType, err := validateAttachmentUpload(s.db, s.storage.Enabled(), fileInput, attachmentValidationErrors{
@@ -250,7 +253,7 @@ func (s *ItemAttachmentService) uploadItemAttachment(ctx context.Context, in Ite
 	if err != nil {
 		return models.AttachmentUploadResponse{}, err
 	}
-	stored, err := storeAttachmentFile(ctx, s.storage, "items", "item", in.ItemID, fileInput, detectedMimeType)
+	stored, err := s.attachmentService.storeAttachmentFile(ctx, s.storage, "items", "item", in.ItemID, fileInput, detectedMimeType)
 	if err != nil {
 		return models.AttachmentUploadResponse{}, err
 	}
@@ -259,22 +262,18 @@ func (s *ItemAttachmentService) uploadItemAttachment(ctx context.Context, in Ite
 	if in.UploaderID > 0 {
 		uploaderID = &in.UploaderID
 	}
-	attachmentID, err := s.attachmentService.CreateRecord(CreateAttachmentParams{
+	attachmentID, err := stored.Commit(ctx, CreateAttachmentParams{
 		ItemID:                     in.ItemID,
 		EntityType:                 "item",
 		Filename:                   stored.filename,
 		OriginalFilename:           in.OriginalFilename,
-		FilePath:                   stored.path,
 		MimeType:                   stored.mimeType,
 		FileSize:                   stored.size,
 		UploadedBy:                 uploaderID,
 		UploadedByPortalCustomerID: in.UploaderPortalCustomerID,
-		HasThumbnail:               stored.hasThumbnail,
-		ThumbnailPath:              stored.thumbnailPath,
 		Category:                   "",
 	})
 	if err != nil {
-		removeStoredAttachmentFile(ctx, s.storage, stored)
 		return models.AttachmentUploadResponse{}, fmt.Errorf("save attachment record: %w", err)
 	}
 

@@ -4,20 +4,23 @@ package utils
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/go-playground/validator/v10"
 )
 
-// Global validator instance
-var validate *validator.Validate
-
-func init() {
-	validate = validator.New()
-}
+// Keep initialization local to builds that actually validate structs. The
+// validator's reflective method lookup otherwise pulls unused SDK methods
+// into small Wasm entry points that import unrelated helpers from utils.
+var (
+	validate      *validator.Validate
+	initValidator sync.Once
+)
 
 // Validate validates a struct and returns a user-friendly error message
 // Returns nil if validation passes, otherwise returns an error with a descriptive message
 func Validate(s any) error {
+	initValidator.Do(func() { validate = validator.New() })
 	err := validate.Struct(s)
 	if err == nil {
 		return nil

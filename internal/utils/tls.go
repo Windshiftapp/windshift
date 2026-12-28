@@ -50,6 +50,22 @@ func ConfigureHTTPTransport(transport *http.Transport) *http.Transport {
 	return transport
 }
 
+// boundServices routes HTTPS to explicitly configured service bindings.
+// It must reject unbound destinations without dialing the host network.
+type boundServices interface {
+	http.RoundTripper
+	HasService(host string) bool
+}
+
+// ServiceTransport selects the embedded HTTPS bindings when available.
+// Native HTTP clients retain their individual dialers and network policies.
+func ServiceTransport(native http.RoundTripper) http.RoundTripper {
+	if services, ok := http.DefaultTransport.(boundServices); ok {
+		return services
+	}
+	return native
+}
+
 // NewSSRFSafeTransport returns the shared outbound transport for server-side
 // HTTP clients: a clone of the default transport with the outbound TLS policy,
 // an SSRF-safe dialer (loopback/private/metadata refused post-resolution, so
@@ -60,6 +76,9 @@ func NewSSRFSafeTransport(timeout time.Duration) *http.Transport {
 	transport := ConfigureHTTPTransport(nil)
 	transport.Proxy = ProxyFromEnvironmentUnlessBlocked
 	transport.DialContext = SafeNetDialer(timeout).DialContext
+	if services, ok := http.DefaultTransport.(boundServices); ok {
+		transport.RegisterProtocol("https", services)
+	}
 	return transport
 }
 

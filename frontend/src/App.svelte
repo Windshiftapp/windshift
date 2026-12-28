@@ -41,11 +41,9 @@
     timeReportPrint: () => import('./lib/features/time/TimeReportPrintView.svelte'),
     testRunSummaryPrint: () => import('./lib/features/testing/TestRunSummaryPrintView.svelte'),
   };
+  const PUBLIC_VIEWS = ['portal', 'public-form', 'public-board', 'set-password'];
   const STANDALONE_VIEWS = [
-    'portal',
-    'public-form',
-    'public-board',
-    'set-password',
+    ...PUBLIC_VIEWS,
     'page-print',
     'time-report-print',
     'test-run-summary-print',
@@ -233,17 +231,9 @@
     void prepareAuthenticatedShellUI(authStore.currentUser?.id, { force: true });
   }
 
-  // Show login dialog when setup is completed but user is not authenticated and app is initialized
-  // But NOT for portal routes (they are public)
+  const publicView = $derived(PUBLIC_VIEWS.includes($currentRoute.view));
   const shouldShowLoginDialog = $derived(
-    setupCompleted &&
-      !$authStore.isAuthenticated &&
-      !$authStore.loading &&
-      appInitialized &&
-      $currentRoute.view !== 'portal' &&
-      $currentRoute.view !== 'public-form' &&
-      $currentRoute.view !== 'set-password' &&
-      $currentRoute.view !== 'public-board'
+    setupCompleted && !$authStore.isAuthenticated && !$authStore.loading && appInitialized && !publicView
   );
 
   $effect(() => {
@@ -607,7 +597,7 @@
 </div>
 
 <!-- Setup and login dialogs are split too; public routes never fetch them. -->
-{#if showWelcomeAssistant}
+{#if showWelcomeAssistant && !publicView}
   <LazyRootDialog
     loader={ROOT_VIEW_LOADERS.welcome}
     label="setup assistant"

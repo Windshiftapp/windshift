@@ -21,8 +21,8 @@ func (s *IssueSyncService) StageComment(tx database.Tx, itemID, commentID int, c
 		JOIN issue_sync_configs cfg ON cfg.id = m.issue_sync_config_id
 		JOIN workspace_repositories r ON r.id = cfg.workspace_repository_id
 		JOIN workspace_scm_connections conn ON conn.id = r.workspace_scm_connection_id
-		JOIN items i ON i.id = m.item_id AND i.workspace_id = conn.workspace_id
-		WHERE m.item_id = ? AND cfg.sync_enabled AND cfg.sync_comments AND r.is_active AND conn.enabled
+		JOIN (SELECT id, workspace_id FROM items WHERE id = ?) i ON i.id = m.item_id AND i.workspace_id = conn.workspace_id
+		WHERE cfg.sync_enabled AND cfg.sync_comments AND r.is_active AND conn.enabled
 		AND (? OR EXISTS (SELECT 1 FROM issue_sync_comments WHERE issue_sync_item_id = m.id AND comment_id = ?)
 		       OR EXISTS (SELECT 1 FROM issue_comment_outbox WHERE issue_sync_item_id = m.id AND comment_id = ?))
 		ORDER BY m.id LIMIT 1`, itemID, create, commentID, commentID).Scan(&mappingID, &configID)

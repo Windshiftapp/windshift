@@ -4,7 +4,7 @@
   import React from 'react';
   import "@excalidraw/excalidraw/index.css";
   import {
-    configureExcalidrawAssets,
+    loadExcalidraw,
     prepareExcalidrawInitialData,
   } from './excalidrawSetup.js';
 
@@ -16,12 +16,7 @@
   let destroyed = false;
 
   onMount(async () => {
-    // Excalidraw otherwise falls back to esm.sh, which is deliberately blocked
-    // by Windshift's same-origin font CSP.
-    configureExcalidrawAssets();
-
-    // Dynamically import Excalidraw to avoid SSR issues
-    const { Excalidraw } = await import('@excalidraw/excalidraw');
+    const { Excalidraw } = await loadExcalidraw();
     if (destroyed) return;
 
     const editorInitialData = prepareExcalidrawInitialData(initialData);

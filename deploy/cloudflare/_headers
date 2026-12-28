@@ -1,0 +1,28 @@
+# Match Windshift's cache policy. Only Vite's content-hashed URLs are immutable.
+/_app/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/service-worker.js
+  Service-Worker-Allowed: /
+  Cache-Control: no-cache, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
+
+/forms/widget.js
+  Cache-Control: no-cache, must-revalidate
+
+/embed/*
+  Cache-Control: no-cache, must-revalidate
+
+/remoteEntry.js
+  Cache-Control: no-cache, must-revalidate
+
+/windshift-3.svg
+  Cache-Control: no-cache, must-revalidate
+
+/favicon-32x32.png
+  Cache-Control: no-cache, must-revalidate
+
+/apple-touch-*
+  Cache-Control: no-cache, must-revalidate

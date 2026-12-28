@@ -14,6 +14,21 @@ export function configureExcalidrawAssets(target = window) {
   return assetPath;
 }
 
+export function loadExcalidraw() {
+  configureExcalidrawAssets();
+  return import('@excalidraw/excalidraw');
+}
+
+let previewFontsRegistered;
+export async function loadExcalidrawPreview() {
+  const excalidraw = await loadExcalidraw();
+  previewFontsRegistered ??= excalidraw
+    .exportToCanvas({ elements: [], files: {} })
+    .then(() => true);
+  await previewFontsRegistered;
+  return excalidraw;
+}
+
 export function prepareExcalidrawInitialData(initialData) {
   const scene = initialData || {};
   const appState = { ...(scene.appState || {}) };

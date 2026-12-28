@@ -2,6 +2,7 @@ package services
 
 import (
 	"log/slog"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -56,7 +57,7 @@ type ItemCacheConfig struct {
 	MaxCacheSize    int           `json:"max_cache_size"`    // Legacy MiB budget; seeds MaxEntries when unset
 	MaxEntries      int           `json:"max_entries"`       // Entry bound; 0 derives from MaxCacheSize
 	WarmupBatchSize int           `json:"warmup_batch_size"` // Default: 500
-	EnablePreWarm   bool          `json:"enable_pre_warm"`   // Default: true
+	EnablePreWarm   bool          `json:"enable_pre_warm"`   // Enabled by default on native servers
 }
 
 // itemEffectiveProjectEstimateBytes is the rough working-set cost of one cached
@@ -72,7 +73,7 @@ func DefaultItemCacheConfig() ItemCacheConfig {
 		HierarchyTTL:    30 * time.Minute,
 		MaxCacheSize:    196,
 		WarmupBatchSize: 500,
-		EnablePreWarm:   true,
+		EnablePreWarm:   runtime.GOOS != "js",
 	}
 }
 

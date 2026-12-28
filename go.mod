@@ -48,6 +48,7 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.8.0
 	github.com/spf13/pflag v1.1.0
+	github.com/syumai/workers-go v0.36.0
 	github.com/teambition/rrule-go v1.8.2
 	github.com/yuin/goldmark v1.8.6
 	github.com/zitadel/oidc/v3 v3.47.0

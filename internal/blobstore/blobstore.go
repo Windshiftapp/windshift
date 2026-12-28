@@ -53,7 +53,7 @@ type Store struct {
 	quotaBytes int64
 	backend    backend
 	enabled    bool
-	local      bool
+	kind       string
 	root       string
 	// stagingRoot is the local directory that hosts in-progress objects.
 	stagingRoot string
@@ -89,7 +89,7 @@ func NewLocal(root string) *Store {
 	return &Store{
 		backend:     &localBackend{root: root},
 		enabled:     true,
-		local:       true,
+		kind:        "local",
 		root:        root,
 		stagingRoot: root,
 		describe:    root,
@@ -106,20 +106,17 @@ func (s *Store) Enabled() bool {
 	return s != nil && s.enabled
 }
 
-// Backend names the active backend ("local" or "s3").
+// Backend names the active storage backend.
 func (s *Store) Backend() string {
 	if s == nil || !s.enabled {
 		return ""
 	}
-	if s.local {
-		return "local"
-	}
-	return "s3"
+	return s.kind
 }
 
-// IsS3 reports whether the store is backed by an S3-compatible bucket.
+// IsS3 reports whether the store uses the S3 API.
 func (s *Store) IsS3() bool {
-	return s != nil && s.enabled && !s.local
+	return s.Backend() == "s3"
 }
 
 // Describe returns a non-sensitive descriptor for admin status output.
@@ -137,7 +134,7 @@ func (s *Store) Path(parts ...string) string {
 	if s == nil || !s.enabled {
 		return ""
 	}
-	if s.local {
+	if s.kind == "local" {
 		all := make([]string, 0, len(parts)+1)
 		all = append(all, s.root)
 		all = append(all, parts...)
@@ -163,6 +160,14 @@ func (s *Store) Put(ctx context.Context, storedPath string, r io.Reader, size in
 		return s.putLimited(ctx, storedPath, r, size, contentType)
 	}
 	return s.backend.put(ctx, storedPath, r, size, contentType)
+}
+
+type uploadKey struct{}
+
+// WithUploadID attaches an opaque reservation ID to an original and its
+// thumbnail. Only the R2 backend persists it as private object metadata.
+func WithUploadID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, uploadKey{}, id)
 }
 
 // Open returns a readable object for storedPath.

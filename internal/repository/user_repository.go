@@ -553,10 +553,19 @@ func (r *UserRepository) OwnedAgentTarget(agentID int) (ownerID *int, username s
 	return ownerID, username, nil
 }
 
-// Delete removes a user row.
-func (r *UserRepository) Delete(id int) error {
-	if _, err := r.db.ExecWrite("DELETE FROM users WHERE id = ?", id); err != nil {
-		return fmt.Errorf("delete user %d: %w", id, err)
+// DeleteOwnedAgentTx checks ownership again at deletion. Losing ownership
+// rolls back the caller's credential revocation as well.
+func DeleteOwnedAgentTx(tx database.Tx, agentID, ownerID int) error {
+	result, err := tx.Exec("DELETE FROM users WHERE id = ? AND agent_owner_user_id = ?", agentID, ownerID)
+	if err != nil {
+		return fmt.Errorf("delete owned agent %d: %w", agentID, err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check owned agent deletion: %w", err)
+	}
+	if affected != 1 {
+		return ErrNotFound
 	}
 	return nil
 }

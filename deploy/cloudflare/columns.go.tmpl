@@ -1,0 +1,36 @@
+package d1
+
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"errors"
+)
+
+// Scalar rows can arrive as a JSON array. Match the workers-go numeric
+// conversion, including integral values returned from SQLite REAL columns.
+func decodeRow(row string, dest []driver.Value) error {
+	values := dest[:0]
+	if err := json.Unmarshal([]byte(row), &values); err != nil {
+		return err
+	}
+	if len(values) != len(dest) {
+		return errors.New("d1: wrong number of columns")
+	}
+	for i, value := range values {
+		if f, ok := value.(float64); ok && isIntegralNumber(f) {
+			dest[i] = int64(f)
+		}
+	}
+	return nil
+}
+
+// Windshift's binding annotates raw results with the declared SQLite types.
+// Implement database/sql/driver.RowsColumnTypeDatabaseTypeName so calls to
+// Rows.ColumnTypes see the same information as native SQLite.
+func (r *rows) ColumnTypeDatabaseTypeName(index int) string {
+	types := r.rowsArray.Get("columnTypes")
+	if types.IsUndefined() || index >= types.Length() {
+		return ""
+	}
+	return types.Index(index).String()
+}

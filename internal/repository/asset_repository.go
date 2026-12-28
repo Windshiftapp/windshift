@@ -2731,7 +2731,7 @@ func (r *AssetRepository) InsertImportedAssetInTx(tx database.Tx, in ImportAsset
 	var id int
 	err := tx.QueryRow(`
 		INSERT INTO assets (set_id, asset_type_id, category_id, status_id, title, description, asset_tag, custom_field_values, import_job_id, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
 		RETURNING id
 	`, in.SetID, in.AssetTypeID, in.CategoryID, in.StatusID, in.Title, in.Description, in.AssetTag,
 		in.CustomFieldValuesJSON, in.ImportJobID, in.CreatedBy, in.CreatedAt, in.CreatedAt).Scan(&id)

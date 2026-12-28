@@ -4,6 +4,7 @@ class CapabilitiesStore {
   /** @type {Set<string>} */
   capabilities = $state(new Set());
   sshAvailable = $state(false);
+  mailBinding = $state(null);
   operatorControls = $state(null);
   loaded = $state(false);
   #loadPromise = null;
@@ -14,6 +15,7 @@ class CapabilitiesStore {
     if (!data) return;
     this.capabilities = new Set(data.capabilities || []);
     this.sshAvailable = data.ssh_available === true;
+    this.mailBinding = data.mail_binding ?? null;
     this.operatorControls = data.operator_controls || null;
     this.loaded = true;
     this.#finishHydration(true);
@@ -74,6 +76,7 @@ class CapabilitiesStore {
   reset() {
     this.capabilities = new Set();
     this.sshAvailable = false;
+    this.mailBinding = null;
     this.operatorControls = null;
     this.loaded = false;
     this.#loadPromise = null;

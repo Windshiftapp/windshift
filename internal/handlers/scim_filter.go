@@ -654,6 +654,19 @@ func ParseSCIMFilter(filter, resourceType string) (*SCIMFilterResult, error) {
 		return nil, fmt.Errorf("unsupported resource type: %s", resourceType)
 	}
 
+	node, err := parseSCIMFilterNode(filter)
+	if err != nil {
+		return nil, err
+	}
+	compiler := &scimFilterCompiler{attrMap: attrMap}
+	clause, err := compiler.compile(node)
+	if err != nil {
+		return nil, err
+	}
+	return &SCIMFilterResult{WhereClause: clause, Args: compiler.args}, nil
+}
+
+func parseSCIMFilterNode(filter string) (scimFilterNode, error) {
 	tokens, err := tokenizeSCIMFilter(filter)
 	if err != nil {
 		return nil, fmt.Errorf("invalid filter syntax: %w", err)
@@ -668,12 +681,29 @@ func ParseSCIMFilter(filter, resourceType string) (*SCIMFilterResult, error) {
 		return nil, fmt.Errorf("invalid filter syntax: unexpected token %q", parser.peek().text)
 	}
 
-	compiler := &scimFilterCompiler{attrMap: attrMap}
-	clause, err := compiler.compile(node)
+	return node, nil
+}
+
+// A filtered PATCH removal names a single resource ID in the path.
+// Reject other selectors rather than removing more members than requested.
+func scimFilteredMemberID(path string) (int, error) {
+	node, err := parseSCIMFilterNode(path)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	return &SCIMFilterResult{WhereClause: clause, Args: compiler.args}, nil
+	members, ok := node.(*scimValuePathNode)
+	if !ok || members.base != "members" || members.comparison != nil {
+		return 0, errInvalidSCIMFilter
+	}
+	selector, ok := members.selector.(*scimComparisonNode)
+	if !ok || selector.path != "value" || selector.op != FilterOpEq || selector.value.kind != scimCompString {
+		return 0, errInvalidSCIMFilter
+	}
+	id, err := strconv.Atoi(selector.value.str)
+	if err != nil || id <= 0 || strconv.Itoa(id) != selector.value.str {
+		return 0, errInvalidSCIMFilter
+	}
+	return id, nil
 }
 
 // ParseSCIMFilterWithAnd is retained for callers that historically split on

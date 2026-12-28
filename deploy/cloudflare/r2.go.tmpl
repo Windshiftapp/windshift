@@ -1,0 +1,112 @@
+package r2
+
+import (
+	"errors"
+	"io"
+	"syscall/js"
+
+	"github.com/syumai/workers-go/internal/jsutil"
+)
+
+// These operations extend the pinned workers-go bucket using its existing
+// stream, metadata and promise adapters. Windshift knows the staged file size.
+func (r *Bucket) PutStream(key string, body io.ReadCloser, size int64, opts *PutOptions) error {
+	stream := jsutil.ConvertReaderToFixedLengthStream(body, size)
+	_, err := jsutil.AwaitPromise(r.instance.Call("put", key, stream, opts.toJS()))
+	return err
+}
+
+// PutObject passes a known-length R2 body directly to the destination.
+func (r *Bucket) PutObject(key string, source *Bucket, from string, size int64, opts *PutOptions) error {
+	object, err := jsutil.AwaitPromise(source.instance.Call("get", from))
+	if err != nil {
+		return err
+	}
+	if object.IsNull() {
+		return errors.New("missing staged object")
+	}
+	body := object.Get("body")
+	if object.Get("size").Float() != float64(size) {
+		_, _ = jsutil.AwaitPromise(body.Call("cancel"))
+		return errors.New("unexpected staged object size")
+	}
+	_, err = jsutil.AwaitPromise(r.instance.Call("put", key, body, opts.toJS()))
+	return err
+}
+
+// PutMultipart stages a file whose exact size is unknown until the final
+// form boundary. Only one R2 part and one small Go buffer are live at a time.
+func (r *Bucket) PutMultipart(key string, src io.Reader) error {
+	metadata := map[string]any{"windshift": "temporary-attachment"}
+	upload, err := jsutil.AwaitPromise(r.instance.Call("createMultipartUpload", key, map[string]any{"customMetadata": metadata}))
+	if err != nil {
+		return err
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			_, _ = jsutil.AwaitPromise(upload.Call("abort"))
+		}
+	}()
+
+	const partSize = 5 << 20
+	parts := js.Global().Get("Array").New()
+	buf := make([]byte, 64<<10)
+	// Await each part before reusing its backing store. Release the large
+	// allocation on completion instead of retaining it across uploads.
+	part := js.Global().Get("Uint8Array").New(partSize)
+	if buffer := part.Get("buffer"); buffer.Get("transfer").Type() == js.TypeFunction {
+		defer buffer.Call("transfer", 0)
+	}
+	for {
+		size := 0
+		for size < partSize {
+			n, readErr := src.Read(buf[:min(len(buf), partSize-size)])
+			if n > 0 {
+				js.CopyBytesToJS(part.Call("subarray", size, size+n), buf[:n])
+				size += n
+			}
+			if readErr == io.EOF {
+				break
+			}
+			if readErr != nil {
+				return readErr
+			}
+		}
+		if size == 0 {
+			break
+		}
+		saved, err := jsutil.AwaitPromise(upload.Call("uploadPart", parts.Length()+1, part.Call("subarray", 0, size)))
+		if err != nil {
+			return err
+		}
+		parts.Call("push", saved)
+		if size < partSize {
+			break
+		}
+	}
+	_, err = jsutil.AwaitPromise(upload.Call("complete", parts))
+	complete = err == nil
+	return err
+}
+
+func (r *Bucket) GetRange(key string, offset int64) (*Object, error) {
+	opts := js.ValueOf(map[string]any{"range": map[string]any{"offset": offset}})
+	v, err := jsutil.AwaitPromise(r.instance.Call("get", key, opts))
+	if err != nil || v.IsNull() {
+		return nil, err
+	}
+	return toObject(v)
+}
+
+func (r *Bucket) ListPage(cursor string) (*Objects, error) {
+	if cursor == "" {
+		return r.List()
+	}
+	opts := js.ValueOf(map[string]any{"cursor": cursor})
+	v, err := jsutil.AwaitPromise(r.instance.Call("list", opts))
+	if err != nil {
+		return nil, err
+	}
+	return toObjects(v)
+}

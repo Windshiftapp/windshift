@@ -92,7 +92,7 @@ func CSRFProtection(allowedOrigins []string) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if validator.Allows(r) {
+			if validator.Allows(r) || validateSAMLForm(w, r) {
 				next.ServeHTTP(w, r)
 				return
 			}

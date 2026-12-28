@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"windshift/internal/blobstore"
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/services"
@@ -61,6 +62,8 @@ type LoadedPlugin struct {
 
 // Manager handles plugin loading and lifecycle.
 type Manager struct {
+	installMu       sync.Mutex
+	archives        *blobstore.Store
 	mu              sync.RWMutex
 	plugins         map[string]*LoadedPlugin
 	pluginDirs      []string
@@ -162,6 +165,7 @@ func NewManager(pluginDir string, opts ...Option) *Manager {
 	pluginDirs = append(pluginDirs, options.AdditionalPluginDirs...)
 
 	m := &Manager{
+		archives:          options.ArchiveStore,
 		plugins:           make(map[string]*LoadedPlugin),
 		schedules:         make(map[string][]*scheduledPlugin),
 		pluginDirs:        pluginDirs,
@@ -201,6 +205,9 @@ func (m *Manager) SetSCMService(s SCMService) {
 
 // LoadPlugins loads all plugins from configured plugin directories.
 func (m *Manager) LoadPlugins() error {
+	if m.archives != nil {
+		return m.restoreArchives()
+	}
 	for _, pluginDir := range m.pluginDirs {
 		if err := m.loadPluginsFromDir(pluginDir); err != nil {
 			m.logger.Warn("failed to load plugins from directory", "dir", pluginDir, "error", err)
@@ -250,6 +257,10 @@ func (m *Manager) loadPluginsFromDir(pluginDir string) error {
 
 // LoadPlugin loads a single plugin from a directory and compiles its WASM.
 func (m *Manager) LoadPlugin(pluginPath string) error {
+	return m.loadPlugin(pluginPath, false)
+}
+
+func (m *Manager) loadPlugin(pluginPath string, persist bool) error {
 	manifestPath := filepath.Join(pluginPath, "manifest.json")
 	manifestData, err := os.ReadFile(manifestPath) //nolint:gosec // G304 — pluginPath from os.ReadDir enumeration, hardcoded filename
 	if err != nil {
@@ -384,6 +395,12 @@ func (m *Manager) LoadPlugin(pluginPath string) error {
 			"plugin", manifest.Name,
 			"declared_permissions", manifest.Permissions,
 			"denied_host_functions", denied)
+	}
+
+	if persist && m.archives != nil {
+		if err := m.saveArchive(manifest.Name, pluginPath); err != nil {
+			return fmt.Errorf("persist plugin archive: %w", err)
+		}
 	}
 
 	// Close and unregister any previous runtime for this name so its compiled
@@ -546,6 +563,9 @@ func (m *Manager) DisablePlugin(name string) error {
 
 // ReloadPlugin reloads a plugin.
 func (m *Manager) ReloadPlugin(name string) error {
+	m.installMu.Lock()
+	defer m.installMu.Unlock()
+
 	m.mu.RLock()
 	p, exists := m.plugins[name]
 	m.mu.RUnlock()
@@ -653,6 +673,10 @@ func (m *Manager) UploadPlugin(name string, zipData []byte) error {
 // when no replacement is supplied. Explicit tokens are verified immediately;
 // all stored tokens are re-checked on load.
 func (m *Manager) UploadPluginWithLicense(name string, zipData, license []byte) error {
+	return m.installArchive(name, zipData, license, true)
+}
+
+func (m *Manager) installArchive(name string, zipData, license []byte, persist bool) error {
 	zipReader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
 	if err != nil {
 		return fmt.Errorf("invalid zip file: %w", err)
@@ -701,7 +725,7 @@ func (m *Manager) UploadPluginWithLicense(name string, zipData, license []byte) 
 		return err
 	}
 
-	return m.promoteStagedPlugin(pluginName, stagingPath)
+	return m.promoteStagedPlugin(pluginName, stagingPath, persist)
 }
 
 // UploadPluginLegacy handles plugin upload with separate WASM and manifest (backwards compatibility).
@@ -736,7 +760,7 @@ func (m *Manager) UploadPluginLegacy(name string, wasmData, manifestData []byte)
 		return fmt.Errorf("failed to write WASM file: %w", err)
 	}
 
-	return m.promoteStagedPlugin(pluginName, stagingPath)
+	return m.promoteStagedPlugin(pluginName, stagingPath, true)
 }
 
 // newStagingDir creates a staging directory next to the live plugin directory
@@ -756,7 +780,10 @@ func (m *Manager) newStagingDir(pluginName string) (string, error) {
 // promoteStagedPlugin moves a fully staged plugin into the live directory and
 // loads it. The previous installation is moved aside first and restored if the
 // promotion or load fails, so a failed upgrade never leaves a partial plugin.
-func (m *Manager) promoteStagedPlugin(pluginName, stagingPath string) error {
+func (m *Manager) promoteStagedPlugin(pluginName, stagingPath string, persist bool) error {
+	m.installMu.Lock()
+	defer m.installMu.Unlock()
+
 	pluginPath := filepath.Join(m.pluginDirs[0], pluginName)
 	if err := m.preserveInstalledLicense(pluginName, pluginPath, stagingPath); err != nil {
 		return err
@@ -782,7 +809,7 @@ func (m *Manager) promoteStagedPlugin(pluginName, stagingPath string) error {
 		return fmt.Errorf("failed to activate plugin: %w", err)
 	}
 
-	if err := m.LoadPlugin(pluginPath); err != nil {
+	if err := m.loadPlugin(pluginPath, persist); err != nil {
 		_ = os.RemoveAll(pluginPath)
 		if backupPath != "" {
 			_ = os.Rename(backupPath, pluginPath)
@@ -985,6 +1012,9 @@ func readZipEntry(file *zip.File) ([]byte, error) {
 
 // DeletePlugin removes a plugin from the filesystem.
 func (m *Manager) DeletePlugin(name string) error {
+	m.installMu.Lock()
+	defer m.installMu.Unlock()
+
 	m.mu.RLock()
 	plugin, exists := m.plugins[name]
 	m.mu.RUnlock()
@@ -995,6 +1025,12 @@ func (m *Manager) DeletePlugin(name string) error {
 
 	// Store the path before unloading (unload removes from map)
 	pluginPath := plugin.Path
+
+	if m.archives != nil {
+		if err := m.archives.Remove(context.Background(), name+".zip"); err != nil {
+			return fmt.Errorf("delete plugin archive: %w", err)
+		}
+	}
 
 	if err := m.UnloadPlugin(name); err != nil {
 		return err

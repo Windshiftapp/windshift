@@ -436,6 +436,21 @@ func legacyIntakeFromConfig(config *models.ChannelConfig) *models.Intake {
 	}
 }
 
+// intakeConfig uses the intake's routing and inherits the mailbox
+// disposition when the intake has no override.
+func intakeConfig(base *models.ChannelConfig, intake *models.Intake) models.ChannelConfig {
+	effective := *base
+	effective.EmailMailbox = intake.Folder
+	effective.EmailWorkspaceID = intake.WorkspaceID
+	effective.EmailItemTypeID = intake.ItemTypeID
+	effective.EmailConnectedPortalID = intake.PortalChannelID
+	effective.EmailRateLimitPerHour = intake.RateLimitPerHour
+	if intake.ProcessingDisposition != "" {
+		effective.EmailProcessingDisposition = intake.ProcessingDisposition
+	}
+	return effective
+}
+
 // pollIntake selects one folder and processes new mail with the intake's
 // routing. The watermark advances independently per intake.
 func (es *EmailScheduler) pollIntake(
@@ -451,19 +466,7 @@ func (es *EmailScheduler) pollIntake(
 		return err
 	}
 
-	// The mailbox config carries the connection; the intake carries routing.
-	effective := *base
-	effective.EmailMailbox = intake.Folder
-	effective.EmailWorkspaceID = intake.WorkspaceID
-	effective.EmailItemTypeID = intake.ItemTypeID
-	effective.EmailConnectedPortalID = intake.PortalChannelID
-	effective.EmailRateLimitPerHour = intake.RateLimitPerHour
-	// An empty intake disposition means "inherit the mailbox default", so keep
-	// whatever the mailbox config carries (enum or legacy booleans).
-	if intake.ProcessingDisposition != "" {
-		effective.EmailProcessingDisposition = intake.ProcessingDisposition
-	}
-
+	effective := intakeConfig(base, intake)
 	mailbox := intake.Folder
 	if mailbox == "" {
 		mailbox = "INBOX"

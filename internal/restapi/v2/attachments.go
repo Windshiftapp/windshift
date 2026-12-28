@@ -3,12 +3,12 @@ package v2
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"windshift/internal/fileserve"
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/restapi"
 	"windshift/internal/services"
 )
 
@@ -30,6 +30,22 @@ func registerAttachmentRoutes(builder *routeBuilder, deps Deps) {
 	builder.Command(http.MethodDelete, "/attachments/{attachment_id}", AuthAuthenticated, []string{"items:write"}, deleteItemAttachment(deps))
 }
 
+func readUpload(w http.ResponseWriter, r *http.Request, limit int64) (*restapi.AttachmentFile, error) {
+	file, err := restapi.ReadAttachmentFile(w, r, limit, 0)
+	switch {
+	case err == nil:
+		return file, nil
+	case errors.Is(err, restapi.ErrAttachmentSize):
+		return nil, newError(http.StatusRequestEntityTooLarge, "payload_too_large", "Attachment exceeds the configured size limit")
+	case errors.Is(err, http.ErrMissingFile):
+		return nil, newError(http.StatusBadRequest, "invalid_request", "file is required")
+	case errors.Is(err, restapi.ErrAttachmentRead):
+		return nil, internalError(err)
+	default:
+		return nil, newError(http.StatusBadRequest, "invalid_request", "Invalid multipart upload")
+	}
+}
+
 func uploadPageAttachment(deps Deps) Handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		user, _, pageID, err := requirePage(r, deps, services.PageOpEdit)
@@ -43,35 +59,18 @@ func uploadPageAttachment(deps Deps) Handler {
 		if !policy.Enabled || policy.MaxFileSize <= 0 {
 			return pageAttachmentError(services.ErrPageAttachmentUploadDisabled)
 		}
-		// Bound the body by the effective file limit plus multipart framing so a
-		// file exactly at the limit is accepted; the per-file limit is enforced
-		// after reading.
-		maxBody := policy.MaxFileSize + services.AttachmentMultipartOverheadBytes
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-		// The request body is bounded above; ParseMultipartForm's argument only controls memory use.
-		//nolint:gosec // G120 does not recognize the MaxBytesReader assignment.
-		if err := r.ParseMultipartForm(maxBody); err != nil {
-			return newError(http.StatusBadRequest, "invalid_request", "Invalid multipart upload")
-		}
-		file, header, err := r.FormFile("file")
+		file, err := readUpload(w, r, policy.MaxFileSize)
 		if err != nil {
-			return newError(http.StatusBadRequest, "invalid_request", "file is required")
+			return err
 		}
-		defer func() { _ = file.Close() }()
-		data, err := io.ReadAll(io.LimitReader(file, policy.MaxFileSize+1))
-		if err != nil {
-			return internalError(err)
-		}
-		if int64(len(data)) > policy.MaxFileSize {
-			return newError(http.StatusRequestEntityTooLarge, "payload_too_large", "Attachment exceeds the configured size limit")
-		}
+		defer file.Close()
 		// The file is fully received; bound the storage and database work that
 		// follows instead of charging its transfer time to the budget.
 		ctx, cancel := startDBBudget(r.Context())
 		defer cancel()
 		result, err := deps.PageAttachments.UploadPageAttachment(ctx, services.PageAttachmentUploadInput{
-			PageID: pageID, UploaderID: user.ID, OriginalFilename: header.Filename,
-			FileData: data, FileSize: int64(len(data)),
+			PageID: pageID, UploaderID: user.ID, OriginalFilename: file.Name,
+			FileData: file.Data, FileSize: file.Size(), StagedFile: file.Staged,
 		})
 		if err != nil {
 			return pageAttachmentError(err)
@@ -134,30 +133,16 @@ func uploadItemAttachment(attachments attachmentApplication) Handler {
 		if !policy.Enabled || policy.MaxFileSize <= 0 {
 			return attachmentError(services.ErrItemAttachmentDisabled)
 		}
-		maxBody := policy.MaxFileSize + services.AttachmentMultipartOverheadBytes
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-		// The request body is bounded above; ParseMultipartForm's argument only controls memory use.
-		//nolint:gosec // G120 does not recognize the MaxBytesReader assignment.
-		if err := r.ParseMultipartForm(maxBody); err != nil {
-			return newError(http.StatusBadRequest, "invalid_request", "Invalid multipart upload")
-		}
-		file, header, err := r.FormFile("file")
+		file, err := readUpload(w, r, policy.MaxFileSize)
 		if err != nil {
-			return newError(http.StatusBadRequest, "invalid_request", "file is required")
+			return err
 		}
-		defer func() { _ = file.Close() }()
-		data, err := io.ReadAll(io.LimitReader(file, policy.MaxFileSize+1))
-		if err != nil {
-			return internalError(err)
-		}
-		if int64(len(data)) > policy.MaxFileSize {
-			return newError(http.StatusRequestEntityTooLarge, "payload_too_large", "Attachment exceeds the configured size limit")
-		}
+		defer file.Close()
 		// The file is fully received; bound the storage and database work that
 		// follows instead of charging its transfer time to the budget.
 		ctx, cancel := startDBBudget(r.Context())
 		defer cancel()
-		result, err := attachments.UploadItemAttachment(ctx, services.ItemAttachmentUploadInput{ItemID: itemID, UploaderID: user.ID, OriginalFilename: header.Filename, FileData: data, FileSize: int64(len(data))})
+		result, err := attachments.UploadItemAttachment(ctx, services.ItemAttachmentUploadInput{ItemID: itemID, UploaderID: user.ID, OriginalFilename: file.Name, FileData: file.Data, FileSize: file.Size(), StagedFile: file.Staged})
 		if err != nil {
 			return attachmentError(err)
 		}

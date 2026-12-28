@@ -1808,8 +1808,10 @@ func patchRequestHasMemberOps(ops []models.SCIMPatchOp) bool {
 		}
 		if path == "" {
 			if valueMap, ok := op.Value.(map[string]any); ok {
-				if _, ok := valueMap["members"]; ok {
-					return true
+				for key := range valueMap {
+					if strings.EqualFold(strings.TrimSpace(key), "members") {
+						return true
+					}
 				}
 			}
 		}
@@ -1916,7 +1918,16 @@ func (h *SCIMHandler) applyGroupPatchOp(r *http.Request, acc *groupPatchAccumula
 		}
 		if path == "members" || strings.HasPrefix(path, "members[") {
 			ids, ok := groupMemberIDs(op.Value)
-			if !ok {
+			if path != "members" {
+				id, err := scimFilteredMemberID(op.Path)
+				if err != nil {
+					return nil, err
+				}
+				if op.Value != nil && (len(ids) != 1 || ids[0] != id) {
+					return nil, fmt.Errorf("member removal value does not match its filter")
+				}
+				ids = []int{id}
+			} else if !ok {
 				return nil, nil
 			}
 			for _, memberID := range ids {

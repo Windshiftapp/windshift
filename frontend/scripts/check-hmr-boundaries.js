@@ -232,7 +232,7 @@ export function findStaleAllowlistEntries(
 ) {
   const withoutAllowlist = findBoundaryViolations(importers, { srcDir, entry });
   const stillNeeded = new Set(withoutAllowlist.map((violation) => violation.file));
-  return allowlist.filter((entryItem) => !stillNeeded.has(entryItem.file));
+  return allowlist.filter((entryItem) => !stillNeeded.has(path.normalize(entryItem.file)));
 }
 
 function formatChain(chain) {

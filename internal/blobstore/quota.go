@@ -11,9 +11,6 @@ import (
 	"path/filepath"
 
 	"windshift/internal/operatorcontrols"
-
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 // Usage counts current physical objects, including staged and orphaned blobs.
@@ -235,27 +232,4 @@ func (b *localBackend) usage(ctx context.Context) (int64, error) {
 		return nil
 	})
 	return total, err
-}
-
-func (b *s3Backend) usage(ctx context.Context) (int64, error) {
-	prefix := b.prefix
-	if prefix != "" {
-		prefix += "/"
-	}
-	pages := s3.NewListObjectsV2Paginator(b.client, &s3.ListObjectsV2Input{Bucket: aws.String(b.bucket), Prefix: aws.String(prefix)})
-	var total int64
-	for pages.HasMorePages() {
-		page, err := pages.NextPage(ctx)
-		if err != nil {
-			return 0, err
-		}
-		for _, object := range page.Contents {
-			size := aws.ToInt64(object.Size)
-			if size < 0 || size > math.MaxInt64-total {
-				return 0, errors.New("invalid blob inventory size")
-			}
-			total += size
-		}
-	}
-	return total, nil
 }

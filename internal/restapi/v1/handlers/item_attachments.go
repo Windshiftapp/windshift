@@ -3,7 +3,6 @@ package handlers
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"windshift/internal/restapi"
@@ -31,6 +30,25 @@ type ItemAttachmentHandler struct {
 // NewItemAttachmentHandler constructs the v1 item-attachment handler.
 func NewItemAttachmentHandler(base BaseHandler, uploads *services.ItemAttachmentService) *ItemAttachmentHandler {
 	return &ItemAttachmentHandler{BaseHandler: base, uploads: uploads}
+}
+
+func (b *BaseHandler) readAttachment(w http.ResponseWriter, r *http.Request, limit int64) *restapi.AttachmentFile {
+	file, err := restapi.ReadAttachmentFile(w, r, limit, 32<<20)
+	switch {
+	case err == nil:
+		return file
+	case restapi.IsRequestBodyTooLarge(err):
+		b.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Request body too large"))
+	case errors.Is(err, restapi.ErrAttachmentSize):
+		b.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Attachment exceeds the configured size limit"))
+	case errors.Is(err, http.ErrMissingFile):
+		b.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to get file from form: "+err.Error()))
+	case errors.Is(err, restapi.ErrAttachmentRead):
+		b.RespondInternalError(w, r)
+	default:
+		b.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to parse form data: "+err.Error()))
+	}
+	return nil
 }
 
 // Upload handles POST /rest/api/v1/items/{id}/attachments.
@@ -72,42 +90,19 @@ func (h *ItemAttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Bound the body by the effective file limit plus multipart framing; the
-	// per-file limit is enforced after reading.
-	maxBody := policy.MaxFileSize + services.AttachmentMultipartOverheadBytes
-	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-	if err := r.ParseMultipartForm(32 << 20); err != nil { // #nosec G120 -- MaxBytesReader caps the body; this is the memory threshold.
-		if restapi.IsRequestBodyTooLarge(err) {
-			h.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Request body too large"))
-			return
-		}
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to parse form data: "+err.Error()))
+	file := h.readAttachment(w, r, policy.MaxFileSize)
+	if file == nil {
 		return
 	}
-
-	file, fileHeader, err := r.FormFile("file")
-	if err != nil {
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to get file from form: "+err.Error()))
-		return
-	}
-	defer func() { _ = file.Close() }()
-
-	fileData, err := io.ReadAll(io.LimitReader(file, policy.MaxFileSize+1))
-	if err != nil {
-		h.RespondInternalError(w, r)
-		return
-	}
-	if int64(len(fileData)) > policy.MaxFileSize {
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Attachment exceeds the configured size limit"))
-		return
-	}
+	defer file.Close()
 
 	response, err := h.uploads.UploadItemAttachment(r.Context(), services.ItemAttachmentUploadInput{
 		ItemID:           itemID,
 		UploaderID:       user.ID,
-		OriginalFilename: fileHeader.Filename,
-		FileData:         fileData,
-		FileSize:         int64(len(fileData)),
+		OriginalFilename: file.Name,
+		FileData:         file.Data,
+		FileSize:         file.Size(),
+		StagedFile:       file.Staged,
 	})
 	if err != nil {
 		h.respondUploadError(w, r, err)

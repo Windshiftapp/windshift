@@ -169,6 +169,12 @@ func (os *OutboundEmailScheduler) schedulerLoop(ctx context.Context, ticker *tim
 	}
 }
 
+// RunOnce lets a runtime with its own scheduler drive the same bounded
+// outbox drain. The caller serializes runs and does not start the ticker.
+func (os *OutboundEmailScheduler) RunOnce(ctx context.Context) {
+	os.processOutboundEmails(ctx)
+}
+
 // processOutboundEmails drains both outboxes until they fall below one batch
 // or the drain budget/context expires, then records one scheduler run.
 func (os *OutboundEmailScheduler) processOutboundEmails(ctx context.Context) {

@@ -206,6 +206,7 @@ func normalizeEnvelopeAddress(raw string) (string, error) {
 // password is passed through verbatim — matching the legacy-plaintext
 // fallback in decryptOrLegacy.
 type NotificationSMTPSender struct {
+	Relay      Relay
 	db         database.Database
 	templates  *repository.EmailTemplateRepository
 	encryption Encryptor
@@ -719,6 +720,14 @@ type DeliveryReceipt struct {
 	RelayMessageID string
 }
 
+// Relay delivers the prepared MIME message in embedded runtimes without
+// SMTP sockets. A nil relay selects the normal authenticated SMTP transport.
+type Relay interface {
+	Binding() models.MailBinding
+	Validate(*models.ChannelConfig) error
+	Send(ctx context.Context, from, to string, message []byte) (DeliveryReceipt, error)
+}
+
 // sesMessageID converts the SES "250 Ok <id>" acknowledgement to the delivered
 // Message-ID. Other SMTP servers may return unrelated queue numbers.
 func sesMessageID(host, response string) string {
@@ -785,8 +794,16 @@ func (s *NotificationSMTPSender) dispatchContext(ctx context.Context, config *mo
 	if err := ValidateTransport(config); err != nil {
 		return DeliveryReceipt{}, err
 	}
+	if s.Relay != nil {
+		if err := s.Relay.Validate(config); err != nil {
+			return DeliveryReceipt{}, err
+		}
+	}
 	if err := controls.Consume(ctx, "mail_recipients", 1, controls.Limits().MailRecipientsPerDay, 24*time.Hour); err != nil {
 		return DeliveryReceipt{}, err
+	}
+	if s.Relay != nil {
+		return s.Relay.Send(ctx, fromEmail, toEmail, message)
 	}
 	password := config.SMTPPassword
 	if managed := controls.Mail(); managed == nil || managed.Mode != "managed" {

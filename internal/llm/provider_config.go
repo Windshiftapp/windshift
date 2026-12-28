@@ -30,18 +30,6 @@ const (
 	ReasoningLevelHigh    = "high"
 )
 
-// reservedProviderConfigKeys are provider_config keys that windshift interprets
-// itself and must NOT be merged into the outbound provider request body. The
-// blob is otherwise pass-through (MergeProviderConfig*), so without this guard a
-// key like vision_mode would be sent to OpenAI/OpenRouter as an unknown request
-// field and could be rejected.
-var reservedProviderConfigKeys = map[string]bool{
-	providerConfigVisionModeKey:      true,
-	providerConfigAPIContractKey:     true,
-	providerConfigReasoningLevelKey:  true,
-	providerConfigMaxOutputTokensKey: true,
-}
-
 // reasoningOverrideKeys are provider-native reasoning fields. When an operator
 // sets any of them the value is forwarded verbatim and takes precedence over the
 // normalized reasoning_level setting.
@@ -245,30 +233,4 @@ func ProviderConfigHasReasoningOverride(raw string) bool {
 		}
 	}
 	return false
-}
-
-// providerConfigReasoningOverrideBody returns the operator-supplied
-// provider-native reasoning fields. Protocols that take generic provider_config
-// passthrough (Responses, Chat Completions) forward them through the request
-// body already; this accessor lets the Anthropic path forward them verbatim too.
-func providerConfigReasoningOverrideBody(raw string) map[string]any {
-	var cfg map[string]json.RawMessage
-	if json.Unmarshal([]byte(raw), &cfg) != nil {
-		return nil
-	}
-	body := map[string]any{}
-	for _, key := range reasoningOverrideKeys {
-		rawValue, ok := cfg[key]
-		if !ok {
-			continue
-		}
-		var value any
-		if json.Unmarshal(rawValue, &value) == nil {
-			body[key] = value
-		}
-	}
-	if len(body) == 0 {
-		return nil
-	}
-	return body
 }

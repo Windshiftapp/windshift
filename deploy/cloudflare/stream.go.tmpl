@@ -1,0 +1,39 @@
+// Go supplies the bytes. The JS side owns the controller and its cancellation
+// state, so a pending Read cannot enqueue or close after a browser disconnect.
+func responseStream(reader io.ReadCloser, size int64) js.Value {
+	buf := make([]byte, 16640)
+	var pull js.Func
+	pull = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) == 0 {
+			pull.Release()
+			go func() { _ = reader.Close() }()
+			return nil
+		}
+		resolve, reject := args[0], args[1]
+		go func() {
+			n, err := reader.Read(buf)
+			switch {
+			case n > 0:
+				chunk := NewUint8Array(n)
+				js.CopyBytesToJS(chunk, buf[:n])
+				resolve.Invoke(chunk)
+			case err == io.EOF || err == io.ErrClosedPipe:
+				resolve.Invoke(js.Null())
+			case err != nil:
+				reject.Invoke(Error(err.Error()))
+			default:
+				resolve.Invoke(NewUint8Array(0))
+			}
+		}()
+		return nil
+	})
+	return js.Global().Get("context").Call("responseStream", pull, size)
+}
+
+func ConvertReaderToReadableStream(reader io.ReadCloser) js.Value {
+	return responseStream(reader, -1)
+}
+
+func ConvertReaderToFixedLengthStream(reader io.ReadCloser, size int64) js.Value {
+	return responseStream(reader, size)
+}

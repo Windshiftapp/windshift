@@ -1,3 +1,5 @@
+//go:build !js
+
 package blobstore
 
 import (
@@ -6,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"path"
 	"path/filepath"
@@ -119,6 +122,7 @@ func NewS3(cfg S3Config) (*Store, error) {
 			localRoot: strings.TrimSpace(cfg.LocalRoot),
 		},
 		enabled:     true,
+		kind:        "s3",
 		stagingRoot: strings.TrimSpace(cfg.LocalRoot),
 		describe:    describe,
 	}, nil
@@ -191,13 +195,20 @@ func (b *s3Backend) open(ctx context.Context, storedPath string) (Object, error)
 		}
 		return nil, fmt.Errorf("head s3 object %q: %w", key, err)
 	}
-	return &s3Object{
-		ctx:     ctx,
-		client:  b.client,
-		bucket:  b.bucket,
-		key:     key,
+	return &remoteObject{
 		size:    aws.ToInt64(head.ContentLength),
 		modTime: aws.ToTime(head.LastModified),
+		openRange: func(offset int64) (io.ReadCloser, error) {
+			resp, err := b.client.GetObject(ctx, &s3.GetObjectInput{
+				Bucket: aws.String(b.bucket),
+				Key:    aws.String(key),
+				Range:  aws.String(fmt.Sprintf("bytes=%d-", offset)),
+			})
+			if err != nil {
+				return nil, err
+			}
+			return resp.Body, nil
+		},
 	}, nil
 }
 
@@ -281,84 +292,6 @@ func (b *s3Backend) health(ctx context.Context) error {
 	return err
 }
 
-// s3Object lazily fetches byte ranges, so http.ServeContent can seek without
-// buffering the whole object in memory.
-type s3Object struct {
-	ctx     context.Context
-	client  *s3.Client
-	bucket  string
-	key     string
-	size    int64
-	modTime time.Time
-	pos     int64
-	body    io.ReadCloser
-}
-
-func (o *s3Object) Read(p []byte) (int, error) {
-	if o.pos >= o.size {
-		return 0, io.EOF
-	}
-	if o.body == nil {
-		resp, err := o.client.GetObject(o.ctx, &s3.GetObjectInput{
-			Bucket: aws.String(o.bucket),
-			Key:    aws.String(o.key),
-			Range:  aws.String(fmt.Sprintf("bytes=%d-", o.pos)),
-		})
-		if err != nil {
-			return 0, err
-		}
-		o.body = resp.Body
-	}
-	n, err := o.body.Read(p)
-	o.pos += int64(n)
-	if err == io.EOF {
-		_ = o.body.Close()
-		o.body = nil
-		if o.pos >= o.size {
-			return n, io.EOF
-		}
-		return n, nil
-	}
-	return n, err
-}
-
-func (o *s3Object) Seek(offset int64, whence int) (int64, error) {
-	var next int64
-	switch whence {
-	case io.SeekStart:
-		next = offset
-	case io.SeekCurrent:
-		next = o.pos + offset
-	case io.SeekEnd:
-		next = o.size + offset
-	default:
-		return 0, errors.New("invalid seek whence")
-	}
-	if next < 0 {
-		return 0, errors.New("cannot seek before start of object")
-	}
-	if next != o.pos {
-		if o.body != nil {
-			_ = o.body.Close()
-			o.body = nil
-		}
-		o.pos = next
-	}
-	return o.pos, nil
-}
-
-func (o *s3Object) Close() error {
-	if o.body == nil {
-		return nil
-	}
-	err := o.body.Close()
-	o.body = nil
-	return err
-}
-
-func (o *s3Object) Size() int64        { return o.size }
-func (o *s3Object) ModTime() time.Time { return o.modTime }
-
 func isS3NotFound(err error) bool {
 	var notFound *s3types.NotFound
 	if errors.As(err, &notFound) {
@@ -376,4 +309,27 @@ func isS3NotFound(err error) bool {
 		return true
 	}
 	return false
+}
+
+func (b *s3Backend) usage(ctx context.Context) (int64, error) {
+	prefix := b.prefix
+	if prefix != "" {
+		prefix += "/"
+	}
+	pages := s3.NewListObjectsV2Paginator(b.client, &s3.ListObjectsV2Input{Bucket: aws.String(b.bucket), Prefix: aws.String(prefix)})
+	var total int64
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return 0, err
+		}
+		for _, object := range page.Contents {
+			size := aws.ToInt64(object.Size)
+			if size < 0 || size > math.MaxInt64-total {
+				return 0, errors.New("invalid blob inventory size")
+			}
+			total += size
+		}
+	}
+	return total, nil
 }

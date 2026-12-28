@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"windshift/internal/blobstore"
 	"windshift/internal/database"
 	"windshift/internal/services"
 )
@@ -54,6 +55,7 @@ type ManagerOptions struct {
 	CommentService       *services.CommentService
 	Logger               *slog.Logger
 	Database             database.Database
+	ArchiveStore         *blobstore.Store
 	AdditionalPluginDirs []string
 	// MaxHTTPFetchResponseBytes bounds the response body http_fetch will read
 	// from a plugin-controlled URL. The WASM memory limit does not bound the
@@ -76,6 +78,11 @@ type LicenseVerifier func(pluginName string, license []byte) error
 
 // Option configures the ManagerOptions.
 type Option func(*ManagerOptions)
+
+// WithArchiveStore persists installations when the plugin directory is temporary.
+func WithArchiveStore(store *blobstore.Store) Option {
+	return func(o *ManagerOptions) { o.ArchiveStore = store }
+}
 
 // WithDatabase sets the database for plugin host functions (KV store, create_comment, etc.).
 func WithDatabase(db database.Database) Option {

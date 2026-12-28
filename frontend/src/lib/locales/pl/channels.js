@@ -352,6 +352,13 @@ export default {
 
     // Konfiguracja SMTP
     smtpConfiguration: 'Konfiguracja SMTP',
+    emailCaptureHelp: 'Symulator zapisuje wiadomości w folderze tmp/email instalacji. Żadna wiadomość nie opuszcza tego komputera.',
+    emailCaptureStatus: 'Zapisuj lokalnie wychodzące powiadomienia, zaproszenia i odpowiedzi.',
+    testEmailCaptured: 'Zapisano lokalnie wiadomość testową i ustawienia nadawcy.',
+    emailRoutingDisabled: 'Uruchom ponownie symulator z opcją --email-routing, aby odbierać wiadomości testowe przez HTTP. Użyj osobnej instalacji testowej.',
+    emailRoutingHelp: 'Lokalne testowanie poczty przez HTTP jest włączone. Każdy, kto ma dostęp do symulatora, może wysłać wiadomość. Używaj wyłącznie danych testowych.',
+    routedIntakesHelp: 'Każdy punkt przyjmowania otrzymuje adres przy zapisie. Wybierz przestrzeń roboczą i typ elementu. Połącz portal, aby klienci widzieli w nim swoje zgłoszenia.',
+    intakeName: 'Nazwa punktu przyjmowania',
     smtpHost: 'Host SMTP',
     smtpHostRequired: 'Host SMTP jest wymagany',
     smtpPort: 'Port',

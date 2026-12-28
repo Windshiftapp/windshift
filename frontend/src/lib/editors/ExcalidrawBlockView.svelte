@@ -4,6 +4,7 @@
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { t } from '../stores/i18n.svelte.js';
+  import { loadExcalidrawPreview } from '../components/excalidrawSetup.js';
   import { preparePageDiagramScene } from '../features/pages/pageDiagramScene.js';
 
   let {
@@ -36,12 +37,13 @@
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const scene = await preparePageDiagramScene(await res.json());
-      const { exportToSvg } = await import('@excalidraw/excalidraw');
+      const { exportToSvg } = await loadExcalidrawPreview();
       const svg = await exportToSvg({
         elements: scene.elements || [],
         appState: { ...(scene.appState || {}), exportBackground: true, exportWithDarkMode: false },
         files: scene.files || null,
         exportPadding: 16,
+        skipInliningFonts: true,
       });
       svg.setAttribute('width', '100%');
       svg.style.maxWidth = '100%';

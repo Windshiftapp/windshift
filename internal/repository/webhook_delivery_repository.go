@@ -22,7 +22,8 @@ func NewWebhookDeliveryRepository(db database.Database) *WebhookDeliveryReposito
 	return &WebhookDeliveryRepository{db: db}
 }
 
-// Insert records a single delivery attempt. Always uses the write connection.
+// Insert records a single delivery attempt. Resolve the optional item
+// reference at write time because delivery can finish after item deletion.
 // Errors are returned but the caller (the webhook sender) typically just logs
 // them — recording failure must never block actual webhook dispatch.
 func (r *WebhookDeliveryRepository) Insert(ctx context.Context, d *models.WebhookDelivery) error {
@@ -30,7 +31,7 @@ func (r *WebhookDeliveryRepository) Insert(ctx context.Context, d *models.Webhoo
 		INSERT INTO webhook_deliveries
 			(channel_id, item_id, event_type, attempt_type, transport, request_url,
 			 requested_at, response_status_code, response_time_ms, success, error_message, response_preview)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, (SELECT id FROM items WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		d.ChannelID, d.ItemID, d.EventType, d.AttemptType, d.Transport, nullStringArg(d.RequestURL),
 		d.RequestedAt, nullIntArg(d.ResponseStatusCode), nullIntArg(d.ResponseTimeMs),

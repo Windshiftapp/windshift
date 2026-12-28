@@ -174,28 +174,29 @@ func (r *ItemTypeRepository) ListForWorkspace(workspaceID int) ([]models.ItemTyp
 	return out, nil
 }
 
-// ListChildNames returns item types allowed below a parent type in a workspace.
+// ListChildNames resolves the parent from the full catalog and restricts
+// child types to the workspace's current configuration set.
 func (r *ItemTypeRepository) ListChildNames(parentTypeID, workspaceID int) ([]string, error) {
-	rows, err := r.db.Query(`
-		SELECT it.name
-		FROM item_types it
-		JOIN workspace_hierarchy wh ON wh.child_type_id = it.id
-		WHERE wh.parent_type_id = ? AND it.workspace_id = ?
-	`, parentTypeID, workspaceID)
+	var level int
+	err := r.db.QueryRow(`SELECT hierarchy_level FROM item_types WHERE id = ?`, parentTypeID).Scan(&level)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
-		return nil, fmt.Errorf("list child item types: %w", err)
+		return nil, fmt.Errorf("get parent item type level: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 	names := []string{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, fmt.Errorf("scan child item type: %w", err)
-		}
-		names = append(names, name)
+	if level == models.HierarchyLevelGenericSubtask {
+		return names, nil
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate child item types: %w", err)
+	types, err := r.ListForWorkspace(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, itemType := range types {
+		if itemType.HierarchyLevel == level+1 || itemType.HierarchyLevel == models.HierarchyLevelGenericSubtask {
+			names = append(names, itemType.Name)
+		}
 	}
 	return names, nil
 }

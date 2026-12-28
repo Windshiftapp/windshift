@@ -3,12 +3,14 @@ package handlers
 import (
 	"net/http"
 
+	"windshift/internal/models"
 	"windshift/internal/operatorcontrols"
 	"windshift/internal/plugins"
 )
 
 // FeaturesHandler handles the feature discovery endpoint.
 type FeaturesHandler struct {
+	MailBinding   *models.MailBinding
 	pluginManager *plugins.Manager
 	sshEnabled    bool
 	controls      *operatorcontrols.Controls
@@ -28,6 +30,7 @@ func NewFeaturesHandler(pluginManager *plugins.Manager, sshEnabled bool, control
 func (h *FeaturesHandler) Snapshot() FeaturesResponse {
 	policy := h.controls.Snapshot()
 	resp := FeaturesResponse{
+		MailBinding:   h.MailBinding,
 		Edition:       "community",
 		SAMLAvailable: true,
 		LDAPAvailable: h.controls.Allowed(operatorcontrols.LDAP),
@@ -60,6 +63,7 @@ type FeatureOperatorControls struct {
 
 // FeaturesResponse represents the available features and installed plugins.
 type FeaturesResponse struct {
+	MailBinding      *models.MailBinding     `json:"mail_binding,omitempty"`
 	OperatorControls FeatureOperatorControls `json:"operator_controls"`
 	Edition          string                  `json:"edition"`
 	SAMLAvailable    bool                    `json:"saml_available"`

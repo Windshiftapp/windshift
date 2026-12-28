@@ -26,7 +26,7 @@ func (s *Store) CreateStagingFile() (*os.File, error) {
 	}
 	if s.stagingRoot != "" {
 		file, err := createStagingFileUnder(s.stagingRoot)
-		if err == nil || s.local {
+		if err == nil || s.kind == "local" {
 			return file, err
 		}
 	}

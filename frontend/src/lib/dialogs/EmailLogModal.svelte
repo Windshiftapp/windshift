@@ -3,6 +3,7 @@
   import StateDisplay from '../components/StateDisplay.svelte';
   import { useDebouncedAction } from '../composables/useDebouncedAction.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
+  import { capabilitiesStore } from '../stores/capabilities.svelte.js';
   import { channels } from '../api/channels.js';
   import { formatDateSimple } from '../utils/dateFormatter.js';
   import Modal from './Modal.svelte';
@@ -377,6 +378,7 @@
                   data-testid="email-log-intake-{intake.intake_id}"
                 >
                   <span style="color: var(--ds-text);">{intake.folder}</span>
+                  {#if !capabilitiesStore.mailBinding}
                   <span>{t('channel.emailLog.intakeLastUID', { uid: intake.last_uid })}</span>
                   <span>
                     {t('channel.emailLog.intakeLastPolled', {
@@ -385,6 +387,7 @@
                         : t('channel.emailLog.never')
                     })}
                   </span>
+                  {/if}
                   {#if intake.rate_limited_count > 0}
                     <span style="color: var(--ds-text-warning, var(--ds-text));">
                       {t('channel.emailLog.rateLimitedCount', { count: intake.rate_limited_count })}
@@ -404,6 +407,7 @@
               <div class="text-xs" style="color: var(--ds-text-warning, var(--ds-text));">
                 {t('channel.emailLog.rateLimitedCount', { count: data.state.rate_limited_count })}
               </div>
+              {#if !capabilitiesStore.mailBinding}
               <Button
                 onclick={requeueRateLimited}
                 variant="default"
@@ -413,6 +417,7 @@
               >
                 {requeueing ? t('channel.emailLog.requeueing') : t('channel.emailLog.requeue')}
               </Button>
+              {/if}
             </div>
           {/if}
         </div>

@@ -101,7 +101,7 @@ func (h *ItemHandler) streamWorkspaceEvents(w http.ResponseWriter, r *http.Reque
 	writeWorkspaceSSEEvent(w, "connected", 0)
 	flusher.Flush()
 
-	heartbeat := time.NewTicker(sseHeartbeatInterval)
+	heartbeat := time.NewTicker(sseHeartbeatInterval())
 	defer heartbeat.Stop()
 	ctx := r.Context()
 

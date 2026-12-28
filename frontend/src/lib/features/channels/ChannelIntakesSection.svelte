@@ -16,7 +16,7 @@
   import StateDisplay from '../../components/StateDisplay.svelte';
   import Checkbox from '../../components/Checkbox.svelte';
 
-  let { channelId, workspaces = [], portals = [] } = $props();
+  let { channelId, workspaces = [], portals = [], mail = null } = $props();
 
   let intakes = $state([]);
   let loading = $state(false);
@@ -217,8 +217,8 @@
 <div class="pt-6 border-t space-y-4" style="border-color: var(--ds-border);">
   <div>
     <h4 class="text-sm font-medium" style="color: var(--ds-text);">{t('channel.intakesTitle')}</h4>
-    <DescriptionText>{t('channel.intakesHelp')}</DescriptionText>
-    {#if mailboxAddress}
+    <DescriptionText>{t(mail ? 'channel.routedIntakesHelp' : 'channel.intakesHelp')}</DescriptionText>
+    {#if !mail && mailboxAddress}
       <DescriptionText>
         <span data-testid="channel-intake-mailbox-address">
           {t('channel.intakesMailboxAddress', { address: mailboxAddress })}
@@ -269,9 +269,13 @@
               </div>
             {/if}
             <div class="text-xs mt-1 flex items-center gap-2" style="color: var(--ds-text-subtle);">
-              <span data-testid="channel-intake-watermark-{intake.id}">
-                {t('channel.intakeLastUID', { uid: intake.last_uid ?? 0 })}
-              </span>
+              {#if mail?.routing_domain}
+                <span data-testid="channel-intake-address-{intake.id}">intake-{intake.id}@{mail.routing_domain}</span>
+              {:else if !mail}
+                <span data-testid="channel-intake-watermark-{intake.id}">
+                  {t('channel.intakeLastUID', { uid: intake.last_uid ?? 0 })}
+                </span>
+              {/if}
               {#if intake.rate_limited_count > 0}
                 <Lozenge color="orange" dataTestid="channel-intake-rate-limited-{intake.id}">
                   {t('channel.intakeRateLimited', { count: intake.rate_limited_count })}
@@ -316,7 +320,7 @@
       <div class="p-4 rounded border space-y-4" style="background: var(--ds-surface); border-color: var(--ds-border);">
         <div class="grid grid-cols-2 gap-4">
           <TextField
-            label={t('channel.intakeFolder')}
+            label={t(mail ? 'channel.intakeName' : 'channel.intakeFolder')}
             labelColor="default"
             placeholder="INBOX"
             id="intake-folder"
@@ -356,7 +360,7 @@
           />
         </div>
 
-        <div class="grid grid-cols-3 gap-4">
+        <div class={mail ? 'grid grid-cols-2 gap-4' : 'grid grid-cols-3 gap-4'}>
           <TextField
             label={t('channel.rateLimitPerHour')}
             labelColor="default"
@@ -366,13 +370,15 @@
             dataTestid="channel-intake-rate-limit"
             bind:value={editing.rate_limit_per_hour}
           />
-          <SelectField
-            label={t('channel.processingDisposition')}
-            labelColor="default"
-            id="intake-disposition"
-            options={dispositionOptions}
-            bind:value={editing.processing_disposition}
-          />
+          {#if !mail}
+            <SelectField
+              label={t('channel.processingDisposition')}
+              labelColor="default"
+              id="intake-disposition"
+              options={dispositionOptions}
+              bind:value={editing.processing_disposition}
+            />
+          {/if}
           <SelectField
             label={t('channel.intakeStatus')}
             labelColor="default"
@@ -389,12 +395,14 @@
           bind:checked={editing.send_confirmation}
         />
 
-        <Checkbox
-          label={t('channel.intakeImportExistingMail')}
-          hint={t('channel.intakeImportExistingMailHint')}
-          dataTestid="channel-intake-import-existing-mail"
-          bind:checked={editing.import_existing_mail}
-        />
+        {#if !mail}
+          <Checkbox
+            label={t('channel.intakeImportExistingMail')}
+            hint={t('channel.intakeImportExistingMailHint')}
+            dataTestid="channel-intake-import-existing-mail"
+            bind:checked={editing.import_existing_mail}
+          />
+        {/if}
 
         <div class="flex justify-end gap-2">
           <Button variant="ghost" onclick={() => (editing = null)}>{t('common.cancel')}</Button>

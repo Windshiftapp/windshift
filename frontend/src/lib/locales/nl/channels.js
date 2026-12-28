@@ -348,6 +348,13 @@ export default {
 
     // SMTP Configuration
     smtpConfiguration: 'SMTP-configuratie',
+    emailCaptureHelp: 'De lokale simulator slaat berichten op in de map tmp/email van de installatie. Alle berichten blijven op deze computer.',
+    emailCaptureStatus: 'Uitgaande meldingen, uitnodigingen en antwoorden lokaal opslaan.',
+    testEmailCaptured: 'Het testbericht en de afzenderinstellingen zijn lokaal opgeslagen.',
+    emailRoutingDisabled: 'Start de simulator opnieuw met --email-routing om testberichten via HTTP te ontvangen. Gebruik een aparte testinstallatie.',
+    emailRoutingHelp: 'Lokale e-mailtests via HTTP zijn actief. Iedereen met toegang tot de simulator kan berichten indienen. Gebruik alleen testgegevens.',
+    routedIntakesHelp: 'Elke intake krijgt bij het opslaan een adres. Kies een werkruimte en een itemtype. Koppel een portaal zodat klanten hun aanvragen daar kunnen zien.',
+    intakeName: 'Naam van intake',
     smtpHost: 'SMTP-host',
     smtpHostRequired: 'SMTP-host is verplicht',
     smtpPort: 'Poort',

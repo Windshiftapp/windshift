@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	apispec "windshift/api"
 	tokenauth "windshift/internal/auth"
 	"windshift/internal/contextkeys"
 	"windshift/internal/jiracsv"
@@ -1018,7 +1017,7 @@ func BearerInventory() []Route {
 
 func buildRoutes(deps Deps) []route {
 	builder := routeBuilder{exposure: ExposureBoth}
-	builder.RawResponse[map[string]any](http.MethodGet, "/openapi.json", http.StatusOK, "application/json", AuthPublic, nil, serveOpenAPI(apispec.V2SpecJSON))
+	builder.RawResponse[map[string]any](http.MethodGet, "/openapi.json", http.StatusOK, "application/json", AuthPublic, nil, serveOpenAPI())
 	builder.Read("/users/me", AuthAuthenticated, []string{"users:read"}, getCurrentUser(deps.Users))
 	registerCatalogRoutes(&builder, deps)
 	registerCustomFieldMutationRoutes(&builder, deps)

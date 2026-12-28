@@ -16,6 +16,16 @@ import (
 	"windshift/internal/sso"
 )
 
+// LDAPUser represents a user entry found in LDAP.
+type LDAPUser struct {
+	DN          string
+	UID         string
+	Email       string
+	FirstName   string
+	LastName    string
+	DisplayName string
+}
+
 // SyncService handles LDAP user synchronization.
 type SyncService struct {
 	db             database.Database

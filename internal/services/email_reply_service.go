@@ -35,6 +35,8 @@ type EmailReplyService struct {
 	// baseURL is the browser-visible origin used to build portal request links
 	// in customer emails. Empty disables the link.
 	baseURL string
+	// routingDomain is set only for installations accepting routed mail.
+	routingDomain string
 	// leaseOwner identifies this process's delivery claims so a manual retry
 	// can tell a live claim from retry backoff (WI-1572).
 	leaseOwner string
@@ -55,6 +57,11 @@ func NewEmailReplyService(db database.Database, smtpSender ThreadedEmailSender) 
 // links in customer emails. Called from server startup.
 func (s *EmailReplyService) SetBaseURL(baseURL string) {
 	s.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+}
+
+// SetRoutingDomain configures the destination of replies to routed intakes at startup.
+func (s *EmailReplyService) SetRoutingDomain(domain string) {
+	s.routingDomain = domain
 }
 
 // HandleCommentCreated checks if an outbound email should be sent for a new comment.
@@ -279,19 +286,19 @@ func (s *EmailReplyService) handleCommentCreated(params HandleCommentParams, del
 // unrelated one. A portal web submission has no feeding intake, so it falls
 // back to the oldest enabled intake exposing requests to that portal.
 func (s *EmailReplyService) resolveReplyToAddress(itemID, channelID int) (address, name string) {
-	var intakeMailboxID sql.NullInt64
+	var mailboxID, intakeID int
 	if err := s.db.QueryRow(`
-		SELECT i.mailbox_id
+		SELECT i.mailbox_id, i.id
 		FROM items it
 		JOIN intakes i ON i.id = it.intake_id
 		WHERE it.id = ?
-	`, itemID).Scan(&intakeMailboxID); err == nil && intakeMailboxID.Valid {
-		if address, name = s.mailboxAddress(int(intakeMailboxID.Int64)); address != "" {
+	`, itemID).Scan(&mailboxID, &intakeID); err == nil {
+		if address, name = s.mailboxAddress(mailboxID, intakeID); address != "" {
 			return address, name
 		}
 	}
 	// Email-originated items also carry the mailbox as their own channel.
-	if address, name = s.mailboxAddress(channelID); address != "" {
+	if address, name = s.mailboxAddress(channelID, 0); address != "" {
 		return address, name
 	}
 	// Portal-originated items carry a portal channel. Route replies back to the
@@ -299,7 +306,7 @@ func (s *EmailReplyService) resolveReplyToAddress(itemID, channelID int) (addres
 	// so the choice is stable across sends. Disabled mailboxes are skipped, and
 	// a mailbox with no readable address falls through to the next candidate.
 	rows, err := s.db.Query(`
-		SELECT i.mailbox_id
+		SELECT i.mailbox_id, i.id
 		FROM intakes i
 		JOIN channels c ON c.id = i.mailbox_id
 		WHERE i.portal_channel_id = ?
@@ -309,14 +316,15 @@ func (s *EmailReplyService) resolveReplyToAddress(itemID, channelID int) (addres
 	if err != nil {
 		return "", ""
 	}
-	var mailboxIDs []int
+	type destination struct{ mailboxID, intakeID int }
+	var destinations []destination
 	for rows.Next() {
-		var mailboxID int
-		if err := rows.Scan(&mailboxID); err != nil {
+		var target destination
+		if err := rows.Scan(&target.mailboxID, &target.intakeID); err != nil {
 			_ = rows.Close()
 			return "", ""
 		}
-		mailboxIDs = append(mailboxIDs, mailboxID)
+		destinations = append(destinations, target)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
@@ -327,26 +335,33 @@ func (s *EmailReplyService) resolveReplyToAddress(itemID, channelID int) (addres
 	if err := rows.Close(); err != nil {
 		return "", ""
 	}
-	for _, mailboxID := range mailboxIDs {
-		if address, name = s.mailboxAddress(mailboxID); address != "" {
+	for _, target := range destinations {
+		if address, name = s.mailboxAddress(target.mailboxID, target.intakeID); address != "" {
 			return address, name
 		}
 	}
 	return "", ""
 }
 
-// mailboxAddress resolves the monitored address of an email/imap channel.
-func (s *EmailReplyService) mailboxAddress(channelID int) (address, name string) {
+// mailboxAddress resolves the address monitored for this thread. Routed mail
+// uses the originating intake, since several intakes can share a channel.
+func (s *EmailReplyService) mailboxAddress(channelID, intakeID int) (address, name string) {
 	var configJSON string
 	if err := s.db.QueryRow(
-		`SELECT COALESCE(config, '{}') FROM channels WHERE id = ? AND type IN ('email', 'imap')`,
+		`SELECT COALESCE(config, '{}'), COALESCE(name, '') FROM channels WHERE id = ? AND type IN ('email', 'imap')`,
 		channelID,
-	).Scan(&configJSON); err != nil {
+	).Scan(&configJSON, &name); err != nil {
 		return "", ""
 	}
 	var cfg models.ChannelConfig
 	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
 		return "", ""
+	}
+	if cfg.EmailAuthMethod == "routing" {
+		if s.routingDomain == "" || intakeID <= 0 {
+			return "", ""
+		}
+		return fmt.Sprintf("intake-%d@%s", intakeID, s.routingDomain), name
 	}
 	address = strings.TrimSpace(cfg.EmailOAuthEmail)
 	if address == "" {
@@ -355,7 +370,6 @@ func (s *EmailReplyService) mailboxAddress(channelID int) (address, name string)
 	if address == "" {
 		return "", ""
 	}
-	_ = s.db.QueryRow(`SELECT name FROM channels WHERE id = ?`, channelID).Scan(&name)
 	return address, name
 }
 

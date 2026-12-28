@@ -1,0 +1,7 @@
+# Local bindings, build products, and secrets stay out of the public tree.
+.cloudflare/
+.wrangler/
+.mf/
+.dev.vars*
+.env*
+worker-configuration.d.ts

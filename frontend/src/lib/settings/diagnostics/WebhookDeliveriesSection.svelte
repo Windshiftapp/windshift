@@ -131,6 +131,9 @@
         Subscription index: {view.dispatch?.subscription_cache_entries ?? 0} channels,
         {view.dispatch?.subscription_cache_hits ?? 0} hits / {view.dispatch?.subscription_cache_misses ?? 0} misses.
         Dispatch DB time: {formatLatencyMs(view.dispatch?.database_time_ms ?? 0)}.
+        {#if view.dispatch?.queue_pending}
+          Cloudflare Queues ({view.dispatch.queue_pending})
+        {/if}
       </p>
     </div>
 

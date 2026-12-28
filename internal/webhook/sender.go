@@ -74,8 +74,11 @@ var supportedAutomaticEvents = map[string]bool{
 }
 
 type dispatchJob struct {
-	event string
-	item  models.Item
+	event   string
+	item    models.Item
+	id      string
+	targets map[int]string
+	done    chan struct{}
 }
 
 // DispatchStats is a snapshot of the bounded automatic webhook pipeline.
@@ -85,6 +88,8 @@ type DispatchStats struct {
 	OldestEventAgeMillis      int64   `json:"oldest_event_age_ms"`
 	ActiveWorkers             int64   `json:"active_workers"`
 	Enqueued                  uint64  `json:"enqueued"`
+	Persisted                 uint64  `json:"persisted,omitempty"`
+	QueuePending              int64   `json:"queue_pending,omitempty"`
 	Processed                 uint64  `json:"processed"`
 	Rejected                  uint64  `json:"rejected"`
 	Dropped                   uint64  `json:"dropped"`
@@ -120,6 +125,9 @@ type WebhookSender struct {
 	dispatchCancel context.CancelFunc
 	dispatchQueue  chan dispatchJob
 	dispatchJobFn  func(dispatchJob)
+	storeEvent     func([]byte) bool
+	persisted      atomic.Uint64
+	pending        atomic.Int64
 	itemPayloadFn  func(context.Context, string, *models.Item) (json.RawMessage, error)
 	dispatchMu     sync.RWMutex
 	accepting      bool
@@ -180,7 +188,10 @@ func (w *WebhookSender) startDispatchWorkers(workerCount int) {
 				w.dispatchJobFn(job)
 				w.processed.Add(1)
 				remainingWorkers := w.activeWorkers.Add(-1)
-				if len(w.dispatchQueue) == 0 && remainingWorkers == 0 {
+				if job.done != nil {
+					close(job.done)
+				}
+				if len(w.dispatchQueue) == 0 && remainingWorkers == 0 && w.pending.Load() == 0 {
 					w.oldestEventNS.Store(0)
 				}
 			}
@@ -199,6 +210,11 @@ func (w *WebhookSender) dispatchQueuedEvent(job dispatchJob) {
 		w.failedEvents.Add(1)
 		logger.Get().Error("Failed to get matching webhooks", "error", err, "event", job.event, "item_id", job.item.ID)
 		return
+	}
+	if job.targets != nil {
+		webhooks = slices.DeleteFunc(webhooks, func(hook WebhookConfig) bool {
+			return job.targets[hook.ChannelID] != targetKey(hook)
+		})
 	}
 	if len(webhooks) == 0 {
 		return
@@ -220,7 +236,7 @@ func (w *WebhookSender) dispatchQueuedEvent(job dispatchJob) {
 		return
 	}
 	for _, webhook := range webhooks {
-		if err := w.sendWebhookPayload(ctx, webhook, job.event, job.item.ID, itemJSON); err != nil {
+		if err := w.sendWebhookPayload(ctx, webhook, job.event, job.item.ID, itemJSON, job.id); err != nil {
 			logger.Get().Warn("Webhook delivery failed", "error", err, "event", job.event, "item_id", job.item.ID, "channel_id", webhook.ChannelID)
 		}
 	}
@@ -249,10 +265,12 @@ func (w *WebhookSender) Stats() DispatchStats {
 	rejected := w.rejected.Load()
 	return DispatchStats{
 		QueueDepth:                len(w.dispatchQueue),
+		QueuePending:              w.pending.Load(),
 		QueueCapacity:             cap(w.dispatchQueue),
 		OldestEventAgeMillis:      oldestAge,
 		ActiveWorkers:             w.activeWorkers.Load(),
 		Enqueued:                  w.enqueued.Load(),
+		Persisted:                 w.persisted.Load(),
 		Processed:                 w.processed.Load(),
 		Rejected:                  rejected,
 		Dropped:                   rejected,
@@ -359,9 +377,8 @@ type WebhookConfig struct {
 	PluginHandler   string // Plugin's handler function name
 }
 
-// DispatchEvent admits an automatic webhook event without blocking on SQL or
-// downstream delivery. The queue is deliberately lossy when full so request
-// mutation paths stay bounded; rejected events are logged and counted.
+// DispatchEvent never waits for downstream delivery. An embedded runtime
+// can persist matching events. Native admission stays nonblocking.
 func (w *WebhookSender) DispatchEvent(event string, item *models.Item) {
 	if item == nil {
 		return
@@ -373,6 +390,13 @@ func (w *WebhookSender) DispatchEvent(event string, item *models.Item) {
 	defer w.dispatchMu.RUnlock()
 	if !w.accepting {
 		w.rejected.Add(1)
+		return
+	}
+	if w.storeEvent != nil {
+		if !w.persistEvent(job) {
+			w.rejected.Add(1)
+			logger.Get().Warn("Webhook queue did not confirm the event", "event", event, "item_id", item.ID)
+		}
 		return
 	}
 
@@ -553,6 +577,9 @@ func ValidateDestination(rawURL string, allowLocal bool) error {
 	if host == "" {
 		return fmt.Errorf("webhook URL must have a host")
 	}
+	if handled, err := utils.CheckServiceBinding(u); handled {
+		return err
+	}
 
 	// Reject localhost and common loopback names
 	lower := net.ParseIP(host)
@@ -589,6 +616,9 @@ func (w *WebhookSender) itemPayloadJSON(ctx context.Context, event string, item 
 			return nil, err
 		}
 		fullItem = item
+	}
+	if item.WorkspaceID != 0 && fullItem.WorkspaceID != item.WorkspaceID {
+		return nil, fmt.Errorf("webhook item left its original workspace")
 	}
 	itemResponse := dto.MapItemToResponse(fullItem, "")
 	itemJSON, err := json.Marshal(itemResponse)
@@ -642,7 +672,7 @@ func (w *WebhookSender) observeDeliveryLatency(elapsed time.Duration) {
 
 // sendWebhookPayload sends one already-hydrated item payload to a configured
 // URL or plugin. Hydration happens once per event, not once per destination.
-func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook WebhookConfig, event string, itemID int, itemJSON json.RawMessage) error {
+func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook WebhookConfig, event string, itemID int, itemJSON json.RawMessage, queueID string) error {
 	deliveryStart := time.Now()
 	defer func() { w.observeDeliveryLatency(time.Since(deliveryStart)) }()
 
@@ -751,6 +781,9 @@ func (w *WebhookSender) sendWebhookPayload(parentCtx context.Context, webhook We
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Webhook-Event", event)
 	req.Header.Set("X-Webhook-ID", fmt.Sprintf("%d", webhook.ChannelID))
+	if queueID != "" {
+		req.Header.Set("X-Webhook-Delivery-ID", fmt.Sprintf("%s-%d", queueID, webhook.ChannelID))
+	}
 	req.Header.Set("X-Webhook-Timestamp", fmt.Sprintf("%d", time.Now().Unix()))
 
 	if webhook.Secret != "" {
@@ -882,7 +915,7 @@ func (w *WebhookSender) TriggerManually(ctx context.Context, webhookID, itemID i
 	if err != nil {
 		return fmt.Errorf("serialize webhook item: %w", err)
 	}
-	if err := w.sendWebhookPayload(ctx, webhook, "manual", item.ID, itemJSON); err != nil {
+	if err := w.sendWebhookPayload(ctx, webhook, "manual", item.ID, itemJSON, ""); err != nil {
 		return fmt.Errorf("webhook delivery failed: %w", err)
 	}
 	return nil

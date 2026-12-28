@@ -65,8 +65,8 @@ type HistoryEntry struct {
 const historyInsertColumns = 10
 
 // historyInsertBatchSize bounds the rows in one multi-row INSERT so a batch
-// stays under SQLite's and PostgreSQL's bind-parameter limits.
-const historyInsertBatchSize = 500
+// stays under the active database's bind-parameter limit.
+const historyInsertBatchSize = min(500, database.MaxBindParameters/historyInsertColumns)
 
 const historyInsertStatement = `
 	INSERT INTO item_history (item_id, user_id, actor_kind, actor_portal_customer_id, field_name, old_value, new_value, changed_at, source, agent_run_id)

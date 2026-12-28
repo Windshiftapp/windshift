@@ -93,6 +93,15 @@ type ChannelCategory struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+// MailBinding describes an embedded delivery service without exposing secrets.
+// Host and port select the binding in existing outbound channel records.
+type MailBinding struct {
+	Name          string `json:"name"`
+	Host          string `json:"host"`
+	Port          int    `json:"port"`
+	RoutingDomain string `json:"routing_domain,omitempty"`
+}
+
 // ChannelConfig represents configuration for different channel types
 type ChannelConfig struct {
 	// SMTP Configuration
@@ -126,7 +135,7 @@ type ChannelConfig struct {
 
 	// Email Channel Configuration (inbound email to items)
 	EmailProviderID *int   `json:"email_provider_id,omitempty"` // Link to email_providers table (legacy)
-	EmailAuthMethod string `json:"email_auth_method,omitempty"` // 'oauth' or 'basic'
+	EmailAuthMethod string `json:"email_auth_method,omitempty"` // 'oauth', 'basic' or 'routing'
 
 	// Inline OAuth App Credentials (per-channel)
 	EmailOAuthProviderType string `json:"email_oauth_provider_type,omitempty"` // 'microsoft' or 'google'

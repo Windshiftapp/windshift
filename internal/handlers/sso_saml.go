@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"windshift/internal/logger"
+	"windshift/internal/middleware"
 	"windshift/internal/repository"
 	"windshift/internal/sso"
 )
@@ -136,6 +137,10 @@ func (h *SSOHandler) SAMLLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.HasPrefix(h.getBaseURL(r), "https://") {
+		middleware.BindSAMLForm(w, provider.Slug, state, redirectURL, ssoStateTokenTTL)
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	// #nosec G710 -- SAML AuthnRequest redirect to the IdP; sp.MakeAuthenticationRequest builds the URL from the configured provider's SSO endpoint, not from the incoming request
 	http.Redirect(w, r, redirectURL.String(), http.StatusFound)
 }

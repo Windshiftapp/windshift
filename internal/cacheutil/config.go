@@ -5,6 +5,7 @@ package cacheutil
 
 import (
 	"context"
+	"runtime"
 	"time"
 
 	"github.com/allegro/bigcache/v3"
@@ -43,6 +44,11 @@ func NewBigCacheConfig(opts BigCacheOptions) bigcache.Config {
 		if maxEntries < shards*10 {
 			maxEntries = shards * 10
 		}
+	}
+	if runtime.GOOS == "js" {
+		shards = 1
+		maxEntrySize = min(maxEntrySize, 4096)
+		maxEntries = min(maxEntries, 64*1024/maxEntrySize)
 	}
 	cleanWindow := opts.CleanWindow
 	if cleanWindow == 0 {

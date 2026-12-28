@@ -191,6 +191,13 @@ export default {
 
     // Email Configuration
     emailConfiguration: 'Email Configuration',
+    emailCaptureHelp: 'The local simulator saves messages in the installation’s tmp/email folder. No mail leaves this computer.',
+    emailCaptureStatus: 'Capture outgoing notifications, invitations and replies locally.',
+    testEmailCaptured: 'Test email saved locally. The sender settings have been saved.',
+    emailRoutingDisabled: 'Restart the simulator with --email-routing to receive test messages over HTTP. Use a disposable installation.',
+    emailRoutingHelp: 'Local HTTP email testing is on. Anyone with access to the simulator can submit test mail. Use only disposable data.',
+    routedIntakesHelp: 'Each intake gets an address when you save it. Choose a workspace and item type for incoming messages. Link a portal to show requests to its customers.',
+    intakeName: 'Intake name',
     authenticationMethod: 'Authentication Method',
     basicIMAP: 'Basic (IMAP)',
     usernameAndPassword: 'Username and password',

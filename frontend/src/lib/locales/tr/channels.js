@@ -339,6 +339,13 @@ export default {
     itemUnlinked: 'İşten ilişki kaldırıldı',
 
     smtpConfiguration: 'SMTP yapılandırması',
+    emailCaptureHelp: 'Yerel simülatör iletileri kurulumun tmp/email klasörüne kaydeder. Hiçbir ileti bu bilgisayarın dışına gönderilmez.',
+    emailCaptureStatus: 'Giden bildirimleri, davetleri ve yanıtları yerel olarak kaydedin.',
+    testEmailCaptured: 'Test iletisi ve gönderen ayarları yerel olarak kaydedildi.',
+    emailRoutingDisabled: 'HTTP üzerinden test iletilerini almak için simülatörü --email-routing seçeneğiyle yeniden başlatın. Ayrı bir test kurulumu kullanın.',
+    emailRoutingHelp: 'HTTP üzerinden yerel e-posta testi açık. Simülatöre erişebilen herkes ileti gönderebilir. Yalnızca test verileri kullanın.',
+    routedIntakesHelp: 'Her giriş noktası kaydedildiğinde bir adres alır. Bir çalışma alanı ve öğe türü seçin. Müşterilerin taleplerini görebilmesi için bir portal bağlayın.',
+    intakeName: 'Giriş noktası adı',
     smtpHost: 'SMTP sunucusu',
     smtpHostRequired: 'SMTP sunucusu zorunludur',
     smtpPort: 'Port',

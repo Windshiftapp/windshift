@@ -35,10 +35,11 @@ var (
 type AgentHandler struct {
 	db                database.Database
 	permissionService *services.PermissionService
+	deactivation      *services.UserDeactivationService
 }
 
-func NewAgentHandler(db database.Database, permissionService *services.PermissionService) *AgentHandler {
-	return &AgentHandler{db: db, permissionService: permissionService}
+func NewAgentHandler(db database.Database, permissionService *services.PermissionService, deactivation *services.UserDeactivationService) *AgentHandler {
+	return &AgentHandler{db: db, permissionService: permissionService, deactivation: deactivation}
 }
 
 // CreateAgentRequest is the payload for POST /api/me/agents.
@@ -450,12 +451,15 @@ func (h *AgentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err = userRepo.Delete(agentID); err != nil {
+	err = h.deactivation.DeleteOwnedAgent(agentID, currentUser.ID)
+	if errors.Is(err, repository.ErrNotFound) {
+		respondNotFound(w, r, "agent")
+		return
+	}
+	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
-
-	_ = h.permissionService.InvalidateUserCache(agentID)
 
 	_ = logger.LogAudit(h.db, logger.AuditEvent{
 		UserID:       currentUser.ID,

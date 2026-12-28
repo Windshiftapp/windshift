@@ -607,7 +607,10 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	filePath := h.kindPath(kind, entityID, uniqueFilename)
 	fileSize := int64(len(fileData))
-	if err = h.storage.Put(r.Context(), filePath, bytes.NewReader(fileData), fileSize, detectedMimeType); err != nil {
+	thumbnailName := strings.TrimSuffix(uniqueFilename, filepath.Ext(uniqueFilename)) + ".thumb.jpg"
+	thumbnailPath := h.kindPath(kind, entityID, thumbnailName)
+	upload, err := h.attachmentService.StoreUpload(r.Context(), h.storage, filePath, thumbnailPath, bytes.NewReader(fileData), fileSize, detectedMimeType)
+	if err != nil {
 		slog.Error("failed to write file", slog.String("component", "attachments"), slog.String("path", filePath), slog.Any("error", err))
 		respondInternalError(w, r, fmt.Errorf("failed to save file: %w", err))
 		return
@@ -622,8 +625,6 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	// Use the detected MIME type from content verification (not client header)
 	mimeType := detectedMimeType
 
-	hasThumbnail := false
-	var thumbnailPath string
 	// SVG is a vector document, so the raster thumbnailer cannot decode it;
 	// skip the guaranteed-failing attempt.
 	if strings.HasPrefix(mimeType, "image/") && mimeType != "image/svg+xml" {
@@ -632,15 +633,8 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		thumbnail, thumbErr := services.GenerateAttachmentThumbnailJPEG(fileData)
 		if thumbErr != nil {
 			slog.Warn("failed to generate thumbnail", slog.String("component", "attachments"), slog.String("filename", uniqueFilename), slog.Any("error", thumbErr))
-		} else {
-			thumbnailName := strings.TrimSuffix(uniqueFilename, filepath.Ext(uniqueFilename)) + ".thumb.jpg"
-			thumbnailPath = h.kindPath(kind, entityID, thumbnailName)
-			if putErr := h.storage.Put(r.Context(), thumbnailPath, bytes.NewReader(thumbnail), int64(len(thumbnail)), "image/jpeg"); putErr != nil {
-				slog.Warn("failed to store thumbnail", slog.String("component", "attachments"), slog.String("filename", uniqueFilename), slog.Any("error", putErr))
-				thumbnailPath = ""
-			} else {
-				hasThumbnail = true
-			}
+		} else if putErr := upload.StoreThumbnail(r.Context(), thumbnail); putErr != nil {
+			slog.Warn("failed to store thumbnail", slog.String("component", "attachments"), slog.String("filename", uniqueFilename), slog.Any("error", putErr))
 		}
 	} else {
 		slog.Debug("skipping thumbnail generation for non-image", slog.String("component", "attachments"), slog.String("mime_type", mimeType))
@@ -648,26 +642,18 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	slog.Debug("saving attachment record to database", slog.String("component", "attachments"))
 
-	attachmentSvc := services.NewAttachmentService(h.db)
-	attachmentID, err := attachmentSvc.CreateRecord(services.CreateAttachmentParams{
+	attachmentID, err := upload.Commit(r.Context(), services.CreateAttachmentParams{
 		ItemID:           entityID,
 		EntityType:       entityType,
 		Filename:         uniqueFilename,
 		OriginalFilename: fileHeader.Filename,
-		FilePath:         filePath,
 		MimeType:         mimeType,
 		FileSize:         fileSize,
 		UploadedBy:       uploaderID,
-		HasThumbnail:     hasThumbnail,
-		ThumbnailPath:    thumbnailPath,
 		Category:         category,
 	})
 	if err != nil {
 		slog.Error("failed to save attachment record", slog.String("component", "attachments"), slog.Any("error", err))
-		_ = h.storage.Remove(r.Context(), filePath)
-		if thumbnailPath != "" {
-			_ = h.storage.Remove(r.Context(), thumbnailPath)
-		}
 		respondInternalError(w, r, fmt.Errorf("failed to save attachment record: %w", err))
 		return
 	}

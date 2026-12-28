@@ -282,8 +282,32 @@ func (s *Service) Resolve(ctx context.Context, locale string, targets []Target) 
 
 // SyncSystem updates shipped rows by immutable built-in key without touching instance rows.
 func (s *Service) SyncSystem(ctx context.Context, translations []SystemTranslation) error {
+	type ownerKey struct{ table, builtin string }
+	owners := make(map[ownerKey]sql.NullInt64)
 	touched := make([]cacheKey, 0, len(translations))
 	err := database.WithTx(s.db, func(tx database.Tx) error {
+		const batchSize = 250
+		pending := make(map[cacheKey]struct{}, batchSize)
+		args := make([]any, 0, batchSize*6)
+		flush := func() error {
+			if len(pending) == 0 {
+				return nil
+			}
+			values := strings.TrimSuffix(strings.Repeat("(?, ?, ?, ?, ?, ?),", len(pending)), ",")
+			_, err := tx.ExecContext(ctx, `
+				INSERT INTO object_translations (object_type, object_id, field, locale, source, value)
+				VALUES `+values+`
+				ON CONFLICT (object_type, object_id, field, locale, source)
+				DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+				WHERE object_translations.value <> excluded.value
+			`, args...)
+			if err != nil {
+				return fmt.Errorf("sync system translation: %w", err)
+			}
+			clear(pending)
+			args = args[:0]
+			return nil
+		}
 		for _, translation := range translations {
 			spec, normalizedLocale, value, err := validateWrite(
 				translation.ObjectType, 1, translation.Field, translation.Locale, translation.Value,
@@ -295,30 +319,32 @@ func (s *Service) SyncSystem(ctx context.Context, translations []SystemTranslati
 				return errors.New("system translation built-in key is required")
 			}
 
-			var objectID int
-			err = tx.QueryRowContext(ctx,
-				fmt.Sprintf("SELECT id FROM %s WHERE builtin_key = ?", spec.table),
-				translation.BuiltinKey,
-			).Scan(&objectID)
-			if errors.Is(err, sql.ErrNoRows) {
+			owner := ownerKey{spec.table, translation.BuiltinKey}
+			id, known := owners[owner]
+			if !known {
+				err = tx.QueryRowContext(ctx,
+					fmt.Sprintf("SELECT id FROM %s WHERE builtin_key = ?", spec.table),
+					translation.BuiltinKey,
+				).Scan(&id)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return fmt.Errorf("resolve system translation owner: %w", err)
+				}
+				owners[owner] = id
+			}
+			if !id.Valid {
 				continue
 			}
-			if err != nil {
-				return fmt.Errorf("resolve system translation owner: %w", err)
+			key := cacheKey{translation.ObjectType, int(id.Int64), translation.Field, normalizedLocale, SourceSystem}
+			if _, duplicate := pending[key]; duplicate || len(pending) == batchSize {
+				if err := flush(); err != nil {
+					return err
+				}
 			}
-			_, err = tx.ExecContext(ctx, `
-				INSERT INTO object_translations (object_type, object_id, field, locale, source, value)
-				VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT (object_type, object_id, field, locale, source)
-				DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
-				WHERE object_translations.value <> excluded.value
-			`, translation.ObjectType, objectID, translation.Field, normalizedLocale, SourceSystem, value)
-			if err != nil {
-				return fmt.Errorf("sync system translation: %w", err)
-			}
-			touched = append(touched, cacheKey{translation.ObjectType, objectID, translation.Field, normalizedLocale, SourceSystem})
+			pending[key] = struct{}{}
+			args = append(args, key.objectType, key.objectID, key.field, key.locale, key.source, value)
+			touched = append(touched, key)
 		}
-		return nil
+		return flush()
 	})
 	if err != nil {
 		return err

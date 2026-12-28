@@ -176,10 +176,17 @@ func validatePushEndpoint(raw string) error {
 			return fmt.Errorf("%w: invalid port", ErrInvalidEndpoint)
 		}
 	}
-	if ip := net.ParseIP(host); ip != nil {
-		if !isPublicEndpointIP(ip) {
-			return fmt.Errorf("%w: %s is not a public address", ErrInvalidEndpoint, host)
+	ip := net.ParseIP(host)
+	if ip != nil && !isPublicEndpointIP(ip) {
+		return fmt.Errorf("%w: %s is not a public address", ErrInvalidEndpoint, host)
+	}
+	if handled, err := utils.CheckServiceBinding(u); handled {
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidEndpoint, err)
 		}
+		return nil
+	}
+	if ip != nil {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), endpointValidationTimeout)

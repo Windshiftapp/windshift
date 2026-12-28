@@ -933,25 +933,29 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		// Store the object under a root-relative key; the local backend resolves
 		// it against ATTACHMENT_PATH and S3 uses it directly.
 		relPath := filepath.Join("items", fmt.Sprintf("%d", itemID), uniqueFilename)
-		if err := p.storage.Put(ctx, relPath, bytes.NewReader(att.Data), int64(len(att.Data)), contentType); err != nil {
+		upload, err := services.NewAttachmentService(p.db).StoreUpload(ctx, p.storage, relPath, "", bytes.NewReader(att.Data), int64(len(att.Data)), contentType)
+		if err != nil {
 			slog.Error("failed to write attachment", "error", err, "filename", att.Filename, "path", relPath)
 			out.failed++
 			continue
 		}
 
-		// Create attachment record. Store the path relative to attachmentPath;
-		// download handlers also tolerate older absolute rows.
-		now := time.Now()
-		_, err := p.db.ExecWriteContext(ctx, `
-			INSERT INTO attachments (item_id, filename, original_filename, file_path, mime_type, file_size, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
-		`, itemID, uniqueFilename, att.Filename, relPath, contentType, len(att.Data), now)
-		if err != nil {
-			slog.Error("failed to create attachment record, deleting orphaned object",
-				"error", err, "filename", att.Filename, "path", relPath)
-			if rmErr := p.storage.Remove(ctx, relPath); rmErr != nil {
-				slog.Warn("failed to remove orphaned attachment object", "path", relPath, "error", rmErr)
+		if p.storage.Backend() == "r2" {
+			_, err = upload.Commit(ctx, services.CreateAttachmentParams{
+				ItemID: itemID, EntityType: "item", Filename: uniqueFilename,
+				OriginalFilename: att.Filename, MimeType: contentType, FileSize: int64(len(att.Data)),
+			})
+		} else {
+			_, err = p.db.ExecWriteContext(ctx, `
+				INSERT INTO attachments (item_id, filename, original_filename, file_path, mime_type, file_size, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?)
+			`, itemID, uniqueFilename, att.Filename, relPath, contentType, len(att.Data), time.Now())
+			if err != nil {
+				err = errors.Join(err, upload.Discard(ctx))
 			}
+		}
+		if err != nil {
+			slog.Error("failed to create attachment record", "error", err, "filename", att.Filename, "path", relPath)
 			out.failed++
 			continue
 		}

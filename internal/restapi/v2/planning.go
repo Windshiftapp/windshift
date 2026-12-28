@@ -586,7 +586,9 @@ func planningError(err error) error {
 		return newError(http.StatusNotFound, "not_found", "Planning object was not found")
 	case errors.Is(err, services.ErrPlanningForbidden), errors.Is(err, services.ErrIterationCompletionForbidden):
 		return newError(http.StatusNotFound, "not_found", "Planning object was not found")
-	case errors.Is(err, services.ErrIterationCompletionConflict), errors.Is(err, services.ErrIterationCompletionRequired), errors.Is(err, services.ErrIterationLifecycleConflict), errors.Is(err, services.ErrMilestoneReleaseIdempotencyConflict), errors.Is(err, services.ErrMilestoneReleaseInProgress):
+	case errors.Is(err, services.ErrIterationCompletionConflict), errors.Is(err, services.ErrIterationCompletionRequired),
+		errors.Is(err, services.ErrIterationLifecycleConflict), errors.Is(err, services.ErrMilestoneReleaseIdempotencyConflict),
+		errors.Is(err, services.ErrMilestoneReleaseInProgress), errors.Is(err, services.ErrMilestoneReleaseTagConflict):
 		return newError(http.StatusConflict, "conflict", err.Error())
 	default:
 		return internalError(err)

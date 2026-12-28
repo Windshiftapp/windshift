@@ -139,10 +139,7 @@ func (h *EmailProviderHandler) channelsUsingProvider(ctx context.Context, provid
 
 // GetEmailProviders returns all email providers
 func (h *EmailProviderHandler) GetEmailProviders(w http.ResponseWriter, r *http.Request) {
-	// Check admin permission
-	userID := r.Context().Value("user_id")
-	if userID == nil {
-		respondUnauthorized(w, r)
+	if _, ok := RequireAuth(w, r); !ok {
 		return
 	}
 

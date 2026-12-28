@@ -1,3 +1,5 @@
+//go:build !js
+
 package email
 
 import (
@@ -35,18 +37,22 @@ type Client struct {
 	timeout time.Duration
 }
 
-// ConnectOptions configures IMAP connection. Encryption canonical values are
-// "ssl" (implicit TLS, port 993) and "starttls" (STARTTLS upgrade, port 143).
-// "tls" is accepted as a legacy alias for "ssl" — the old UI labeled it as
-// STARTTLS but Connect always treated it as direct TLS, so we preserve that
-// behavior for existing email_providers rows rather than silently changing
-// connection semantics.
-type ConnectOptions struct {
-	Context    context.Context
-	Host       string
-	Port       int
-	Encryption string // "ssl" or "starttls" (legacy: "tls" == "ssl")
-	Timeout    time.Duration
+// IMAPAuth represents authentication method for IMAP
+type IMAPAuth interface {
+	// Authenticate performs authentication on the IMAP client
+	Authenticate(c *Client) error
+}
+
+// BasicAuth implements IMAP basic authentication
+type BasicAuth struct {
+	Username string
+	Password string
+}
+
+// XOAuth2Auth implements IMAP XOAUTH2 SASL authentication (for OAuth providers)
+type XOAuth2Auth struct {
+	Email       string
+	AccessToken string
 }
 
 // Connect establishes an IMAP connection
@@ -357,17 +363,6 @@ func (c *Client) FetchMessages(sinceUID uint32, batchSize int) ([]*FetchedMessag
 	}
 
 	return messages, nil
-}
-
-// FetchedMessage represents a raw fetched IMAP message. Raw is the full
-// RFC822 bytes (header + body); callers should parse it once rather than
-// stitching pieces back together.
-type FetchedMessage struct {
-	UID        uint32
-	Envelope   *imap.Envelope
-	Flags      []imap.Flag
-	Raw        []byte
-	FetchError error
 }
 
 func parseFetchedMessage(msg *imapclient.FetchMessageData, maxRawBytes int64) (*FetchedMessage, error) {

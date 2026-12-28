@@ -2,6 +2,9 @@
 
 This document explains how to build Windshift for multiple platforms.
 
+For the local Go WebAssembly builds, installation and verification, see the
+[Cloudflare Workers and D1 migration plan](deploy/cloudflare/README.md).
+
 ## Quick Build
 
 ### Using the Makefile (Recommended)

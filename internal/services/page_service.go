@@ -329,8 +329,8 @@ func (s *PageService) Move(actorID, pageID int, newParentID, prevSiblingID, next
 				SET path = ? || SUBSTR(path, ?),
 				    depth = depth + ?
 				WHERE workspace_id = ?
-				  AND path LIKE ?
-			`, newPrefix, len(oldPrefix)+1, depthShift, page.WorkspaceID, oldPrefix+"%")
+				  AND SUBSTR(path, 1, ?) = ?
+			`, newPrefix, len(oldPrefix)+1, depthShift, page.WorkspaceID, len(oldPrefix), oldPrefix)
 			if execErr != nil {
 				return nil, fmt.Errorf("rewrite descendant paths: %w", execErr)
 			}
@@ -430,8 +430,8 @@ func (s *PageService) validateStoredSubtreeMoveDepthTx(tx database.Tx, page *mod
 	prefix := page.Path + fmt.Sprintf("%d/", page.ID)
 	var deepestDescendant sql.NullInt64
 	if err := tx.QueryRow(
-		`SELECT MAX(depth) FROM pages WHERE workspace_id = ? AND path LIKE ?`,
-		page.WorkspaceID, prefix+"%",
+		`SELECT MAX(depth) FROM pages WHERE workspace_id = ? AND SUBSTR(path, 1, ?) = ?`,
+		page.WorkspaceID, len(prefix), prefix,
 	).Scan(&deepestDescendant); err != nil {
 		return fmt.Errorf("measure subtree depth: %w", err)
 	}
@@ -673,7 +673,6 @@ func (s *PageService) ArchiveChecked(actorID, pageID int, authorize func([]model
 		}
 
 		prefix := page.Path + fmt.Sprintf("%d/", page.ID)
-		pathLike := prefix + "%"
 		subtree, err := s.pages.ListSubtreeForArchiveTx(tx, page, s.db.GetDriverName() == "postgres")
 		if err != nil {
 			return err
@@ -715,15 +714,15 @@ func (s *PageService) ArchiveChecked(actorID, pageID int, authorize func([]model
 			    archived_by = ?,
 			    updated_at = CURRENT_TIMESTAMP,
 			    updated_by = ?
-			WHERE (id = ? OR (workspace_id = ? AND path LIKE ?)) AND archived_at IS NULL
-		`, actorID, actorID, pageID, page.WorkspaceID, pathLike); err != nil {
+			WHERE (id = ? OR (workspace_id = ? AND SUBSTR(path, 1, ?) = ?)) AND archived_at IS NULL
+		`, actorID, actorID, pageID, page.WorkspaceID, len(prefix), prefix); err != nil {
 			return fmt.Errorf("archive subtree: %w", err)
 		}
 
 		// Drop the now-stale chunks for the archived subtree so search and
 		// AI tools cannot surface content from a hidden page even before
 		// the permission filter runs.
-		if err := s.pages.DeleteChunksForSubtreeTx(tx, page.ID, page.WorkspaceID, pathLike); err != nil {
+		if err := s.pages.DeleteChunksForSubtreeTx(tx, page.ID, page.WorkspaceID, prefix); err != nil {
 			return err
 		}
 

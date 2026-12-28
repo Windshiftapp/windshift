@@ -1,6 +1,7 @@
 <script>
   import IconCheck from '@tabler/icons-svelte-runes/icons/check';
   import { t } from '../../stores/i18n.svelte.js';
+  import { capabilitiesStore } from '../../stores/capabilities.svelte.js';
   import { errorToast } from '../../stores/toasts.svelte.js';
   import { channels } from '../../api/channels.js';
   import Button from '../../components/Button.svelte';
@@ -117,7 +118,14 @@
     }
   }
 
+  const mail = $derived(capabilitiesStore.mailBinding);
+
   export function validate() {
+    if (mail) {
+      return mail.routing_domain
+        ? { valid: true }
+        : { valid: false, message: t('channel.emailRoutingDisabled') };
+    }
     if (formData.auth_method === 'basic') {
       if (!formData.imap_host?.trim()) {
         return { valid: false, message: t('channel.imapHostRequired') };
@@ -141,6 +149,7 @@
   }
 
   export function getConfig() {
+    if (mail) return { email_auth_method: 'routing' };
     // The channel config carries the connection plus the mailbox-level
     // post-processing default. Routing (folder, target, request/item type, rate
     // limit) and per-intake disposition overrides live on intakes.
@@ -192,6 +201,14 @@
   <h4 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{t('channel.emailConfiguration')}</h4>
 
   <div class="space-y-6">
+    {#if mail}
+      <div>
+        <h5 class="text-sm" style="color: var(--ds-text);">{mail.name}</h5>
+        <DescriptionText>
+          {t(mail.routing_domain ? 'channel.emailRoutingHelp' : 'channel.emailRoutingDisabled')}
+        </DescriptionText>
+      </div>
+    {:else}
     <!-- Authentication Method -->
     <div class="space-y-4">
       <h5 class="text-sm" style="color: var(--ds-text);">{t('channel.authenticationMethod')}</h5>
@@ -430,10 +447,12 @@
       <DescriptionText>{t('channel.dispositionHelp')}</DescriptionText>
     </div>
 
+    {/if}
     <!-- Intakes: routing is separate from the connection. One mailbox can feed
          several intakes via distinct folders. -->
-    <ChannelIntakesSection {channelId} {workspaces} {portals} />
+    <ChannelIntakesSection {channelId} {workspaces} {portals} {mail} />
 
+    {#if !mail || mail.routing_domain}
     <div class="flex items-center justify-between">
       <div>
         <div class="text-sm" style="color: var(--ds-text);">
@@ -447,5 +466,6 @@
       </div>
       <Toggle bind:checked={formData.enabled} dataTestid="channel-email-enable" />
     </div>
+    {/if}
   </div>
 </div>

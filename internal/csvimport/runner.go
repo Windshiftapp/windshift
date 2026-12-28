@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -60,14 +58,16 @@ func RunRows(store progressSink, jobID, path string, delimiter rune, hasHeader b
 	if err := store.StartRunning(jobID, "importing", marshalProgress(progress)); err != nil {
 		return
 	}
-	// path was built from the configured storage root and a validated upload ID.
-	//nolint:gosec // G304 cannot follow validation across the asynchronous boundary.
-	file, err := os.Open(path)
+	file, err := OpenUpload(path)
 	if err != nil {
 		_ = store.Finish(jobID, "failed", "", marshalProgress(progress), "Failed to open CSV file")
 		return
 	}
-	defer func() { _ = file.Close() }()
+	defer func() {
+		if file != nil {
+			_ = file.Close()
+		}
+	}()
 	reader := NewReader(file, delimiter)
 	if hasHeader {
 		if _, err := reader.Read(); err != nil {
@@ -120,7 +120,9 @@ func RunRows(store progressSink, jobID, path string, delimiter rune, hasHeader b
 	if err := store.Finish(jobID, "completed", "completed", marshalProgress(progress), ""); err != nil {
 		return
 	}
-	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+	_ = file.Close()
+	file = nil
+	if err := RemoveUpload(path); err != nil {
 		slog.Warn("failed to clean import upload", "path", path, "error", err)
 	}
 }

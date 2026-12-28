@@ -730,11 +730,22 @@ func (s *AssetService) CreateAssetWithContext(actor AuditActor, in repository.Cr
 // InsertImportedAsset persists one async-import row and its canonical created
 // fact in the same transaction.
 func (s *AssetService) InsertImportedAsset(in repository.ImportAssetRowInput) (int, error) {
+	if in.ImportJobID == "" {
+		return 0, repository.ErrAssetImportLeaseLost
+	}
+	return s.insertImportedAsset(in)
+}
+
+// The synchronous REST import has no background job. Both paths record
+// historical import events, but only a running job owns a renewable lease.
+func (s *AssetService) insertImportedAsset(in repository.ImportAssetRowInput) (int, error) {
 	customFieldValues := loadStoredCustomFieldValues(in.CustomFieldValuesJSON)
 	var assetID int
 	err := database.WithTx(s.db, func(tx database.Tx) error {
-		if err := s.repo.RenewImportJobLeaseInTx(tx, in.ImportJobID, in.SetID); err != nil {
-			return err
+		if in.ImportJobID != "" {
+			if err := s.repo.RenewImportJobLeaseInTx(tx, in.ImportJobID, in.SetID); err != nil {
+				return err
+			}
 		}
 		var err error
 		assetID, err = s.repo.InsertImportedAssetInTx(tx, in)
@@ -1097,7 +1108,7 @@ func (s *AssetService) ImportAssetsCSV(actor AuditActor, setID, assetTypeID int,
 		description := row.description
 		assetTag := row.assetTag
 		sanitizeAssetText(&title, &description, &assetTag)
-		_, err = s.InsertImportedAsset(repository.ImportAssetRowInput{
+		_, err = s.insertImportedAsset(repository.ImportAssetRowInput{
 			SetID:                 setID,
 			AssetTypeID:           assetTypeID,
 			CategoryID:            defaults.CategoryID,

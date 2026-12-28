@@ -172,8 +172,16 @@ func (s *AttachmentService) DeleteRecord(attachmentID int) (int64, error) {
 	return rowsAffected, nil
 }
 
+// errAttachmentUnconfirmed means the metadata write may have committed.
+// Keep both objects until the stored paths can be checked against D1.
+var errAttachmentUnconfirmed = errors.New("attachment outcome is unknown")
+
 // CreateRecord inserts a new attachment row and returns the new attachment ID.
 func (s *AttachmentService) CreateRecord(params CreateAttachmentParams) (int64, error) {
+	return s.createRecord(params, "")
+}
+
+func (s *AttachmentService) createRecord(params CreateAttachmentParams, uploadID string) (int64, error) {
 	// item_id is polymorphic by entity_type. For non-item entity types the
 	// real "owner" lives on a different table (workspaces, teams, customers,
 	// portals, hubs, users) and must be stored as NULL here — otherwise a
@@ -190,26 +198,71 @@ func (s *AttachmentService) CreateRecord(params CreateAttachmentParams) (int64, 
 		itemID = params.ItemID
 	}
 
-	var attachmentID int64
-	err := s.db.QueryRowWrite(`
-		INSERT INTO attachments (item_id, entity_type, filename, original_filename, file_path, mime_type, file_size, uploaded_by, uploaded_by_portal_customer_id, has_thumbnail, thumbnail_path, category, is_internal)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-	`, itemID, params.EntityType, params.Filename, params.OriginalFilename, params.FilePath,
+	const insert = `INSERT INTO attachments (item_id, entity_type, filename, original_filename, file_path, mime_type, file_size, uploaded_by, uploaded_by_portal_customer_id, has_thumbnail, thumbnail_path, category, is_internal) `
+	query := insert + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
+	args := []any{itemID, params.EntityType, params.Filename, params.OriginalFilename, params.FilePath,
 		params.MimeType, params.FileSize, params.UploadedBy, params.UploadedByPortalCustomerID,
-		params.HasThumbnail, params.ThumbnailPath, params.Category, params.IsInternal).Scan(&attachmentID)
-	if err != nil {
-		return 0, fmt.Errorf("failed to insert attachment record: %w", err)
+		params.HasThumbnail, params.ThumbnailPath, params.Category, params.IsInternal}
+	if uploadID != "" {
+		query = insert + `SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+			WHERE EXISTS (SELECT 1 FROM windshift_uploads WHERE id = ? AND file_path = ? AND claimed = 0)
+			RETURNING id`
+		args = append(args, uploadID, params.FilePath)
 	}
+	var attachmentID int64
+	err := s.db.QueryRowWrite(query, args...).Scan(&attachmentID)
+	if err == nil {
+		return attachmentID, nil
+	}
+	if uploadID != "" {
+		return s.resolveAttachmentWrite(params, itemID, uploadID, err)
+	}
+	return 0, fmt.Errorf("failed to insert attachment record: %w", err)
+}
 
-	return attachmentID, nil
+// resolveAttachmentWrite blocks late inserts, then checks committed
+// metadata by generated key. Never replay an ambiguous insert.
+func (s *AttachmentService) resolveAttachmentWrite(params CreateAttachmentParams, itemID any, uploadID string, err error) (int64, error) {
+	var attachmentID int64
+	if _, claimErr := s.db.ExecWrite("UPDATE windshift_uploads SET claimed = 1 WHERE id = ?", uploadID); claimErr != nil {
+		return 0, errors.Join(errAttachmentUnconfirmed, err, claimErr)
+	}
+	var matches bool
+	checkErr := s.db.QueryRow(`SELECT id,
+		file_path = ? AND filename = ? AND entity_type = ? AND item_id IS ?
+		AND uploaded_by IS ? AND uploaded_by_portal_customer_id IS ?
+		AND original_filename = ? AND mime_type = ? AND file_size = ?
+		AND has_thumbnail = ? AND thumbnail_path = ? AND category = ? AND is_internal = ?
+		FROM attachments WHERE file_path = ? OR thumbnail_path = ?
+		OR (? <> '' AND (file_path = ? OR thumbnail_path = ?)) LIMIT 1`,
+		params.FilePath, params.Filename, params.EntityType, itemID, params.UploadedBy,
+		params.UploadedByPortalCustomerID, params.OriginalFilename, params.MimeType,
+		params.FileSize, params.HasThumbnail, params.ThumbnailPath, params.Category, params.IsInternal,
+		params.FilePath, params.FilePath, params.ThumbnailPath, params.ThumbnailPath,
+		params.ThumbnailPath).Scan(&attachmentID, &matches)
+	if checkErr == nil && matches {
+		return attachmentID, nil
+	}
+	if !errors.Is(checkErr, sql.ErrNoRows) {
+		return 0, errors.Join(errAttachmentUnconfirmed, err, checkErr)
+	}
+	return 0, fmt.Errorf("failed to insert attachment record: %w", err)
 }
 
 // SetThumbnail links a new preview only if the attachment still needs one.
 func (s *AttachmentService) SetThumbnail(attachmentID int, thumbnailPath string) error {
-	result, err := s.db.ExecWrite(`
-		UPDATE attachments SET has_thumbnail = ?, thumbnail_path = ?
-		WHERE id = ? AND COALESCE(thumbnail_path, '') = ''
-	`, true, thumbnailPath, attachmentID)
+	return s.setThumbnail(attachmentID, thumbnailPath, "")
+}
+
+func (s *AttachmentService) setThumbnail(attachmentID int, thumbnailPath, uploadID string) error {
+	query := `UPDATE attachments SET has_thumbnail = ?, thumbnail_path = ?
+		WHERE id = ? AND COALESCE(thumbnail_path, '') = ''`
+	args := []any{true, thumbnailPath, attachmentID}
+	if uploadID != "" {
+		query += " AND EXISTS (SELECT 1 FROM windshift_uploads WHERE id = ? AND file_path = ? AND claimed = 0)"
+		args = append(args, uploadID, thumbnailPath)
+	}
+	result, err := s.db.ExecWrite(query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to set attachment thumbnail: %w", err)
 	}

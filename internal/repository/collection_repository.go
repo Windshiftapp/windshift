@@ -147,7 +147,7 @@ func (r *CollectionRepository) ListVisibleModels(filter CollectionListFilter) ([
 		query += " AND c.category_id = ?"
 		args = append(args, *filter.CategoryID)
 	}
-	query += " ORDER BY c.created_at DESC"
+	query += " ORDER BY c.created_at DESC, c.id DESC"
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {

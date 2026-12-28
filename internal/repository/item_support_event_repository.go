@@ -24,9 +24,8 @@ func NewItemSupportEventRepository(db database.Database) *ItemSupportEventReposi
 const itemSupportEventTicketScopeSQL = `
 INSERT INTO item_support_events (workspace_id, item_id, kind, occurred_at)
 SELECT i.workspace_id, i.id, ?, ?
-FROM items i
-WHERE i.id = ?
-	AND (i.channel_id IS NOT NULL OR i.creator_portal_customer_id IS NOT NULL)
+FROM (SELECT id, workspace_id, channel_id, creator_portal_customer_id FROM items WHERE id = ?) i
+WHERE i.channel_id IS NOT NULL OR i.creator_portal_customer_id IS NOT NULL
 `
 
 const itemSupportEventSingleShotSQL = itemSupportEventTicketScopeSQL + `

@@ -1,0 +1,27 @@
+{
+  "name": "windshift-cloudflare-local",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "26.15.1",
+    "npm": "11.21.3"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:compact": "node build.mjs --compact",
+    "dev": "node build.mjs && node local.mjs",
+    "dev:compact": "node build.mjs --compact && node local.mjs",
+    "start": "node local.mjs",
+    "profile": "node profile.mjs",
+    "size": "node sizes.mjs",
+    "types": "cf workers types"
+  },
+  "devDependencies": {
+    "@cloudflare/build-output-utils": "1.0.2",
+    "@cloudflare/config": "1.1.1",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "cf": "1.1.0",
+    "miniflare": "5.20261208.1"
+  }
+}

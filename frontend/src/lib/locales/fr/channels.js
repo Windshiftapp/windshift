@@ -292,6 +292,13 @@ export default {
 
     // SMTP Configuration
     smtpConfiguration: 'Configuration SMTP',
+    emailCaptureHelp: 'Le simulateur enregistre les messages dans le dossier tmp/email de l’installation. Aucun message ne quitte cet ordinateur.',
+    emailCaptureStatus: 'Enregistrer localement les notifications, invitations et réponses sortantes.',
+    testEmailCaptured: 'Le message de test et les paramètres de l’expéditeur ont été enregistrés localement.',
+    emailRoutingDisabled: 'Redémarrez le simulateur avec --email-routing pour recevoir des messages de test via HTTP. Utilisez une installation de test distincte.',
+    emailRoutingHelp: 'Les tests locaux de messagerie via HTTP sont actifs. Toute personne ayant accès au simulateur peut envoyer des messages. Utilisez uniquement des données de test.',
+    routedIntakesHelp: 'Chaque entrée reçoit une adresse à l’enregistrement. Choisissez un espace de travail et un type d’élément. Associez un portail pour que ses clients puissent y voir leurs demandes.',
+    intakeName: 'Nom de l’entrée',
     smtpHost: 'Hôte SMTP',
     smtpHostRequired: 'L’hôte SMTP est requis',
     smtpPort: 'Port',

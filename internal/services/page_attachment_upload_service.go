@@ -76,6 +76,7 @@ type PageAttachmentUploadInput struct {
 	OriginalFilename string
 	FileData         []byte
 	FileSize         int64
+	StagedFile       blobstore.Object `json:"-"`
 }
 
 // UploadPageAttachment stores a new attachment for a page and returns the same
@@ -90,7 +91,7 @@ func (s *PageAttachmentUploadService) UploadPageAttachment(ctx context.Context, 
 	if strings.TrimSpace(in.OriginalFilename) == "" {
 		return models.AttachmentUploadResponse{}, fmt.Errorf("%w: filename is required", ErrPageAttachmentUploadInvalid)
 	}
-	if len(in.FileData) == 0 {
+	if len(in.FileData) == 0 && in.StagedFile == nil {
 		return models.AttachmentUploadResponse{}, fmt.Errorf("%w: file is empty", ErrPageAttachmentUploadInvalid)
 	}
 
@@ -101,6 +102,7 @@ func (s *PageAttachmentUploadService) UploadPageAttachment(ctx context.Context, 
 	fileInput := attachmentFileInput{
 		originalFilename: in.OriginalFilename,
 		data:             in.FileData,
+		staged:           in.StagedFile,
 		validationSize:   in.FileSize,
 	}
 	detectedMimeType, err := validateAttachmentUpload(s.db, s.storage.Enabled(), fileInput, attachmentValidationErrors{
@@ -110,27 +112,23 @@ func (s *PageAttachmentUploadService) UploadPageAttachment(ctx context.Context, 
 	if err != nil {
 		return models.AttachmentUploadResponse{}, err
 	}
-	stored, err := storeAttachmentFile(ctx, s.storage, "pages", "page", in.PageID, fileInput, detectedMimeType)
+	stored, err := s.attachmentService.storeAttachmentFile(ctx, s.storage, "pages", "page", in.PageID, fileInput, detectedMimeType)
 	if err != nil {
 		return models.AttachmentUploadResponse{}, err
 	}
 
 	uploaderID := in.UploaderID
-	attachmentID, err := s.attachmentService.CreateRecord(CreateAttachmentParams{
+	attachmentID, err := stored.Commit(ctx, CreateAttachmentParams{
 		ItemID:           in.PageID,
 		EntityType:       "page",
 		Filename:         stored.filename,
 		OriginalFilename: in.OriginalFilename,
-		FilePath:         stored.path,
 		MimeType:         stored.mimeType,
 		FileSize:         stored.size,
 		UploadedBy:       &uploaderID,
-		HasThumbnail:     stored.hasThumbnail,
-		ThumbnailPath:    stored.thumbnailPath,
 		Category:         "",
 	})
 	if err != nil {
-		removeStoredAttachmentFile(ctx, s.storage, stored)
 		return models.AttachmentUploadResponse{}, fmt.Errorf("save attachment record: %w", err)
 	}
 	return newAttachmentUploadResponse(attachmentID, in.PageID, in.OriginalFilename, &uploaderID, stored), nil
@@ -296,6 +294,10 @@ func disallowedAttachmentMimeMessage(allowedMimeTypes, detectedMimeType string) 
 }
 
 func verifyAttachmentFileContent(fileData []byte, filename string) (string, error) {
+	return verifyAttachmentType(fileData, filename, func() bool { return looksLikeAttachmentJSON(fileData) })
+}
+
+func verifyAttachmentType(fileData []byte, filename string, validJSON func() bool) (string, error) {
 	detectSize := 512
 	if len(fileData) < detectSize {
 		detectSize = len(fileData)
@@ -311,7 +313,7 @@ func verifyAttachmentFileContent(fileData []byte, filename string) (string, erro
 			if detectedBase == "application/zip" && isZipBasedAttachmentMimeType(expectedBase) {
 				return expectedType, nil
 			}
-			if detectedBase == "text/plain" && expectedBase == "application/json" && looksLikeAttachmentJSON(fileData) {
+			if detectedBase == "text/plain" && expectedBase == "application/json" && validJSON() {
 				return expectedType, nil
 			}
 			return "", fmt.Errorf("file content type (%s) doesn't match extension %s (expected %s)", detectedBase, ext, expectedBase)

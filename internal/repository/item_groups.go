@@ -329,7 +329,7 @@ func (r *ItemRepository) systemGroupItems(ctx context.Context, tx database.Tx, p
 		return page, err
 	}
 	defer func() { _ = rows.Close() }()
-	items, err := r.scanItemList(rows)
+	items, err := r.scanItemList(rows, min(groupItemLimit, page.Total))
 	if err != nil {
 		return page, err
 	}

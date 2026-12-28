@@ -154,6 +154,9 @@ func agentSkillAccess(r *http.Request) (user *models.User, tokenID, workspaceID 
 }
 
 func agentSkillError(err error) error {
+	if err == nil {
+		return nil
+	}
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return newError(http.StatusNotFound, "not_found", "Agent skill was not found")

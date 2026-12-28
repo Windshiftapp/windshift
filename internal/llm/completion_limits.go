@@ -19,31 +19,6 @@ type completionTokenNegotiator struct {
 	useLegacy atomic.Bool
 }
 
-func rejectsModernCompletionTokenParameter(err error) bool {
-	if !errors.Is(err, ErrAPIError) {
-		return false
-	}
-	message := strings.ToLower(err.Error())
-	if (!strings.Contains(message, "status 400") && !strings.Contains(message, "status 422")) ||
-		!strings.Contains(message, modernCompletionTokenParameter) {
-		return false
-	}
-	for _, marker := range []string{
-		"unsupported parameter",
-		"not supported",
-		"unknown parameter",
-		"unknown field",
-		"unrecognized request argument",
-		"extra inputs are not permitted",
-		"invalid parameter",
-	} {
-		if strings.Contains(message, marker) {
-			return true
-		}
-	}
-	return false
-}
-
 func isCompletionTokenLimitError(err error) bool {
 	if !errors.Is(err, ErrAPIError) {
 		return false

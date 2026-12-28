@@ -3,7 +3,6 @@ package handlers
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"windshift/internal/restapi"
@@ -65,42 +64,19 @@ func (h *PageAttachmentUploadHandler) Upload(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Bound the body by the effective file limit plus multipart framing; the
-	// per-file limit is enforced after reading.
-	maxBody := policy.MaxFileSize + services.AttachmentMultipartOverheadBytes
-	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-	if err := r.ParseMultipartForm(32 << 20); err != nil { // #nosec G120 -- MaxBytesReader caps the body; this is the memory threshold.
-		if restapi.IsRequestBodyTooLarge(err) {
-			h.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Request body too large"))
-			return
-		}
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to parse form data: "+err.Error()))
+	file := h.readAttachment(w, r, policy.MaxFileSize)
+	if file == nil {
 		return
 	}
-
-	file, fileHeader, err := r.FormFile("file")
-	if err != nil {
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "Failed to get file from form: "+err.Error()))
-		return
-	}
-	defer func() { _ = file.Close() }()
-
-	fileData, err := io.ReadAll(io.LimitReader(file, policy.MaxFileSize+1))
-	if err != nil {
-		h.RespondInternalError(w, r)
-		return
-	}
-	if int64(len(fileData)) > policy.MaxFileSize {
-		h.RespondError(w, r, restapi.NewAPIError(http.StatusRequestEntityTooLarge, restapi.ErrCodeRequestTooLarge, "Attachment exceeds the configured size limit"))
-		return
-	}
+	defer file.Close()
 
 	response, err := h.uploads.UploadPageAttachment(r.Context(), services.PageAttachmentUploadInput{
 		PageID:           pageID,
 		UploaderID:       user.ID,
-		OriginalFilename: fileHeader.Filename,
-		FileData:         fileData,
-		FileSize:         int64(len(fileData)),
+		OriginalFilename: file.Name,
+		FileData:         file.Data,
+		FileSize:         file.Size(),
+		StagedFile:       file.Staged,
 	})
 	if err != nil {
 		h.respondUploadError(w, r, err)

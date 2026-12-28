@@ -4,15 +4,10 @@ package database
 import (
 	"database/sql"
 	_ "embed"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
-
-	"github.com/lib/pq"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
 )
 
 //go:embed schema/items.sql
@@ -359,16 +354,10 @@ func IsUniqueConstraintError(err error) bool {
 	if err == nil {
 		return false
 	}
-	var pqErr *pq.Error
-	if errors.As(err, &pqErr) {
-		return pqErr.Code == "23505"
+	if code, _, ok := PostgresError(err); ok {
+		return code == "23505"
 	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		return sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE ||
-			sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
-	}
-	return false
+	return IsSQLiteUniqueViolation(err, "")
 }
 
 // NewDatabase creates a new database connection based on the driver and connection string

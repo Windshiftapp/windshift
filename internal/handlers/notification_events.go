@@ -42,7 +42,7 @@ func (nh *NotificationHandler) NotificationEvents(w http.ResponseWriter, r *http
 	writeUserSSEEvent(w, "connected")
 	flusher.Flush()
 
-	heartbeat := time.NewTicker(sseHeartbeatInterval)
+	heartbeat := time.NewTicker(sseHeartbeatInterval())
 	defer heartbeat.Stop()
 
 	for {

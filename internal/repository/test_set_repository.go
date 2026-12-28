@@ -113,7 +113,7 @@ func (r *TestSetRepository) findWithStats(workspaceID, limit, offset int) ([]mod
 			set.LastRunStatus = lastRunStatus.String
 		}
 		if lastRunDateStr.Valid {
-			if parsed, err := time.Parse("2006-01-02 15:04:05.999999-07:00", lastRunDateStr.String); err == nil {
+			if parsed, ok := parseDBTime(lastRunDateStr.String); ok {
 				set.LastRunDate = &parsed
 			}
 		}

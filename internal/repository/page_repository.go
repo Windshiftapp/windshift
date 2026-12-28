@@ -720,12 +720,12 @@ func (r *PageRepository) ListSubtreeTx(tx database.Tx, page *models.Page, forUpd
 	query := `
 		SELECT ` + pageColumns + `
 		FROM pages
-		WHERE id = ? OR (workspace_id = ? AND path LIKE ?)
+		WHERE id = ? OR (workspace_id = ? AND SUBSTR(path, 1, ?) = ?)
 		ORDER BY depth ASC, id ASC`
 	if forUpdate {
 		query += " FOR UPDATE"
 	}
-	rows, err := tx.Query(query, page.ID, page.WorkspaceID, prefix+"%")
+	rows, err := tx.Query(query, page.ID, page.WorkspaceID, len(prefix), prefix)
 	if err != nil {
 		return nil, fmt.Errorf("list page subtree: %w", err)
 	}
@@ -1073,14 +1073,14 @@ func (r *PageRepository) DeleteChunksForPageTx(tx database.Tx, pageID int) error
 // descendant matched by the materialized-path prefix. Mirrors the WHERE
 // clause used by Archive's cascade UPDATE so the chunk index stays in
 // step with archived rows.
-func (r *PageRepository) DeleteChunksForSubtreeTx(tx database.Tx, rootID, workspaceID int, pathLikePrefix string) error {
+func (r *PageRepository) DeleteChunksForSubtreeTx(tx database.Tx, rootID, workspaceID int, prefix string) error {
 	_, err := tx.Exec(`
 		DELETE FROM page_chunks
 		WHERE page_id IN (
 			SELECT id FROM pages
-			WHERE id = ? OR (workspace_id = ? AND path LIKE ?)
+			WHERE id = ? OR (workspace_id = ? AND SUBSTR(path, 1, ?) = ?)
 		)
-	`, rootID, workspaceID, pathLikePrefix)
+	`, rootID, workspaceID, len(prefix), prefix)
 	if err != nil {
 		return fmt.Errorf("delete subtree page chunks: %w", err)
 	}

@@ -175,6 +175,19 @@ func ValidateHTTPBaseURL(rawURL string) error {
 	return nil
 }
 
+// CheckServiceBinding handles URL validation when an embedded runtime routes
+// all outbound HTTPS through service bindings. Native callers still use DNS.
+func CheckServiceBinding(u *url.URL) (handled bool, err error) {
+	services, ok := http.DefaultTransport.(boundServices)
+	if !ok {
+		return false, nil
+	}
+	if u.Scheme != "https" || u.User != nil || !services.HasService(u.Host) {
+		return true, fmt.Errorf("URL must refer to a bound HTTPS service")
+	}
+	return true, nil
+}
+
 // ValidateExternalURL checks that a URL is safe for server-side requests.
 // It enforces HTTPS scheme and rejects URLs that resolve to private/loopback/link-local IPs.
 func ValidateExternalURL(rawURL string) error {
@@ -194,6 +207,10 @@ func ValidateExternalURL(rawURL string) error {
 	hostname := parsed.Hostname()
 	if hostname == "" {
 		return fmt.Errorf("URL must have a valid hostname")
+	}
+
+	if handled, err := CheckServiceBinding(parsed); handled {
+		return err
 	}
 
 	ips, err := net.LookupIP(hostname)

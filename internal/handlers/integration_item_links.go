@@ -89,7 +89,7 @@ func (h *IntegrationItemLinksHandler) GetItemLinks(w http.ResponseWriter, r *htt
 		JOIN integration_providers ip ON ip.id = iil.integration_provider_id
 		WHERE iil.item_id = ?
 		ORDER BY iil.created_at DESC
-	`, itemID)
+	`, strconv.Itoa(itemID))
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -188,7 +188,7 @@ func (h *IntegrationItemLinksHandler) CreateItemLink(w http.ResponseWriter, r *h
 			external_id, external_url, title, icon,
 			link_type, linked_by
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, id, itemID, req.ProviderID,
+	`, id, strconv.Itoa(itemID), req.ProviderID,
 		req.ExternalID, req.ExternalURL, req.Title, nullString(req.Icon),
 		req.LinkType, fmt.Sprintf("%d", user.ID))
 	if err != nil {

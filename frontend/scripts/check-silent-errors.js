@@ -282,7 +282,7 @@ async function countViolations(files, fileInfo, surfaced, baseDir) {
   const counts = new Map();
   for (const file of files) {
     const source = await readFile(file, 'utf8');
-    const rel = path.relative(baseDir, file);
+    const rel = path.relative(baseDir, file).split(path.sep).join('/');
     let count = 0;
     for (const segment of scriptSegments(file, source)) {
       if (!segment.code.trim()) continue;

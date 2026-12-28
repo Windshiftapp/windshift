@@ -1073,7 +1073,9 @@ func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config m
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := docmostSearchClient.Do(req)
+	client := *docmostSearchClient
+	client.Transport = utils.ServiceTransport(client.Transport)
+	resp, err := client.Do(req)
 	if err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Failed to connect to knowledge base")
 	}

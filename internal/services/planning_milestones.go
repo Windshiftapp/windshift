@@ -202,6 +202,7 @@ type MilestoneReleaseResult struct {
 var ErrSCMRepositoryNotLinked = errors.New("SCM repository is not linked to the selected connection")
 var ErrMilestoneReleaseInProgress = errors.New("milestone release is already in progress")
 var ErrMilestoneReleaseIdempotencyConflict = errors.New("milestone release idempotency key was already used with different parameters")
+var ErrMilestoneReleaseTagConflict = errors.New("repository tag is already linked to a milestone release")
 
 // LinkedSCMRepository is the canonical repository identity resolved from a
 // workspace connection. Release callers use the stored name rather than a
@@ -998,6 +999,9 @@ func (s *PlanningService) BeginMilestoneRelease(ctx context.Context, params Rele
 			&storedRequest.SCMRepository,
 			&storedRequest.CreatedBy,
 		); err != nil {
+			if inserted == 0 && params.WorkspaceRepositoryID != nil && errors.Is(err, sql.ErrNoRows) {
+				return nil, ErrMilestoneReleaseTagConflict
+			}
 			return nil, fmt.Errorf("failed to load milestone release attempt: %w", err)
 		}
 		if inserted == 0 && !milestoneReleaseRequestMatches(params, storedRequest) {

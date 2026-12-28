@@ -157,6 +157,15 @@ func (h *ChannelHandler) SetEmailReplyService(rs *services.EmailReplyService) {
 // SetSMTPSender sets the SMTP sender for sending test emails
 func (h *ChannelHandler) SetSMTPSender(sender *windshiftsmtp.NotificationSMTPSender) {
 	h.smtpSender = sender
+	if sender != nil && sender.Relay != nil {
+		h.configUpdate.SetRelay(sender.Relay)
+		h.configUpdate.SetEmailConfigValidator(func(_ *models.Channel, config *models.ChannelConfig) error {
+			if sender.Relay.Binding().RoutingDomain == "" {
+				return errors.New("email routing is disabled")
+			}
+			return email.ValidateRoutedConfig(config)
+		})
+	}
 }
 
 // SetCredentialManager wires the email credential manager used during the
@@ -952,6 +961,9 @@ If you received this email, your SMTP configuration is ready to send notificatio
 // utils.SafeNetDialer so a channel manager cannot use this endpoint to
 // port-scan loopback / private-IP / link-local services.
 func (h *ChannelHandler) testSMTPConfig(config models.ChannelConfig) bool {
+	if h.smtpSender != nil && h.smtpSender.Relay != nil {
+		return h.smtpSender.Relay.Validate(&config) == nil
+	}
 	if config.SMTPHost == "" || config.SMTPPort == 0 {
 		return false
 	}
@@ -1343,6 +1355,10 @@ func (h *ChannelHandler) ProcessEmailsNow(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if h.smtpSender != nil && h.smtpSender.Relay != nil {
+		respondValidationError(w, r, "Routed email has no mailbox to poll")
+		return
+	}
 	if h.emailScheduler == nil {
 		respondError(w, r, &restapi.APIError{
 			StatusCode: http.StatusServiceUnavailable,
@@ -1387,6 +1403,10 @@ func (h *ChannelHandler) RequeueRateLimitedEmails(w http.ResponseWriter, r *http
 		return
 	}
 
+	if h.smtpSender != nil && h.smtpSender.Relay != nil {
+		respondValidationError(w, r, "Routed email has no mailbox to requeue")
+		return
+	}
 	requeuedCount := 0
 	earliestUID := 0
 	foundAny := false

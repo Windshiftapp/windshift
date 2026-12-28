@@ -9,9 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	// Register the PostgreSQL driver.
-	_ "github.com/lib/pq"
 )
 
 //go:embed schema/base_tables_postgres.sql

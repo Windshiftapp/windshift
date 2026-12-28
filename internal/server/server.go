@@ -228,12 +228,51 @@ type Server struct {
 	backgroundStopOnce sync.Once
 }
 
-// New creates a new Server instance with the given configuration.
-// It initializes all services and handlers but does not start listening.
-func New(cfg Config) (*Server, error) {
-	memoryBudget, err := config.ResolveMemoryBudget(cfg.Memory.LimitMB)
-	if err != nil {
-		return nil, fmt.Errorf("resolve memory budget: %w", err)
+// Bindings supplies the services of an embedded runtime. Plugin archives
+// must use a different store from user-controlled attachments.
+type Bindings struct {
+	Database       database.Database
+	Attachments    *blobstore.Store
+	Plugins        *blobstore.Store
+	Mail           smtp.Relay
+	ScheduleOutbox func(run func(context.Context))
+	WebhookQueue   webhook.PersistentQueue
+	// An embedded runtime may share an isolate with non-Go code.
+	MemoryBudget *config.MemoryBudget
+}
+
+// NewWithBindings accepts storage and mail bindings from an embedding
+// runtime. The server owns the database and closes it on shutdown.
+func NewWithBindings(cfg Config, bindings Bindings) (*Server, error) {
+	if bindings.Database == nil || bindings.Attachments == nil {
+		return nil, fmt.Errorf("database and attachment bindings are required")
+	}
+	if bindings.Plugins == bindings.Attachments {
+		return nil, fmt.Errorf("plugin archives require separate storage")
+	}
+	return newServer(cfg,
+		func(Config) (database.Database, error) { return bindings.Database, nil },
+		func(Config) (*blobstore.Store, error) { return bindings.Attachments, nil },
+		bindings,
+	)
+}
+
+type databaseFactory func(Config) (database.Database, error)
+type attachmentFactory func(Config) (*blobstore.Store, error)
+
+// Keep the native database and S3 constructors out of embedded binaries
+// that supply their own bindings. Both paths use the same initialization.
+func newServer(cfg Config, connect databaseFactory, storage attachmentFactory, bindings Bindings) (*Server, error) {
+	var memoryBudget config.MemoryBudget
+	if bindings.MemoryBudget != nil {
+		memoryBudget = *bindings.MemoryBudget
+		cfg.Memory.LimitMB = memoryBudget.ProcessLimitMB
+	} else {
+		var err error
+		memoryBudget, err = config.ResolveMemoryBudget(cfg.Memory.LimitMB)
+		if err != nil {
+			return nil, fmt.Errorf("resolve memory budget: %w", err)
+		}
 	}
 	s := &Server{
 		config:            cfg,
@@ -245,7 +284,7 @@ func New(cfg Config) (*Server, error) {
 		memoryBudget:      memoryBudget,
 	}
 
-	if err := s.initialize(); err != nil {
+	if err := s.initialize(connect, storage, bindings); err != nil {
 		s.cleanup()
 		return nil, err
 	}
@@ -253,12 +292,32 @@ func New(cfg Config) (*Server, error) {
 	return s, nil
 }
 
+// StartEmbedded starts the server for HTTP runtimes that own the listener.
+func (s *Server) StartEmbedded() (http.Handler, error) {
+	if s.started {
+		return nil, errors.New("server already started")
+	}
+	s.databasePoolMonitor.Start()
+	s.started = true
+	return s.httpServer.Handler, nil
+}
+
+// DeliverRoutedEmail handles a trusted runtime delivery, outside the HTTP router.
+func (s *Server) DeliverRoutedEmail(ctx context.Context, intakeID int, raw []byte) (email.ProcessingAction, error) {
+	return s.emailScheduler.DeliverRoutedEmail(ctx, intakeID, raw)
+}
+
+// DeliverQueuedWebhook is called by the private runtime queue consumer.
+func (s *Server) DeliverQueuedWebhook(id string, data []byte) bool {
+	return s.webhookSender.DeliverQueued(id, data)
+}
+
 // newConfigSetConformanceService builds the read-only conformance service.
 func newConfigSetConformanceService(db database.Database) *services.ConfigSetConformanceService {
 	return services.NewConfigSetConformanceService(db, repository.NewConfigurationSetRepository(db))
 }
 
-func (s *Server) initialize() error {
+func (s *Server) initialize(connect databaseFactory, storage attachmentFactory, bindings Bindings) error {
 	cfg := s.config
 	utils.SetSkipTLSVerify(cfg.OutboundTLS.SkipVerify)
 	if cfg.OutboundTLS.SkipVerify {
@@ -270,20 +329,9 @@ func (s *Server) initialize() error {
 	}
 
 	var err error
-	if cfg.DB.PostgresConn != "" {
-		slog.Info("connecting to PostgreSQL database")
-		s.db, err = database.NewDatabase("postgres", cfg.DB.PostgresConn, cfg.DB.MaxReadConns, cfg.DB.MaxWriteConns)
-		if err != nil {
-			return fmt.Errorf("failed to connect to PostgreSQL database: %w", err)
-		}
-		slog.Info("PostgreSQL database initialized", "max_read_conns", cfg.DB.MaxReadConns, "max_write_conns", cfg.DB.MaxWriteConns)
-	} else {
-		slog.Info("connecting to SQLite database", "path", cfg.DB.SQLitePath)
-		s.db, err = database.NewDatabase("sqlite3", cfg.DB.SQLitePath, cfg.DB.MaxReadConns, cfg.DB.MaxWriteConns)
-		if err != nil {
-			return fmt.Errorf("failed to connect to SQLite database: %w", err)
-		}
-		slog.Info("SQLite database initialized", "max_read_conns", cfg.DB.MaxReadConns, "max_write_conns", cfg.DB.MaxWriteConns, "mode", "WAL")
+	s.db, err = connect(cfg)
+	if err != nil {
+		return err
 	}
 
 	s.databaseDiagRepo = repository.NewDatabaseDiagnosticsRepository(s.db)
@@ -537,6 +585,7 @@ func (s *Server) initialize() error {
 	)
 
 	smtpSender := smtp.NewNotificationSMTPSender(s.db)
+	smtpSender.Relay = bindings.Mail
 	s.notificationScheduler = scheduler.NewNotificationScheduler(s.db, smtpSender, cfg.Notification.BatchInterval, s.notificationService)
 	if cfg.Notification.OutboxBatchSize > 0 {
 		s.notificationScheduler.SetOutboxBatchSize(cfg.Notification.OutboxBatchSize)
@@ -553,8 +602,12 @@ func (s *Server) initialize() error {
 	// The outbound email pool drains the threaded-reply and @mention outboxes
 	// on a fast, bounded cadence, separate from the 5-minute digest batching.
 	s.outboundEmailScheduler = scheduler.NewOutboundEmailScheduler(s.db, smtpSender, cfg.Notification.OutboxInterval, cfg.Notification.OutboxBatchSize)
-	s.outboundEmailScheduler.Start()
-	slog.Info("outbound email scheduler started")
+	if bindings.ScheduleOutbox != nil {
+		bindings.ScheduleOutbox(s.outboundEmailScheduler.RunOnce)
+	} else {
+		s.outboundEmailScheduler.Start()
+		slog.Info("outbound email scheduler started")
+	}
 
 	// WorkflowService is constructed here (moved up from later in bootstrap) so the
 	// recurrence scheduler can resolve a workspace+item-type's initial status the
@@ -715,9 +768,9 @@ func (s *Server) initialize() error {
 	if webAuthnConfig != nil {
 		webAuthnHandler = handlers.NewWebAuthnHandler(s.db, permService, sessionManager, webAuthnConfig, ipExtractor)
 	}
-	attachmentStorage, storageErr := newAttachmentStorage(cfg)
-	if storageErr != nil {
-		return fmt.Errorf("initialize attachment storage: %w", storageErr)
+	attachmentStorage, err := storage(cfg)
+	if err != nil {
+		return fmt.Errorf("initialize attachment storage: %w", err)
 	}
 	attachmentStorage.SetOperatorControls(controls)
 	if attachmentStorage.Enabled() {
@@ -762,7 +815,7 @@ func (s *Server) initialize() error {
 		logger.NewAuditor(s.db),
 		permService,
 	)
-	agentHandler := handlers.NewAgentHandler(s.db, permService)
+	agentHandler := handlers.NewAgentHandler(s.db, permService, userDeactivationService)
 
 	scimTokenManager := auth.NewSCIMTokenManager(s.db, s.memoryBudget.SCIMTokenCacheMB)
 	s.scimTokenManager = scimTokenManager
@@ -1164,8 +1217,10 @@ func (s *Server) initialize() error {
 	s.emailScheduler.SetPollInterval(cfg.Email.PollInterval)
 	s.emailScheduler.SetBatchSize(cfg.Email.BatchSize)
 	s.emailScheduler.SetPollConcurrency(cfg.Email.PollConcurrency)
-	s.emailScheduler.Start()
-	slog.Info("email scheduler started (IMAP polling)")
+	if bindings.Mail == nil {
+		s.emailScheduler.Start()
+		slog.Info("email scheduler started (IMAP polling)")
+	}
 
 	// Daily retention sweep for email_message_tracking. Per-channel
 	// retention comes from ChannelConfig.EmailTrackingRetentionDays; anchors
@@ -1205,6 +1260,7 @@ func (s *Server) initialize() error {
 	go s.runAuthCleanup(magicLinkService)
 
 	webhookSender := webhook.NewWebhookSender(s.db, scmProviderHandler.GetEncryption())
+	webhookSender.SetQueue(bindings.WebhookQueue)
 	s.webhookSender = webhookSender
 
 	eventCoordinator := services.NewEventCoordinator(s.db)
@@ -1271,6 +1327,9 @@ func (s *Server) initialize() error {
 	// Wire email reply service for bidirectional email threading
 	emailReplyService := services.NewEmailReplyService(s.db, smtpSender)
 	emailReplyService.SetBaseURL(baseURL)
+	if bindings.Mail != nil {
+		emailReplyService.SetRoutingDomain(bindings.Mail.Binding().RoutingDomain)
+	}
 	if err := services.PrepareDurableEmailReplyEngine(context.Background(), s.eventEngine, emailReplyService); err != nil {
 		return fmt.Errorf("prepare durable email reply consumer: %w", err)
 	}
@@ -1518,6 +1577,9 @@ func (s *Server) initialize() error {
 	var instanceService *services.InstanceService
 	if !cfg.Plugins.Disabled {
 		var pluginOpts []plugins.Option
+		if bindings.Plugins != nil {
+			pluginOpts = append(pluginOpts, plugins.WithArchiveStore(bindings.Plugins))
+		}
 		pluginOpts = append(pluginOpts, plugins.WithDatabase(s.db), plugins.WithSCMService(scmSyncService), plugins.WithCommentService(commentService), plugins.WithAllowPublicRoutes(cfg.Plugins.AllowPublicRoutes))
 
 		// The instance identity is a stable install id, independent of license
@@ -1617,6 +1679,10 @@ func (s *Server) initialize() error {
 	ldapHandler := s.ldapHandler
 
 	featuresHandler := handlers.NewFeaturesHandler(s.pluginManager, cfg.SSH.Enabled, controls)
+	if bindings.Mail != nil {
+		mail := bindings.Mail.Binding()
+		featuresHandler.MailBinding = &mail
+	}
 
 	shutdownChan := cfg.ShutdownChan
 	if shutdownChan == nil {
@@ -3608,30 +3674,4 @@ func bootCodingAgentRunService(
 		return nil, nil, fmt.Errorf("coding-agent run service: %w", err)
 	}
 	return runSvc, prSvc, nil
-}
-
-// newAttachmentStorage builds the configured attachment blob backend. Local
-// disk stays the zero-config default; S3 is opt-in via STORAGE_BACKEND=s3.
-func newAttachmentStorage(cfg Config) (*blobstore.Store, error) {
-	localPath := cfg.Storage.LocalPath
-	if localPath == "" {
-		// Callers that build Config directly (rather than via config.Load) still
-		// get the historical ATTACHMENT_PATH behavior.
-		localPath = cfg.AttachmentPath
-	}
-	switch cfg.Storage.Backend {
-	case config.StorageBackendS3:
-		return blobstore.NewS3(blobstore.S3Config{
-			Endpoint:        cfg.Storage.S3.Endpoint,
-			Bucket:          cfg.Storage.S3.Bucket,
-			Region:          cfg.Storage.S3.Region,
-			AccessKeyID:     cfg.Storage.S3.AccessKeyID,
-			SecretAccessKey: cfg.Storage.S3.SecretAccessKey,
-			Prefix:          cfg.Storage.S3.Prefix,
-			ForcePathStyle:  cfg.Storage.S3.ForcePathStyle,
-			LocalRoot:       localPath,
-		})
-	default:
-		return blobstore.NewLocal(localPath), nil
-	}
 }
