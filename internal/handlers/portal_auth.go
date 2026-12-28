@@ -269,6 +269,10 @@ func (h *PortalAuthHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reque
 			message = "This link has already been used. Please request a new sign-in link."
 			code = "used"
 			statusCode = http.StatusUnauthorized
+		case repository.ErrCustomerAccessDenied:
+			message = "You do not have access to this portal. Please contact support if you believe this is a mistake."
+			code = "access_denied"
+			statusCode = http.StatusForbidden
 		case services.ErrMagicLinkInvalid, services.ErrMagicLinkChannelMismatch:
 			message = "This link is invalid. Please request a new sign-in link."
 			code = "invalid"
@@ -309,6 +313,19 @@ func (h *PortalAuthHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Reque
 				"success": false,
 				"message": "This account has been deactivated. Please contact support if you believe this is a mistake.",
 				"code":    "deactivated",
+			})
+			return
+		}
+		if errors.Is(err, repository.ErrCustomerAccessDenied) {
+			if restoreErr := h.magicLinkService.RestoreMagicLink(token); restoreErr != nil {
+				slog.Error("failed to restore magic link after access denial", slog.String("component", "portal_auth"), slog.Any("error", restoreErr))
+			}
+			slog.Warn("magic link redemption refused: access denied",
+				slog.String("component", "portal_auth"), slog.Int("portal_customer_id", result.PortalCustomerID), slog.Int("channel_id", channel.ID))
+			respondJSON(w, http.StatusForbidden, map[string]any{
+				"success": false,
+				"message": "You do not have access to this portal. Please contact support if you believe this is a mistake.",
+				"code":    "access_denied",
 			})
 			return
 		}
