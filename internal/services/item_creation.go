@@ -25,6 +25,9 @@ type itemCreation struct {
 	updatedAt  time.Time
 	statusID   *int
 	priorityID *int
+	// initialStatusID is where the status history of an imported item starts.
+	// It is set only when the source moved the item to statusID after creation.
+	initialStatusID *int
 	// eventMetadata is the merged provenance recorded with the creation fact.
 	// finish() consults it so import-origin writes never start an agent run.
 	eventMetadata itemevents.Metadata
@@ -60,6 +63,9 @@ func prepareItemCreation(ctx context.Context, db database.Database, params ItemC
 	}
 	creation.resolveTimestamps()
 	if err := creation.resolveStatus(); err != nil {
+		return nil, err
+	}
+	if err := creation.resolveImportedInitialStatus(); err != nil {
 		return nil, err
 	}
 	if err := validation.ValidateTaskState(db, creation.params.WorkspaceID, creation.params.ValidatingUserID, creation.params.IsTask, creation.statusID); err != nil {
@@ -229,6 +235,21 @@ func (c *itemCreation) resolveStatus() error {
 	}
 	if c.statusID == nil && (params.fallbackToOpen || (config != nil && config.IsPersonal)) {
 		c.statusID = intPtr(constants.StatusIDOpen)
+	}
+	return nil
+}
+
+func (c *itemCreation) resolveImportedInitialStatus() error {
+	changedAt := c.params.StatusChangedAt
+	if changedAt == nil || c.statusID == nil || !changedAt.After(c.createdAt) {
+		return nil
+	}
+	initialStatusID, err := NewWorkflowService(c.db).GetInitialStatusIDCached(c.params.WorkspaceID, c.params.ItemTypeID)
+	if err != nil {
+		return err
+	}
+	if initialStatusID != nil && *initialStatusID != *c.statusID {
+		c.initialStatusID = initialStatusID
 	}
 	return nil
 }
@@ -408,8 +429,17 @@ func (c *itemCreation) recordCreation(tx database.Tx, itemID, itemNumber int) er
 	if c.params.CreatorID != nil {
 		creatorUserID = *c.params.CreatorID
 	}
-	if err := RecordItemCreationHistory(c.db, tx, item, creatorUserID, c.params.CreatorPortalCustomerID, metadata); err != nil {
+	created := *item
+	if c.initialStatusID != nil {
+		created.StatusID = c.initialStatusID
+	}
+	if err := RecordItemCreationHistory(c.db, tx, &created, creatorUserID, c.params.CreatorPortalCustomerID, metadata); err != nil {
 		return fmt.Errorf("record item creation history: %w", err)
+	}
+	if c.initialStatusID != nil {
+		if err := RecordImportedStatusHistory(c.db, tx, itemID, *c.initialStatusID, *c.statusID, *c.params.StatusChangedAt); err != nil {
+			return fmt.Errorf("record imported status history: %w", err)
+		}
 	}
 	if err := RecordItemCreationMilestonesHistory(c.db, tx, itemID, c.params.MilestoneIDs, creatorUserID, c.params.CreatorPortalCustomerID, metadata); err != nil {
 		return fmt.Errorf("record item creation milestones history: %w", err)

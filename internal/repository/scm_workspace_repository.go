@@ -20,6 +20,23 @@ type SCMWorkspaceRepository struct {
 	db database.Database
 }
 
+// SCMWorkspaceAccessSQL scopes the joined connection (wsc) and provider (sp) to one workspace.
+const SCMWorkspaceAccessSQL = `wsc.workspace_id = ? AND wsc.enabled AND sp.enabled AND (
+	COALESCE(sp.workspace_restriction_mode, 'unrestricted') = 'unrestricted'
+	OR EXISTS (SELECT 1 FROM scm_provider_workspace_allowlist allowed
+		WHERE allowed.provider_id = sp.id AND allowed.workspace_id = wsc.workspace_id)
+)`
+
+func (r *SCMWorkspaceRepository) CanUseConnection(ctx context.Context, workspaceID, connectionID int) (bool, error) {
+	var allowed bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM workspace_scm_connections wsc
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wsc.id = ? AND `+SCMWorkspaceAccessSQL+`
+	)`, connectionID, workspaceID).Scan(&allowed)
+	return allowed, err
+}
+
 // ItemSCMLinkSummary is the source-control projection used by item briefings.
 // ExternalID holds the PR number, commit SHA, or branch name depending on
 // LinkType; Title and State are empty when the link has none stored.
@@ -37,10 +54,13 @@ func NewSCMWorkspaceRepository(db database.Database) *SCMWorkspaceRepository {
 // ListItemSCMLinkSummaries returns source-control links attached to an item.
 func (r *SCMWorkspaceRepository) ListItemSCMLinkSummaries(itemID int) ([]ItemSCMLinkSummary, error) {
 	rows, err := r.db.Query(`
-		SELECT link_type, external_id, COALESCE(title, ''), COALESCE(state, '')
-		FROM item_scm_links
-		WHERE item_id = ?
-		ORDER BY id
+		SELECT isl.link_type, isl.external_id, COALESCE(isl.title, ''), COALESCE(isl.state, '')
+		FROM item_scm_links isl
+		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN items i ON i.id = isl.item_id AND i.workspace_id = wsc.workspace_id
+		WHERE isl.item_id = ?
+		ORDER BY isl.id
 	`, itemID)
 	if err != nil {
 		return nil, fmt.Errorf("list SCM links for item %d: %w", itemID, err)

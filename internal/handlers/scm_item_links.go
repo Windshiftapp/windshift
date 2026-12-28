@@ -151,6 +151,11 @@ func (h *SCMItemLinksHandler) GetItemSCMLinks(w http.ResponseWriter, r *http.Req
 	if !CheckItemPermission(w, r, repository.NewItemRepository(h.db), h.permissionService, itemID, models.PermissionItemView) {
 		return
 	}
+	itemWorkspaceID, err := repository.NewItemRepository(h.db).GetWorkspaceID(itemID)
+	if err != nil {
+		respondNotFound(w, r, "item")
+		return
+	}
 
 	rows, err := h.db.Query(`
 		SELECT
@@ -164,9 +169,9 @@ func (h *SCMItemLinksHandler) GetItemSCMLinks(w http.ResponseWriter, r *http.Req
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.item_id = ?
+		WHERE isl.item_id = ? AND wsc.workspace_id = ?
 		ORDER BY isl.created_at DESC
-	`, itemID)
+	`, itemID, itemWorkspaceID)
 	if err != nil {
 		slog.Error("failed to get links", slog.String("component", "scm_item_links"), slog.Any("error", err))
 		respondInternalError(w, r, err)
@@ -415,6 +420,30 @@ func (h *SCMItemLinksHandler) RefreshItemSCMLink(w http.ResponseWriter, r *http.
 	}
 
 	if !CheckItemPermission(w, r, repository.NewItemRepository(h.db), h.permissionService, itemID, models.PermissionItemView) {
+		return
+	}
+	itemWorkspaceID, err := repository.NewItemRepository(h.db).GetWorkspaceID(itemID)
+	if err != nil {
+		respondNotFound(w, r, "item")
+		return
+	}
+	var linkWorkspaceID int
+	if err := h.db.QueryRow(`
+		SELECT wsc.workspace_id
+		FROM item_scm_links isl
+		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		WHERE isl.id = ?
+	`, linkID).Scan(&linkWorkspaceID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondNotFound(w, r, "link")
+		} else {
+			respondInternalError(w, r, err)
+		}
+		return
+	}
+	if linkWorkspaceID != itemWorkspaceID {
+		respondNotFound(w, r, "link")
 		return
 	}
 

@@ -49,20 +49,11 @@
 
   async function loadRecentWorkspaceOrder() {
     try {
-      const snapshot = await homepageStore.getSnapshot();
-      const visits = Array.isArray(snapshot?.recent_workspaces) ? snapshot.recent_workspaces : [];
-      recentWorkspaceIds = visits
-        .filter((visit) => visit?.workspace_id)
-        .sort((left, right) => visitedAt(right) - visitedAt(left))
-        .map((visit) => visit.workspace_id);
+      const onHomepage = $currentRoute.view === 'homepage' || $currentRoute.path === '/';
+      recentWorkspaceIds = await homepageStore.getRecentWorkspaceIds(onHomepage);
     } catch (error) {
       console.error('Failed to load recent workspaces:', error);
     }
-  }
-
-  function visitedAt(visit) {
-    const timestamp = Date.parse(visit?.last_visited ?? '');
-    return Number.isNaN(timestamp) ? 0 : timestamp;
   }
 
   // Resolve the visit order before the menu is first opened. Loading it in
@@ -107,6 +98,7 @@
   function setPopoverSurface(surface, open) {
     if (open) {
       onSurfaceChange(surface);
+      if (surface === 'workspaces') void workspacesStore.load({ force: true });
     } else if (activeSurface === surface) {
       onSurfaceChange(null);
     }

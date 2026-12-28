@@ -15,9 +15,9 @@
   import Pencil from '@tabler/icons-svelte-runes/icons/pencil';
   import { workspaceViewItems, workspaceOnlyViews, testNavigationItems, visibleWorkspaceSettingsItems, workspaceSettingsViews, workspaceSettingsRoute, collectionSwitchUrl } from '../navigation/workspaceNavigation.js';
   import { viewSettingsStore } from '../stores/viewSettings.svelte.js';
+  import { useLastSettled } from '../composables/useLastSettled.svelte.js';
   import { navigate, currentRoute } from '../router.js';
   import { canConfigureBoard } from '../features/collections/boardPermissions.js';
-  import { currentWorkspace } from '../stores/workspaces.svelte.js';
   import { workspacePermissions } from '../stores/workspacePermissions.svelte.js';
   import { moduleSettings } from '../stores/moduleSettings.js';
   import { workspaceCollectionCatalog } from '../stores/workspaceCollectionCatalog.svelte.js';
@@ -54,7 +54,8 @@
 
   let isCollapsed = $derived($uiStore.wsSidebarCollapsed);
 
-  let { workspaceId = null } = $props();
+  let { workspaceId = null, workspace = null, pending = false } = $props();
+  let collectionMenuOpen = $state(false);
 
   let collections = $state([]);
   let currentCollectionId = $state(null); // Track by ID instead of name
@@ -72,30 +73,44 @@
   const activeTestNavId = $derived.by(() => getActiveTestNavId($currentRoute));
   const isSettingsView = $derived(SETTINGS_VIEWS.includes($currentRoute.view) || $currentRoute.view==='workspace-settings-extension');
   const isPagesView = $derived(['workspace-pages', 'workspace-pages-archived'].includes($currentRoute.view));
-  const requirementsOnly = $derived(['workspace-requirements', 'workspace-requirement-create'].includes($currentRoute.view) && viewSettingsStore.requirementsEnabled(workspaceId));
-  const documentTree = $derived(requirementsOnly || (isPagesView && viewSettingsStore.requirementsEnabled(workspaceId)));
+  const freshViewSet = $derived(new Set(viewSettingsStore.enabledViewIds(workspaceId, currentCollectionId)));
+  const enabledViewSet = useLastSettled(
+    () => freshViewSet,
+    () => viewSettingsStore.entryFor(workspaceId, currentCollectionId) !== null
+  );
+  // Collection-scoped views filtered by the scope's enabled-views setting.
+  const visibleWorkspaceViews = $derived.by(() => {
+    const enabled = enabledViewSet.current;
+    return workspaceViewItems.filter((view) => enabled.has(view.id));
+  });
+  // First enabled view — workspace-only views cannot be collection-scoped.
+  const defaultCollectionView = $derived.by(() => {
+    return workspaceViewItems.find((view) => freshViewSet.has(view.id))?.id || 'backlog';
+  });
+
+  // Workspace-scope nav visibility (views plus tools/test entries). Tools
+  // render in collection contexts too, so keep the workspace entry warm.
+  const workspaceSettingsLoaded = () => viewSettingsStore.entryFor(workspaceId) !== null;
+  const enabledNavSet = useLastSettled(
+    () => new Set(viewSettingsStore.enabledNavIds(workspaceId)),
+    workspaceSettingsLoaded
+  );
+  const testsEnabled = useLastSettled(
+    () => viewSettingsStore.testsVisible(workspaceId, null, $moduleSettings),
+    workspaceSettingsLoaded
+  );
+  const requirementsOnly = $derived(['workspace-requirements', 'workspace-requirement-create'].includes($currentRoute.view) && enabledNavSet.current.has('requirements'));
+  const documentTree = $derived(requirementsOnly || (isPagesView && enabledNavSet.current.has('requirements')));
   const minWidth = $derived(documentTree ? 264 : WS_SIDEBAR_MIN_WIDTH);
   const defaultWidth = $derived(documentTree ? 320 : WS_SIDEBAR_DEFAULT_WIDTH);
   const sidebarWidth = $derived($uiStore.wsSidebarWidth === WS_SIDEBAR_DEFAULT_WIDTH
     ? defaultWidth : Math.max(minWidth, $uiStore.wsSidebarWidth));
-  // Collection-scoped views filtered by the scope's enabled-views setting.
-  const visibleWorkspaceViews = $derived.by(() => {
-    const enabled = new Set(viewSettingsStore.enabledViewIds(workspaceId, currentCollectionId));
-    return workspaceViewItems.filter((view) => enabled.has(view.id));
-  });
-  // First enabled view — workspace-only views cannot be collection-scoped.
-  const defaultCollectionView = $derived(visibleWorkspaceViews[0]?.id || 'backlog');
-
-  // Workspace-scope nav visibility (views plus tools/test entries). Tools
-  // render in collection contexts too, so keep the workspace entry warm.
-  const enabledNavSet = $derived(new Set(viewSettingsStore.enabledNavIds(workspaceId)));
 
   // Permission-based visibility
   const canViewTests = $derived.by(() => workspacePermissions.canViewTests(workspaceId));
   const testCaseNavigation = getContext(TEST_CASE_NAVIGATION);
   const showTests = $derived(
-    canViewTests && !$currentWorkspace?.is_personal &&
-    viewSettingsStore.testsVisible(workspaceId, currentCollectionId, $moduleSettings)
+    canViewTests && !workspace?.is_personal && !currentCollectionId && testsEnabled.current
   );
   const inTests = $derived(showTests && (activeTestNavId !== null || $currentRoute.view==='workspace-testing-extension'));
   const canManageActions = $derived.by(() => workspacePermissions.canManageActions(workspaceId));
@@ -110,7 +125,7 @@
   // Filter workspace-only views based on nav visibility and permissions.
   const filteredWorkspaceOnlyViews = $derived.by(() => {
     return workspaceOnlyViews.filter(view => {
-      if (!enabledNavSet.has(view.id)) return false;
+      if (!enabledNavSet.current.has(view.id)) return false;
       if (view.id === 'agents') return canAdmin;
       if (view.id === 'actions') return canManageActions;
       if (view.id === 'pages' || view.id === 'requirements') return canViewPages;
@@ -145,9 +160,9 @@
   $effect(() => {
     const targetWorkspace = workspaceId;
     void workspaceCollectionCatalog.revision;
+    if (pending) return;
     let active = true;
     untrack(() => {
-      collections = [];
       syncCollectionWithRoute($currentRoute.params.collectionId);
       if (targetWorkspace) void loadCollections(targetWorkspace, () => active);
     });
@@ -157,10 +172,15 @@
   // Keep the enabled-views lookup warm for the current scope, plus the
   // workspace scope so tools entries filter correctly inside collections.
   $effect(() => {
-    if (workspaceId) {
+    if (workspaceId && !pending) {
       viewSettingsStore.load(workspaceId, currentCollectionId);
       viewSettingsStore.load(workspaceId, null);
     }
+  });
+
+  $effect(() => {
+    $currentRoute.path;
+    collectionMenuOpen = false;
   });
 
   // Reactive statement to sync collection with route changes
@@ -236,7 +256,7 @@
     const items = [];
 
     // Always add the unfiltered workspace view first (shows all items)
-    const workspaceName = truncateWorkspaceName($currentWorkspace?.name);
+    const workspaceName = truncateWorkspaceName(workspace?.name);
     items.push({
       id: 'default',
       type: 'regular',
@@ -431,6 +451,7 @@
   <div class="px-4 pt-2 mb-6">
     <Tooltip content={t('collections.collection')} placement="right">
       <DropdownMenu
+        bind:isOpen={collectionMenuOpen}
         triggerText={collectionDisplayName}
         triggerTestid="workspace-collection-select"
         items={collectionDropdownItems}
@@ -492,7 +513,7 @@
       {@render sectionDivider()}
       {@render testLinks(true)}
     </div>
-  {:else if $currentWorkspace?.is_personal}
+  {:else if workspace?.is_personal}
     <div class="flex flex-col items-center space-y-1 mt-6">
       {#each PERSONAL_NAV_ITEMS as item (item.route)}
         {@render collapsedNavIcon({ href: item.route, label: t(item.labelKey), icon: item.icon, isActive: $currentRoute.view === item.view })}
@@ -597,10 +618,12 @@
     reserveScrollbarSpace={false}
   >
     <div class="flex h-full min-h-0">
-      <PagesNavSidebar {workspaceId} {requirementsOnly} embedded />
+      {#if !pending && (!requirementsOnly || viewSettingsStore.requirementsEnabled(workspaceId))}
+        <PagesNavSidebar {workspaceId} {requirementsOnly} embedded />
+      {/if}
     </div>
   </ScrollableSidebar>
-{:else if $currentWorkspace?.is_personal}
+{:else if workspace?.is_personal}
   <!-- Simplified Personal Workspace Sidebar -->
   <ScrollableSidebar
     class="workspace-resizable-sidebar sidebar-mode-panel relative h-full flex-shrink-0 {sidebarBgClass} border-r py-4"
@@ -705,7 +728,7 @@
 
             {#if canAdmin}
               {@render navLink({ href: `/workspaces/${workspaceId}/look-and-feel`, label: t('lookAndFeel.title'), tooltip: t('lookAndFeel.subtitle'), icon: Palette, testId: 'workspace-nav-look-and-feel', isActive: $currentRoute.view === 'workspace-look-and-feel' })}
-              {@render navLink({ href: `/workspaces/${workspaceId}/settings/general`, label: t('workspaceSettings.title'), tooltip: t('workspaceSettings.subtitle', { name: $currentWorkspace?.name || t('common.workspace') }), icon: Settings, testId: 'workspace-nav-settings', isActive: isSettingsActive() })}
+              {@render navLink({ href: `/workspaces/${workspaceId}/settings/general`, label: t('workspaceSettings.title'), tooltip: t('workspaceSettings.subtitle', { name: workspace?.name || t('common.workspace') }), icon: Settings, testId: 'workspace-nav-settings', isActive: isSettingsActive() })}
             {/if}
           </div>
         {/if}

@@ -18,6 +18,7 @@
   import Button from '../../components/Button.svelte';
   import { uiStore, WS_SIDEBAR_DEFAULT_WIDTH } from '../../stores/ui.svelte.js';
   import { collectionStore } from '../../stores/collectionContext.js';
+  import { useLastSettled } from '../../composables/useLastSettled.svelte.js';
   import ScrollableSidebar from '../../layout/ScrollableSidebar.svelte';
   import SidebarResizeHandle from '../../layout/SidebarResizeHandle.svelte';
 
@@ -28,7 +29,7 @@
 
   let sidebarWidth = $derived($uiStore.wsSidebarWidth);
   let isCollapsed = $derived($uiStore.wsSidebarCollapsed);
-  let { collectionId = null } = $props();
+  let { collectionId = null, pending = false } = $props();
 
   const collectionViewItems = [
     { id: 'backlog', label: 'Backlog', icon: Rows_3, routeView: 'collection-backlog', tooltip: 'Backlog view for unfinished items' },
@@ -43,25 +44,34 @@
     return `/collections/${collectionId}/${viewId}`;
   }
 
-  let collectionName = $derived(collectionStore.boardCollection?.name || collectionStore.collectionName);
-  let itemCount = $derived(collectionStore.collectionTotal);
+  const collection = useLastSettled(
+    () => collectionStore.boardCollection,
+    () => collectionStore.settled
+  );
+  const total = useLastSettled(
+    () => collectionStore.collectionTotal,
+    () => collectionStore.collectionTotal !== null || !collection.current
+  );
+  let collectionName = $derived(collection.current?.name || collectionStore.collectionName);
+  let itemCount = $derived(total.current);
 
   // Keep the scope's enabled views warm and mirror them in the sidebar so
   // nav-config toggles apply here too.
   $effect(() => {
-    if (collectionId) viewSettingsStore.load(null, collectionId);
+    if (collectionId && !pending) viewSettingsStore.load(null, collectionId);
   });
-  let enabledViewIds = $derived(
-    new Set(viewSettingsStore.enabledViewIds(null, collectionId))
+  const enabledViewIds = useLastSettled(
+    () => new Set(viewSettingsStore.enabledViewIds(null, collectionId)),
+    () => viewSettingsStore.entryFor(null, collectionId) !== null
   );
   let visibleCollectionViewItems = $derived(
-    collectionViewItems.filter((view) => enabledViewIds.has(view.id))
+    collectionViewItems.filter((view) => enabledViewIds.current.has(view.id))
   );
 
   // Collection views are creator-owned (backend gate), so only the creator
   // gets the navigation-config entry point.
   const canManageCollection = $derived(
-    canConfigureBoard(null, collectionId, collectionStore.boardCollection)
+    canConfigureBoard(null, collectionId, collection.current)
   );
   const canConfigureNav = $derived(canManageCollection);
   let navConfigUrl = $derived(`/collections/${collectionId}/nav-config`);

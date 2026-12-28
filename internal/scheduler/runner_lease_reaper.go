@@ -141,15 +141,17 @@ func (s *RunnerLeaseReaper) flagStalledQueuedRuns(ctx context.Context, now, stal
 		slog.Error("runner lease reaper: list stalled queued runs", "error", err)
 		return
 	}
-	liveByPool := map[int]int{}
+	type poolScope struct{ pool, workspace int }
+	liveByPool := map[poolScope]int{}
 	for _, run := range stalled {
-		live, ok := liveByPool[run.PoolID]
+		scope := poolScope{run.PoolID, run.WorkspaceID}
+		live, ok := liveByPool[scope]
 		if !ok {
-			if live, err = s.runners.CountLiveInstancesForPool(ctx, run.PoolID, staleBefore); err != nil {
+			if live, err = s.runners.CountLiveInstancesForWorkspace(ctx, run.PoolID, run.WorkspaceID, staleBefore); err != nil {
 				slog.Error("runner lease reaper: count live instances", "pool_id", run.PoolID, "error", err)
 				continue
 			}
-			liveByPool[run.PoolID] = live
+			liveByPool[scope] = live
 		}
 		age := now.Sub(run.QueuedAt).Round(time.Second)
 		s.mu.RLock()

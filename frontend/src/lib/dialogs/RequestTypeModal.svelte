@@ -8,10 +8,8 @@
   import BasePicker from '../pickers/BasePicker.svelte';
   import IconSelector from '../pickers/IconSelector.svelte';
   import Textarea from '../components/Textarea.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
-  import PortalModal from './PortalModal.svelte';
-  import DialogFooter from './DialogFooter.svelte';
   import { t } from '../stores/i18n.svelte.js';
+  import PortalEntityModal from '../components/PortalEntityModal.svelte';
 
   let {
     isOpen = false,
@@ -220,25 +218,20 @@
 </script>
 
 {#if isOpen}
-  <PortalModal
-    isOpen={isOpen}
-    isDarkMode={isDarkMode}
-    maxWidth="max-w-2xl"
+  <PortalEntityModal
+    {isOpen}
+    {isDarkMode}
     title={mode === 'create' ? t('portal.createRequestType') : t('portal.editRequestType')}
     subtitle={mode === 'create' ? t('portal.addRequestTypeSubtitle') : t('portal.editRequestTypeSubtitle')}
+    {success}
+    successMessage={mode === 'create' ? t('portal.requestTypeCreated') : t('portal.requestTypeUpdated')}
+    {error}
     onClose={handleClose}
-    bodyClass="px-6 py-4 max-h-[60vh] overflow-y-auto"
+    onConfirm={handleSubmit}
+    confirmLabel={mode === 'create' ? t('portal.createRequestType') : t('common.saveChanges')}
+    {submitting}
+    loadingLabel={mode === 'create' ? t('portal.creating') : t('common.saving')}
   >
-    {#if success}
-      <div class="mb-4">
-        <AlertBox variant="success" message={mode === 'create' ? t('portal.requestTypeCreated') : t('portal.requestTypeUpdated')} />
-      </div>
-    {:else}
-      {#if error}
-        <AlertBox variant="error" message={error} class="mb-4" />
-      {/if}
-
-      <div class="space-y-4">
         <div>
           <label for="rt-name" class="block text-sm mb-2" style="color: {isDarkMode ? '#9ca3af' : '#374151'};">
             {t('common.name')} <span class="text-ds-text-danger">*</span>
@@ -318,16 +311,5 @@
             {/if}
           </p>
         </div>
-      </div>
-
-      <DialogFooter
-        onCancel={handleClose}
-        onConfirm={handleSubmit}
-        confirmLabel={mode === 'create' ? t('portal.createRequestType') : t('common.saveChanges')}
-        loading={submitting}
-        loadingLabel={mode === 'create' ? t('portal.creating') : t('common.saving')}
-        class="mt-6 -mx-6 -mb-4"
-      />
-    {/if}
-  </PortalModal>
+  </PortalEntityModal>
 {/if}

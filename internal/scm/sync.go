@@ -1548,6 +1548,8 @@ func (s *SyncService) refreshItemSCMLink(ctx context.Context, linkID int, userID
 			   isl.external_url, wr.repository_name, wr.workspace_scm_connection_id
 		FROM item_scm_links isl
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN items i ON i.id = isl.item_id AND i.workspace_id = wsc.workspace_id
 		WHERE isl.id = ?
 	`, linkID).Scan(&itemID, &repoID, &linkType, &externalID, &externalURL, &repositoryName, &connectionID)
 	if err != nil {
@@ -2061,6 +2063,7 @@ func (s *SyncService) RefreshOAuthLinksForItem(ctx context.Context, itemID, user
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		JOIN items i ON i.id = isl.item_id AND i.workspace_id = wsc.workspace_id
 		WHERE isl.item_id = ?
 		  AND isl.link_type = 'pull_request'
 		  AND (isl.state IS NULL OR isl.state != 'merged')

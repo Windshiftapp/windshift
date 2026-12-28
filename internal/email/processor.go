@@ -152,14 +152,6 @@ func (p *Processor) ProcessEmailWithIntake(
 		}, nil
 	}
 
-	// 1c. Record the receiving provider's authentication outcome for the admin
-	// diagnostics view. Intake does not gate on SPF/DKIM/DMARC (WI-2365):
-	// filtering belongs to the receiving provider, and the claimed From is
-	// never trusted as an identity regardless of the verdict.
-	p.recordSenderAuth(ctx, channelID, dedupKey, EvaluateSenderAuthentication(email, ResolveTrustedAuthServIDs(config)))
-
-	// Check thread references before granting customer access. A reply that
-	// cannot be matched is kept separate from both the thread and the portal.
 	var parentItemID *int
 	if email.IsReply() {
 		parentItemID = p.findParentItem(ctx, email)
@@ -375,21 +367,6 @@ func (p *Processor) markSystemMailSkipped(ctx context.Context, channelID int, de
 	}
 }
 
-// recordSenderAuth stamps the authentication outcome on the claimed tracking
-// row so the channel email log and admin diagnostics can show how the sender
-// was authenticated. It is diagnostic only: intake no longer gates on the
-// verdict (WI-2365). Best effort: a failure here never changes ingestion.
-func (p *Processor) recordSenderAuth(ctx context.Context, channelID int, dedupKey string, auth SenderAuthResult) {
-	if _, err := p.db.ExecWriteContext(ctx, `
-		UPDATE email_message_tracking
-		SET sender_auth = ?
-		WHERE channel_id = ? AND dedup_key = ?
-	`, auth.Summary(), channelID, dedupKey); err != nil {
-		slog.Warn("failed to record sender authentication",
-			"error", err, "channel_id", channelID, "dedup_key", dedupKey, "auth", auth.Summary())
-	}
-}
-
 // findOrCreatePortalCustomer preserves an existing customer's identity and provenance.
 func (p *Processor) findOrCreatePortalCustomer(ctx context.Context, email, name string) (int, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -569,22 +546,45 @@ const ReplyKeyValidity = 30 * 24 * time.Hour
 
 // lookupReplyKey resolves a Message-ID to the request and intended recipient of
 // a Windshift-issued outbound delivery. The durable reply outbox persists item,
-// recipient and Message-ID together, so it is the sole source of reply keys: an
-// inbound (customer-generated) Message-ID is never found here (WI-2365).
+// recipient and both the generated and relay-assigned Message-IDs together, so
+// it is the sole source of reply keys: an inbound (customer-generated)
+// Message-ID is never found here (WI-2365).
 func (p *Processor) lookupReplyKey(ctx context.Context, canonicalID string) (itemID int, recipient string, ok bool) {
 	bareID := bareMessageID(canonicalID)
-	err := p.db.QueryRowContext(ctx, `
-		SELECT item_id, to_email FROM email_reply_outbox
-		WHERE message_id IN (?, ?) AND item_id IS NOT NULL AND to_email <> ''
+	rows, err := p.db.QueryContext(ctx, `
+		SELECT item_id, to_email,
+		       CASE WHEN COALESCE(delivered_at, created_at) < ? THEN 1 ELSE 0 END
+		FROM email_reply_outbox
+		WHERE (message_id IN (?, ?) OR relay_message_id IN (?, ?))
+		  AND item_id IS NOT NULL AND to_email <> ''
 		  AND key_generation >= 1
-		  AND COALESCE(delivered_at, created_at) >= ?
 		ORDER BY id DESC
-		LIMIT 1
-	`, canonicalID, bareID, time.Now().Add(-ReplyKeyValidity)).Scan(&itemID, &recipient)
+		LIMIT 2
+	`, time.Now().Add(-ReplyKeyValidity), canonicalID, bareID, canonicalID, bareID)
 	if err != nil {
-		if !errors.Is(err, sql.ErrNoRows) {
-			slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
+		slog.Warn("failed to look up reply key", "message_id", canonicalID, "error", err)
+		return 0, "", false
+	}
+	defer func() { _ = rows.Close() }()
+
+	matches := 0
+	var expired int
+	for rows.Next() {
+		matches++
+		if matches > 1 {
+			slog.Warn("ignoring ambiguous reply key", "message_id", canonicalID)
+			return 0, "", false
 		}
+		if err := rows.Scan(&itemID, &recipient, &expired); err != nil {
+			slog.Warn("failed to scan reply key", "message_id", canonicalID, "error", err)
+			return 0, "", false
+		}
+	}
+	if err := rows.Err(); err != nil {
+		slog.Warn("failed to iterate reply keys", "message_id", canonicalID, "error", err)
+		return 0, "", false
+	}
+	if matches == 0 || expired != 0 {
 		return 0, "", false
 	}
 	return itemID, recipient, true
@@ -894,27 +894,14 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		return out // Attachments not enabled — silently skip
 	}
 
-	// Load attachment settings
-	var maxFileSize int64
-	var allowedMimeJSON string
-	var enabled bool
-	err := p.db.QueryRowContext(ctx, `
-		SELECT max_file_size, allowed_mime_types, enabled
-		FROM attachment_settings ORDER BY id DESC LIMIT 1
-	`).Scan(&maxFileSize, &allowedMimeJSON, &enabled)
+	settings, err := services.LoadAttachmentSettings(p.db)
 	if err != nil {
-		// No settings row = use defaults (enabled, 50MB, all types)
-		maxFileSize = 52428800
-		enabled = true
-	}
-	if !enabled {
+		slog.Error("failed to load email attachment settings", "error", err)
+		out.failed = len(attachments)
 		return out
 	}
-
-	// Parse allowed MIME types
-	var allowedTypes []string
-	if allowedMimeJSON != "" {
-		_ = json.Unmarshal([]byte(allowedMimeJSON), &allowedTypes)
+	if !settings.Enabled {
+		return out
 	}
 
 	// Abuse bound (WI-1142): a single message cannot flood the ticket with
@@ -932,29 +919,11 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 			)
 			continue
 		}
-		// Check size limit
-		if att.Size > maxFileSize {
-			slog.Debug("skipping attachment: exceeds max size", "filename", att.Filename, "size", att.Size)
+		att.Filename = sanitizeAttachmentFilename(att.Filename)
+		contentType, validationErr := services.ValidateEmailAttachment(settings, att.Filename, att.Data)
+		if validationErr != nil {
+			slog.Debug("skipping invalid email attachment", "filename", att.Filename, "error", validationErr)
 			continue
-		}
-		// Check size limit
-		if att.Size > maxFileSize {
-			slog.Debug("skipping attachment: exceeds max size", "filename", att.Filename, "size", att.Size)
-			continue
-		}
-		// Check MIME allowlist
-		if len(allowedTypes) > 0 {
-			allowed := false
-			for _, t := range allowedTypes {
-				if strings.HasPrefix(att.ContentType, t) {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
-				slog.Debug("skipping attachment: MIME type not allowed", "filename", att.Filename, "type", att.ContentType)
-				continue
-			}
 		}
 
 		// Generate unique filename
@@ -964,7 +933,7 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		// Store the object under a root-relative key; the local backend resolves
 		// it against ATTACHMENT_PATH and S3 uses it directly.
 		relPath := filepath.Join("items", fmt.Sprintf("%d", itemID), uniqueFilename)
-		if err := p.storage.Put(ctx, relPath, bytes.NewReader(att.Data), int64(len(att.Data)), att.ContentType); err != nil {
+		if err := p.storage.Put(ctx, relPath, bytes.NewReader(att.Data), int64(len(att.Data)), contentType); err != nil {
 			slog.Error("failed to write attachment", "error", err, "filename", att.Filename, "path", relPath)
 			out.failed++
 			continue
@@ -976,7 +945,7 @@ func (p *Processor) handleAttachments(ctx context.Context, attachments []Attachm
 		_, err := p.db.ExecWriteContext(ctx, `
 			INSERT INTO attachments (item_id, filename, original_filename, file_path, mime_type, file_size, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?)
-		`, itemID, uniqueFilename, att.Filename, relPath, att.ContentType, att.Size, now)
+		`, itemID, uniqueFilename, att.Filename, relPath, contentType, len(att.Data), now)
 		if err != nil {
 			slog.Error("failed to create attachment record, deleting orphaned object",
 				"error", err, "filename", att.Filename, "path", relPath)

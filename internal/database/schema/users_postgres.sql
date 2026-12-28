@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 	enrollment_required BOOLEAN DEFAULT false,
 	auth_pending_type TEXT,
 	remember_me BOOLEAN NOT NULL DEFAULT false,
+	sso_logout_context TEXT NOT NULL DEFAULT '',
 	created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

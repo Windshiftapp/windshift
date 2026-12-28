@@ -5,11 +5,10 @@
   import ModalHeader from '../../dialogs/ModalHeader.svelte';
   import { t } from '../../stores/i18n.svelte.js';
   import { itemDetailStore } from '../../stores/itemDetailStore.svelte.js';
-  import { successToast } from '../../stores/toasts.svelte.js';
+  import { errorToast, successToast } from '../../stores/toasts.svelte.js';
 
   let { itemId, previous, canEdit, onclose, onrestored } = $props();
   let restoring = $state(false);
-  let error = $state('');
   const current = itemDetailStore.item?.description ?? '';
   const changed = $derived((itemDetailStore.item?.description ?? '') !== current);
   const editing = $derived(itemDetailStore.editing.description.active);
@@ -37,11 +36,10 @@
   async function restore() {
     if (disabled) return;
     restoring = true;
-    error = '';
     try {
       await itemDetailStore.saveField('description', previous);
     } catch (err) {
-      error = err?.message || t('errors.failedToSave');
+      errorToast(err?.message || t('errors.failedToSave'));
       restoring = false;
       return;
     }
@@ -68,9 +66,7 @@
     </section>
   </div>
   <div class="border-t border-ds-border px-6 py-4 space-y-3">
-    {#if error}
-      <AlertBox message={error} />
-    {:else if changed && !restoring}
+    {#if changed && !restoring}
       <AlertBox variant="warning" message={t('items.descriptionComparisonStale')} />
     {:else if canEdit && editing}
       <AlertBox variant="info" message={t('items.descriptionDraftOpen')} />

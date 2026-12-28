@@ -135,6 +135,52 @@ func (s *Service) CreateImportedUser(
 	return int(id), err
 }
 
+// UserAvatar is the external avatar link stored for a user.
+type UserAvatar struct {
+	UserID int
+	URL    string
+}
+
+// ExternalUserAvatars includes retries for accounts created by this connection,
+// excluding pre-existing Windshift accounts matched by email.
+func (s *Service) ExternalUserAvatars(ctx context.Context, jobID string) ([]UserAvatar, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT u.id, u.avatar_url
+		FROM jira_import_user_mappings m
+		JOIN users u ON u.id = m.windshift_user_id
+		JOIN jira_import_jobs current_job ON current_job.id = m.job_id
+		WHERE m.job_id = ? AND u.avatar_url LIKE 'https://%'
+		  AND EXISTS (
+		    SELECT 1 FROM jira_import_user_mappings created
+		    JOIN jira_import_jobs original ON original.id = created.job_id
+		    WHERE created.windshift_user_id = m.windshift_user_id
+		      AND created.jira_account_id = m.jira_account_id
+		      AND original.connection_id = current_job.connection_id
+		      AND created.was_created = TRUE
+		  )
+		ORDER BY u.id
+	`, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("list external avatars: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var avatars []UserAvatar
+	for rows.Next() {
+		var avatar UserAvatar
+		if err := rows.Scan(&avatar.UserID, &avatar.URL); err != nil {
+			return nil, fmt.Errorf("scan external avatar: %w", err)
+		}
+		avatars = append(avatars, avatar)
+	}
+	return avatars, rows.Err()
+}
+
+// ReplaceUserAvatarURL swaps a user's avatar unless it changed since current
+// was read.
+func (s *Service) ReplaceUserAvatarURL(userID int, current, replacement string) (bool, error) {
+	return s.users.ReplaceAvatarURL(userID, current, replacement)
+}
+
 func (s *Service) EnsureImportedDummyUser(email string) (int, error) {
 	id, err := s.users.GetIDByEmail(email)
 	if err == nil {
@@ -196,6 +242,8 @@ func (s *Service) CustomFieldOptions(fieldID int) string {
 	return options
 }
 
+// UpdateItemDescription replaces an imported description. It leaves updated_at
+// alone, so the item keeps the date it was last changed in Jira.
 func (s *Service) UpdateItemDescription(itemID int, description string, metadata itemevents.Metadata) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -206,8 +254,8 @@ func (s *Service) UpdateItemDescription(itemID int, description string, metadata
 	if err != nil {
 		return err
 	}
-	if err := s.items.UpdateFields(tx, itemID, map[string]any{"description": description}); err != nil {
-		return err
+	if _, err := tx.ExecWrite(`UPDATE items SET description = ? WHERE id = ?`, description, itemID); err != nil {
+		return fmt.Errorf("update Jira item description: %w", err)
 	}
 	updated, err := s.items.FindByIDForUpdate(tx, itemID)
 	if err != nil {
@@ -250,6 +298,10 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	var createdAt any
 	if params.CreatedAt != nil {
 		createdAt = *params.CreatedAt
+	}
+	initialStatusID, err := services.NewWorkflowService(s.db).GetInitialStatusIDCached(params.WorkspaceID, params.ItemTypeID)
+	if err != nil {
+		return 0, fmt.Errorf("load initial Jira item status: %w", err)
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -308,6 +360,9 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	if err != nil {
 		return 0, fmt.Errorf("load updated imported Jira item: %w", err)
 	}
+	if err := s.recordReimportedStatusHistory(tx, original, updated, initialStatusID, params.StatusChangedAt); err != nil {
+		return 0, err
+	}
 	metadata := params.EventMetadata
 	if metadata.ActorKind == "" {
 		metadata = itemevents.Import("jira")
@@ -333,6 +388,39 @@ func (s *Service) UpdateImportedItem(itemID int, params services.ItemCreationPar
 	services.PublishItemChange(itemID)
 	services.PublishWorkspaceChange(params.WorkspaceID)
 	return int64(itemID), nil
+}
+
+// recordReimportedStatusHistory adds the status change of a reimported item
+// unless its history already has one at that time. When the status itself did
+// not change, the item was imported without its status date, so the change
+// starts from the workflow's initial status.
+func (s *Service) recordReimportedStatusHistory(tx database.Tx, original, updated *models.Item, initialStatusID *int, changedAt *time.Time) error {
+	if changedAt == nil || updated.StatusID == nil {
+		return nil
+	}
+	previousStatusID := original.StatusID
+	if equalIntPointers(previousStatusID, updated.StatusID) {
+		previousStatusID = initialStatusID
+	}
+	if previousStatusID == nil || *previousStatusID == *updated.StatusID {
+		return nil
+	}
+	var recorded bool
+	if err := tx.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM item_history
+			WHERE item_id = ? AND field_name = 'status_id' AND new_value = ? AND changed_at >= ?
+		)
+	`, updated.ID, strconv.Itoa(*updated.StatusID), *changedAt).Scan(&recorded); err != nil {
+		return fmt.Errorf("load imported Jira item status history: %w", err)
+	}
+	if recorded {
+		return nil
+	}
+	if err := services.RecordImportedStatusHistory(s.db, tx, updated.ID, *previousStatusID, *updated.StatusID, *changedAt); err != nil {
+		return fmt.Errorf("record Jira item status history: %w", err)
+	}
+	return nil
 }
 
 func loadItemMilestoneIDs(tx database.Tx, itemID int) ([]int, error) {

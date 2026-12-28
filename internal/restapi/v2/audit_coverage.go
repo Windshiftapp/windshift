@@ -62,6 +62,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"deleteItemsItemIdWatch":                                                         AuditService,
 	"deleteItemsItemIdWatchersUserId":                                                AuditService,
 	"deleteIterationsIterationId":                                                    AuditService,
+	"deleteLabelsLabelId":                                                            AuditService,
 	"deleteLinkTypesLinkTypeId":                                                      AuditService,
 	"deleteLinksLinkId":                                                              AuditService,
 	"deleteMilestonesMilestoneId":                                                    AuditService,
@@ -139,6 +140,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"patchItemsItemIdRank":                                                           AuditService,
 	"patchItemsItemIdRecurrence":                                                     AuditService,
 	"patchIterationsIterationId":                                                     AuditService,
+	"patchLabelsLabelId":                                                             AuditService,
 	"patchLinkTypesLinkTypeId":                                                       AuditService,
 	"patchMilestonesMilestoneId":                                                     AuditService,
 	"patchMilestonesMilestoneIdCommentsCommentId":                                    AuditRecorder,
@@ -189,6 +191,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"putOnCallEscalationPoliciesPolicyIdRules":                     AuditRecorder,
 	"deleteOnCallEscalationPoliciesPolicyId":                       AuditRecorder,
 	"postAdminGroups":                                              AuditRecorder,
+	"postAdminUsersUserIdLogout":                                   AuditRecorder,
 	"postAdminObjectTranslationsResolve":                           AuditExempt, // read-only translation resolution
 	"postAgentRunsRunIdCancel":                                     AuditService,
 	"postApprovalSets":                                             AuditService,
@@ -252,6 +255,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"postIterations":                                               AuditService,
 	"postIterationsIterationIdComplete":                            AuditService,
 	"postIterationsProgress":                                       AuditExempt, // read-only iteration progress aggregate
+	"postLabels":                                                   AuditService,
 	"postLinkTypes":                                                AuditService,
 	"postLinks":                                                    AuditService,
 	"postMilestones":                                               AuditService,

@@ -10,7 +10,7 @@
 	import Plane from '@lucide/svelte/icons/plane';
 	import User from '@lucide/svelte/icons/user';
 	import { getMyProfile } from '../api/users.js';
-	import AlertBox from '../components/AlertBox.svelte';
+	import StateDisplay from '../components/StateDisplay.svelte';
 	import Badge from '../components/Badge.svelte';
 	import Tabs from '../components/Tabs.svelte';
 	import PageHeader from '../layout/PageHeader.svelte';
@@ -101,7 +101,9 @@
 		<h2 class="text-lg font-medium mb-4" style="color: var(--ds-text);">
 			{t('users.profileInformation')}
 		</h2>
-		{#if user}
+		{#if error}
+			<StateDisplay type="error" message={error} onRetry={() => loadUserProfile(currentUserId)} />
+		{:else if user}
 			<div class="grid grid-cols-2 gap-4">
 				<div>
 					<span class="block text-sm" style="color: var(--ds-text-subtle);">
@@ -151,10 +153,6 @@
 			</div>
 		{/if}
 	</div>
-
-	{#if error}
-		<AlertBox message={error} />
-	{/if}
 
 	<Tabs {tabs} bind:activeTab>
     {#if activePlugin}

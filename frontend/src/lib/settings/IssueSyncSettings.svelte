@@ -231,9 +231,10 @@
       }
       successToast(t('issueSync.saved'));
     } catch (error) {
-      if (formData.sync_enabled && error.status === 400) {
+      if (formData.sync_enabled && activeRepository && !unsupported && error.status === 400) {
         capabilities = null;
         saveError = error.message || String(error);
+        return;
       }
       errorToast('Failed to save: ' + (error.message || error));
     } finally {

@@ -9,7 +9,6 @@
   import Palette from '@lucide/svelte/icons/palette';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
-  import AlertBox from '../components/AlertBox.svelte';
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
@@ -33,7 +32,6 @@
   let themes = $state([]);
   let activeTheme = $state(null);
   let loading = $state(true);
-  let error = $state(null);
   let showCreateForm = $state(false);
   let editingTheme = $state(null);
   let translationEditor = $state(null);
@@ -42,23 +40,27 @@
     return objectDisplayValue(theme, field);
   }
 
+  function createDefaultTheme() {
+    return {
+      name: '',
+      description: '',
+      nav_background_color_light: '#ffffff',
+      nav_text_color_light: '#374151',
+      nav_background_color_dark: '#1f2937',
+      nav_text_color_dark: '#f3f4f6',
+      logo_url: '',
+      logo_url_dark: '',
+      logo_full_url: '',
+      logo_full_url_dark: '',
+      brand_layout: 'mark_text',
+      favicon_url: '',
+      button_color_light: '',
+      button_color_dark: ''
+    };
+  }
+
   // Form data
-  let newTheme = $state({
-    name: '',
-    description: '',
-    nav_background_color_light: '#ffffff',
-    nav_text_color_light: '#374151',
-    nav_background_color_dark: '#1f2937',
-    nav_text_color_dark: '#f3f4f6',
-    logo_url: '',
-    logo_url_dark: '',
-    logo_full_url: '',
-    logo_full_url_dark: '',
-    brand_layout: 'mark_text',
-    favicon_url: '',
-    button_color_light: '',
-    button_color_dark: ''
-  });
+  let newTheme = $state(createDefaultTheme());
   let uploadingLogo = $state(false);
 
   // Load themes and active theme
@@ -70,10 +72,8 @@
   async function loadThemes() {
     try {
       loading = true;
-      error = null;
       themes = await themesApi.getAll();
     } catch (err) {
-      error = t('settings.themeManager.failedToLoad');
       surfaceError(err, { context: 'loadThemes' });
     } finally {
       loading = false;
@@ -90,30 +90,13 @@
 
   async function createTheme() {
     try {
-      error = null;
       const created = await themesApi.create(newTheme);
       themes = [...themes, created];
 
       // Reset form
-      newTheme = {
-        name: '',
-        description: '',
-        nav_background_color_light: '#ffffff',
-        nav_text_color_light: '#374151',
-        nav_background_color_dark: '#1f2937',
-        nav_text_color_dark: '#f3f4f6',
-        logo_url: '',
-        logo_url_dark: '',
-        logo_full_url: '',
-        logo_full_url_dark: '',
-        brand_layout: 'mark_text',
-        favicon_url: '',
-        button_color_light: '',
-        button_color_dark: ''
-      };
+      newTheme = createDefaultTheme();
       showCreateForm = false;
     } catch (err) {
-      error = t('settings.themeManager.failedToCreate');
       surfaceError(err, { context: 'createTheme' });
     }
   }
@@ -138,7 +121,6 @@
         target[field] = result.logo_url;
       }
     } catch (err) {
-      error = t('settings.themeManager.failedToUploadLogo');
       surfaceError(err, { context: 'uploadThemeLogo' });
     } finally {
       uploadingLogo = false;
@@ -147,7 +129,6 @@
 
   async function updateTheme(id, data) {
     try {
-      error = null;
       const updated = await themesApi.update(id, data);
       themes = themes.map(t => t.id === id ? updated : t);
       // If this theme is active, update active theme
@@ -155,10 +136,10 @@
         activeTheme = updated;
       }
       await brandStore.reload();
+      return true;
     } catch (err) {
-      error = t('settings.themeManager.failedToUpdate');
-      console.error('Error updating theme:', err);
-      throw err;
+      surfaceError(err, { context: 'updateTheme' });
+      return false;
     }
   }
 
@@ -173,18 +154,15 @@
     if (!confirmed) return;
 
     try {
-      error = null;
       await themesApi.delete(id);
       themes = themes.filter(t => t.id !== id);
     } catch (err) {
-      error = t('settings.themeManager.failedToDelete');
       surfaceError(err, { context: 'deleteTheme' });
     }
   }
 
   async function activateTheme(id) {
     try {
-      error = null;
       await themesApi.activate(id);
       
       // Update local state
@@ -195,7 +173,6 @@
       applyTheme(activeTheme);
       await brandStore.reload();
     } catch (err) {
-      error = t('settings.themeManager.failedToActivate');
       surfaceError(err, { context: 'activateTheme' });
     }
   }
@@ -242,7 +219,7 @@
   async function handleEditSubmit(e) {
     e.preventDefault();
     translationEditor?.validate();
-    await updateTheme(editingTheme.id, {
+    const updated = await updateTheme(editingTheme.id, {
       name: editingTheme.name,
       description: editingTheme.description,
       nav_background_color_light: editingTheme.nav_background_color_light,
@@ -259,11 +236,105 @@
       button_color_dark: editingTheme.button_color_dark || '',
       is_active: editingTheme.is_active
     });
+    if (!updated) return;
     await translationEditor?.save();
     await Promise.all([loadThemes(), loadActiveTheme()]);
     editingTheme = null;
   }
 </script>
+
+{#snippet logoFields(theme, idPrefix, marginClass)}
+  <div class={marginClass}>
+    <LogoUploader
+      currentLogoUrl={theme.logo_url || null}
+      accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
+      onUpload={(files) => uploadThemeLogo(files, theme, 'logo_url')}
+      onRemove={() => (theme.logo_url = '')}
+      uploading={uploadingLogo}
+      maxHeight="40px"
+      label={t('lookAndFeel.lightLogo', 'Light Mode Logo')}
+    />
+  </div>
+
+  <div class={marginClass}>
+    <LogoUploader
+      currentLogoUrl={theme.logo_url_dark || null}
+      accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
+      onUpload={(files) => uploadThemeLogo(files, theme, 'logo_url_dark')}
+      onRemove={() => (theme.logo_url_dark = '')}
+      uploading={uploadingLogo}
+      maxHeight="40px"
+      label={t('lookAndFeel.darkLogo', 'Dark Mode Logo')}
+      helpText={t('lookAndFeel.darkLogoFallback', 'Shown in dark mode. Falls back to the light mode logo when left empty.')}
+    />
+  </div>
+
+  <div class={marginClass}>
+    <ThemeBrandFields
+      {idPrefix}
+      bind:brandLayout={theme.brand_layout}
+      bind:logoFullUrl={theme.logo_full_url}
+      bind:logoFullUrlDark={theme.logo_full_url_dark}
+      uploading={uploadingLogo}
+      onUpload={(files, field) => uploadThemeLogo(files, theme, field)}
+    />
+  </div>
+
+  <div class={marginClass}>
+    <LogoUploader
+      currentLogoUrl={theme.favicon_url || null}
+      accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
+      onUpload={(files) => uploadThemeLogo(files, theme, 'favicon_url')}
+      onRemove={() => (theme.favicon_url = '')}
+      uploading={uploadingLogo}
+      maxHeight="32px"
+      label={t('settings.themeManager.favicon', 'Favicon')}
+      helpText={t('settings.themeManager.faviconHelp', 'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.')}
+    />
+  </div>
+{/snippet}
+
+{#snippet brandPreview(theme, dark)}
+  {@const bg = dark ? theme.nav_background_color_dark : theme.nav_background_color_light}
+  {@const fg = dark ? theme.nav_text_color_dark : theme.nav_text_color_light}
+  {@const fullLogo = dark
+    ? theme.logo_full_url_dark || theme.logo_full_url
+    : theme.logo_full_url}
+  {@const markLogo = dark ? theme.logo_url_dark || theme.logo_url : theme.logo_url}
+  <div class="h-14 flex-1 flex items-center px-4" style="background-color: {bg}; color: {fg};">
+    <div class="flex items-center gap-2 min-w-0">
+      {#if theme.brand_layout === 'full_logo' && fullLogo}
+        <img src={fullLogo} alt="" class="max-h-6 max-w-full object-contain flex-shrink-0" />
+      {:else if markLogo}
+        <img src={markLogo} alt="" class="w-6 h-6 object-contain flex-shrink-0" />
+      {:else}
+        <Palette class="w-4 h-4" />
+      {/if}
+      {#if theme.brand_layout !== 'full_logo' && theme.brand_layout !== 'mark_only'}
+        <span class="text-sm truncate">{brandStore.siteTitle}</span>
+      {/if}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet colorInfo(theme, dark)}
+  <div class="text-sm">
+    <h5 class="text-xs font-medium mb-1 flex items-center gap-1" style="color: var(--ds-text-subtle);">
+      <span class="w-2 h-2 rounded-full {dark ? 'bg-ds-text' : 'bg-ds-warning'}"></span>
+      {t(dark ? 'settings.darkMode' : 'settings.lightMode')}
+    </h5>
+    <div class="space-y-1">
+      <div>
+        <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.background')}:</span>
+        <span class="font-mono" style="color: var(--ds-text);">{dark ? theme.nav_background_color_dark : theme.nav_background_color_light}</span>
+      </div>
+      <div>
+        <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.text')}:</span>
+        <span class="font-mono" style="color: var(--ds-text);">{dark ? theme.nav_text_color_dark : theme.nav_text_color_light}</span>
+      </div>
+    </div>
+  </div>
+{/snippet}
 
 <div>
   <PageHeader
@@ -291,10 +362,6 @@
       <Palette class="w-4 h-4" />
       <span>{t('common.active')}: <strong style="color: var(--ds-text);">{getThemeDisplayValue(activeTheme, 'name')}</strong></span>
     </div>
-  {/if}
-
-  {#if error}
-    <AlertBox variant="error" message={error} class="mb-6" />
   {/if}
 
 <Modal isOpen={showCreateForm} onclose={() => showCreateForm = false} maxWidth="max-w-2xl">
@@ -334,54 +401,7 @@
       </div>
 
       <!-- Logos -->
-      <div class="mb-4">
-        <LogoUploader
-          currentLogoUrl={newTheme.logo_url || null}
-          accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
-          onUpload={(files) => uploadThemeLogo(files, newTheme, 'logo_url')}
-          onRemove={() => (newTheme.logo_url = '')}
-          uploading={uploadingLogo}
-          maxHeight="40px"
-          label={t('lookAndFeel.lightLogo', 'Light Mode Logo')}
-        />
-      </div>
-
-      <div class="mb-4">
-        <LogoUploader
-          currentLogoUrl={newTheme.logo_url_dark || null}
-          accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
-          onUpload={(files) => uploadThemeLogo(files, newTheme, 'logo_url_dark')}
-          onRemove={() => (newTheme.logo_url_dark = '')}
-          uploading={uploadingLogo}
-          maxHeight="40px"
-          label={t('lookAndFeel.darkLogo', 'Dark Mode Logo')}
-          helpText={t('lookAndFeel.darkLogoFallback', 'Shown in dark mode. Falls back to the light mode logo when left empty.')}
-        />
-      </div>
-
-      <div class="mb-4">
-        <ThemeBrandFields
-          idPrefix="theme-create"
-          bind:brandLayout={newTheme.brand_layout}
-          bind:logoFullUrl={newTheme.logo_full_url}
-          bind:logoFullUrlDark={newTheme.logo_full_url_dark}
-          uploading={uploadingLogo}
-          onUpload={(files, field) => uploadThemeLogo(files, newTheme, field)}
-        />
-      </div>
-
-      <div class="mb-4">
-        <LogoUploader
-          currentLogoUrl={newTheme.favicon_url || null}
-          accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
-          onUpload={(files) => uploadThemeLogo(files, newTheme, 'favicon_url')}
-          onRemove={() => (newTheme.favicon_url = '')}
-          uploading={uploadingLogo}
-          maxHeight="32px"
-          label={t('settings.themeManager.favicon', 'Favicon')}
-          helpText={t('settings.themeManager.faviconHelp', 'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.')}
-        />
-      </div>
+      {@render logoFields(newTheme, 'theme-create', 'mb-4')}
 
       <div class="mb-4">
         <ThemeLockupPreview
@@ -463,42 +483,9 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {#each themes as theme (theme.id)}
         <div class="rounded overflow-hidden" style="background-color: var(--ds-surface); border: 1px solid var(--ds-border);" data-testid={`theme-card-${theme.id}`}>
-          <!-- Theme Previews (Light and Dark side by side) -->
           <div class="flex">
-            <div
-              class="h-14 flex-1 flex items-center px-4"
-              style="background-color: {theme.nav_background_color_light}; color: {theme.nav_text_color_light};"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                {#if theme.brand_layout === 'full_logo' && theme.logo_full_url}
-                  <img src={theme.logo_full_url} alt="" class="max-h-6 max-w-full object-contain flex-shrink-0" />
-                {:else if theme.logo_url}
-                  <img src={theme.logo_url} alt="" class="w-6 h-6 object-contain flex-shrink-0" />
-                {:else}
-                  <Palette class="w-4 h-4" />
-                {/if}
-                {#if theme.brand_layout !== 'full_logo' && theme.brand_layout !== 'mark_only'}
-                  <span class="text-sm truncate">{brandStore.siteTitle}</span>
-                {/if}
-              </div>
-            </div>
-            <div
-              class="h-14 flex-1 flex items-center px-4"
-              style="background-color: {theme.nav_background_color_dark}; color: {theme.nav_text_color_dark};"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                {#if theme.brand_layout === 'full_logo' && (theme.logo_full_url_dark || theme.logo_full_url)}
-                  <img src={theme.logo_full_url_dark || theme.logo_full_url} alt="" class="max-h-6 max-w-full object-contain flex-shrink-0" />
-                {:else if theme.logo_url_dark || theme.logo_url}
-                  <img src={theme.logo_url_dark || theme.logo_url} alt="" class="w-6 h-6 object-contain flex-shrink-0" />
-                {:else}
-                  <Palette class="w-4 h-4" />
-                {/if}
-                {#if theme.brand_layout !== 'full_logo' && theme.brand_layout !== 'mark_only'}
-                  <span class="text-sm truncate">{brandStore.siteTitle}</span>
-                {/if}
-              </div>
-            </div>
+            {@render brandPreview(theme, false)}
+            {@render brandPreview(theme, true)}
           </div>
 
           <!-- Theme Info -->
@@ -519,54 +506,7 @@
                 {/key}
 
                 <!-- Logos -->
-                <div class="mb-3">
-                  <LogoUploader
-                    currentLogoUrl={editingTheme.logo_url || null}
-                    accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
-                    onUpload={(files) => uploadThemeLogo(files, editingTheme, 'logo_url')}
-                    onRemove={() => (editingTheme.logo_url = '')}
-                    uploading={uploadingLogo}
-                    maxHeight="40px"
-                    label={t('lookAndFeel.lightLogo', 'Light Mode Logo')}
-                  />
-                </div>
-
-                <div class="mb-3">
-                  <LogoUploader
-                    currentLogoUrl={editingTheme.logo_url_dark || null}
-                    accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp"
-                    onUpload={(files) => uploadThemeLogo(files, editingTheme, 'logo_url_dark')}
-                    onRemove={() => (editingTheme.logo_url_dark = '')}
-                    uploading={uploadingLogo}
-                    maxHeight="40px"
-                    label={t('lookAndFeel.darkLogo', 'Dark Mode Logo')}
-                    helpText={t('lookAndFeel.darkLogoFallback', 'Shown in dark mode. Falls back to the light mode logo when left empty.')}
-                  />
-                </div>
-
-                <div class="mb-3">
-                  <ThemeBrandFields
-                    idPrefix={`theme-edit-${editingTheme.id}`}
-                    bind:brandLayout={editingTheme.brand_layout}
-                    bind:logoFullUrl={editingTheme.logo_full_url}
-                    bind:logoFullUrlDark={editingTheme.logo_full_url_dark}
-                    uploading={uploadingLogo}
-                    onUpload={(files, field) => uploadThemeLogo(files, editingTheme, field)}
-                  />
-                </div>
-
-                <div class="mb-3">
-                  <LogoUploader
-                    currentLogoUrl={editingTheme.favicon_url || null}
-                    accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
-                    onUpload={(files) => uploadThemeLogo(files, editingTheme, 'favicon_url')}
-                    onRemove={() => (editingTheme.favicon_url = '')}
-                    uploading={uploadingLogo}
-                    maxHeight="32px"
-                    label={t('settings.themeManager.favicon', 'Favicon')}
-                    helpText={t('settings.themeManager.faviconHelp', 'Square icon shown in the browser tab. Falls back to the sidebar mark when empty.')}
-                  />
-                </div>
+                {@render logoFields(editingTheme, `theme-edit-${editingTheme.id}`, 'mb-3')}
 
                 <div class="mb-3">
                   <ThemeLockupPreview
@@ -668,40 +608,8 @@
               </div>
 
               <div class="grid grid-cols-2 gap-4 mb-4">
-                <!-- Light Mode Info -->
-                <div class="text-sm">
-                  <h5 class="text-xs font-medium mb-1 flex items-center gap-1" style="color: var(--ds-text-subtle);">
-                    <span class="w-2 h-2 rounded-full bg-ds-warning"></span>
-                    {t('settings.lightMode')}
-                  </h5>
-                  <div class="space-y-1">
-                    <div>
-                      <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.background')}:</span>
-                      <span class="font-mono" style="color: var(--ds-text);">{theme.nav_background_color_light}</span>
-                    </div>
-                    <div>
-                      <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.text')}:</span>
-                      <span class="font-mono" style="color: var(--ds-text);">{theme.nav_text_color_light}</span>
-                    </div>
-                  </div>
-                </div>
-                <!-- Dark Mode Info -->
-                <div class="text-sm">
-                  <h5 class="text-xs font-medium mb-1 flex items-center gap-1" style="color: var(--ds-text-subtle);">
-                    <span class="w-2 h-2 rounded-full bg-ds-text"></span>
-                    {t('settings.darkMode')}
-                  </h5>
-                  <div class="space-y-1">
-                    <div>
-                      <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.background')}:</span>
-                      <span class="font-mono" style="color: var(--ds-text);">{theme.nav_background_color_dark}</span>
-                    </div>
-                    <div>
-                      <span style="color: var(--ds-text-subtle);">{t('settings.themeManager.text')}:</span>
-                      <span class="font-mono" style="color: var(--ds-text);">{theme.nav_text_color_dark}</span>
-                    </div>
-                  </div>
-                </div>
+                {@render colorInfo(theme, false)}
+                {@render colorInfo(theme, true)}
               </div>
 
               <div class="flex justify-between items-center">

@@ -1,17 +1,15 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import CommandIcon from '@lucide/svelte/icons/command';
   import House from '@lucide/svelte/icons/house';
-  import Search from '@lucide/svelte/icons/search';
   import { navigate } from '../router.js';
   import { workspacesStore } from '../stores/workspaces.svelte.js';
   import { formatRelativeCompact } from '../utils/dateFormatter.js';
-  import MobileHeader from './MobileHeader.svelte';
   import MobileListState from './MobileListState.svelte';
+  import MobileSearchHeader from './MobileSearchHeader.svelte';
   import { fetchWorkspacePageSections } from './mobilePagesData.js';
-  import { mobilePalette } from './mobilePalette.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
+  import './mobileGroupedList.css';
 
   // Knowledge-pages list across every workspace the user belongs to. The
   // desktop page tree is workspace-scoped; on the phone one flat, grouped
@@ -87,34 +85,14 @@
   onDestroy(() => loadController?.abort());
 </script>
 
-<MobileHeader title={t('pages.treeHeading')}>
-  {#snippet right()}
-    <button
-      class="hdr-btn"
-      onclick={() => mobilePalette.open()}
-      data-testid="mobile-palette-open"
-      aria-label={t('mobile.palette.title')}
-      type="button"
-    >
-      <CommandIcon size={20} />
-    </button>
-  {/snippet}
-  {#snippet children()}
-    <div class="field">
-      <Search size={16} class="f-icon" />
-      <input
-        bind:value={filter}
-        data-testid="mobile-pages-filter"
-        type="search"
-        enterkeyhint="search"
-        autocomplete="off"
-        placeholder={t('mobile.pages.filter')}
-      />
-    </div>
-  {/snippet}
-</MobileHeader>
+<MobileSearchHeader
+  title={t('pages.treeHeading')}
+  bind:filter
+  filterTestId="mobile-pages-filter"
+  placeholder={t('mobile.pages.filter')}
+/>
 
-<div class="pages-list" data-testid="mobile-pages-view">
+<div class="mobile-grouped-list pages-list" data-testid="mobile-pages-view">
   <MobileListState
     loading={loading}
     errored={errored}
@@ -160,116 +138,5 @@
 </div>
 
 <style>
-  .hdr-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border: none;
-    background: transparent;
-    color: var(--ds-text);
-    cursor: pointer;
-  }
-
-  .field {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 38px;
-    margin: 0 0.75rem 0.5rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--ds-border);
-    border-radius: var(--radius-lg, 8px);
-    background-color: var(--ds-surface-raised);
-  }
-  .field :global(.f-icon) {
-    color: var(--ds-text-subtle);
-    flex-shrink: 0;
-  }
-  .field input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    font-size: 0.9375rem;
-    color: var(--ds-text);
-  }
-
   .pages-list { padding: 0.25rem 0 1rem; }
-
-  .ws-name {
-    padding: 0.75rem 0.875rem 0.3rem;
-    font-size: 0.75rem;
-    font-weight: var(--ds-weight-medium);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ds-text-subtle);
-    margin: 0;
-  }
-
-  .rows {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    width: 100%;
-    min-height: 52px;
-    padding: 0.4rem 0.875rem;
-    border: none;
-    border-bottom: 1px solid var(--ds-border);
-    background: transparent;
-    text-align: left;
-    cursor: pointer;
-  }
-  .row:active {
-    background-color: var(--ds-background-neutral-hovered);
-  }
-  .row-main {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-  }
-  .row-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-size: 0.9375rem;
-    font-weight: var(--ds-weight-regular);
-    color: var(--ds-text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .row-title :global(.home-icon) {
-    color: var(--ds-icon-subtle, var(--ds-text-subtle));
-    flex-shrink: 0;
-  }
-  .row-excerpt {
-    font-size: 0.78125rem;
-    color: var(--ds-text-subtle);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .row-side {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-shrink: 0;
-  }
-  .row-time {
-    font-size: 0.75rem;
-    color: var(--ds-text-subtlest, var(--ds-text-subtle));
-  }
-  .row-side :global(.chev) {
-    color: var(--ds-icon-subtle, var(--ds-text-subtle));
-  }
 </style>

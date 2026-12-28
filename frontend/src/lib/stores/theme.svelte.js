@@ -1,9 +1,11 @@
 /** Theme preference store for light, dark, and system modes. */
 
 const STORAGE_KEY = 'windshift-color-mode';
+const TEXT_SIZE_STORAGE_KEY = 'windshift-text-size';
 
 // Reactive theme state.
 let colorMode = $state('system'); // 'light' | 'dark' | 'system'
+let textSize = $state('default');
 let systemPreference = $state('light'); // detected OS preference
 let activeTheme = $state(null); // current theme from backend
 
@@ -42,6 +44,7 @@ function init() {
     if (stored && ['light', 'dark', 'system'].includes(stored)) {
       colorMode = stored;
     }
+    setTextSize(localStorage.getItem(TEXT_SIZE_STORAGE_KEY));
   }
 
   // Set up system preference detection
@@ -84,6 +87,18 @@ function setColorMode(mode) {
   applyNavColors();
 }
 
+/** @param {string | null | undefined} size */
+function setTextSize(size) {
+  textSize = size === 'large' ? 'large' : 'default';
+
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(TEXT_SIZE_STORAGE_KEY, textSize);
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.textSize = textSize;
+  }
+}
+
 /**
  * Cycle through modes: light -> dark -> system -> light
  */
@@ -121,6 +136,9 @@ export const themeStore = {
   get colorMode() {
     return colorMode;
   },
+  get textSize() {
+    return textSize;
+  },
   get resolvedTheme() {
     return resolvedTheme;
   },
@@ -135,6 +153,7 @@ export const themeStore = {
   },
   init,
   setColorMode,
+  setTextSize,
   cycleMode,
   setActiveTheme,
   getResolvedTheme,

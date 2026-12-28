@@ -262,12 +262,12 @@ func (sm *SessionManager) loadSessionContext(ctx context.Context, token string) 
 			u.email, u.username, u.first_name, u.last_name, u.is_active, u.avatar_url, u.requires_password_reset, u.timezone, u.language, u.email_verified, u.created_at, u.updated_at
 		FROM user_sessions s
 		JOIN users u ON s.user_id = u.id
-		WHERE s.session_token IN (?, ?) AND s.is_active = true
+		WHERE s.session_token = ? AND s.is_active = true
 	`
 
 	session := &Session{User: &models.User{}}
 	var avatarURL, timezone, language sql.NullString
-	err := sm.db.QueryRowContext(ctx, query, hashSessionToken(token), token).Scan(
+	err := sm.db.QueryRowContext(ctx, query, hashSessionToken(token)).Scan(
 		&session.ID, &session.UserID, &session.Token, &session.ExpiresAt, &session.IPAddress, &session.UserAgent, &session.IsActive,
 		&session.EnrollmentRequired, &session.AuthPendingType, &session.CreatedAt,
 		&session.User.Email, &session.User.Username, &session.User.FirstName, &session.User.LastName, &session.User.IsActive, &avatarURL, &session.User.RequiresPasswordReset, &timezone, &language, &session.User.EmailVerified, &session.User.CreatedAt, &session.User.UpdatedAt,

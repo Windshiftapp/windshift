@@ -11,7 +11,6 @@
     collectionStore,
     reloadCollection,
     refreshCollectionItem,
-    scheduleCollectionReconciliation,
   } from '../../stores/collectionContext.js';
   import { useCollectionHierarchy } from '../../composables/useCollectionHierarchy.svelte.js';
   import CollectionLevelFilter from './CollectionLevelFilter.svelte';
@@ -28,7 +27,6 @@
   import Toggle from '../../components/Toggle.svelte';
   import RoadmapItemPreview from './RoadmapItemPreview.svelte';
   import CollectionHierarchyLoadMore from './CollectionHierarchyLoadMore.svelte';
-  import { useCollectionEventStream } from '../../composables/useCollectionEventStream.svelte.js';
   import { buildHierarchyDatePatches, projectHierarchyDates } from './roadmapHierarchyDates.js';
   import { boardColumnsForSave } from '../../utils/workItemListColumns.js';
   import Settings from '@lucide/svelte/icons/settings';
@@ -37,7 +35,7 @@
   import Diamond from '@lucide/svelte/icons/diamond';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-  import { getVisibleColor } from '../../utils/colorUtils.js';
+  import { getTextColorForBackground, getVisibleColor } from '../../utils/colorUtils.js';
   import { calendarDayKey as formatDateValue, calendarToday, formatCalendarDay } from '../../utils/dateFormatter.js';
   import { calendarDate as toCalendarDate, calendarMonthStart, calendarMonthPosition, calendarDateAtPosition, civilDays } from './roadmapCalendar.js';
   import { getAppLocale } from '../../stores/appLocale.svelte.js';
@@ -62,6 +60,7 @@
   // Reference data from shared workspace store
   let workspace = $derived(workspaceDataStore.workspace);
   let statuses = $derived(workspaceDataStore.statuses);
+  let statusCategories = $derived(workspaceDataStore.statusCategories || []);
   let itemTypes = $derived(workspaceDataStore.itemTypes || []);
 
   // Gradient
@@ -265,8 +264,8 @@
         if (sysDef?.type === 'date') {
           opts.push({ value: sysDef.identifier, label: sysDef.name });
         }
-      } else if (sf.field_type === 'custom' && sf.custom_field_id) {
-        const cf = customFields.find(c => String(c.id) === String(sf.custom_field_id));
+      } else if (sf.field_type === 'custom') {
+        const cf = customFields.find(c => String(c.id) === String(sf.field_identifier));
         if (cf?.field_type === 'date') {
           opts.push({ value: `cf_${cf.id}`, label: cf.name });
         }
@@ -541,6 +540,16 @@
 
   // The shared loader auto-expands base roots with children on load.
 
+  function getStatusColor(status) {
+    return (
+      status?.category_color ||
+      status?.category?.color ||
+      statusCategories.find((category) => category.id === status?.category_id)?.color ||
+      status?.color ||
+      '#6b7280'
+    );
+  }
+
   // Items with computed bar positions
   let roadmapItems = $derived.by(() => {
     if (!roadmapConfig.start_field_id) return [];
@@ -574,7 +583,7 @@
         }
 
         const status = statuses.find(s => s.id === item.status_id);
-        const color = status?.color || '#6b7280';
+        const color = getStatusColor(status);
 
         return {
           ...item,
@@ -681,12 +690,6 @@
       if (dependencyLinkTypeId) untrack(() => loadLinksForItems(allItemsSorted));
     }
   });
-
-  // Scoped SSE invalidations (WI-1624): any frame runs the existing delta fetch.
-  useCollectionEventStream(
-    () => (collectionId ? { kind: 'collection', id: collectionId } : { kind: 'workspace', id: workspaceId }),
-    { onInvalidate: () => scheduleCollectionReconciliation() }
-  );
 
   // Load links for visible items in batched requests instead of one per item.
   async function loadLinksForItems(items) {
@@ -1166,7 +1169,7 @@
     contextVars={styles.contextVars}
     class="h-screen flex flex-col overflow-hidden {isResizingPanel ? 'roadmap-dragging' : ''}"
     contentClass="p-6 flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden"
-    rootStyle="width: 100%; min-width: 0; max-width: 100%; overscroll-behavior: none;"
+    rootStyle="width: 100%; min-width: 0; max-width: 100%;"
     testid="roadmap-view"
   >
       <!-- Header -->
@@ -1597,6 +1600,7 @@
                             {@const barLeftPx = (adjStart + gridOffset) * colWidth}
                             {@const barWidthPx = Math.max((adjEnd - adjStart) * colWidth, 8)}
                             {@const visibleColor = getVisibleColor(roadmapItem.statusColor)}
+                            {@const barTextColor = getTextColorForBackground(visibleColor)}
 
                             {#if roadmapItem.isMilestone && !roadmapConfig.end_field_id}
                               <!-- Diamond milestone when no end field is configured -->
@@ -1654,7 +1658,7 @@
                                     data-hierarchy-summary={roadmapItem.isSummary ? 'true' : 'false'}
                                     data-hierarchy-adjusted={roadmapItem.hierarchyAdjusted ? 'true' : 'false'}
                                     class="absolute flex items-center rounded group/bar"
-                                    style="left: {barLeftPx}px; width: {barWidthPx}px; top: {(ROW_HEIGHT - 24) / 2}px; height: 24px; background-color: {visibleColor}; opacity: {roadmapItem.isSummary ? '0.65' : '0.85'}; z-index: 10; cursor: {roadmapItem.isSummary ? 'default' : 'grab'}; border: {roadmapItem.isSummary ? '1px dashed currentColor' : 'none'};"
+                                    style="left: {barLeftPx}px; width: {barWidthPx}px; top: {(ROW_HEIGHT - 24) / 2}px; height: 24px; background-color: {visibleColor}; z-index: 10; cursor: {roadmapItem.isSummary ? 'default' : 'grab'}; border: {roadmapItem.isSummary ? '1px dashed currentColor' : 'none'}; color: {barTextColor};"
                                     role="button"
                                     tabindex="0"
                                   >
@@ -1662,14 +1666,14 @@
                                   <div
                                     data-testid="roadmap-resize-left-{item.id}"
                                     class="absolute left-0 top-0 bottom-0 w-2 cursor-col-resize opacity-0 group-hover/bar:opacity-100 rounded-l"
-                                    style="background-color: rgba(0,0,0,0.2);"
+                                    style="background-color: color-mix(in srgb, var(--ds-text) 20%, transparent);"
                                     role="separator"
                                     tabindex="-1"
                                     onpointerdown={(e) => { e.stopPropagation(); onBarPointerDown(e, roadmapItem, 'resize-left'); }}
                                   ></div>
                                 {/if}
 
-                                <span class="text-xs px-2 truncate" style="color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.3);">
+                                <span class="text-xs px-2 truncate" style="color: {barTextColor};">
                                   {#if barWidthPx > 60}
                                     {roadmapItem.title}
                                   {/if}
@@ -1679,7 +1683,7 @@
                                   <div
                                     data-testid="roadmap-resize-right-{item.id}"
                                     class="absolute right-0 top-0 bottom-0 w-2 cursor-col-resize opacity-0 group-hover/bar:opacity-100 rounded-r"
-                                    style="background-color: rgba(0,0,0,0.2);"
+                                    style="background-color: color-mix(in srgb, var(--ds-text) 20%, transparent);"
                                     role="separator"
                                     tabindex="-1"
                                     onpointerdown={(e) => { e.stopPropagation(); onBarPointerDown(e, roadmapItem, 'resize-right'); }}
@@ -1690,7 +1694,7 @@
                               </RoadmapItemPreview>
                             {/if}
                           {:else if schedulePreview?.itemId === item.id}
-                            {@const previewColor = getVisibleColor(statuses.find(s => s.id === item.status_id)?.color || '#6b7280')}
+                            {@const previewColor = getVisibleColor(getStatusColor(statuses.find(s => s.id === item.status_id)))}
                             {@const previewStart = formatCalendarDay(schedulePreview.start, { month: 'short', day: 'numeric' })}
                             {@const previewEnd = schedulePreview.end && formatCalendarDay(schedulePreview.end, { month: 'short', day: 'numeric' })}
                             <div
@@ -1759,14 +1763,6 @@
   .tree-scroll::-webkit-scrollbar-thumb {
     background-color: var(--ds-border);
     border-radius: 4px;
-  }
-
-  /* Prevent scroll chaining / overscroll navigation */
-  .timeline-scroll {
-    overscroll-behavior: contain;
-  }
-  .tree-scroll {
-    overscroll-behavior-y: contain;
   }
 
   /* Resize handle highlight */

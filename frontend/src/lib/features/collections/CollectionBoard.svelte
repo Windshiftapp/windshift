@@ -85,7 +85,6 @@
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
   import { canConfigureBoard } from './boardPermissions.js';
   import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
-  import { useCollectionEventStream } from '../../composables/useCollectionEventStream.svelte.js';
   import { canRunBackgroundSync, onBackgroundSyncAvailable } from '../../utils/backgroundSync.js';
   import { useCollectionDragDrop } from '../../composables/useCollectionDragDrop.js';
   import { createDependencyLoader } from './dependencyLoader.svelte.js';
@@ -260,7 +259,7 @@
   let collapsedColumns = $state({});
 
   // Rank enables manual ordering; bubble prioritizes recent activity.
-  let sortMode = $state('default');
+  const sortMode = $derived(collectionStore.boardSortMode);
   // True when the collection carries an imported default sort, which makes the
   // displayed order non-manual and disables same-column drag reordering.
   let collectionDefaultSortActive = $derived(
@@ -526,9 +525,6 @@
     } catch (e) { /* ignore storage errors */ }
     // MainApp reuses this component across boards, so restore per-view preferences here.
     collapsedColumns = loadCollapsedColumns();
-    sortMode = loadSortMode();
-    // Set sort mode before the store selects page-one items.
-    untrack(() => collectionStore.setBoardSortMode(sortMode));
     if (collectionId || workspaceId) {
       loadBoardConfig();
     }
@@ -594,13 +590,6 @@
       savingMilestoneSwimlaneConfig = false;
     }
   }
-
-  // Scoped SSE invalidations (WI-1624): any frame runs the existing delta fetch,
-  // and a reconnect reconciles. No polling fallback.
-  useCollectionEventStream(
-    () => (collectionId ? { kind: 'collection', id: collectionId } : { kind: 'workspace', id: workspaceId }),
-    { onInvalidate: () => scheduleCollectionReconciliation() }
-  );
 
   // SLA badges ride a board-level cadence instead of the SSE stream. Coupling
   // them to per-change events would scale with board activity and do work for
@@ -938,29 +927,9 @@
     return `board-exclude-rightmost-swimlane-parents-${boardPreferenceScope()}`;
   }
 
-  function sortModeStorageKey() {
-    return `board-sort-mode-${boardPreferenceScope()}`;
-  }
-
-  // Distinguish "no stored preference" (follow the collection's imported
-  // default) from an explicit Rank or Bubble choice, including legacy values.
-  function loadSortMode() {
-    const stored = collectionPreferences.viewStateValue(workspaceId, collectionId, 'board', 'sort_mode');
-    if (stored !== undefined) return stored === 'bubble' ? 'bubble' : stored === 'rank' ? 'rank' : 'default';
-    try {
-      const legacy = localStorage.getItem(sortModeStorageKey());
-      if (legacy === 'bubble') return 'bubble';
-      if (legacy === 'rank') return 'rank';
-    } catch (e) {
-      // Storage is optional; fall through to the collection default.
-    }
-    return 'default';
-  }
-
   function setSortMode(mode) {
-    sortMode = mode === 'bubble' ? 'bubble' : mode === 'rank' ? 'rank' : 'default';
-    collectionPreferences.patchViewState(workspaceId, collectionId, 'board', { sort_mode: sortMode });
-    collectionStore.setBoardSortMode(sortMode);
+    collectionPreferences.patchViewState(workspaceId, collectionId, 'board', { sort_mode: mode });
+    collectionStore.setBoardSortMode(mode);
   }
 
   function setBoardGroupBy(groupBy) {
@@ -1996,7 +1965,7 @@
            axes; the horizontal scrollbar sits at the bottom of the area. -->
       <div
         bind:this={boardScrollElement}
-        class="@container min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto overscroll-contain"
+        class="@container min-h-0 min-w-0 max-w-full flex-1 w-full overflow-auto"
         data-testid="board-scroll-container"
         onfocusin={(event) => {
           const target = event.target;

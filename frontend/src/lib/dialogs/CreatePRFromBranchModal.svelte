@@ -43,8 +43,7 @@
       oncreated?.(result);
     } catch (err) {
       console.error('Failed to create PR:', err);
-      error = err.message || t('scm.failedToCreatePR');
-      errorToast(error);
+      errorToast(err.message || t('scm.failedToCreatePR'));
     } finally {
       submitting = false;
     }

@@ -43,6 +43,20 @@ func parseDBTime(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// assignStatusSince sets when the item entered its current status. That is also
+// the completion time when the status is in a completed category.
+func assignStatusSince(item *models.Item, statusSince sql.NullString, statusCompleted bool) {
+	if !statusSince.Valid {
+		return
+	}
+	if t, ok := parseDBTime(statusSince.String); ok {
+		item.StatusSince = &t
+		if statusCompleted {
+			item.CompletedAt = &t
+		}
+	}
+}
+
 // ItemListParams contains parameters for listing items
 type ItemListParams struct {
 	WorkspaceIDs []int
@@ -237,7 +251,8 @@ var unsortableCustomFieldTypes = map[string]bool{
 	"linking":         true,
 }
 
-// numericCustomFieldSortTypes store scalar numbers or entity/option IDs.
+// numericCustomFieldSortTypes store scalar numbers, entity/option IDs, or
+// references that carry the entity ID next to its display name.
 var numericCustomFieldSortTypes = map[string]bool{
 	"number":               true,
 	"select":               true,
@@ -1141,15 +1156,17 @@ func (r *ItemRepository) buildOrderByClause(params ItemListParams) string {
 	}
 
 	// Use the JSON extraction syntax supported by the active database.
-	var expr string
+	var expr, referenceID string
 	if database.IsPostgresDriver(r.db.GetDriverName()) {
 		expr = fmt.Sprintf("(i.custom_field_values->>'%s')", sortBy)
+		referenceID = fmt.Sprintf("(i.custom_field_values->'%s'->>'id')", sortBy)
 	} else {
 		expr = fmt.Sprintf(`NULLIF(i.custom_field_values, '') ->> '$.%q'`, sortBy)
+		referenceID = fmt.Sprintf(`NULLIF(i.custom_field_values, '') ->> '$.%q.id'`, sortBy)
 	}
 
 	if numericCustomFieldSortTypes[fieldType] {
-		expr = fmt.Sprintf("CAST(%s AS NUMERIC)", expr)
+		expr = fmt.Sprintf("CAST(COALESCE(%s, %s) AS NUMERIC)", referenceID, expr)
 	}
 
 	return fmt.Sprintf(" ORDER BY %s %s, i.id ASC", expr, direction)
@@ -1302,16 +1319,7 @@ func scanItemRow(scanner interface{ Scan(dest ...any) error }, extra ...any) (mo
 	if endDate.Valid {
 		item.EndDate = &endDate.Time
 	}
-	if statusSince.Valid {
-		if t, ok := parseDBTime(statusSince.String); ok {
-			item.StatusSince = &t
-			// status_since is the transition into the current status, so it is
-			// the completion time when that status is in a completed category.
-			if statusCompleted {
-				item.CompletedAt = &t
-			}
-		}
-	}
+	assignStatusSince(&item, statusSince, statusCompleted)
 	if storyPoints.Valid {
 		item.StoryPoints = &storyPoints.Float64
 	}

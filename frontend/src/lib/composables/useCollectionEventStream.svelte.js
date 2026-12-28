@@ -7,9 +7,10 @@ const DEBOUNCE_MS = 250;
 /**
  * Subscribes to a collection's (or workspace's) coarse invalidation stream and
  * batches refreshes. Every frame maps to the caller's existing delta fetch, so
- * the stream never has to carry item-level detail.
+ * the stream never has to carry item-level detail. A changed `session` opens a
+ * new stream for the same scope and drops refreshes the old one had scheduled.
  *
- * @param {() => ({ kind: 'collection'|'workspace', id: number|string|null }|null)} getScope
+ * @param {() => ({ kind: 'collection'|'workspace', id: number|string|null, session?: string }|null)} getScope
  * @param {{ onInvalidate?: () => unknown, debounceMs?: number }} [handlers]
  * @returns {{ readonly connected: boolean }}
  */
@@ -18,7 +19,7 @@ export function useCollectionEventStream(getScope, handlers = {}) {
   let scopeKey = $derived.by(() => {
     const scope = getScope();
     if (!scope || scope.id == null || scope.id === '') return null;
-    return `${scope.kind}:${scope.id}`;
+    return `${scope.kind}:${scope.id}:${scope.session ?? ''}`;
   });
 
   $effect(() => {

@@ -12,6 +12,7 @@ const RunnerLivenessWindow = 90 * time.Second
 
 // RunnerRegistrationToken exposes enrollment metadata, not the secret.
 type RunnerRegistrationToken struct {
+	WorkspaceID      *int       `json:"workspace_id,omitempty"`
 	ID               int        `json:"id"`
 	PoolCapabilityID int        `json:"pool_capability_id"`
 	TokenPrefix      string     `json:"token_prefix"` // display only; lookup is by hash
@@ -24,6 +25,7 @@ type RunnerRegistrationToken struct {
 
 // RunnerInstance exposes a registered runner's pool and liveness metadata.
 type RunnerInstance struct {
+	WorkspaceID      *int       `json:"workspace_id,omitempty"`
 	ID               int        `json:"id"`
 	PoolCapabilityID int        `json:"pool_capability_id"`
 	Name             string     `json:"name,omitempty"`

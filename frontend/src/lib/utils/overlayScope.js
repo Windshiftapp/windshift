@@ -177,7 +177,7 @@ function handleTab(event) {
       return;
     }
     const trigger = options.trigger?.();
-    options.close?.();
+    if (!options.keepOpenOnTab) options.close?.();
     focus(nextFromTrigger(scope, trigger, event.shiftKey));
     return;
   }
@@ -195,7 +195,10 @@ function handleTab(event) {
 function handleKeydown(event) {
   const scope = activeScope();
   if (!scope) return;
-  const popup = popupFor(scope, event.target);
+  const popup =
+    popupFor(scope, event.target) ||
+    (event.key === 'Escape' &&
+      [...scope.popups.entries()].findLast(([, options]) => options.keepOpenOnTab));
   if (popup) {
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
@@ -374,6 +377,9 @@ export function createOwnedPopup() {
         );
       },
       close: () => options.close?.(),
+      get keepOpenOnTab() {
+        return options.keepOpenOnTab;
+      },
       keepTabStops: options.keepTabStops ?? true,
     };
     scope.popups.set(root, resolved);

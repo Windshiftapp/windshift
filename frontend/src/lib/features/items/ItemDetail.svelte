@@ -9,7 +9,8 @@
   import { items as itemsApi } from '../../api/items.js';
   import TransitionScreenModal from '../../dialogs/TransitionScreenModal.svelte';
   import { ai } from '../../api/ai.js';
-  import { navigate, currentRoute } from '../../router.js';
+  import { navigate, currentRoute, setDisplayPath, updateQueryParams } from '../../router.js';
+  import { formatItemKey } from '../../utils/itemKey.js';
   import { publicBaseURL } from '../../runtime/contextPath.js';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
   import { itemDetailStore } from '../../stores/itemDetailStore.svelte.js';
@@ -95,11 +96,21 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   const canEdit = $derived(workspacePermissions.canEdit(itemWorkspaceId));
   const canCreate = $derived(workspacePermissions.canCreate(itemWorkspaceId));
   let workspace = $derived(itemDetailStore.workspace);
+  const resolvedKey = $derived(formatItemKey({
+    workspace_key: item?.workspace_key || (workspace?.id === item?.workspace_id ? workspace?.key : null),
+    workspace_item_number: item?.workspace_item_number,
+  }));
+  const itemKey = $derived(resolvedKey ?? `ITEM-${item?.workspace_item_number}`);
+  const keyPath = $derived(resolvedKey ? `/item/${resolvedKey}` : null);
+
+  $effect(() => {
+    const { view, path, params } = $currentRoute;
+    if (isModal || !keyPath || view !== 'item-detail' || !path.startsWith('/workspaces/')) return;
+    if (String(params.itemId) === String(item?.id)) setDisplayPath(keyPath);
+  });
 
   useDocumentTitle(() => {
     if (!item?.workspace_item_number) return '';
-    const k = item.workspace_key || workspace?.key;
-    const itemKey = k ? `${k}-${item.workspace_item_number}` : `ITEM-${item.workspace_item_number}`;
     return `${itemKey} ${item.title || ''}`;
   });
 
@@ -225,7 +236,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   let typeChangeTarget = $state(null);
   let selectedTypeChangeStatusId = $state(null);
   let changingItemType = $state(false);
-  let typeChangeError = $state(null);
 
   let availableSubIssueTypes = $derived(itemDetailStore.availableSubIssueTypes);
 
@@ -250,6 +260,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   // canonicalize the URL after the user has moved on.
   let loadGeneration = 0;
   let destroyed = false;
+  let keyLookupController = null;
 
   // Timer guard flag to prevent duplicate timer starts
   let isStartingTimer = $state(false);
@@ -413,14 +424,9 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   }
 
   async function handleCopyKey() {
-    const key = `${item.workspace_key || workspace?.key || 'WORK'}-${item.workspace_item_number}`;
-    const ok = await copyToClipboard(key);
+    const ok = await copyToClipboard(itemKey);
     if (!ok) console.error('[handleCopyKey] Failed to copy key to clipboard');
-    else showCopySuccess(key);
-  }
-
-  function showCopySuccess(key) {
-    successToast(`${item?.workspace_key || workspace?.key || 'WORK'}-${item?.workspace_item_number}`, t('toast.copied'));
+    else successToast(itemKey, t('toast.copied'));
   }
   
   async function handleSaveField(detail) {
@@ -489,8 +495,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     // route here would replace it with the full-page view. Only the full-page
     // detail needs to mirror the active tab into the URL.
     if (isModal) return;
-    const url = `/workspaces/${workspaceId}/items/${itemId}${tab !== 'comments' ? `?tab=${tab}` : ''}`;
-    navigate(url, { replace: detail.replace === true });
+    updateQueryParams({ tab: tab === 'comments' ? null : tab }, { push: detail.replace !== true });
   }
   
   function handleCreateSubIssue() {
@@ -731,9 +736,9 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       const copiedItem = await itemDetailStore.copyItem();
 
       // Show clickable success toast that navigates to the copied item
-      const itemKey = (() => { const k = copiedItem.workspace_key || workspace?.key; return k ? `${k}-${copiedItem.workspace_item_number}` : `ITEM-${copiedItem.workspace_item_number}`; })();
+      const copiedKey = formatItemKey(copiedItem) ?? formatItemKey({ workspace_key: workspace?.key || 'ITEM', workspace_item_number: copiedItem.workspace_item_number });
       addToast({
-        title: t('items.itemCopiedAs', { key: itemKey }),
+        title: t('items.itemCopiedAs', { key: copiedKey }),
         message: t('items.clickToViewCopied'),
         variant: 'success',
         duration: 15000,
@@ -782,7 +787,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 
   async function handleItemTypeChange(targetType) {
     if (!targetType || !item || targetType.id === item.item_type_id) return;
-    typeChangeError = null;
     typeChangeTarget = targetType;
 
     try {
@@ -810,7 +814,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 
     try {
       changingItemType = true;
-      typeChangeError = null;
       const updated = await itemsApi.changeType(item.id, {
         target_item_type_id: itemTypeId,
         ...(targetStatusId ? { target_status_id: targetStatusId } : {})
@@ -824,10 +827,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       successToast(t('items.itemTypeChanged'));
     } catch (error) {
       console.error('Failed to change item type:', error);
-      typeChangeError = error.message || String(error);
-      if (!showTypeChangeModal) {
-        errorToast(typeChangeError);
-      }
+      errorToast(error.message || String(error));
     } finally {
       changingItemType = false;
     }
@@ -839,7 +839,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
     typeChangeAnalysis = null;
     typeChangeTarget = null;
     selectedTypeChangeStatusId = null;
-    typeChangeError = null;
   }
 
   function handleDeleteItem() {
@@ -889,11 +888,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
         : `/workspaces/${workspaceId}/list`;
       navigate(url);
     }
-  }
-
-  function handleDeleteError(err) {
-    console.error('Failed to delete item:', err);
-    showError(t('items.failedToDelete'), err.message || String(err));
   }
 
   async function toggleWatch() {
@@ -1127,7 +1121,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       return;
     }
 
-    const itemKey = (() => { const k = item.workspace_key || workspace?.key; return k ? `${k}-${item.workspace_item_number}` : `ITEM-${item.workspace_item_number}`; })();
     const commands = [];
 
     // Add Link command
@@ -1200,7 +1193,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       description: 'Copy a shareable link to this work item',
       keywords: ['copy', 'link', 'share', 'url'],
       action: async () => {
-        const url = `${publicBaseURL()}/workspaces/${workspaceId}/items/${itemId}`;
+        const url = `${publicBaseURL()}${keyPath ?? `/workspaces/${workspaceId}/items/${itemId}`}`;
         const ok = await copyToClipboard(url);
         if (ok) successToast(t('items.itemLinkCopied'));
         else errorToast(t('items.failedToCopyToClipboard'));
@@ -1250,13 +1243,36 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   onDestroy(() => {
     destroyed = true;
     loadGeneration += 1;
+    keyLookupController?.abort();
     // Unregister context commands when component is destroyed
     unregisterContextCommands('item-detail');
   });
 
+  function openCanonicalRoute(target) {
+    if (!target?.id || !target.workspace_id) return false;
+    const suffix = window.location.search + window.location.hash;
+    navigate(`/workspaces/${target.workspace_id}/items/${target.id}${suffix}`, { replace: true });
+    return true;
+  }
+
+  async function findItemByKey() {
+    keyLookupController?.abort();
+    keyLookupController = new AbortController();
+    try {
+      return await itemsApi.getByKey(workspaceKey, itemNumber, { signal: keyLookupController.signal });
+    } catch {
+      return null;
+    }
+  }
+
   // Load data using the store
   async function loadData() {
     const generation = ++loadGeneration;
+    if (canonicalizeKeyRoute && !isModal) {
+      const target = await findItemByKey();
+      if (destroyed || generation !== loadGeneration || openCanonicalRoute(target)) return false;
+    }
+
     const lookupWorkspaceKey = workspaceKey || (workspaceId && !/^\d+$/.test(String(workspaceId)) ? workspaceId : null);
     const lookupItemNumber = itemNumber || (lookupWorkspaceKey ? itemId : null);
 
@@ -1296,10 +1312,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
       workspaceId = itemDetailStore.workspaceId;
     }
 
-    if (canonicalizeKeyRoute && !isModal && resolvedItem?.id && resolvedItem.workspace_id) {
-      const suffix = tab !== 'comments' ? `?tab=${tab}` : '';
-      navigate(`/workspaces/${resolvedItem.workspace_id}/items/${resolvedItem.id}${suffix}`, { replace: true });
-    }
+    if (canonicalizeKeyRoute && !isModal) openCanonicalRoute(resolvedItem);
 
     // Load attachment settings and attachments (still using composable)
     await attachmentManager.loadSettings();
@@ -1593,12 +1606,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
         </p>
       </div>
 
-      {#if typeChangeError}
-        <div class="rounded border px-3 py-2 text-sm" style="border-color: var(--ds-border-danger); color: var(--ds-text-danger); background-color: var(--ds-background-danger);">
-          {typeChangeError}
-        </div>
-      {/if}
-
       <div class="rounded p-3" style="background-color: var(--ds-surface-raised);">
         <div class="text-sm mb-2" style="color: var(--ds-text-subtle);">
           Current status: <span style="color: var(--ds-text);">{objectDisplayName({ id: typeChangeAnalysis.current_status_id, name: typeChangeAnalysis.current_status_name }, 'status') || 'None'}</span>
@@ -1636,7 +1643,6 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   bind:show={itemDetailStore.showDeleteDialog}
   item={itemDetailStore.item}
   ondeleted={handleDeleteComplete}
-  onerror={handleDeleteError}
 />
 
 <!-- Link Item Modal -->

@@ -108,14 +108,14 @@ function permissionLocaleKey(permissionKey) {
 
 export function systemPermissionName(permission) {
   const key = permission?.permission_key;
-  return permission?.is_system && key
+  return key
     ? t(`systemCatalog.permissions.${permissionLocaleKey(key)}.name`)
     : permission?.permission_name;
 }
 
 export function systemPermissionDescription(permission) {
   const key = permission?.permission_key;
-  return permission?.is_system && key
+  return key
     ? t(`systemCatalog.permissions.${permissionLocaleKey(key)}.description`)
     : permission?.description;
 }

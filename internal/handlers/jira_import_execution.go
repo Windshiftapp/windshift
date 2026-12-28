@@ -317,7 +317,7 @@ func recordJiraBulkFetchResults(
 				slog.String("issue", key),
 				slog.String("source_id", fetchError.ID),
 				slog.String("error", fetchError.Message()))
-			recordJiraBulkFetchFailure(projectKey, key, xrayPlan, progress)
+			recordJiraBulkFetchFailure(projectKey, key, errors.New(fetchError.Message()), xrayPlan, progress)
 		}
 	}
 
@@ -326,9 +326,11 @@ func recordJiraBulkFetchResults(
 			continue
 		}
 		failed[key] = true
+		fetchErr := errJiraIssueOmitted
 		if len(unattributed) > 0 {
 			fetchError := unattributed[0]
 			unattributed = unattributed[1:]
+			fetchErr = errors.New(fetchError.Message())
 			slog.Error("Failed to fetch Jira issue",
 				slog.String("component", "jira"),
 				slog.String("issue", key),
@@ -339,22 +341,29 @@ func recordJiraBulkFetchResults(
 				slog.String("component", "jira"),
 				slog.String("issue", key))
 		}
-		recordJiraBulkFetchFailure(projectKey, key, xrayPlan, progress)
+		recordJiraBulkFetchFailure(projectKey, key, fetchErr, xrayPlan, progress)
 	}
 
 	// More errors than missing keys (an id that is not part of this batch).
 	// Count them so a reported failure is never lost.
-	for range unattributed {
+	for _, fetchError := range unattributed {
 		progress.FailedIssues++
+		progress.AddError("issue", "", "", errors.New(fetchError.Message()))
 	}
 }
 
-func recordJiraBulkFetchFailure(projectKey, key string, xrayPlan *xrayImportPlan, progress *ImportProgress) {
+// errJiraIssueOmitted reports a requested issue that Jira left out of a bulk
+// fetch response without naming an error.
+var errJiraIssueOmitted = errors.New("jira did not return the requested issue")
+
+func recordJiraBulkFetchFailure(projectKey, key string, err error, xrayPlan *xrayImportPlan, progress *ImportProgress) {
 	if xrayPlan.isTest(projectKey, key) {
 		progress.FailedTests++
+		progress.AddError("test_case", key, "", err)
 		return
 	}
 	progress.FailedIssues++
+	progress.AddError("issue", key, "", err)
 }
 
 func jiraImportTerminalOutcome(progress *ImportProgress) (status, phase, errorMessage string) {
@@ -510,6 +519,10 @@ func (h *JiraImportHandler) executeImportWithClientContext(ctx context.Context, 
 	}
 	if issueLinkImportErr != nil {
 		progress.FailedLinks = 1
+		progress.AddError("link", "", "", issueLinkImportErr)
+	}
+	if ctx.Err() == nil {
+		h.importUserAvatars(ctx, jobID)
 	}
 	if h.finishTimedOutJiraImport(ctx, jobID, progress) {
 		return
@@ -632,6 +645,7 @@ func (h *JiraImportHandler) setupJiraProject(
 	if wsMapping == nil {
 		slog.Warn("No workspace mapping found for project", slog.String("component", "jira"), slog.String("project", projectKey))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", errors.New("no workspace mapping found"))
 		return nil, false
 	}
 
@@ -640,7 +654,13 @@ func (h *JiraImportHandler) setupJiraProject(
 	if err != nil {
 		slog.Error("Failed to ensure workspace", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", err)
 		return nil, false
+	}
+	if wsMapping.CreateNew {
+		if err := h.importProjectAvatar(ctx, jobID, projectKey, workspaceID, createdByUserID, client); err != nil {
+			slog.Warn("Failed to import Jira project avatar", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
+		}
 	}
 	if h.failOnMappingFailure(jobID, progress) {
 		return nil, false
@@ -675,6 +695,7 @@ func (h *JiraImportHandler) setupJiraProject(
 			slog.String("project", projectKey),
 			slog.Any("error", err))
 		progress.FailedProjects++
+		progress.AddError("project", projectKey, "", err)
 		return nil, false
 	}
 	im.jsmImport = jsmImport
@@ -770,6 +791,7 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		if err != nil {
 			slog.Error("Failed to get issue keys", slog.String("component", "jira"), slog.String("project", projectKey), slog.Any("error", err))
 			im.progress.FailedProjects++
+			im.progress.AddError("project", projectKey, "", err)
 			return true, false
 		}
 	}
@@ -825,11 +847,7 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		if err != nil {
 			slog.Error("Failed to fetch issues batch", slog.String("component", "jira"), slog.Any("error", err))
 			for _, issueKey := range batch {
-				if xrayPlan.isTest(projectKey, issueKey) {
-					im.progress.FailedTests++
-				} else {
-					im.progress.FailedIssues++
-				}
+				recordJiraBulkFetchFailure(projectKey, issueKey, err, xrayPlan, im.progress)
 			}
 			continue
 		}
@@ -867,6 +885,7 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 	type subresourceFailures struct {
 		comments int
 		worklogs int
+		err      error
 	}
 	failures := make([]subresourceFailures, len(issues))
 	jiraParallel(ctx, h.importConcurrency, len(issues), func(ctx context.Context, idx int) {
@@ -880,7 +899,8 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 				slog.String("issue", issues[idx].Key),
 				slog.Any("error", err))
 		}
-		failures[idx] = subresourceFailures{comments: comments, worklogs: worklogs}
+		failures[idx] = subresourceFailures{comments: comments, worklogs: worklogs, err: err}
+		h.completeAttachmentMediaIDs(ctx, &issues[idx], im.client)
 		if h.importWatchers {
 			h.completeIssueWatchers(ctx, &issues[idx], im.client)
 		}
@@ -893,9 +913,15 @@ func (h *JiraImportHandler) completeJiraBatchSubresources(ctx context.Context, i
 			}
 		}
 	})
-	for _, failure := range failures {
+	for idx, failure := range failures {
 		im.progress.FailedComments += failure.comments
 		im.progress.FailedWorklogs += failure.worklogs
+		if failure.comments > 0 {
+			im.progress.AddError("comment", issues[idx].Key, "", failure.err)
+		}
+		if failure.worklogs > 0 {
+			im.progress.AddError("worklog", issues[idx].Key, "", failure.err)
+		}
 	}
 }
 
@@ -1032,6 +1058,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("issue", issue.Key),
 					slog.Any("error", definitionErr))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, definitionErr)
 				continue
 			}
 			definition, exists := xrayDefinitions[issue.ID]
@@ -1040,6 +1067,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("component", "jira"),
 					slog.String("issue", issue.Key))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, errors.New("missing Xray Test definition"))
 				continue
 			}
 			if _, err := h.importXrayTestCase(im.jobID, im.workspaceID, &issue, definition); err != nil {
@@ -1048,6 +1076,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 					slog.String("issue", issue.Key),
 					slog.Any("error", err))
 				im.progress.FailedTests++
+				im.progress.AddError("test_case", issue.Key, issue.Fields.Summary, err)
 			} else {
 				im.progress.ImportedTests++
 			}
@@ -1060,6 +1089,7 @@ func (h *JiraImportHandler) importJiraBatchIssues(
 		if err != nil {
 			slog.Error("Failed to import issue", slog.String("component", "jira"), slog.String("issue", issue.Key), slog.Any("error", err))
 			im.progress.FailedIssues++
+			im.progress.AddError("issue", issue.Key, issue.Fields.Summary, err)
 		} else {
 			im.progress.ImportedIssues++
 		}
@@ -1622,6 +1652,51 @@ func (h *JiraImportHandler) completeJiraIssueSubresources(ctx context.Context, i
 		errs = append(errs, err)
 	}
 	return failedComments, failedWorklogs, errors.Join(errs...)
+}
+
+// completeAttachmentMediaIDs loads the Media Services ids of an issue's
+// attachments when a description or comment embeds a file that neither its id
+// nor its name identifies. Each attachment costs one request, so issues whose
+// media already resolves are left alone.
+func (h *JiraImportHandler) completeAttachmentMediaIDs(ctx context.Context, issue *jira.JiraIssue, client jira.Client) {
+	mediaClient, ok := client.(jira.AttachmentMediaClient)
+	if !ok || issue == nil || !h.storage.Enabled() || !jiraIssueHasUnidentifiedMedia(issue) {
+		return
+	}
+	for idx := range issue.Fields.Attachment {
+		attachment := &issue.Fields.Attachment[idx]
+		if attachment.ID == "" {
+			continue
+		}
+		mediaID, err := mediaClient.GetAttachmentMediaID(ctx, attachment.ID)
+		if err != nil {
+			slog.Warn("Failed to load Jira attachment media id",
+				slog.String("component", "jira"),
+				slog.String("issue", issue.Key),
+				slog.String("attachmentID", attachment.ID),
+				slog.Any("error", err))
+			continue
+		}
+		attachment.MediaID = mediaID
+	}
+}
+
+// jiraIssueHasUnidentifiedMedia reports whether the description or a comment
+// embeds a file that matches no attachment by id or file name.
+func jiraIssueHasUnidentifiedMedia(issue *jira.JiraIssue) bool {
+	if len(issue.Fields.Attachment) == 0 {
+		return false
+	}
+	media := jira.CollectADFMedia(issue.Fields.Description)
+	if issue.Fields.Comment != nil {
+		for _, comment := range issue.Fields.Comment.Comments {
+			media = append(media, jira.CollectADFMedia(comment.Body)...)
+		}
+	}
+	lookup := jira.NewMediaLookup(issue.Fields.Attachment)
+	return slices.ContainsFunc(media, func(reference jira.MediaReference) bool {
+		return lookup(reference) == ""
+	})
 }
 
 func (h *JiraImportHandler) completeIssueWatchers(ctx context.Context, issue *jira.JiraIssue, client jira.Client) {
@@ -3078,7 +3153,21 @@ func (h *JiraImportHandler) ensureJiraIssueKeyCustomField(jobID string) (int, er
 	return fieldID, nil
 }
 
-// ensureMilestones creates milestones for Jira versions in a workspace
+// jiraVersionMilestoneStatus maps a Jira version to a milestone status. Jira
+// hides archived versions, so one archived without a release is not planned work.
+func jiraVersionMilestoneStatus(m VersionMapping) string {
+	switch {
+	case m.Released:
+		return "completed"
+	case m.Archived:
+		return "cancelled" //nolint:misspell // Persisted API status.
+	default:
+		return "planning"
+	}
+}
+
+// ensureMilestones creates milestones for Jira versions in a workspace and
+// refreshes the ones an earlier import created.
 // Returns a map from Jira version ID to Windshift milestone ID
 //
 //nolint:unparam // error return kept for interface consistency with other ensure* methods
@@ -3088,6 +3177,35 @@ func (h *JiraImportHandler) ensureMilestones(_ context.Context, jobID string, wo
 
 	for _, m := range mappings {
 		if !m.CreateNew {
+			continue
+		}
+
+		params := services.CreateMilestoneParams{
+			Name:        m.JiraName,
+			Description: m.Description,
+			Status:      jiraVersionMilestoneStatus(m),
+			IsGlobal:    false,
+			WorkspaceID: &workspaceID,
+		}
+		if m.ReleaseDate != "" {
+			params.TargetDate = &m.ReleaseDate
+		}
+
+		imported, err := h.imports.FindImportedMilestone(jobID, m.JiraID, workspaceID)
+		if err != nil {
+			return result, err
+		}
+		if imported != nil {
+			if err := h.imports.RefreshMilestone(imported, params); err != nil {
+				slog.Error("Failed to refresh milestone", slog.String("component", "jira"), slog.String("version", m.JiraName), slog.Any("error", err))
+			}
+			result[m.JiraID] = imported.ID
+			if err := h.recordMapping(jobID, "milestone", m.JiraID, m.JiraName, imported.ID, map[string]any{
+				"action":      "update_existing",
+				"was_created": false,
+			}); err != nil {
+				return nil, fmt.Errorf("record Jira milestone mapping: %w", err)
+			}
 			continue
 		}
 
@@ -3107,24 +3225,8 @@ func (h *JiraImportHandler) ensureMilestones(_ context.Context, jobID string, wo
 			continue
 		}
 
-		// Determine status based on released flag
-		status := "planning"
-		if m.Released {
-			status = "completed"
-		}
-
 		// Create milestone
-		var jiraTargetDate *string
-		if m.ReleaseDate != "" {
-			jiraTargetDate = &m.ReleaseDate
-		}
-		milestone, err := planningSvc.CreateMilestone(services.CreateMilestoneParams{
-			Name:        m.JiraName,
-			TargetDate:  jiraTargetDate,
-			Status:      status,
-			IsGlobal:    false,
-			WorkspaceID: &workspaceID,
-		})
+		milestone, err := planningSvc.CreateMilestone(params)
 		if err != nil {
 			slog.Error("Failed to create milestone", slog.String("component", "jira"), slog.String("version", m.JiraName), slog.Any("error", err))
 			continue

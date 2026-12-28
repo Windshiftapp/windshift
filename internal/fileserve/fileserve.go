@@ -159,12 +159,16 @@ func ContentDisposition(disposition, filename string) string {
 }
 
 // sanitizeFilename drops control characters (CR, LF, NUL, and the rest) that
-// have no place in a header value. Everything else — including Unicode — is
-// preserved for mime.FormatMediaType to encode.
+// have no place in a header value and replaces path separators, so a client
+// cannot be steered out of its download directory. Everything else — including
+// Unicode — is preserved for mime.FormatMediaType to encode.
 func sanitizeFilename(name string) string {
 	return strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\r' || unicode.IsControl(r) {
 			return -1
+		}
+		if r == '/' || r == '\\' {
+			return '_'
 		}
 		return r
 	}, name)

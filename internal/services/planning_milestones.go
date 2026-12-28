@@ -1288,6 +1288,46 @@ type MilestoneProgressReport struct {
 
 // GetMilestoneProgress retrieves progress report for a milestone.
 func (s *PlanningService) GetMilestoneProgress(milestoneID int, workspaceIDs []int) (*MilestoneProgressReport, error) {
+	report, err := s.milestoneProgressHeader(milestoneID)
+	if err != nil {
+		return nil, err
+	}
+
+	acc, err := s.buildProgressReport(repository.ItemFilters{MilestoneID: &milestoneID}, workspaceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get milestone progress: %w", err)
+	}
+
+	report.TotalItems = acc.TotalItems
+	report.CompletedItems = acc.CompletedItems
+	report.PercentComplete = acc.PercentComplete
+	report.StatusBreakdown = acc.StatusBreakdown
+	report.ItemsByCategory = acc.ItemsByCategory
+
+	return report, nil
+}
+
+// GetMilestoneProgressCounts is GetMilestoneProgress for callers that show only
+// the totals. It leaves StatusBreakdown and ItemsByCategory empty.
+func (s *PlanningService) GetMilestoneProgressCounts(milestoneID int, workspaceIDs []int) (*MilestoneProgressReport, error) {
+	report, err := s.milestoneProgressHeader(milestoneID)
+	if err != nil || len(workspaceIDs) == 0 {
+		return report, err
+	}
+
+	report.TotalItems, report.CompletedItems, err = s.items.CountMilestoneItems(context.Background(), milestoneID, workspaceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count milestone progress: %w", err)
+	}
+	if report.TotalItems > 0 {
+		report.PercentComplete = float64(report.CompletedItems) / float64(report.TotalItems) * 100.0
+	}
+
+	return report, nil
+}
+
+// milestoneProgressHeader loads the milestone details of a progress report.
+func (s *PlanningService) milestoneProgressHeader(milestoneID int) (*MilestoneProgressReport, error) {
 	var report MilestoneProgressReport
 	report.MilestoneID = milestoneID
 	// Get milestone details
@@ -1311,18 +1351,6 @@ func (s *PlanningService) GetMilestoneProgress(milestoneID int, workspaceIDs []i
 		report.TargetDate = &targetDate.String
 	}
 	report.CategoryColor = categoryColor.String
-
-	// Get status breakdown and items grouped by status category
-	acc, err := s.buildProgressReport(repository.ItemFilters{MilestoneID: &milestoneID}, workspaceIDs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get milestone progress: %w", err)
-	}
-
-	report.TotalItems = acc.TotalItems
-	report.CompletedItems = acc.CompletedItems
-	report.PercentComplete = acc.PercentComplete
-	report.StatusBreakdown = acc.StatusBreakdown
-	report.ItemsByCategory = acc.ItemsByCategory
 
 	return &report, nil
 }

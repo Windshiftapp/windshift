@@ -956,6 +956,14 @@ export default {
       "loading": "正在加载工作区代理…",
       "modelUnavailable": "模型不可用",
       "noMatchesDescription": "尝试其他名称、标识、用途或角色类型。",
+      "tabs": {
+        "active": "活跃",
+        "archived": "已归档"
+      },
+      "emptyActiveTitle": "没有活跃的代理",
+      "emptyActiveDescription": "已归档的代理可在“已归档”标签页中查看。",
+      "emptyArchivedTitle": "没有已归档的代理",
+      "emptyArchivedDescription": "从此工作区归档的代理将显示在这里。",
       "noMatchesTitle": "没有匹配的代理",
       "ownedBy": "归 {name} 所有",
       "searchPlaceholder": "搜索代理",

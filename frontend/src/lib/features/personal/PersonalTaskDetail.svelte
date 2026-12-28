@@ -166,7 +166,6 @@
       item = { ...item, status_id: targetStatusId };
       onupdate?.();
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'togglePersonalTask' });
     } finally {
       saving = false;
@@ -183,7 +182,6 @@
       item = { ...item, title: next };
       onupdate?.();
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'saveTitle' });
       // Keep the editor open so the value is not lost.
       throw err;
@@ -200,7 +198,6 @@
       editingDescription = false;
       onupdate?.();
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'saveDescription' });
     } finally {
       saving = false;
@@ -215,7 +212,6 @@
       item = { ...item, due_date: dueDate };
       onupdate?.();
     } catch (err) {
-      error = err.message;
       surfaceError(err, { context: 'saveDueDate' });
     } finally {
       saving = false;
@@ -261,7 +257,6 @@
       await attachmentsApi.delete(attachment.id);
       attachments = attachments.filter(a => a.id !== attachment.id);
     } catch (err) {
-      error = 'Failed to delete attachment';
       surfaceError(err, { context: 'deleteAttachment' });
     }
   }

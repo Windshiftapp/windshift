@@ -66,8 +66,7 @@
       oncreated?.(result);
     } catch (err) {
       console.error('Failed to create branch:', err);
-      error = err.message || t('scm.failedToCreateBranch');
-      errorToast(error);
+      errorToast(err.message || t('scm.failedToCreateBranch'));
     } finally {
       submitting = false;
     }

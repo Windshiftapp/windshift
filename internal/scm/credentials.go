@@ -11,6 +11,7 @@ import (
 
 	"windshift/internal/database"
 	"windshift/internal/models"
+	"windshift/internal/repository"
 	"windshift/internal/sso"
 )
 
@@ -65,6 +66,20 @@ type CredentialResolver struct {
 	encryption  *sso.SecretEncryption
 	httpClients *HTTPClientPool
 	enabledOnly bool
+	workspaceID *int
+}
+
+// ForWorkspace limits credential lookup to a workspace's available connections.
+func (r CredentialResolver) ForWorkspace(workspaceID int) *CredentialResolver {
+	r.workspaceID = &workspaceID
+	return &r
+}
+
+func (r *CredentialResolver) connectionFilter(connectionID int) (predicate string, args []any) {
+	if r.workspaceID != nil {
+		return ` WHERE wsc.id = ? AND ` + repository.SCMWorkspaceAccessSQL, []any{connectionID, *r.workspaceID}
+	}
+	return ` WHERE wsc.id = ? AND (NOT ? OR (wsc.enabled AND sp.enabled))`, []any{connectionID, r.enabledOnly}
 }
 
 // EnabledConnectionsOnly requires both the workspace connection and its provider to be enabled.
@@ -146,7 +161,8 @@ func (r *CredentialResolver) GetCredentialsByConnectionID(ctx context.Context, c
 	var wsOAuthExpiresAt sql.NullTime
 	var oauthClientID sql.NullString
 
-	err := r.db.QueryRow(`
+	filter, args := r.connectionFilter(connectionID)
+	err := r.db.QueryRowContext(ctx, `
 		SELECT
 			wsc.scm_provider_id,
 			sp.provider_type, sp.auth_method, sp.base_url,
@@ -157,8 +173,7 @@ func (r *CredentialResolver) GetCredentialsByConnectionID(ctx context.Context, c
 			wsc.oauth_token_expires_at, wsc.personal_access_token_encrypted
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.id = ? AND (NOT ? OR (wsc.enabled AND sp.enabled))
-	`, connectionID, r.enabledOnly).Scan(
+	`+filter, args...).Scan(
 		&providerID,
 		&creds.ProviderType, &creds.AuthMethod, &baseURL,
 		&providerPATEnc,
@@ -259,7 +274,8 @@ func (r *CredentialResolver) GetCredentialsForUser(ctx context.Context, connecti
 	var ghAppID, ghAppPrivateKeyEnc, ghAppInstallationID sql.NullString
 	var providerPATEnc, wsPATEnc sql.NullString
 
-	err := r.db.QueryRow(`
+	filter, args := r.connectionFilter(connectionID)
+	err := r.db.QueryRowContext(ctx, `
 		SELECT
 			wsc.scm_provider_id,
 			sp.provider_type, sp.auth_method, sp.base_url,
@@ -269,8 +285,7 @@ func (r *CredentialResolver) GetCredentialsForUser(ctx context.Context, connecti
 			wsc.personal_access_token_encrypted
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.id = ? AND (NOT ? OR (wsc.enabled AND sp.enabled))
-	`, connectionID, r.enabledOnly).Scan(
+	`+filter, args...).Scan(
 		&providerID,
 		&providerType, &authMethod, &baseURL,
 		&oauthClientID, &oauthClientSecretEnc,

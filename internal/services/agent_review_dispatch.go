@@ -104,7 +104,7 @@ func (s *BindingService) DispatchReview(ctx context.Context, req ReviewDispatchR
 	}
 	// Resolve the repository credential now so a broken or unauthorized SCM
 	// connection fails in action history before a review row is reserved.
-	if _, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, *repo.SCMConnectionID, req.ActorUserID); err != nil {
+	if _, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, req.WorkspaceID, *repo.SCMConnectionID, req.ActorUserID); err != nil {
 		return ReviewDispatchResult{}, fmt.Errorf("%w: %v", ErrReviewRepoAccess, err)
 	} else if _, err := deriveCloneURL(providerType, baseURL, req.RepoSlug); err != nil {
 		return ReviewDispatchResult{}, fmt.Errorf("%w: %v", ErrReviewRepoAccess, err)

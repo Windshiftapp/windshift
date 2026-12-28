@@ -6,6 +6,8 @@
   import WorkspacePicker from '../../pickers/WorkspacePicker.svelte';
   import { pages } from '../../api/pages.js';
   import { t } from '../../stores/i18n.svelte.js';
+  import StateDisplay from '../../components/StateDisplay.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import { isSelfOrDescendant } from './pageHierarchy.js';
 
   /** Page reparenting dialog. It can point the subtree at another accessible
@@ -95,7 +97,6 @@
   async function confirmMove() {
     if (!selectionMade || saving) return;
     saving = true;
-    error = '';
     try {
       const moved = await pages.movePage(workspaceId, page.id, pickedParentId, {
         destinationWorkspaceId: pickedWorkspaceId,
@@ -103,7 +104,7 @@
       isOpen = false;
       onMoved?.(moved);
     } catch (err) {
-      error = err?.message || t('pages.errorMove');
+      errorToast(err?.message || t('pages.errorMove'));
     } finally {
       saving = false;
     }
@@ -117,10 +118,6 @@
     onClose={() => (isOpen = false)}
   />
   <div class="dialog">
-    {#if error}
-      <div class="error" role="alert">{error}</div>
-    {/if}
-
     <WorkspacePicker
       id="page-move-workspace-picker"
       bind:value={pickedWorkspaceId}
@@ -131,23 +128,27 @@
       onSelect={onWorkspacePick}
     />
 
-    <BasePicker
-      id="page-move-picker"
-      bind:value={pickedParentId}
-      items={candidates}
-      {loading}
-      label={t('pages.moveParentLabel')}
-      placeholder={t('pages.moveSearchPlaceholder')}
-      showUnassigned={rootAvailable}
-      unassignedLabel={t('pages.moveRoot')}
-      searchFields={['title', 'path']}
-      getValue={(p) => p.id}
-      getLabel={(p) => p.title}
-      optionTestid={(option) => option.isUnassigned
-        ? 'page-move-parent-root'
-        : `page-move-parent-option-${option.value}`}
-      onSelect={onPick}
-    />
+    {#if error}
+      <StateDisplay type="error" message={error} onRetry={() => loadCandidates(pickedWorkspaceId, !crossWorkspace)} />
+    {:else}
+      <BasePicker
+        id="page-move-picker"
+        bind:value={pickedParentId}
+        items={candidates}
+        {loading}
+        label={t('pages.moveParentLabel')}
+        placeholder={t('pages.moveSearchPlaceholder')}
+        showUnassigned={rootAvailable}
+        unassignedLabel={t('pages.moveRoot')}
+        searchFields={['title', 'path']}
+        getValue={(p) => p.id}
+        getLabel={(p) => p.title}
+        optionTestid={(option) => option.isUnassigned
+          ? 'page-move-parent-root'
+          : `page-move-parent-option-${option.value}`}
+        onSelect={onPick}
+      />
+    {/if}
 
     {#if crossWorkspace}
       <div class="move-policy" data-testid="page-move-cross-workspace-preview">
@@ -175,14 +176,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-  }
-
-  .error {
-    padding: 0.625rem 0.875rem;
-    background: var(--ds-status-danger-bg, #fef2f2);
-    color: var(--ds-text-danger, #b91c1c);
-    border-radius: 0.25rem;
-    font-size: 0.875rem;
   }
 
   .move-policy {

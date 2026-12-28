@@ -760,27 +760,6 @@ func (r *UserRepository) GetDeleteSnapshot(id int) (*DeleteSnapshot, error) {
 	return &s, nil
 }
 
-// PasswordResetTarget is the small subset the password-reset audit needs.
-type PasswordResetTarget struct {
-	Username   string
-	Email      string
-	Offboarded bool
-}
-
-// GetPasswordResetTarget returns username+email for the reset audit.
-// Returns ErrNotFound when missing.
-func (r *UserRepository) GetPasswordResetTarget(id int) (*PasswordResetTarget, error) {
-	var t PasswordResetTarget
-	err := r.db.QueryRow(
-		"SELECT username, email, offboarded_at IS NOT NULL FROM users WHERE id = ?",
-		id,
-	).Scan(&t.Username, &t.Email, &t.Offboarded)
-	if err != nil {
-		return nil, notFoundOrWrap(err, fmt.Sprintf("get user %d for password reset", id))
-	}
-	return &t, nil
-}
-
 // SetPassword writes a new password hash and updates requires_password_reset.
 func (r *UserRepository) SetPassword(id int, passwordHash string, requiresReset bool) error {
 	if _, err := r.db.ExecWrite(`
@@ -823,6 +802,23 @@ func (r *UserRepository) SetActive(id int, active bool) error {
 		return fmt.Errorf("set user %d active=%t: %w", id, active, err)
 	}
 	return nil
+}
+
+// ReplaceAvatarURL sets a user's avatar URL only while it still equals current
+// and reports whether it did. An empty replacement removes the avatar.
+func (r *UserRepository) ReplaceAvatarURL(id int, current, replacement string) (bool, error) {
+	result, err := r.db.ExecWrite(
+		"UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ? AND avatar_url = ?",
+		nullableUserString(replacement), time.Now(), id, current,
+	)
+	if err != nil {
+		return false, fmt.Errorf("replace avatar of user %d: %w", id, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("replace avatar of user %d: %w", id, err)
+	}
+	return rows > 0, nil
 }
 
 func nullableUserString(s string) any {

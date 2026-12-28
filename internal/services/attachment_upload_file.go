@@ -46,6 +46,26 @@ func validateAttachmentUpload(db database.Database, enabled bool, input attachme
 	if !enabled {
 		return "", uploadErrors.disabled
 	}
+	settings, err := LoadAttachmentSettings(db)
+	if err != nil {
+		return "", fmt.Errorf("get attachment settings: %w", err)
+	}
+	return validateAttachmentFile(settings, input, uploadErrors)
+}
+
+func ValidateEmailAttachment(settings *models.AttachmentSettings, filename string, data []byte) (string, error) {
+	return validateAttachmentFile(settings, attachmentFileInput{
+		originalFilename: filename, data: data, validationSize: int64(len(data)),
+	}, attachmentValidationErrors{disabled: ErrItemAttachmentDisabled, invalid: ErrItemAttachmentInvalid})
+}
+
+func validateAttachmentFile(settings *models.AttachmentSettings, input attachmentFileInput, uploadErrors attachmentValidationErrors) (string, error) {
+	if !settings.Enabled {
+		return "", uploadErrors.disabled
+	}
+	if input.validationSize > settings.MaxFileSize {
+		return "", fmt.Errorf("%w: File too large. Maximum size: %d bytes", uploadErrors.invalid, settings.MaxFileSize)
+	}
 	if strings.TrimSpace(input.originalFilename) == "" {
 		return "", fmt.Errorf("%w: filename is required", uploadErrors.invalid)
 	}
@@ -58,16 +78,6 @@ func validateAttachmentUpload(db database.Database, enabled bool, input attachme
 	detectedMimeType, err := verifyAttachmentFileContent(input.data, input.originalFilename)
 	if err != nil {
 		return "", fmt.Errorf("%w: File content validation failed: %s", uploadErrors.invalid, err.Error())
-	}
-	settings, err := loadAttachmentSettings(db)
-	if err != nil {
-		return "", fmt.Errorf("get attachment settings: %w", err)
-	}
-	if !settings.Enabled {
-		return "", uploadErrors.disabled
-	}
-	if input.validationSize > settings.MaxFileSize {
-		return "", fmt.Errorf("%w: File too large. Maximum size: %d bytes", uploadErrors.invalid, settings.MaxFileSize)
 	}
 	if message := disallowedAttachmentMimeMessage(settings.AllowedMimeTypes, detectedMimeType); message != "" {
 		return "", fmt.Errorf("%w: %s", uploadErrors.invalid, message)

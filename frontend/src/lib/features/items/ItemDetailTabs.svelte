@@ -379,6 +379,69 @@
   ];
 </script>
 
+{#snippet timeSummary()}
+  <div class="text-xs" style="color: var(--ds-text-subtle);">
+    {#if rollupLoading}
+      {t('common.loading')}
+    {:else if hasEstimate}
+      <span style={overBudget ? 'color: var(--ds-text-danger, #cc3344); font-weight: var(--ds-weight-medium);' : ''}>
+        {durationToString(totalLoggedMinutes, { withDays: true })}
+      </span>
+      {' '}{t('items.loggedOf')}{' '}
+      {durationToString(estimateMinutes, { withDays: true })}
+      {' '}{t('items.estimated')}
+    {:else}
+      {durationToString(totalLoggedMinutes, { withDays: true })} {t('items.logged')}
+    {/if}
+    {#if includeChildItems && rollup}
+      <span class="ml-1" style="color: var(--ds-text-subtle);">
+        ({t('items.rollupItemCount', { count: rollup.item_count })})
+      </span>
+    {/if}
+  </div>
+  {#if includeChildItems && rollup?.truncated}
+    <div class="text-xs" style="color: var(--ds-text-warning, #b45309);">
+      {t('items.rollupTruncated', { max: rollup.item_count })}
+    </div>
+  {/if}
+  {#if hasEstimate}
+    <div class="h-1 rounded overflow-hidden mt-0.5" style="background: var(--ds-background-neutral-subtle, var(--ds-surface-sunken)); width: 12rem;">
+      <div
+        class="h-full transition-all"
+        style="width: {Math.min(loggedRatio, 1) * 100}%; background: {overBudget ? 'var(--ds-text-danger, #cc3344)' : 'var(--ds-background-brand, #3b82f6)'};"
+      ></div>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet timeButtons()}
+  {#if !activeTimer && getDefaultProjectForTimeLogging()}
+    <Button
+      variant="primary"
+      icon={Play}
+      onclick={handleStartTimer}
+      size="small"
+      dataTestid="start-timer-btn"
+      title={t('items.startTimerTitle')}
+      keyboardHint={getShortcutDisplay('itemDetail', 'startTimer')}
+      hotkeyConfig={{ key: toHotkeyString('itemDetail', 'startTimer'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled && !!getDefaultProjectForTimeLogging() }}
+    >
+      {t('items.startTimer')}
+    </Button>
+  {/if}
+  <Button
+    variant="default"
+    size="small"
+    onclick={handleLogTime}
+    dataTestid="log-time-btn"
+    title={t('items.logTimeTitle')}
+    keyboardHint={getShortcutDisplay('itemDetail', 'logTime')}
+    hotkeyConfig={{ key: toHotkeyString('itemDetail', 'logTime'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled }}
+  >
+    {t('items.logTime')}
+  </Button>
+{/snippet}
+
 <div class="mt-6">
   <div>
     <!-- Tab Navigation -->
@@ -549,65 +612,10 @@
                     onchange={handleToggleChildItems}
                   />
                 </div>
-                <div class="text-xs" style="color: var(--ds-text-subtle);">
-                  {#if rollupLoading}
-                    {t('common.loading')}
-                  {:else if hasEstimate}
-                    <span style={overBudget ? 'color: var(--ds-text-danger, #cc3344); font-weight: var(--ds-weight-medium);' : ''}>
-                      {durationToString(totalLoggedMinutes, { withDays: true })}
-                    </span>
-                    {' '}{t('items.loggedOf')}{' '}
-                    {durationToString(estimateMinutes, { withDays: true })}
-                    {' '}{t('items.estimated')}
-                  {:else}
-                    {durationToString(totalLoggedMinutes, { withDays: true })} {t('items.logged')}
-                  {/if}
-                  {#if includeChildItems && rollup}
-                    <span class="ml-1" style="color: var(--ds-text-subtle);">
-                      ({t('items.rollupItemCount', { count: rollup.item_count })})
-                    </span>
-                  {/if}
-                </div>
-                {#if includeChildItems && rollup?.truncated}
-                  <div class="text-xs" style="color: var(--ds-text-warning, #b45309);">
-                    {t('items.rollupTruncated', { max: rollup.item_count })}
-                  </div>
-                {/if}
-                {#if hasEstimate}
-                  <div class="h-1 rounded overflow-hidden mt-0.5" style="background: var(--ds-background-neutral-subtle, var(--ds-surface-sunken)); width: 12rem;">
-                    <div
-                      class="h-full transition-all"
-                      style="width: {Math.min(loggedRatio, 1) * 100}%; background: {overBudget ? 'var(--ds-text-danger, #cc3344)' : 'var(--ds-background-brand, #3b82f6)'};"
-                    ></div>
-                  </div>
-                {/if}
+                {@render timeSummary()}
               </div>
               <div class="flex gap-2">
-                {#if !activeTimer && getDefaultProjectForTimeLogging()}
-                  <Button
-                    variant="primary"
-                    icon={Play}
-                    onclick={handleStartTimer}
-                    size="small"
-                    dataTestid="start-timer-btn"
-                    title={t('items.startTimerTitle')}
-                    keyboardHint={getShortcutDisplay('itemDetail', 'startTimer')}
-                    hotkeyConfig={{ key: toHotkeyString('itemDetail', 'startTimer'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled && !!getDefaultProjectForTimeLogging() }}
-                  >
-                    {t('items.startTimer')}
-                  </Button>
-                {/if}
-                <Button
-                  variant="default"
-                  size="small"
-                  onclick={handleLogTime}
-                  dataTestid="log-time-btn"
-                  title={t('items.logTimeTitle')}
-                  keyboardHint={getShortcutDisplay('itemDetail', 'logTime')}
-                  hotkeyConfig={{ key: toHotkeyString('itemDetail', 'logTime'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled }}
-                >
-                  {t('items.logTime')}
-                </Button>
+                {@render timeButtons()}
               </div>
             </div>
             <DataTable
@@ -648,65 +656,13 @@
           </div>
           {#if hasEstimate || (includeChildItems && rollup && totalLoggedMinutes > 0)}
             <div class="flex flex-col gap-1 mb-3">
-              <div class="text-xs" style="color: var(--ds-text-subtle);">
-                {#if rollupLoading}
-                  {t('common.loading')}
-                {:else if hasEstimate}
-                  <span style={overBudget ? 'color: var(--ds-text-danger, #cc3344); font-weight: var(--ds-weight-medium);' : ''}>
-                    {durationToString(totalLoggedMinutes, { withDays: true })}
-                  </span>
-                  {' '}{t('items.loggedOf')}{' '}
-                  {durationToString(estimateMinutes, { withDays: true })}
-                  {' '}{t('items.estimated')}
-                {:else}
-                  {durationToString(totalLoggedMinutes, { withDays: true })} {t('items.logged')}
-                {/if}
-                {#if includeChildItems && rollup}
-                  <span class="ml-1" style="color: var(--ds-text-subtle);">
-                    ({t('items.rollupItemCount', { count: rollup.item_count })})
-                  </span>
-                {/if}
-              </div>
-              {#if includeChildItems && rollup?.truncated}
-                <div class="text-xs" style="color: var(--ds-text-warning, #b45309);">
-                  {t('items.rollupTruncated', { max: rollup.item_count })}
-                </div>
-              {/if}
-              {#if hasEstimate}
-                <div class="h-1 rounded overflow-hidden" style="background: var(--ds-background-neutral-subtle, var(--ds-surface-sunken)); width: 12rem;">
-                  <div class="h-full transition-all" style="width: {Math.min(loggedRatio, 1) * 100}%; background: {overBudget ? 'var(--ds-text-danger, #cc3344)' : 'var(--ds-background-brand, #3b82f6)'};"></div>
-                </div>
-              {/if}
+              {@render timeSummary()}
             </div>
           {/if}
           <EmptyState icon={Clock} title={t('items.noTimeLogged')}>
             {#snippet action()}
             <div class="flex justify-center gap-2">
-              {#if !activeTimer && getDefaultProjectForTimeLogging()}
-                <Button
-                  variant="primary"
-                  icon={Play}
-                  onclick={handleStartTimer}
-                  size="small"
-                  dataTestid="start-timer-btn"
-                  title={t('items.startTimerTitle')}
-                  keyboardHint={getShortcutDisplay('itemDetail', 'startTimer')}
-                  hotkeyConfig={{ key: toHotkeyString('itemDetail', 'startTimer'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled && !!getDefaultProjectForTimeLogging() }}
-                >
-                  {t('items.startTimer')}
-                </Button>
-              {/if}
-              <Button
-                variant="default"
-                size="small"
-                onclick={handleLogTime}
-                dataTestid="log-time-btn"
-                title={t('items.logTimeTitle')}
-                keyboardHint={getShortcutDisplay('itemDetail', 'logTime')}
-                hotkeyConfig={{ key: toHotkeyString('itemDetail', 'logTime'), guard: () => tab === 'time' && moduleSettings?.time_tracking_enabled }}
-              >
-                {t('items.logTime')}
-              </Button>
+              {@render timeButtons()}
             </div>
             {/snippet}
           </EmptyState>

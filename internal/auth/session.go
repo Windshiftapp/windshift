@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gorilla/securecookie"
+
 	"windshift/internal/database"
 	"windshift/internal/models"
 	"windshift/internal/utils"
@@ -37,6 +39,17 @@ var (
 
 const sessionTokenHashPrefix = "sha256:"
 
+const maxSealedLogoutContext = 64 << 10
+
+// SSOLogoutContext remembers the provider login material needed to end the
+// identity-provider session when the application session logs out.
+type SSOLogoutContext struct {
+	ProviderID int    `json:"provider_id"`
+	IssuerURL  string `json:"issuer_url"`
+	ClientID   string `json:"client_id"`
+	IDToken    string `json:"id_token"`
+}
+
 const (
 	AuthPendingEnrollment = "passkey_enrollment"
 	// #nosec G101 -- authentication workflow state, not a credential.
@@ -56,6 +69,7 @@ type SessionManager struct {
 	cookieManager
 	db                database.Database
 	opaqueKey         []byte
+	logoutCodec       *securecookie.SecureCookie
 	sessionValidation *sessionValidator
 	closeOnce         sync.Once
 	closeErr          error
@@ -138,8 +152,12 @@ func newSessionManagerWithValidationCache(db database.Database, useSecureCookies
 	return &SessionManager{
 		cookieManager: newCookieManagerWithPolicy(useSecureCookies, trust, cookieSecret,
 			"windshift-cookie-hash", "windshift-cookie-block"),
-		db:                db,
-		opaqueKey:         opaqueKey,
+		db:        db,
+		opaqueKey: opaqueKey,
+		logoutCodec: securecookie.New(
+			deriveKey(string(opaqueKey), "windshift-session-logout-hash", 64),
+			deriveKey(string(opaqueKey), "windshift-session-logout-block", 32),
+		).SetSerializer(securecookie.JSONEncoder{}).MaxLength(maxSealedLogoutContext).MaxAge(0),
 		sessionValidation: newSessionValidator(validationCacheTTL, cacheName, cacheSizeMB...),
 		ipBinding:         ipBinding,
 	}
@@ -187,9 +205,6 @@ func (sm *SessionManager) CreateSession(userID int, ipAddress, userAgent string,
 	)
 
 	// Insert session into database using RETURNING clause (supported by both SQLite 3.35+ and PostgreSQL).
-	// Store only a hash of the bearer token; the plaintext token is returned to
-	// the caller once and lives in the secure cookie. Validation keeps a legacy
-	// plaintext fallback so existing sessions survive the upgrade.
 	query := `
 		INSERT INTO user_sessions (user_id, session_token, expires_at, ip_address, user_agent, is_active, created_at, remember_me)
 		VALUES (?, ?, ?, ?, ?, true, ?, ?)
@@ -219,8 +234,8 @@ func (sm *SessionManager) CreateSession(userID int, ipAddress, userAgent string,
 // DeleteSession invalidates a session
 // last review: ser, 210426, NOTE: all the following still in use
 func (sm *SessionManager) DeleteSession(token string) error {
-	query := `UPDATE user_sessions SET is_active = false WHERE session_token IN (?, ?)`
-	_, err := sm.db.ExecWrite(query, hashSessionToken(token), token)
+	query := `UPDATE user_sessions SET is_active = false, sso_logout_context = '' WHERE session_token = ?`
+	_, err := sm.db.ExecWrite(query, hashSessionToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to delete session: %w", err)
 	}
@@ -230,7 +245,7 @@ func (sm *SessionManager) DeleteSession(token string) error {
 
 // DeleteAllUserSessions invalidates all sessions for a user
 func (sm *SessionManager) DeleteAllUserSessions(userID int) error {
-	query := `UPDATE user_sessions SET is_active = false WHERE user_id = ?`
+	query := `UPDATE user_sessions SET is_active = false, sso_logout_context = '' WHERE user_id = ?`
 	_, err := sm.db.ExecWrite(query, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete user sessions: %w", err)
@@ -239,9 +254,51 @@ func (sm *SessionManager) DeleteAllUserSessions(userID int) error {
 	return nil
 }
 
+// SetSessionSSOLogout stores sealed identity-provider logout material for a
+// session. Failures are returned so callers can log them without failing a
+// successful login.
+func (sm *SessionManager) SetSessionSSOLogout(sessionID int, logout *SSOLogoutContext) error {
+	if logout == nil {
+		return nil
+	}
+	sealed, err := sm.logoutCodec.Encode(fmt.Sprintf("oidc-logout:%d", sessionID), logout)
+	if err != nil {
+		return fmt.Errorf("seal SSO logout context: %w", err)
+	}
+	if _, err := sm.db.ExecWrite(`UPDATE user_sessions SET sso_logout_context = ?
+		WHERE id = ? AND is_active = true AND expires_at > ?`, sealed, sessionID, time.Now()); err != nil {
+		return fmt.Errorf("store SSO logout context: %w", err)
+	}
+	return nil
+}
+
+// GetSessionSSOLogout returns the identity-provider logout context for an
+// active session token, or nil when the session predates SSO logout tracking or
+// the sealed value cannot be read.
+func (sm *SessionManager) GetSessionSSOLogout(token string) *SSOLogoutContext {
+	if token == "" {
+		return nil
+	}
+	var sessionID int
+	var sealed string
+	err := sm.db.QueryRow(`
+		SELECT id, sso_logout_context FROM user_sessions
+		WHERE session_token = ? AND is_active = true AND expires_at > ?
+	`, hashSessionToken(token), time.Now()).Scan(&sessionID, &sealed)
+	if err != nil || sealed == "" {
+		return nil
+	}
+	var logout SSOLogoutContext
+	if err := sm.logoutCodec.Decode(fmt.Sprintf("oidc-logout:%d", sessionID), sealed, &logout); err != nil {
+		return nil
+	}
+	return &logout
+}
+
 // CleanupExpiredSessions removes expired sessions from the database
 func (sm *SessionManager) CleanupExpiredSessions() error {
-	query := `UPDATE user_sessions SET is_active = false WHERE expires_at < ? AND is_active = true`
+	query := `UPDATE user_sessions SET is_active = false, sso_logout_context = ''
+		WHERE expires_at <= ? AND (is_active = true OR sso_logout_context <> '')`
 	_, err := sm.db.ExecWrite(query, time.Now())
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired sessions: %w", err)
@@ -258,8 +315,8 @@ func (sm *SessionManager) RefreshSession(token string, rememberMe bool) error {
 
 	now := time.Now()
 	newExpiresAt := now.Add(duration)
-	query := `UPDATE user_sessions SET expires_at = ? WHERE session_token IN (?, ?) AND is_active = true AND expires_at > ?`
-	result, err := sm.db.ExecWrite(query, newExpiresAt, hashSessionToken(token), token, now)
+	query := `UPDATE user_sessions SET expires_at = ? WHERE session_token = ? AND is_active = true AND expires_at > ?`
+	result, err := sm.db.ExecWrite(query, newExpiresAt, hashSessionToken(token), now)
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %w", err)
 	}
@@ -276,12 +333,10 @@ func (sm *SessionManager) RefreshSession(token string, rememberMe bool) error {
 
 // UpdateSessionIP rebinds a session to a new client IP. It is used by the log
 // SESSION_IP_BINDING mode, where a session that moves between networks is
-// followed rather than rejected. Sessions are stored as token digests with a
-// legacy plaintext fallback, so the predicate matches both forms — a
-// plaintext-only predicate would match zero rows for every current session.
+// followed rather than rejected.
 func (sm *SessionManager) UpdateSessionIP(token, ipAddress string) error {
-	query := `UPDATE user_sessions SET ip_address = ? WHERE session_token IN (?, ?) AND is_active = true`
-	_, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token), token)
+	query := `UPDATE user_sessions SET ip_address = ? WHERE session_token = ? AND is_active = true`
+	_, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to update session IP: %w", err)
 	}

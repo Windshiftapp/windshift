@@ -12,6 +12,7 @@ export default {
     backWorkspace: 'Робочий простір',
     treeHeading: 'Сторінки',
     addPageAria: 'Додати сторінку',
+    createPage: 'Створити сторінку',
     untitled: 'Без назви',
     treeLoading: 'Завантаження…',
     treeEmptyTitle: 'Сторінок ще немає',

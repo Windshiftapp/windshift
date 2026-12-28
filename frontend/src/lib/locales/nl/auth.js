@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Wachtwoord verbergen',
     usernameRequired: 'E-mail of gebruikersnaam is verplicht',
     loginOptionsError: 'Single Sign-On-opties konden niet worden geladen. Probeer het opnieuw.',
+    tooManyLoginAttempts: 'Te veel inlogpogingen. Probeer het {time} opnieuw.',
     passwordDisabled: 'Aanmelden met wachtwoord is uitgeschakeld',
     useSSO: 'Gebruik Single Sign-On (SSO) om je aan te melden.',
     usePasskey: 'Gebruik een passkey om je aan te melden.',
@@ -108,6 +109,7 @@ export default {
     confirmDelete: 'Weet je zeker dat je {name} wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.',
     confirmActivate:
       'Weet je zeker dat je {name} wilt activeren? Diegene krijgt toegang tot het systeem.',
+    confirmSignOut: '{name} afmelden bij alle Windshift-sessies?',
     confirmDeactivate:
       'Weet je zeker dat je {name} wilt deactiveren? Diegene verliest toegang tot het systeem.',
     failedToLoad: 'Gebruikers konden niet worden geladen',

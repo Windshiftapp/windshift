@@ -63,6 +63,10 @@ export default {
         title: 'Prioridades',
         description: 'Configurar níveis de prioridade com ícones e cores',
       },
+      labels: {
+        title: 'Rótulos',
+        description: 'Gerenciar os rótulos de itens compartilhados por todos os espaços de trabalho',
+      },
       configurationSets: {
         title: 'Conjuntos de Configuração',
         description: 'Gerenciar conjuntos de configuração',
@@ -561,12 +565,12 @@ export default {
       autoProvisionUsers: 'Provisionamento automático de usuários',
       autoProvisionUsersDesc: 'Criar contas de usuário automaticamente no primeiro login SSO',
       manualUserCreationOnly: 'Apenas criação manual de usuários',
-      trustIdpEmailVerification: 'Vincular contas sem verificação de e-mail do IdP',
-      trustIdpEmailVerificationDesc: 'Quando ativado, identidades deste provedor são vinculadas por e-mail a contas existentes do Windshift mesmo quando o provedor não verifica o endereço. Quando desativado, a vinculação exige um e-mail verificado pelo provedor.',
-      idpVerificationNotEnforced: 'E-mail verificado obrigatório para vinculação de contas',
-      unsafeProvisioningWarningTitle: 'Vinculação sem verificação ativada',
-      unsafeProvisioningWarningBody:
-        'Identidades deste provedor são vinculadas por e-mail a contas existentes mesmo quando o provedor marca o endereço como não verificado. Ative somente se o provedor controlar os endereços de e-mail dos usuários.',
+      trustProviderEmail: 'Confiar nos endereços de e-mail deste provedor',
+      trustProviderEmailDesc: 'Use esta opção se os administradores atribuem os endereços e o provedor nem sempre informa se foram verificados. Se estiver desativada, o provedor deve confirmar o endereço antes que o Windshift vincule as contas.',
+      verifiedEmailRequired: 'E-mail verificado obrigatório para vincular contas',
+      providerEmailTrustEnabled: 'O Windshift confia nos endereços de e-mail deste provedor',
+      providerEmailTrustWarning:
+        'O Windshift vincula os acessos a contas existentes por e-mail mesmo se o provedor marcar o endereço como não verificado. Ative esta opção somente se os usuários não puderem cadastrar o endereço de outra pessoa como se fosse o próprio.',
       testConnection: 'Testar Conexão',
       testing: 'Testando...',
       connectionSuccessful: 'Conexão bem-sucedida',
@@ -694,6 +698,18 @@ export default {
         childOf: { name: 'Filho de', description: 'Relação hierárquica alternativa' },
         page: { name: 'Página', description: 'O item de trabalho referencia uma página de conhecimento' },
       },
+    },
+    labels: {
+      subtitle: 'Renomear, recolorir e excluir os rótulos compartilhados por todos os espaços de trabalho',
+      addLabel: 'Adicionar Rótulo',
+      editLabel: 'Editar Rótulo',
+      usage: 'Itens',
+      searchPlaceholder: 'Pesquisar rótulos...',
+      namePlaceholder: 'ex.: Backend',
+      empty: 'Nenhum rótulo encontrado. Crie o primeiro para começar a organizar itens.',
+      alreadyExists: 'Já existe um rótulo chamado “{name}”.',
+      confirmDelete: 'Excluir o rótulo “{name}”? Esta ação não pode ser desfeita.',
+      confirmDeleteInUse: 'Excluir o rótulo “{name}”? Ele será removido de todos os itens que o utilizam ({count}). Esta ação não pode ser desfeita.',
     },
     statusCategories: {
       title: 'Categorias de Status',

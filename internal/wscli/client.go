@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -896,7 +897,11 @@ func parseContentDispositionFilename(header string) string {
 	if err != nil {
 		return ""
 	}
-	return params["filename"]
+	name := filepath.Base(strings.ReplaceAll(params["filename"], `\`, "/"))
+	if name == "." || !filepath.IsLocal(name) || strings.ContainsAny(name, ":\x00\r\n") {
+		return ""
+	}
+	return name
 }
 
 // Milestone API methods.

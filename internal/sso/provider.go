@@ -37,7 +37,7 @@ type SSOProvider struct {
 	ClientSecret           string `json:"client_secret,omitempty"` // Only used for input, never stored
 	Scopes                 string `json:"scopes"`
 	AutoProvisionUsers     bool   `json:"auto_provision_users"`
-	RequireVerifiedEmail   bool   `json:"require_verified_email"` // Provider is authoritative for email: auto-links to existing accounts by email even when the provider reports the address unverified.
+	TrustProviderEmail     bool   `json:"require_verified_email"` // Legacy API and column name: true makes the provider authoritative for email-based linking.
 	AttributeMapping       string `json:"attribute_mapping"`
 	GitHubOrganization     string `json:"github_organization,omitempty"`
 	AccountType            string `json:"account_type"`
@@ -92,7 +92,7 @@ func scanProviderRow(row interface {
 	}
 	dests = append(dests,
 		&scopes,
-		&provider.AutoProvisionUsers, &provider.RequireVerifiedEmail,
+		&provider.AutoProvisionUsers, &provider.TrustProviderEmail,
 		&attributeMapping,
 		&samlIDPMetadataURL, &samlIDPSSOURL, &samlIDPCertificate, &samlSPEntityID, &provider.SAMLSignRequests,
 		&provider.GitHubOrganization,
@@ -262,7 +262,7 @@ func (s *ProviderStore) Create(provider *SSOProvider) error {
 		nullString(provider.ClientSecretEncrypted),
 		nullString(provider.Scopes),
 		provider.AutoProvisionUsers,
-		provider.RequireVerifiedEmail,
+		provider.TrustProviderEmail,
 		nullString(provider.AttributeMapping),
 		nullString(provider.SAMLIdPMetadataURL),
 		nullString(provider.SAMLIdPSSOURL),
@@ -312,7 +312,7 @@ func (s *ProviderStore) Update(provider *SSOProvider) error {
 		nullString(provider.ClientID),
 		nullString(provider.Scopes),
 		provider.AutoProvisionUsers,
-		provider.RequireVerifiedEmail,
+		provider.TrustProviderEmail,
 		nullString(provider.AttributeMapping),
 		nullString(provider.SAMLIdPMetadataURL),
 		nullString(provider.SAMLIdPSSOURL),

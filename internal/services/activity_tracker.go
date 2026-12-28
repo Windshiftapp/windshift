@@ -273,20 +273,24 @@ func (at *ActivityTracker) TrackItemActivity(userID, itemID int, activityType Ac
 
 // GetUserActivity retrieves comprehensive activity data for a user
 func (at *ActivityTracker) GetUserActivity(userID int) (*UserActivityCache, error) {
+	return at.userActivity(userID, false)
+}
+
+func (at *ActivityTracker) userActivity(userID int, visitsOnly bool) (*UserActivityCache, error) {
 	for {
 		at.pendingMu.RLock()
 		revision := at.flushRevision
 		cached, err := at.getUserActivityCache(userID)
 		if err == nil {
 			atomic.AddInt64(&at.hits, 1)
-			at.mergePendingActivities(userID, cached)
+			at.mergePendingActivities(userID, cached, visitsOnly)
 			at.pendingMu.RUnlock()
 			return cached, nil
 		}
 		at.pendingMu.RUnlock()
 
 		atomic.AddInt64(&at.misses, 1)
-		result, err := at.loadUserActivityFromDB(userID)
+		result, err := at.loadUserActivityFromDB(userID, visitsOnly)
 		if err != nil {
 			return nil, err
 		}
@@ -296,15 +300,17 @@ func (at *ActivityTracker) GetUserActivity(userID int) (*UserActivityCache, erro
 			at.pendingMu.RUnlock()
 			continue
 		}
-		_ = at.storeUserActivityCache(userID, result)
-		at.mergePendingActivities(userID, result)
+		if !visitsOnly {
+			_ = at.storeUserActivityCache(userID, result)
+		}
+		at.mergePendingActivities(userID, result, visitsOnly)
 		at.pendingMu.RUnlock()
 		return result, nil
 	}
 }
 
 // mergePendingActivities adds pending activity. The caller holds pendingMu.
-func (at *ActivityTracker) mergePendingActivities(userID int, cached *UserActivityCache) {
+func (at *ActivityTracker) mergePendingActivities(userID int, cached *UserActivityCache, visitsOnly bool) {
 	for _, visit := range at.pendingWorkspaceVisits {
 		if visit.UserID != userID {
 			continue
@@ -333,6 +339,9 @@ func (at *ActivityTracker) mergePendingActivities(userID int, cached *UserActivi
 		cached.WorkspaceVisits = cached.WorkspaceVisits[:at.config.MaxWorkspaceVisits]
 	}
 
+	if visitsOnly {
+		return
+	}
 	for _, activity := range at.pendingItemActivities {
 		if activity.UserID != userID {
 			continue
@@ -403,7 +412,7 @@ func (at *ActivityTracker) getUserActivityCache(userID int) (*UserActivityCache,
 }
 
 // loadUserActivityFromDB loads user activity data from database
-func (at *ActivityTracker) loadUserActivityFromDB(userID int) (*UserActivityCache, error) {
+func (at *ActivityTracker) loadUserActivityFromDB(userID int, visitsOnly bool) (*UserActivityCache, error) {
 	now := time.Now()
 
 	cached := &UserActivityCache{
@@ -441,6 +450,10 @@ func (at *ActivityTracker) loadUserActivityFromDB(userID int) (*UserActivityCach
 	}
 	if err := workspaceRows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate workspace visits: %w", err)
+	}
+
+	if visitsOnly {
+		return cached, nil
 	}
 
 	// Load item activities for each type (last 50 per type)

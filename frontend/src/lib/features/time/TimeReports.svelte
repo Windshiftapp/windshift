@@ -1148,7 +1148,7 @@
 
 <style>
   .mode-active {
-    background-color: var(--ds-surface-raised);
+    background-color: var(--ds-surface-selected);
     color: var(--ds-text);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }

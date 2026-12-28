@@ -1,41 +1,50 @@
+const PHASE = Object.freeze({
+  IDLE: 'idle',
+  LOADING: 'loading',
+  READY: 'ready',
+  ERROR: 'error',
+});
+
 /**
- * Creates reactive async data loader with loading and error states
+ * @typedef {{ phase: typeof PHASE.IDLE | typeof PHASE.LOADING | typeof PHASE.READY }
+ *   | { phase: typeof PHASE.ERROR, error: string }} RequestState
+ */
+
+/**
+ * Tracks the latest request independently of the data retained across reloads.
+ * The loading snapshot doubles as the request token until it is replaced.
  * @param {Function} fetchFn - Async function that fetches data
- * @returns {Object} Reactive loader with data, loading, error states and load method
  */
 export function createAsyncLoader(fetchFn) {
   let data = $state([]);
-  let loading = $state(false);
-  let error = $state(null);
+  /** @type {RequestState} */
+  let request = $state.raw({ phase: PHASE.IDLE });
   let disposed = false;
-  // Each run owns a generation so a superseded load can never overwrite the
-  // data or clear the loading flag of a newer one.
-  let generation = 0;
 
   async function run() {
-    if (disposed) return;
-
-    const current = ++generation;
-    loading = true;
-    error = null;
+    /** @type {RequestState} */
+    const current = { phase: PHASE.LOADING };
+    request = current;
 
     try {
       const result = await fetchFn();
-      if (disposed || current !== generation) return;
+      if (disposed || request !== current) return;
       data = result || [];
+      request = { phase: PHASE.READY };
     } catch (e) {
       // Navigation can destroy the owner or abort its in-flight request.
-      if (disposed || current !== generation || e?.name === 'AbortError') return;
+      if (disposed || request !== current || e?.name === 'AbortError') return;
       console.error('Failed to load data:', e);
-      error = e.message || 'Failed to load data';
+      const error = e.message || 'Failed to load data';
       data = [];
+      request = { phase: PHASE.ERROR, error };
     } finally {
-      if (current === generation) loading = false;
+      if (request === current) request = { phase: PHASE.IDLE };
     }
   }
 
   async function load() {
-    if (loading || disposed) return;
+    if (request.phase === PHASE.LOADING || disposed) return;
     await run();
   }
 
@@ -60,10 +69,10 @@ export function createAsyncLoader(fetchFn) {
       return data;
     },
     get loading() {
-      return loading;
+      return request.phase === PHASE.LOADING;
     },
     get error() {
-      return error;
+      return request.phase === PHASE.ERROR ? request.error : null;
     },
     load,
     reload,

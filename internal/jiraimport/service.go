@@ -110,6 +110,13 @@ func (s *Service) GetJobStatus(jobID string) (JobStatus, error) {
 	return result, nil
 }
 
+func (s *Service) JobInstanceURL(jobID string) (string, error) {
+	var instance string
+	err := s.db.QueryRow(`SELECT c.instance_url FROM jira_import_jobs j
+		JOIN jira_import_connections c ON c.id = j.connection_id WHERE j.id = ?`, jobID).Scan(&instance)
+	return instance, err
+}
+
 func (s *Service) JobConfigJSON(jobID string) (string, error) {
 	var configJSON string
 	err := s.db.QueryRow(`SELECT config_json FROM jira_import_jobs WHERE id = ?`, jobID).Scan(&configJSON)

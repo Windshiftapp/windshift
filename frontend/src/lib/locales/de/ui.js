@@ -407,6 +407,9 @@ export default {
       themeLight: 'Hell',
       themeDark: 'Dunkel',
       themeSystem: 'System',
+      textSizeTitle: 'Textgröße: {size}',
+      textSizeDefault: 'Standard',
+      textSizeLarge: 'Groß',
     },
   },
   aria: {

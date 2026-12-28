@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -57,7 +58,7 @@ type ChannelConfigUpdateService struct {
 	permission    *PermissionService
 	secret        func(string) (string, error)
 	validateEmail func(*models.Channel, *models.ChannelConfig) error
-	validateURL   func(string) error
+	validateURL   func(string, bool) error
 	refresh       func()
 	// validatePageSource checks that a knowledge-base root page exists,
 	// is live, and belongs to the wired workspace. Nil skips the check.
@@ -67,8 +68,7 @@ type ChannelConfigUpdateService struct {
 var channelSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
 
 // channelSecretFields are stored encrypted and scrubbed from read responses.
-// A partial update treats an omitted or blank value as "keep the stored
-// ciphertext" so a form that echoes back an unedited secret cannot delete it.
+// A partial update keeps omitted or blank secrets only for the same destination.
 // JSON null is the explicit way to clear one.
 var channelSecretFields = []string{"smtp_password", "imap_password", "webhook_secret", "email_oauth_client_secret"}
 
@@ -88,7 +88,7 @@ func (s *ChannelConfigUpdateService) SetEmailConfigValidator(validate func(*mode
 	s.validateEmail = validate
 }
 
-func (s *ChannelConfigUpdateService) SetURLValidator(validate func(string) error) {
+func (s *ChannelConfigUpdateService) SetURLValidator(validate func(string, bool) error) {
 	s.validateURL = validate
 }
 
@@ -141,6 +141,20 @@ func (s *ChannelConfigUpdateService) Update(ctx context.Context, actorUserID, ch
 		return false, err
 	}
 	normalizeEmailAuthConfig(merged)
+	for key := range merged {
+		if strings.EqualFold(key, "webhook_allow_local") {
+			delete(merged, key)
+		}
+	}
+	if channel.Type == "webhook" {
+		admin, adminErr := s.permission.IsSystemAdmin(actorUserID)
+		if adminErr != nil {
+			return false, adminErr
+		}
+		if _, provided := incoming["webhook_url"]; admin && (provided || stored.WebhookAllowLocal) {
+			merged["webhook_allow_local"] = true
+		}
+	}
 
 	configJSON, err := json.Marshal(merged)
 	if err != nil {
@@ -449,7 +463,7 @@ func (s *ChannelConfigUpdateService) prepareWebhookEnable(config *models.Channel
 	if s.validateURL == nil {
 		return channelConfigInvalid("Webhook URL validation is not configured")
 	}
-	if err := s.validateURL(config.WebhookURL); err != nil {
+	if err := s.validateURL(config.WebhookURL, admin && config.WebhookAllowLocal); err != nil {
 		return channelConfigInvalid("Webhook URL must target a public host")
 	}
 	return nil
@@ -466,6 +480,43 @@ func (s *ChannelConfigUpdateService) prepareSMTPEnable(config *models.ChannelCon
 	}
 	if err := windshiftsmtp.ValidateTransport(config); err != nil {
 		return channelConfigInvalid(err.Error())
+	}
+	return nil
+}
+
+func sameSMTPDestination(a, b *models.ChannelConfig) bool {
+	return a.SMTPHost == b.SMTPHost && a.SMTPPort == b.SMTPPort && a.SMTPUsername == b.SMTPUsername &&
+		a.SMTPEncryption == b.SMTPEncryption && a.SMTPSkipTLSVerify == b.SMTPSkipTLSVerify && a.SMTPAuthMethod == b.SMTPAuthMethod
+}
+
+func clearReboundChannelSecrets(merged, incoming map[string]any, stored *models.ChannelConfig) error {
+	data, err := json.Marshal(merged)
+	if err != nil {
+		return err
+	}
+	var next models.ChannelConfig
+	if err := json.Unmarshal(data, &next); err != nil {
+		return channelConfigInvalid("Channel config fields have invalid types")
+	}
+	clearUnlessReplaced := func(field string) {
+		replacement, _ := incoming[field].(string)
+		for key := range merged {
+			if strings.EqualFold(field, key) && (key != field || replacement == "") {
+				delete(merged, key)
+			}
+		}
+	}
+	if !sameSMTPDestination(stored, &next) {
+		clearUnlessReplaced("smtp_password")
+	}
+	if stored.IMAPHost != next.IMAPHost || stored.IMAPPort != next.IMAPPort || stored.IMAPUsername != next.IMAPUsername || stored.IMAPEncryption != next.IMAPEncryption {
+		clearUnlessReplaced("imap_password")
+	}
+	if stored.WebhookURL != next.WebhookURL {
+		clearUnlessReplaced("webhook_secret")
+		if _, replaced := incoming["webhook_headers"]; !replaced {
+			delete(merged, "webhook_headers")
+		}
 	}
 	return nil
 }
@@ -519,6 +570,9 @@ func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[strin
 				delete(merged, "email_oauth_client_secret")
 			}
 		}
+	}
+	if err := clearReboundChannelSecrets(merged, incoming, &stored); err != nil {
+		return nil, stored, err
 	}
 	return merged, stored, nil
 }
@@ -872,17 +926,38 @@ func (s *ChannelConfigUpdateService) validatePublicChannel(ctx context.Context, 
 	return nil
 }
 
-func validateGeneralChannelURLs(config *models.ChannelConfig, validateWebhookURL func(string) error) error {
+// DocmostSearchURL validates a portal's knowledge base URL and returns the
+// Docmost search endpoint below it. A query or fragment is rejected, because it
+// would replace the endpoint path.
+func DocmostSearchURL(baseURL string) (string, error) {
+	parsed, err := url.Parse(baseURL)
+	if err != nil {
+		return "", err
+	}
+	if parsed.Scheme != "https" || parsed.User != nil || parsed.Hostname() == "" {
+		return "", errors.New("knowledge base requires a public HTTPS URL without credentials")
+	}
+	if parsed.ForceQuery || parsed.RawQuery != "" || strings.Contains(baseURL, "#") {
+		return "", errors.New("URL must not include a query or fragment")
+	}
+	ips, err := net.LookupIP(parsed.Hostname())
+	if err != nil || len(ips) == 0 || slices.ContainsFunc(ips, func(ip net.IP) bool { return !utils.IsPublicDestination(ip) }) {
+		return "", errors.New("knowledge base must resolve to public addresses")
+	}
+	return parsed.JoinPath("api", "search", "share-search").String(), nil
+}
+
+func validateGeneralChannelURLs(config *models.ChannelConfig, validateWebhookURL func(string, bool) error) error {
 	if config.KnowledgeBaseURL != "" {
-		if err := utils.ValidateExternalURL(config.KnowledgeBaseURL); err != nil {
-			return channelConfigInvalid("Knowledge base URL must be a valid public HTTPS URL")
+		if _, err := DocmostSearchURL(config.KnowledgeBaseURL); err != nil {
+			return channelConfigInvalid("Knowledge base URL must be a valid public HTTPS URL without a query or fragment")
 		}
 	}
 	if config.WebhookURL != "" {
 		if validateWebhookURL == nil {
 			return channelConfigInvalid("Webhook URL validation is not configured")
 		}
-		if err := validateWebhookURL(config.WebhookURL); err != nil {
+		if err := validateWebhookURL(config.WebhookURL, config.WebhookAllowLocal); err != nil {
 			return channelConfigInvalid("Webhook URL must target a public host")
 		}
 	}

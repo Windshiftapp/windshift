@@ -4,6 +4,8 @@
   import Button from '../components/Button.svelte';
   import Select from '../components/Select.svelte';
   import AlertBox from '../components/AlertBox.svelte';
+  import StateDisplay from '../components/StateDisplay.svelte';
+  import { surfaceError } from '../stores/toasts.svelte.js';
 
   let { kind, resourceId } = $props();
   let mode = $state('public');
@@ -12,10 +14,12 @@
   let saving = $state(false);
   let error = $state('');
   let saved = $state(false);
+  let refresh = $state(0);
 
   $effect(() => {
     const id = resourceId;
     const type = kind;
+    refresh;
     let active = true;
     loading = true;
     error = '';
@@ -28,14 +32,13 @@
 
   async function save() {
     saving = true;
-    error = '';
     saved = false;
     try {
       const policy = await customerAccess.savePolicy(kind, resourceId, { mode, organisation_ids: organisationIds.filter(id => id > 0) });
       mode = policy.mode;
       organisationIds = policy.organisation_ids;
       saved = true;
-    } catch (err) { error = err.message; }
+    } catch (err) { surfaceError(err, { context: 'saveCustomerPolicy' }); }
     finally { saving = false; }
   }
 </script>
@@ -43,8 +46,9 @@
 <section class="space-y-3 border-t border-ds-border pt-4" data-testid="customer-policy-editor">
   <h3>Customer access</h3>
   <p class="text-sm text-ds-text-subtle">Restrict admission independently of request types and content visibility. Backend sign-in does not grant customer access.</p>
-  {#if error}<AlertBox variant="error" message={error} />{/if}
-  {#if !loading}
+  {#if error}
+    <StateDisplay type="error" message={error} onRetry={() => refresh++} />
+  {:else if !loading}
     <Select id="customer-policy-mode" bind:value={mode} disabled={saving} options={[
       { value: 'public', label: 'Public — existing access rules' },
       { value: 'organisations', label: 'Selected customer organisations' },

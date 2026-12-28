@@ -35,6 +35,7 @@
   import { nord } from '@milkdown/theme-nord';
   import '@milkdown/theme-nord/style.css';
   import './milkdown-table-block.css';
+  import './milkdown-callout.css';
   import { imageBlockComponent } from '@milkdown/kit/component/image-block';
   import Bold from '@lucide/svelte/icons/bold';
   import Italic from '@lucide/svelte/icons/italic';
@@ -65,7 +66,9 @@
   import { isSafeUrl, linkSanitizerPlugin } from './milkdown-link-sanitizer.js';
   import { imageBlockerPlugin } from './milkdown-image-blocker.js';
   import { rewriteBreakHTML } from './milkdown-hardbreak.js';
+  import { orderedListStart } from './milkdown-ordered-list.js';
   import { taskListPlugin, toggleTaskListCommand } from './milkdown-task-list.js';
+  import { calloutPlugin } from './milkdown-callout.js';
   import { tableBlockIcons } from './milkdown-table-block-icons.js';
   import { excalidrawBlock } from './milkdown-excalidraw-block.svelte.js';
   import PageDiagramModal from '../features/pages/PageDiagramModal.svelte';
@@ -1004,8 +1007,10 @@
         .use(imageBlockComponent)  // Enable image resizing
         .use(tableBlock)               // Row/column hover controls and drag handles
         .use(mentionDecorationPlugin)  // Add mention chip decorations
+        .use(orderedListStart)
         .use(taskListPlugin)           // Render/toggle GFM task-list checkboxes
         .use(toggleTaskListCommand)    // Task List toolbar command
+        .use(calloutPlugin)
         .use(linkSanitizerPlugin);     // Sanitize dangerous URL schemes in links/images
 
       if (enableDiagrams) {
@@ -1687,7 +1692,7 @@
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 8px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -1702,7 +1707,7 @@
 
   .link-action {
     flex-shrink: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 10px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -1717,7 +1722,7 @@
 
   .link-error {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-danger, #ae2a19);
   }
 
@@ -1746,7 +1751,7 @@
     /* Override Nord theme CSS variables for typography */
     --text-base: 0.8125rem;
     --text-base--line-height: calc(1.5 / 0.8125);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   :global(.milkdown-editor.readonly .milkdown) {
@@ -1861,11 +1866,11 @@
   }
 
   :global(.milkdown-editor .ProseMirror blockquote) {
-    border-left: 4px solid var(--ds-border);
-    padding-left: 1rem;
+    border-left: 4px solid var(--ds-border-bold);
+    background-color: var(--ds-background-neutral);
+    padding: 0.25rem 1rem;
     margin: 0.75rem 0;
-    font-style: italic;
-    color: var(--ds-text-subtle);
+    font-family: inherit;
   }
 
   :global(.milkdown-editor .ProseMirror code) {
@@ -1873,7 +1878,7 @@
     padding: 0.125rem 0.25rem;
     border-radius: 0.25rem;
     font-family: ui-monospace, monospace;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   :global(.milkdown-editor .ProseMirror pre:not(.shiki)) {
@@ -1898,7 +1903,7 @@
     overflow-x: auto;
     margin: 0.75rem 0;
     border: 1px solid var(--ds-border);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--shiki-light);
     background-color: var(--shiki-light-bg);
   }
@@ -2274,7 +2279,7 @@
   .page-link-input {
     width: 100%;
     box-sizing: border-box;
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 6px 8px;
     border: 1px solid var(--ds-border, #dfe1e6);
     border-radius: 6px;
@@ -2289,7 +2294,7 @@
   }
 
   .page-link-empty {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-subtle, #6b778c);
     padding: 6px 4px;
   }
@@ -2312,7 +2317,7 @@
     border: none;
     border-radius: 4px;
     padding: 6px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ds-text, #172b4d);
     cursor: pointer;
   }
@@ -2341,7 +2346,7 @@
   }
 
   .hc-loading, .hc-not-found {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ds-text-subtle, #6b778c);
     padding: 4px;
   }
@@ -2373,7 +2378,7 @@
   .hc-initials {
     color: white;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .hc-info {
@@ -2383,18 +2388,18 @@
   .hc-name {
     font-weight: 600;
     color: var(--ds-text, #172b4d);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .hc-email {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-text-subtle, #6b778c);
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .hc-username {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--ds-accent-blue, #0052cc);
   }
 
@@ -2406,7 +2411,7 @@
   }
 
   .hc-candidates-title {
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;

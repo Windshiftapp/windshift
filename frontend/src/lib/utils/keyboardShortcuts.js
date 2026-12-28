@@ -182,6 +182,9 @@ const shortcuts = {
   linkTypes: {
     add: { key: 'a' },
   },
+  labels: {
+    add: { key: 'a' },
+  },
   collections: {
     add: { key: 'a' },
   },

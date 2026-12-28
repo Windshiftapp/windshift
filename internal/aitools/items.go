@@ -195,7 +195,7 @@ func init() {
 				if cfErr != nil {
 					return map[string]string{"error": fmt.Sprintf("failed to build custom field map: %s", cfErr.Error())}, nil
 				}
-				evaluator := cql.NewEvaluator(wsMap, customFieldMap, env.DB.GetDriverName()).WithParentWorkspaceScope(env.AccessibleWorkspaceIDs)
+				evaluator := cql.NewEvaluator(wsMap, customFieldMap, env.DB.GetDriverName()).WithVisibleWorkspaces(env.AccessibleWorkspaceIDs)
 				resolved := cql.SubstituteFunctions(args.Filter, cql.UserContext(env.UserID))
 				cqlSQL, cqlArgs, err := evaluator.EvaluateToSQL(resolved)
 				if err != nil {

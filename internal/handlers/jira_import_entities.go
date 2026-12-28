@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -9,11 +10,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -508,13 +510,14 @@ func extractCustomFieldValueWithOptions(
 		if !ok {
 			return nil, false
 		}
-		return uid, true
+		displayName, _ := userObj["displayName"].(string)
+		return userFieldReference(uid, displayName), true
 	case "multi_user":
 		users, ok := value.([]any)
 		if !ok {
 			return nil, false
 		}
-		var userIDs []int
+		var references []any
 		for _, u := range users {
 			userObj, ok := u.(map[string]any)
 			if !ok {
@@ -525,13 +528,14 @@ func extractCustomFieldValueWithOptions(
 				continue
 			}
 			if uid, ok := userMap[accountID]; ok {
-				userIDs = append(userIDs, uid)
+				displayName, _ := userObj["displayName"].(string)
+				references = append(references, userFieldReference(uid, displayName))
 			}
 		}
-		if len(userIDs) == 0 {
+		if len(references) == 0 {
 			return nil, false
 		}
-		return userIDs, true
+		return references, true
 	case "number":
 		if n, ok := numericCustomFieldValue(value); ok {
 			return n, true
@@ -678,6 +682,17 @@ func userIdentifierFromObject(userObj map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// userFieldReference returns the user field value that the user picker saves:
+// the id with the display name. Accounts that never signed in are missing from
+// the user directory, so without the name the field shows an unknown user.
+func userFieldReference(userID int, displayName string) any {
+	displayName = strings.TrimSpace(displayName)
+	if displayName == "" {
+		return userID
+	}
+	return map[string]any{"id": userID, "name": displayName}
 }
 
 func numericCustomFieldValue(value any) (float64, bool) {
@@ -1172,6 +1187,7 @@ func (h *JiraImportHandler) resolveJiraIssueReferences(im *jiraImportContext, is
 	// breaks reports, "recent" filters, and the timeline view.
 	refs.createdAt = jira.ParseJiraTimestamp(issue.Fields.Created)
 	refs.updatedAt = jira.ParseJiraTimestamp(issue.Fields.Updated)
+	refs.statusChangedAt = jira.ParseJiraTimestamp(cmp.Or(issue.Fields.StatusCategoryChanged, issue.Fields.Resolved))
 
 	if issue.Fields.TimeTracking != nil && issue.Fields.TimeTracking.OriginalEstimateSeconds > 0 {
 		minutes := issue.Fields.TimeTracking.OriginalEstimateSeconds / 60
@@ -1425,10 +1441,9 @@ func (h *JiraImportHandler) applyJiraCustomFieldMappings(im *jiraImportContext, 
 // upsertJiraIssueItem creates the Windshift item, or updates the previously
 // imported item when reimporting the same issue into the same workspace.
 func (h *JiraImportHandler) upsertJiraIssueItem(im *jiraImportContext, issue *jira.JiraIssue, refs *jiraIssueReferences, description, customFieldValuesJSON string) (itemID int64, previous *previousJiraImportMapping, forked bool, err error) {
-	// The summary gets the same title sanitize the normal item-create path applies.
 	itemParams := services.ItemCreationParams{
 		WorkspaceID:             im.workspaceID,
-		Title:                   sanitize.PlainTextField.Sanitize(issue.Fields.Summary),
+		Title:                   strings.TrimSpace(issue.Fields.Summary),
 		Description:             description,
 		StatusID:                refs.statusID,
 		ItemTypeID:              refs.itemTypeID,
@@ -1448,6 +1463,7 @@ func (h *JiraImportHandler) upsertJiraIssueItem(im *jiraImportContext, issue *ji
 		CustomFieldValuesJSON:   customFieldValuesJSON,
 		CreatedAt:               refs.createdAt,
 		UpdatedAt:               refs.updatedAt,
+		StatusChangedAt:         refs.statusChangedAt,
 		EventMetadata:           itemevents.Import(im.jobID),
 		// A bulk import of issues pre-assigned to an agent user must not
 		// start one agent run per imported item.
@@ -1619,20 +1635,18 @@ func (h *JiraImportHandler) importJiraIssueSubresources(ctx context.Context, im 
 	// Import attachments for this issue before comments/description media
 	// linking so the Jira attachment ids are mapped to Windshift attachments,
 	// letting ADF media nodes reference the imported files.
-	internalAttachmentIDs := jiraInternalAttachmentIDs(issue, rawDescription, im.jsmImport != nil)
+	lookup := jira.NewMediaLookup(issue.Fields.Attachment)
+	internalAttachmentIDs := jiraInternalAttachmentIDs(issue, rawDescription, im.jsmImport != nil, lookup)
 	mediaRefs, err := h.importAttachments(ctx, im.jobID, int(itemID), issue, im.userMap, im.client, internalAttachmentIDs, im.progress, forked)
 	if err != nil {
 		return fmt.Errorf("import Jira attachments: %w", err)
 	}
 	var mediaResolver jira.MediaResolver
 	if len(mediaRefs) > 0 {
-		mediaResolver = jira.NewMediaResolver(mediaRefs)
+		mediaResolver = lookup.Resolver(mediaRefs)
 	}
 
-	// ADF media nodes carry Media Services ids rather than Jira attachment ids,
-	// so a Cloud media reference normally cannot resolve to an imported file.
-	// Report it instead of silently rendering a broken link.
-	if unresolved := jiraUnresolvedMediaIDs(issue, rawDescription, mediaRefs); len(unresolved) > 0 {
+	if unresolved := jiraUnresolvedMediaIDs(issue, rawDescription, mediaResolver); len(unresolved) > 0 {
 		_ = h.recordMapping(im.jobID, "fidelity_finding", "media:"+issue.ID,
 			"Jira media references could not be mapped to imported attachments, so the inline media was preserved as raw text instead of linked.",
 			0, map[string]any{
@@ -1892,6 +1906,7 @@ func (h *JiraImportHandler) importComments(jobID string, itemID int, issue *jira
 				slog.Any("error", importErr))
 			if progress != nil {
 				progress.FailedComments++
+				progress.AddError("comment", issue.Key, "", importErr)
 			}
 			continue
 		}
@@ -2198,6 +2213,7 @@ func (h *JiraImportHandler) importWorklogs(jobID string, itemID int, issue *jira
 				slog.Any("error", err))
 			if progress != nil {
 				progress.FailedWorklogs++
+				progress.AddError("worklog", issue.Key, "", err)
 			}
 			continue
 		}
@@ -2231,29 +2247,27 @@ func (h *JiraImportHandler) importWorklogs(jobID string, itemID int, issue *jira
 // ================================================================
 
 // jiraUnresolvedMediaIDs returns the ADF media ids referenced by an issue's
-// bodies that have no imported attachment. Cloud media nodes carry Media
-// Services ids, not Jira attachment ids, so these normally cannot resolve;
-// recording them keeps the limitation explicit rather than inventing a match.
-func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaRefs map[string]jira.MediaAttachment) []string {
+// bodies that match no imported attachment by id or file name. Recording them
+// keeps the limitation explicit rather than inventing a match.
+func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaResolver jira.MediaResolver) []string {
 	if issue == nil {
 		return nil
 	}
-	referenced := jira.CollectADFMediaIDs(rawDescription)
-	if issue.Fields.Comment != nil {
-		for _, comment := range issue.Fields.Comment.Comments {
-			for id := range jira.CollectADFMediaIDs(comment.Body) {
-				referenced[id] = true
+	unresolved := make(map[string]bool)
+	collectUnresolved := func(body any) {
+		for _, media := range jira.CollectADFMedia(body) {
+			if !media.Resolve(mediaResolver).Resolved {
+				unresolved[media.ID] = true
 			}
 		}
 	}
-	var unresolved []string
-	for id := range referenced {
-		if _, ok := mediaRefs[id]; !ok {
-			unresolved = append(unresolved, id)
+	collectUnresolved(rawDescription)
+	if issue.Fields.Comment != nil {
+		for _, comment := range issue.Fields.Comment.Comments {
+			collectUnresolved(comment.Body)
 		}
 	}
-	sort.Strings(unresolved)
-	return unresolved
+	return slices.Sorted(maps.Keys(unresolved))
 }
 
 // jiraInternalAttachmentIDs returns the Jira attachment ids that must be
@@ -2263,22 +2277,26 @@ func jiraUnresolvedMediaIDs(issue *jira.JiraIssue, rawDescription any, mediaRefs
 // from a body the customer can see: the request description or a public
 // comment. Non-JSM imports have no portal exposure and stay visible.
 //
-// Cloud bodies reference attachments by ADF media id; Data Center bodies are
-// wiki strings that name files, so a filename only counts when it identifies
-// exactly one attachment. Everything unresolved stays internal.
-func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, serviceDeskImport bool) map[string]bool {
+// Cloud bodies reference attachments by ADF media id and file name; Data Center
+// bodies are wiki strings that name files, so a filename only counts when it
+// identifies exactly one attachment. Everything unresolved stays internal.
+func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, serviceDeskImport bool, lookup jira.MediaLookup) map[string]bool {
 	if !serviceDeskImport || issue == nil {
 		return nil
 	}
-	visibleMediaIDs := jira.CollectADFMediaIDs(rawDescription)
-	visibleFilenames := make(map[string]bool)
+	internal := make(map[string]bool)
+	for _, attachment := range issue.Fields.Attachment {
+		if attachment.ID != "" {
+			internal[attachment.ID] = true
+		}
+	}
 	collectVisible := func(body any) {
-		for id := range jira.CollectADFMediaIDs(body) {
-			visibleMediaIDs[id] = true
+		for _, media := range jira.CollectADFMedia(body) {
+			delete(internal, lookup(media))
 		}
 		if text, ok := body.(string); ok {
 			for _, name := range jira.WikiReferencedFilenames(text) {
-				visibleFilenames[name] = true
+				delete(internal, lookup(jira.MediaReference{Filename: name}))
 			}
 		}
 	}
@@ -2292,29 +2310,6 @@ func jiraInternalAttachmentIDs(issue *jira.JiraIssue, rawDescription any, servic
 		}
 	}
 
-	// A filename shared by several attachments cannot identify the file a
-	// customer sees, so it must not make any of them visible.
-	filenameCounts := make(map[string]int)
-	for _, attachment := range issue.Fields.Attachment {
-		if name := strings.TrimSpace(attachment.Filename); name != "" {
-			filenameCounts[name]++
-		}
-	}
-
-	internal := make(map[string]bool)
-	for _, attachment := range issue.Fields.Attachment {
-		if attachment.ID == "" {
-			continue
-		}
-		if visibleMediaIDs[attachment.ID] {
-			continue
-		}
-		name := strings.TrimSpace(attachment.Filename)
-		if name != "" && visibleFilenames[name] && filenameCounts[name] == 1 {
-			continue
-		}
-		internal[attachment.ID] = true
-	}
 	return internal
 }
 
@@ -2425,10 +2420,12 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		attachment := download.attachment
 		if errors.Is(download.err, errJiraAttachmentDownloadSkipped) {
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, download.err)
 			continue
 		}
 		if download.err != nil {
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, download.err)
 			slog.Error("Failed to store Jira attachment",
 				slog.String("component", "jira"),
 				slog.String("issue", issue.Key),
@@ -2461,6 +2458,7 @@ func (h *JiraImportHandler) importAttachments(ctx context.Context, jobID string,
 		if err != nil {
 			h.removeUnrecordedJiraFiles(ctx, download.storedPath, download.thumbnailPath)
 			progress.FailedAttachments++
+			progress.AddError("attachment", issue.Key, attachment.Filename, err)
 			slog.Error("Failed to insert attachment record",
 				slog.String("component", "jira"),
 				slog.String("issue", issue.Key),
@@ -2626,6 +2624,13 @@ func sniffAttachmentMimeType(f *os.File) (string, error) {
 	return http.DetectContentType(head[:n]), nil
 }
 
+const (
+	// maxStoredFilenameBytes is the longest path component common filesystems accept.
+	maxStoredFilenameBytes = 255
+	// maxStoredExtensionBytes separates a real extension from text after a dot.
+	maxStoredExtensionBytes = 16
+)
+
 var errJiraAttachmentRead = errors.New("read Jira attachment response")
 
 // jiraAttachmentReader distinguishes interrupted response bodies from local
@@ -2653,6 +2658,23 @@ func copyJiraAttachment(ctx context.Context, client jira.Client, attachment jira
 	return written, nil
 }
 
+// jiraStoredFilename builds a unique stored name from a Jira file name. A name
+// that would not fit in one path component is shortened, keeping its extension;
+// the attachment record still carries the full original name.
+func jiraStoredFilename(original string) string {
+	name := filepath.Base(original)
+	prefix := uuid.New().String() + "_"
+	limit := maxStoredFilenameBytes - len(prefix)
+	if len(name) <= limit {
+		return prefix + name
+	}
+	ext := filepath.Ext(name)
+	if len(ext) > maxStoredExtensionBytes {
+		ext = ""
+	}
+	return prefix + strings.ToValidUTF8(name[:limit-len(ext)], "") + ext
+}
+
 // storeJiraAttachment downloads attachment, streams it to a temp file, sniffs
 // the MIME type, and stores it through the configured blob backend. The temp
 // file is always removed. Returns the stored path, stored filename, detected
@@ -2660,7 +2682,7 @@ func copyJiraAttachment(ctx context.Context, client jira.Client, attachment jira
 func (h *JiraImportHandler) storeJiraAttachment(ctx context.Context, attachment jira.JiraAttachment, client jira.Client) (storedPath, storedFilename, mimeType string, size int64, err error) {
 	// Stream to a local temp file so a large attachment never has to fit in
 	// memory; the blob store then consumes the file.
-	tmp, err := os.CreateTemp("", "windshift-jira-attachment-*")
+	tmp, err := h.storage.CreateStagingFile()
 	if err != nil {
 		return "", "", "", 0, fmt.Errorf("create staging file: %w", err)
 	}
@@ -2693,7 +2715,7 @@ func (h *JiraImportHandler) storeJiraAttachment(ctx context.Context, attachment 
 		return "", "", "", 0, fmt.Errorf("detect content type: %w", err)
 	}
 
-	storedFilename = fmt.Sprintf("%s_%s", uuid.New().String(), filepath.Base(attachment.Filename))
+	storedFilename = jiraStoredFilename(attachment.Filename)
 	storedPath = h.storage.Path(storedFilename)
 	if err := h.storage.Put(ctx, storedPath, tmp, written, mimeType); err != nil {
 		return "", "", "", 0, fmt.Errorf("store: %w", err)

@@ -1,5 +1,7 @@
 import { channels as channelsApi } from '../../api/channels.js';
 import { BACKGROUND_READ } from '../../api/readScheduler.js';
+import { t } from '../../stores/i18n.svelte.js';
+import { errorToast, successToast } from '../../stores/toasts.svelte.js';
 
 export function parseChannelConfig(config) {
   if (config == null) return {};
@@ -124,4 +126,34 @@ export async function prepareFormChannelForWorkspace({ channel, workspaceIds, wo
   }
 
   return { workspaceIds: nextWorkspaceIds, status };
+}
+
+export async function runChannelSettingsSave({
+  channel,
+  channelFormData,
+  configRef,
+  enabled,
+  setSaving,
+  loadChannel,
+  channelId,
+}) {
+  if (!channel) return;
+  if (configRef) {
+    const validation = configRef.validate();
+    if (!validation.valid) {
+      errorToast(validation.message);
+      return;
+    }
+  }
+  try {
+    setSaving(true);
+    await saveChannelSettings({ channel, channelFormData, configRef, enabled });
+    await loadChannel(channelId);
+    successToast(t('common.saved'));
+  } catch (err) {
+    console.error('Failed to save:', err);
+    errorToast(err.message || t('common.error'));
+  } finally {
+    setSaving(false);
+  }
 }

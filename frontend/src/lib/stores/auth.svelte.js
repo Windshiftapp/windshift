@@ -2,6 +2,7 @@ import { derived, writable } from 'svelte/store';
 import { auth } from '../api/auth.js';
 import { setAPIRequestSessionKey } from '../api/core.js';
 import { resetSLAState } from '../features/sla/slaState.js';
+import { deriveLoginError } from '../utils/loginUtils.js';
 import { setProfileTimezone } from './calendar.svelte.js';
 import { clearStores, getStoreValue } from './storeUtils.js';
 import { workspacesStore } from './workspaces.svelte.js';
@@ -25,6 +26,15 @@ function createAuthStore() {
 
   async function flushBeforeSignOut() {
     await Promise.allSettled([...beforeSignOut].map((flush) => Promise.resolve().then(flush)));
+  }
+
+  function redirectAfterLogout(response) {
+    const logoutURL = response?.logout_url;
+    if (typeof logoutURL === 'string' && logoutURL && typeof window !== 'undefined') {
+      window.location.assign(logoutURL);
+      return { logout_url: logoutURL };
+    }
+    return { logout_url: null };
   }
 
   // Identity-scoped stores (workspace list, personal workspace id) must never
@@ -233,18 +243,20 @@ function createAuthStore() {
         clearStores(user, session);
         isAuthenticated.set(false);
         loading.set(false);
-        error.set(err.message || 'Login failed');
-        return { success: false, message: err.message || 'Login failed' };
+        const message = deriveLoginError(err);
+        error.set(message);
+        return { success: false, message };
       }
     },
 
     // Logout
     async logout() {
       loading.set(true);
+      let response = null;
 
       try {
         await flushBeforeSignOut();
-        await auth.logout();
+        response = await auth.logout();
       } catch (err) {
         console.warn('Logout API call failed:', err);
       }
@@ -252,15 +264,17 @@ function createAuthStore() {
       resetIdentity();
       isAuthenticated.set(false);
       loading.set(false);
+      return redirectAfterLogout(response);
     },
 
     // Logout from all sessions
     async logoutAll() {
       loading.set(true);
+      let response = null;
 
       try {
         await flushBeforeSignOut();
-        await auth.logoutAll();
+        response = await auth.logoutAll();
       } catch (err) {
         console.warn('Logout all API call failed:', err);
       }
@@ -268,6 +282,7 @@ function createAuthStore() {
       resetIdentity();
       isAuthenticated.set(false);
       loading.set(false);
+      return redirectAfterLogout(response);
     },
 
     // Refresh session

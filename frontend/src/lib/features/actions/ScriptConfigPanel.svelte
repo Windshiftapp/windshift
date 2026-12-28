@@ -86,10 +86,10 @@ return { comment_id: res.body?.id ?? null };`;
     <p class="reference-title">windshift.api.request(&#123; method, path, body &#125;)</p>
     <p class="hint">
       <code>path</code> is relative to the v2 REST root (for example
-      <code>/items/123</code>). Alternate hosts, redirects, path escapes, and
-      unsupported routes are rejected. Requests run with a short-lived token
-      scoped to this executor and are audited with the action, execution, and
-      node that produced them.
+      <code>/items/123</code>). Scripts can list, search, read, create, update,
+      and transition items, and read or add comments. Requests use the executor’s
+      permissions within this action’s workspace. Each request is audited with
+      the action, execution, and node that produced it.
     </p>
     <p class="hint">
       <code>console.log/info/warn/error/debug</code> write bounded lines to the

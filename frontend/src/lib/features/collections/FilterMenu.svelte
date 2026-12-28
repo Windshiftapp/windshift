@@ -12,11 +12,12 @@
   import PinOff from '@lucide/svelte/icons/pin-off';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Pencil from '@lucide/svelte/icons/pencil';
-  import Check from '@lucide/svelte/icons/check';
-  import X from '@lucide/svelte/icons/x';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import FilterBuilderModal from './FilterBuilderModal.svelte';
+  import FilterViewActionButton from './FilterViewActionButton.svelte';
+  import FilterViewApplyButton from './FilterViewApplyButton.svelte';
+  import FilterViewRename from './FilterViewRename.svelte';
   import { isFilterRowActive } from '../shared/filterOperators.js';
   import { queues } from '../../api/queues.js';
   import { queryLanguage } from '../../api/queryLanguage.js';
@@ -469,96 +470,53 @@
         {#each views as view, index (view.id)}
           <div class="group flex items-center gap-1 rounded px-1 py-1" data-testid={`filter-menu-shared-${view.id}`}>
             {#if editingViewId === view.id}
-              <input
-                data-testid={`filter-menu-shared-rename-input-${view.id}`}
-                type="text"
+              <FilterViewRename
                 bind:value={editingViewName}
-                maxlength="120"
-                class="min-w-0 flex-1 rounded border px-2 py-1 text-sm"
-                style="background-color: var(--ds-background-input); border-color: var(--ds-border); color: var(--ds-text);"
+                id={view.id}
+                testIdPrefix="filter-menu-shared"
+                maxlength={120}
+                onsave={() => renameView(view)}
+                oncancel={() => { editingViewId = null; editingViewName = ''; }}
               />
-              <button
-                type="button"
-                class="rounded p-1"
-                style="color: var(--ds-icon-brand);"
-                title={t('common.save')}
-                aria-label={t('common.save')}
-                data-testid={`filter-menu-shared-rename-save-${view.id}`}
-                onclick={() => renameView(view)}
-              >
-                <Check class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="rounded p-1"
-                style="color: var(--ds-text-subtle);"
-                title={t('common.cancel')}
-                aria-label={t('common.cancel')}
-                onclick={() => { editingViewId = null; editingViewName = ''; }}
-              >
-                <X class="h-3.5 w-3.5" />
-              </button>
             {:else}
-              <button
-                type="button"
-                class="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-sm"
-                style="color: var(--ds-text);"
-                title={view.name}
-                data-testid={`filter-menu-shared-apply-${view.id}`}
+              <FilterViewApplyButton
+                name={view.name}
+                testIdPrefix="filter-menu-shared"
+                id={view.id}
+                applied={isApplied(view)}
                 onclick={() => applyShared(view)}
-              >
-                {view.name}
-              </button>
-              {#if isApplied(view)}
-                <Check class="h-3.5 w-3.5 flex-shrink-0 text-ds-interactive" data-testid={`filter-menu-shared-applied-${view.id}`} />
-              {/if}
+              />
               {#if canAuthor}
-                <button
-                  type="button"
-                  class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                  style="color: var(--ds-text-subtle);"
+                <FilterViewActionButton
                   title={t('collections.renameView')}
-                  aria-label={t('collections.renameView')}
-                  data-testid={`filter-menu-shared-rename-${view.id}`}
+                  testId={`filter-menu-shared-rename-${view.id}`}
                   onclick={() => { editingViewId = view.id; editingViewName = view.name; }}
                 >
                   <Pencil class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                  style="color: var(--ds-text-subtle);"
+                </FilterViewActionButton>
+                <FilterViewActionButton
                   title={t('collections.moveViewUp')}
-                  aria-label={t('collections.moveViewUp')}
+                  testId={`filter-menu-shared-up-${view.id}`}
                   disabled={index === 0}
-                  data-testid={`filter-menu-shared-up-${view.id}`}
                   onclick={() => moveView(index, -1)}
                 >
                   <ArrowUp class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                  style="color: var(--ds-text-subtle);"
+                </FilterViewActionButton>
+                <FilterViewActionButton
                   title={t('collections.moveViewDown')}
-                  aria-label={t('collections.moveViewDown')}
+                  testId={`filter-menu-shared-down-${view.id}`}
                   disabled={index === views.length - 1}
-                  data-testid={`filter-menu-shared-down-${view.id}`}
                   onclick={() => moveView(index, 1)}
                 >
                   <ArrowDown class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                  style="color: var(--ds-text-subtle);"
+                </FilterViewActionButton>
+                <FilterViewActionButton
                   title={`${t('common.delete')}: ${view.name}`}
-                  aria-label={`${t('common.delete')}: ${view.name}`}
-                  data-testid={`filter-menu-shared-delete-${view.id}`}
+                  testId={`filter-menu-shared-delete-${view.id}`}
                   onclick={() => removeView(view)}
                 >
                   <Trash2 class="h-3.5 w-3.5" />
-                </button>
+                </FilterViewActionButton>
               {/if}
             {/if}
           </div>
@@ -580,57 +538,26 @@
         {#each orderedSavedFilters(filters) as entry (entry.id)}
           <div class="group flex items-center gap-1 rounded px-1 py-1" data-testid={`filter-menu-personal-${entry.id}`}>
             {#if editingPersonalId === entry.id}
-              <input
-                data-testid={`filter-menu-personal-rename-input-${entry.id}`}
-                type="text"
+              <FilterViewRename
                 bind:value={editingPersonalName}
-                maxlength="60"
-                class="min-w-0 flex-1 rounded border px-2 py-1 text-sm"
-                style="background-color: var(--ds-background-input); border-color: var(--ds-border); color: var(--ds-text);"
+                id={entry.id}
+                testIdPrefix="filter-menu-personal"
+                maxlength={60}
+                onsave={() => commitRenamePersonal(entry)}
+                oncancel={() => { editingPersonalId = null; editingPersonalName = ''; }}
               />
-              <button
-                type="button"
-                class="rounded p-1"
-                style="color: var(--ds-icon-brand);"
-                title={t('common.save')}
-                aria-label={t('common.save')}
-                data-testid={`filter-menu-personal-rename-save-${entry.id}`}
-                onclick={() => commitRenamePersonal(entry)}
-              >
-                <Check class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="rounded p-1"
-                style="color: var(--ds-text-subtle);"
-                title={t('common.cancel')}
-                aria-label={t('common.cancel')}
-                onclick={() => { editingPersonalId = null; editingPersonalName = ''; }}
-              >
-                <X class="h-3.5 w-3.5" />
-              </button>
             {:else}
-              <button
-                type="button"
-                class="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-sm"
-                style="color: var(--ds-text);"
-                title={entry.name}
-                data-testid={`filter-menu-personal-apply-${entry.id}`}
+              <FilterViewApplyButton
+                name={entry.name}
+                testIdPrefix="filter-menu-personal"
+                id={entry.id}
+                applied={isApplied(entry)}
                 onclick={() => applyPersonal(entry)}
-              >
-                {entry.name}
-              </button>
-              {#if isApplied(entry)}
-                <Check class="h-3.5 w-3.5 flex-shrink-0 text-ds-interactive" data-testid={`filter-menu-personal-applied-${entry.id}`} />
-              {/if}
-              <button
-                type="button"
-                class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                style="color: var(--ds-text-subtle);"
+              />
+              <FilterViewActionButton
                 title={entry.pinned ? t('collections.unpinFilter') : t('collections.pinFilter')}
-                aria-label={entry.pinned ? t('collections.unpinFilter') : t('collections.pinFilter')}
-                aria-pressed={entry.pinned}
-                data-testid={`filter-menu-personal-pin-${entry.id}`}
+                testId={`filter-menu-personal-pin-${entry.id}`}
+                pressed={entry.pinned}
                 onclick={() => togglePinned(entry)}
               >
                 {#if entry.pinned}
@@ -638,29 +565,21 @@
                 {:else}
                   <Pin class="h-3.5 w-3.5" />
                 {/if}
-              </button>
-              <button
-                type="button"
-                class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                style="color: var(--ds-text-subtle);"
+              </FilterViewActionButton>
+              <FilterViewActionButton
                 title={t('collections.renameView')}
-                aria-label={t('collections.renameView')}
-                data-testid={`filter-menu-personal-rename-${entry.id}`}
+                testId={`filter-menu-personal-rename-${entry.id}`}
                 onclick={() => startRenamePersonal(entry)}
               >
                 <Pencil class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
-                style="color: var(--ds-text-subtle);"
+              </FilterViewActionButton>
+              <FilterViewActionButton
                 title={t('collections.deleteFilter')}
-                aria-label={t('collections.deleteFilter')}
-                data-testid={`filter-menu-personal-delete-${entry.id}`}
+                testId={`filter-menu-personal-delete-${entry.id}`}
                 onclick={() => removePersonal(entry)}
               >
                 <Trash2 class="h-3.5 w-3.5" />
-              </button>
+              </FilterViewActionButton>
             {/if}
           </div>
         {/each}

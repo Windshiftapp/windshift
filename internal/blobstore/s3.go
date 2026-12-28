@@ -118,8 +118,9 @@ func NewS3(cfg S3Config) (*Store, error) {
 			prefix:    prefix,
 			localRoot: strings.TrimSpace(cfg.LocalRoot),
 		},
-		enabled:  true,
-		describe: describe,
+		enabled:     true,
+		stagingRoot: strings.TrimSpace(cfg.LocalRoot),
+		describe:    describe,
 	}, nil
 }
 

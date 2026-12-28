@@ -82,7 +82,7 @@ func (s *ItemAttachmentService) UploadPolicy() (ItemAttachmentUploadPolicy, erro
 	if !s.storage.Enabled() {
 		return ItemAttachmentUploadPolicy{}, nil
 	}
-	settings, err := loadAttachmentSettings(s.db)
+	settings, err := LoadAttachmentSettings(s.db)
 	if err != nil {
 		return ItemAttachmentUploadPolicy{}, err
 	}

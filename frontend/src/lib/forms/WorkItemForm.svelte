@@ -22,8 +22,8 @@
   import { formatDateOnly, formatDueDate } from '../utils/dateFormatter.js';
   import MilkdownEditor from '../editors/LazyMilkdownEditor.svelte';
   import ChipPicker from '../pickers/ChipPicker.svelte';
-  import DatePicker from '../pickers/DatePicker.svelte';
   import WorkItemCustomField from './WorkItemCustomField.svelte';
+  import WorkItemDatePopover from './WorkItemDatePopover.svelte';
   import { screenFieldHint } from '../utils/screenFields.js';
   import PriorityPicker from '../pickers/PriorityPicker.svelte';
   import MilestoneCombobox from '../pickers/MilestoneCombobox.svelte';
@@ -66,41 +66,33 @@
     void store.loadMilestones(store.formData.workspace_id, true);
   }
 
+  function createDatePopover() {
+    return createPopover({
+      disableFocusTrap: ownedPopup.withinModal,
+      closeFocus: ownedPopup.withinModal ? null : undefined,
+      positioning: { placement: 'bottom-start', gutter: 4 },
+      portal: 'body',
+      forceVisible: true
+    });
+  }
+
   // Due date popover
   const {
     elements: { trigger: dueDateTrigger, content: dueDateContent },
     states: { open: dueDateOpen }
-  } = createPopover({
-    disableFocusTrap: ownedPopup.withinModal,
-    closeFocus: ownedPopup.withinModal ? null : undefined,
-    positioning: { placement: 'bottom-start', gutter: 4 },
-    portal: 'body',
-    forceVisible: true
-  });
+  } = createDatePopover();
 
   // Start date popover
   const {
     elements: { trigger: startDateTrigger, content: startDateContent },
     states: { open: startDateOpen }
-  } = createPopover({
-    disableFocusTrap: ownedPopup.withinModal,
-    closeFocus: ownedPopup.withinModal ? null : undefined,
-    positioning: { placement: 'bottom-start', gutter: 4 },
-    portal: 'body',
-    forceVisible: true
-  });
+  } = createDatePopover();
 
   // End date popover
   const {
     elements: { trigger: endDateTrigger, content: endDateContent },
     states: { open: endDateOpen }
-  } = createPopover({
-    disableFocusTrap: ownedPopup.withinModal,
-    closeFocus: ownedPopup.withinModal ? null : undefined,
-    positioning: { placement: 'bottom-start', gutter: 4 },
-    portal: 'body',
-    forceVisible: true
-  });
+  } = createDatePopover();
 
   // Optional dates are presented as chips that open a popover holding the
   // calendar-aware date field. Native locales open the OS picker on mount so
@@ -124,6 +116,22 @@
   });
 
 </script>
+
+{#snippet labelsInput()}
+  <WorkspaceLabelCombobox
+    id="create-label-picker-input"
+    testidPrefix="create-label-picker"
+    workspaceId={store.formData.workspace_id}
+    labels={store.labelOptions ?? []}
+    loading={!store.labelOptions}
+    bind:value={store.formData.label_names}
+    placeholder={t('items.selectOrCreateLabels') || 'Select or create labels...'}
+    onSelect={(result) => {
+      store.formData.label_names = result?.value || [];
+      store.selectedLabels = result?.labels || [];
+    }}
+  />
+{/snippet}
 
 <div class="space-y-3">
   <!-- Validation Errors -->
@@ -341,22 +349,14 @@
         <ChevronDown size={12} style="color: var(--ds-text-subtle); flex-shrink: 0;" />
       </button>
 
-      {#if $dueDateOpen}
-        <div
-          use:melt={$dueDateContent}
-          use:ownedPopup={{ close: () => { $dueDateOpen = false; } }}
-          class="z-[70] rounded-lg shadow-lg p-3"
-          style="background-color: var(--ds-surface-raised); border: 1px solid var(--ds-border);"
-        >
-          <DatePicker
-            inline
-            autoOpen
-            bind:value={store.formData.due_date}
-            dataTestid="create-due-date-input"
-            ariaLabel={t('createModal.dueDate')}
-          />
-        </div>
-      {/if}
+      <WorkItemDatePopover
+        content={$dueDateContent}
+        open={$dueDateOpen}
+        onclose={() => { $dueDateOpen = false; }}
+        bind:value={store.formData.due_date}
+        dataTestid="create-due-date-input"
+        ariaLabel={t('createModal.dueDate')}
+      />
     {/if}
 
     <!-- Start Date Chip -->
@@ -372,22 +372,14 @@
         <ChevronDown size={12} style="color: var(--ds-text-subtle); flex-shrink: 0;" />
       </button>
 
-      {#if $startDateOpen}
-        <div
-          use:melt={$startDateContent}
-          use:ownedPopup={{ close: () => { $startDateOpen = false; } }}
-          class="z-[70] rounded-lg shadow-lg p-3"
-          style="background-color: var(--ds-surface-raised); border: 1px solid var(--ds-border);"
-        >
-          <DatePicker
-            inline
-            autoOpen
-            bind:value={store.formData.start_date}
-            dataTestid="create-start-date-input"
-            ariaLabel={t('common.startDate')}
-          />
-        </div>
-      {/if}
+      <WorkItemDatePopover
+        content={$startDateContent}
+        open={$startDateOpen}
+        onclose={() => { $startDateOpen = false; }}
+        bind:value={store.formData.start_date}
+        dataTestid="create-start-date-input"
+        ariaLabel={t('common.startDate')}
+      />
     {/if}
 
     <!-- End Date Chip -->
@@ -403,22 +395,14 @@
         <ChevronDown size={12} style="color: var(--ds-text-subtle); flex-shrink: 0;" />
       </button>
 
-      {#if $endDateOpen}
-        <div
-          use:melt={$endDateContent}
-          use:ownedPopup={{ close: () => { $endDateOpen = false; } }}
-          class="z-[70] rounded-lg shadow-lg p-3"
-          style="background-color: var(--ds-surface-raised); border: 1px solid var(--ds-border);"
-        >
-          <DatePicker
-            inline
-            autoOpen
-            bind:value={store.formData.end_date}
-            dataTestid="create-end-date-input"
-            ariaLabel={t('common.endDate')}
-          />
-        </div>
-      {/if}
+      <WorkItemDatePopover
+        content={$endDateContent}
+        open={$endDateOpen}
+        onclose={() => { $endDateOpen = false; }}
+        bind:value={store.formData.end_date}
+        dataTestid="create-end-date-input"
+        ariaLabel={t('common.endDate')}
+      />
     {/if}
 
     <!-- Iteration Chip -->
@@ -561,19 +545,7 @@
         {#if field.field_identifier === 'labels'}
           <div class="space-y-1">
             <Label color="default">{t('items.labels') || 'Labels'}</Label>
-            <WorkspaceLabelCombobox
-              id="create-label-picker-input"
-              testidPrefix="create-label-picker"
-              workspaceId={store.formData.workspace_id}
-              labels={store.labelOptions ?? []}
-              loading={!store.labelOptions}
-              bind:value={store.formData.label_names}
-              placeholder={t('items.selectOrCreateLabels') || 'Select or create labels...'}
-              onSelect={(result) => {
-                store.formData.label_names = result?.value || [];
-                store.selectedLabels = result?.labels || [];
-              }}
-            />
+            {@render labelsInput()}
           </div>
         {/if}
       {/each}
@@ -719,19 +691,7 @@
             <Label color="default">
               {t('items.labels') || 'Labels'} <span style="color: var(--ds-text-danger, #ef4444);">*</span>
             </Label>
-            <WorkspaceLabelCombobox
-              id="create-label-picker-input"
-              testidPrefix="create-label-picker"
-              workspaceId={store.formData.workspace_id}
-              labels={store.labelOptions ?? []}
-              loading={!store.labelOptions}
-              bind:value={store.formData.label_names}
-              placeholder={t('items.selectOrCreateLabels') || 'Select or create labels...'}
-              onSelect={(result) => {
-                store.formData.label_names = result?.value || [];
-                store.selectedLabels = result?.labels || [];
-              }}
-            />
+            {@render labelsInput()}
           </div>
         {:else if field.field_identifier === 'story_points'}
           <TextField

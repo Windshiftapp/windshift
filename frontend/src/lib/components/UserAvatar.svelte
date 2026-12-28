@@ -11,6 +11,8 @@
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Monitor from '@lucide/svelte/icons/monitor';
+  import AArrowUp from '@lucide/svelte/icons/a-arrow-up';
+  import ALargeSmall from '@lucide/svelte/icons/a-large-small';
   import Download from '@lucide/svelte/icons/download';
   import Settings from '@lucide/svelte/icons/settings';
   import { themeStore } from '../stores/theme.svelte.js';
@@ -42,8 +44,10 @@
   const showAvatar = $derived(attachmentStatus.enabled && authStore.currentUser?.avatar_url);
 
   async function handleLogout() {
-    await authStore.logout();
-    // The App.svelte reactive statement will handle showing the login dialog
+    const result = await authStore.logout();
+    if (!result?.logout_url) {
+      navigate('/');
+    }
   }
 
   function handleProfileClick() {
@@ -87,10 +91,20 @@
   async function selectThemeMode(mode) {
     if (themeStore.colorMode === mode) return;
     themeStore.setColorMode(mode);
+    await savePreference({ color_mode: mode });
+  }
+
+  async function selectTextSize(size) {
+    if (themeStore.textSize === size) return;
+    themeStore.setTextSize(size);
+    await savePreference({ text_size: size });
+  }
+
+  async function savePreference(patch) {
     try {
-      await userPreferences.update({ color_mode: mode });
+      await userPreferences.update(patch);
     } catch (error) {
-      console.warn('Failed to sync theme preference:', error);
+      console.warn('Failed to sync user preference:', error);
     }
   }
 
@@ -222,6 +236,38 @@
           title: t('components.userAvatar.themeSystem'),
           selected: themeStore.colorMode === 'system',
           onClick: () => selectThemeMode('system'),
+          closeOnSelect: false
+        }
+      ]
+    },
+    {
+      id: 'text-size',
+      testid: 'text-size-menu',
+      type: 'accordion',
+      icon: ALargeSmall,
+      iconColor: '#8b5cf6',
+      title: t('components.userAvatar.textSizeTitle', {
+        size: themeStore.textSize === 'large'
+          ? t('components.userAvatar.textSizeLarge')
+          : t('components.userAvatar.textSizeDefault')
+      }),
+      subItems: [
+        {
+          id: 'text-size-default',
+          testid: 'text-size-default',
+          icon: ALargeSmall,
+          title: t('components.userAvatar.textSizeDefault'),
+          selected: themeStore.textSize === 'default',
+          onClick: () => selectTextSize('default'),
+          closeOnSelect: false
+        },
+        {
+          id: 'text-size-large',
+          testid: 'text-size-large',
+          icon: AArrowUp,
+          title: t('components.userAvatar.textSizeLarge'),
+          selected: themeStore.textSize === 'large',
+          onClick: () => selectTextSize('large'),
           closeOnSelect: false
         }
       ]

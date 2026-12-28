@@ -61,6 +61,10 @@ export default {
         title: 'Priorità',
         description: 'Configura i livelli di priorità con icone e colori',
       },
+      labels: {
+        title: 'Etichette',
+        description: 'Gestisci le etichette degli elementi condivise da tutti i workspace',
+      },
       contactLevels: {
         title: 'Livelli di contatto',
         description: 'Gestisci i livelli di contatto del portale usati per la condivisione delle richieste nell’organizzazione',
@@ -615,13 +619,13 @@ export default {
       autoProvisionUsers: 'Crea utenti automaticamente',
       autoProvisionUsersDesc: 'Crea automaticamente gli account utente al primo accesso SSO',
       manualUserCreationOnly: 'Solo creazione manuale degli utenti',
-      trustIdpEmailVerification: 'Collega gli account senza verifica dell’email da parte dell’IdP',
-      trustIdpEmailVerificationDesc:
-        'Se attivo, le identità di questo provider vengono collegate agli account Windshift esistenti tramite email anche quando il provider non verifica l’indirizzo. Se disattivato, il collegamento richiede un claim di email verificata dal provider.',
-      idpVerificationNotEnforced: 'Email verificata richiesta per il collegamento degli account',
-      unsafeProvisioningWarningTitle: 'Collegamento non verificato attivo',
-      unsafeProvisioningWarningBody:
-        'Le identità di questo provider vengono collegate agli account esistenti tramite email anche quando il provider segnala l’indirizzo come non verificato. Attiva questa opzione solo se il provider controlla gli indirizzi email dei suoi utenti.',
+      trustProviderEmail: 'Considera attendibili gli indirizzi email di questo provider',
+      trustProviderEmailDesc:
+        'Usa questa opzione se gli amministratori assegnano gli indirizzi e il provider non sempre ne indica lo stato di verifica. Se è disattivata, il provider deve confermare l’indirizzo prima che Windshift colleghi gli account.',
+      verifiedEmailRequired: 'Email verificata richiesta per il collegamento degli account',
+      providerEmailTrustEnabled: 'Windshift considera attendibili gli indirizzi email di questo provider',
+      providerEmailTrustWarning:
+        'Windshift collega gli accessi agli account esistenti tramite email anche se il provider segnala l’indirizzo come non verificato. Attiva questa opzione solo se gli utenti non possono assegnarsi l’indirizzo di un’altra persona.',
       testConnection: 'Verifica connessione',
       testing: 'Verifica in corso...',
       connectionSuccessful: 'Connessione riuscita',
@@ -765,6 +769,19 @@ export default {
         childOf: { name: 'Figlio di', description: 'Relazione gerarchica alternativa' },
         page: { name: 'Pagina', description: 'L’elemento di lavoro fa riferimento a una pagina della knowledge base' },
       },
+    },
+
+    labels: {
+      subtitle: 'Rinomina, ricolora ed elimina le etichette condivise da tutti i workspace',
+      addLabel: 'Aggiungi etichetta',
+      editLabel: 'Modifica etichetta',
+      usage: 'Elementi',
+      searchPlaceholder: 'Cerca etichette...',
+      namePlaceholder: 'es. Backend',
+      empty: 'Nessuna etichetta trovata. Crea la tua prima etichetta per organizzare gli elementi.',
+      alreadyExists: 'Esiste già un’etichetta con il nome “{name}”.',
+      confirmDelete: 'Eliminare l’etichetta “{name}”? L’azione non può essere annullata.',
+      confirmDeleteInUse: 'Eliminare l’etichetta “{name}”? Verrà rimossa da tutti gli elementi che la usano ({count}). L’azione non può essere annullata.',
     },
 
     // Status Categories

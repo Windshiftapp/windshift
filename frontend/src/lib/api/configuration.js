@@ -123,6 +123,8 @@ export const linkTypes = {
     fetchV2Data(`/link-types${includeInactive ? '?include_inactive=true' : ''}`, requestOptions),
 };
 
+export const labelCatalog = createCrudClient('/labels', { v2: true });
+
 export const links = {
   getForItem: (type, id, requestOptions = {}) =>
     fetchV2Data(`/${type}/${id}/links`, requestOptions),

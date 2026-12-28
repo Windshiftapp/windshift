@@ -108,6 +108,7 @@ type ChannelConfig struct {
 
 	// Webhook Configuration
 	WebhookURL              string            `json:"webhook_url,omitempty"`
+	WebhookAllowLocal       bool              `json:"webhook_allow_local,omitempty"`
 	WebhookSecret           string            `json:"webhook_secret,omitempty"`
 	WebhookHeaders          map[string]string `json:"webhook_headers,omitempty"`
 	WebhookScopeType        string            `json:"webhook_scope_type,omitempty"`        // "all" or "workspaces"
@@ -164,13 +165,6 @@ type ChannelConfig struct {
 	// (DefaultEmailRateLimitPerHour), 0 = unlimited, n = n. Replies to
 	// existing threads are never rate-limited.
 	EmailRateLimitPerHour *int `json:"email_rate_limit_per_hour,omitempty"`
-	// EmailTrustedAuthServIDs lists the authentication servers (authserv-id)
-	// whose Authentication-Results / Received-SPF headers this mailbox trusts.
-	// They are the receiver boundary that proves a result was added by the
-	// delivering MTA. The result is recorded for diagnostics only; intake never
-	// gates on it (WI-2365).
-	EmailTrustedAuthServIDs []string `json:"email_trusted_authserv_ids,omitempty"`
-
 	// Portal Configuration
 	PortalSlug          string   `json:"portal_slug,omitempty"`        // URL-friendly identifier (e.g., "support-portal")
 	PortalWorkspaceIDs  []int    `json:"portal_workspace_ids"`         // Target workspaces for submissions

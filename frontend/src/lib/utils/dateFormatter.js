@@ -279,6 +279,18 @@ export function formatRelativeTime(dateString) {
 }
 
 /**
+ * Get a localized waiting time (e.g., "in 53 seconds", "in 5 minutes")
+ * @param {number} seconds - Seconds left to wait
+ * @returns {string} Waiting time, rounded up to whole minutes from one minute on
+ */
+export function formatWaitTime(seconds) {
+  const formatter = new Intl.RelativeTimeFormat(getAppLocale(), { numeric: 'always' });
+  return seconds < 60
+    ? formatter.format(Math.ceil(seconds), 'second')
+    : formatter.format(Math.ceil(seconds / 60), 'minute');
+}
+
+/**
  * Format a timestamp for display in item history with timezone
  * Displays as "Jan 15, 2025 at 3:45 PM EST" or similar
  * @param {string|Date} dateString - Date string or Date object

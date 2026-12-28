@@ -50,7 +50,7 @@ func (s *AgentPresenceService) ForWorkspace(ctx context.Context, workspaceID int
 		}
 		live, ok := liveByPool[*b.TargetPoolID]
 		if !ok {
-			live, err = s.runners.CountLiveInstancesForPool(ctx, *b.TargetPoolID, freshSince)
+			live, err = s.runners.CountLiveInstancesForWorkspace(ctx, *b.TargetPoolID, workspaceID, freshSince)
 			if err != nil {
 				return nil, fmt.Errorf("agent presence: count live runners for pool %d: %w", *b.TargetPoolID, err)
 			}

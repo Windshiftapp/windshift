@@ -16,7 +16,7 @@
   import PageHeader from '../layout/PageHeader.svelte';
   import BackButton from '../components/BackButton.svelte';
   import Tabs from '../components/Tabs.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
+  import StateDisplay from '../components/StateDisplay.svelte';
   import OverviewTab from './OverviewTab.svelte';
   import MembersTab from './MembersTab.svelte';
   import GroupsTab from './GroupsTab.svelte';
@@ -113,7 +113,7 @@
       {t('teams.loading')}
     </div>
   {:else if error}
-    <AlertBox message={error} />
+    <StateDisplay type="error" message={error} onRetry={() => loadTeam()} />
   {:else if team}
     <PageHeader
       icon={IconPhoneCheck}

@@ -10,6 +10,7 @@ export default {
     hidePassword: 'Nascondi password',
     usernameRequired: 'Email o nome utente obbligatorio',
     loginOptionsError: 'Impossibile caricare le opzioni SSO. Riprova.',
+    tooManyLoginAttempts: 'Troppi tentativi di accesso. Riprova {time}.',
     passwordDisabled: 'L’accesso con password è disabilitato',
     useSSO: 'Usa il Single Sign-On (SSO) per accedere.',
     usePasskey: 'Usa una passkey per accedere.',
@@ -105,6 +106,7 @@ export default {
     confirmDelete: 'Vuoi davvero eliminare {name}? L’azione non può essere annullata.',
     confirmActivate:
       'Vuoi davvero attivare {name}? Potrà accedere al sistema.',
+    confirmSignOut: 'Disconnettere {name} da tutte le sessioni di Windshift?',
     confirmDeactivate:
       'Vuoi davvero disattivare {name}? Non potrà più accedere al sistema.',
     failedToLoad: 'Impossibile caricare gli utenti',

@@ -240,8 +240,7 @@
         {#if onselect && selectionMode}
           <button
             type="button"
-            class="board-card-select -ml-0.5 mt-0.5 shrink-0 rounded p-0.5"
-            style="color: {selected ? 'var(--ds-border-focused)' : 'var(--ds-icon-subtle)'};"
+            class="board-card-select -ml-0.5 mt-0.5 shrink-0 rounded p-0.5 {selected ? 'text-ds-border-focused' : 'text-ds-icon-subtle'}"
             data-testid={`board-card-select-${item.id}`}
             aria-pressed={selected}
             aria-label={t('collections.toggleSelection')}
@@ -261,19 +260,23 @@
         </h4>
         {#if showMoveMenu || cardActions.length}
           <div class="board-card-menu -mr-1 -mt-1 shrink-0 transition-opacity">
-            <DropdownMenu
-              items={showMoveMenu ? [...resolvedMoveMenuItems,...cardActions] : cardActions}
-              placement="bottom-end"
-              maxWidth="max-w-xs"
-              triggerIcon={MoreHorizontal}
-              triggerClass="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)] focus:ring-2 focus:ring-[var(--ds-border-focused)]"
-              triggerStyle="color: var(--ds-text-subtle);"
-              iconOnly
-              showChevron={false}
-              triggerLabel={t('collections.boardCardActions', { title: item.title })}
-              triggerTooltip={t('collections.boardCardActions', { title: item.title })}
-              triggerTestid={`board-card-move-menu-${item.id}`}
-            />
+            {#if visible || focused}
+              <DropdownMenu
+                items={showMoveMenu ? [...resolvedMoveMenuItems,...cardActions] : cardActions}
+                placement="bottom-end"
+                maxWidth="max-w-xs"
+                triggerIcon={MoreHorizontal}
+                triggerClass="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)] focus:ring-2 focus:ring-[var(--ds-border-focused)]"
+                triggerStyle="color: var(--ds-text-subtle);"
+                iconOnly
+                showChevron={false}
+                triggerLabel={t('collections.boardCardActions', { title: item.title })}
+                triggerTooltip={t('collections.boardCardActions', { title: item.title })}
+                triggerTestid={`board-card-move-menu-${item.id}`}
+              />
+            {:else}
+              <MoreHorizontal class="m-1 h-4 w-4" style="color: var(--ds-text-subtle);" />
+            {/if}
           </div>
         {/if}
       </div>
@@ -326,7 +329,7 @@
         </span>
         {#if showsDueDate}
           <span
-            class="inline-flex items-center gap-1 text-[11px] leading-4"
+            class="inline-flex items-center gap-1 text-[0.6875rem] leading-4"
             style="color: var(--ds-text-subtle);"
             title="Due date"
           >

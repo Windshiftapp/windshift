@@ -232,7 +232,7 @@ func (h *RunnerControlHandler) Claim(w http.ResponseWriter, r *http.Request) {
 			respondInternalError(w, r, err)
 			return
 		}
-		if run != nil {
+		if run != nil || inst.WorkspaceID != nil {
 			h.registry.TurnHeld(inst.PoolCapabilityID, inst.ID)
 		}
 	}

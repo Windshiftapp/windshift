@@ -426,28 +426,34 @@
     }
   }
 
-  // Calendar data persistence functions
-  async function scheduleItemToCalendar(item, dateKey, scheduledTime = null, durationMinutes = DEFAULT_DURATION) {
-    try {
-      const user = authStore.currentUser;
-      const workspace = $workspacesStore.personalWorkspace;
+  async function saveItemSchedule(itemId, dateKey, scheduledTime, durationMinutes, workspaceId) {
+    const user = authStore.currentUser;
+    if (!user || !user.id) {
+      throw new Error('No authenticated user found');
+    }
 
-      if (!user || !user.id) {
-        throw new Error('No authenticated user found');
-      }
-
-      const scheduleRequest = {
+    await fetchAPI(`/items/${itemId}/schedule`, {
+      method: 'POST',
+      body: JSON.stringify({
         user_id: user.id,
-        workspace_id: workspace?.id || item.workspace_id,
+        workspace_id: workspaceId,
         scheduled_date: dateKey,
         scheduled_time: scheduledTime || '',
         duration_minutes: durationMinutes
-      };
+      })
+    });
+  }
 
-      await fetchAPI(`/items/${item.id}/schedule`, {
-        method: 'POST',
-        body: JSON.stringify(scheduleRequest)
-      });
+  async function scheduleItemToCalendar(item, dateKey, scheduledTime = null, durationMinutes = DEFAULT_DURATION) {
+    try {
+      const workspace = $workspacesStore.personalWorkspace;
+      await saveItemSchedule(
+        item.id,
+        dateKey,
+        scheduledTime,
+        durationMinutes,
+        workspace?.id || item.workspace_id
+      );
     } catch (error) {
       console.error('Failed to schedule item:', error);
       throw error;
@@ -456,29 +462,29 @@
 
   async function updateItemSchedule(itemId, dateKey, scheduledTime, durationMinutes) {
     try {
-      const user = authStore.currentUser;
       const workspace = $workspacesStore.personalWorkspace;
-
-      if (!user || !user.id) {
-        throw new Error('No authenticated user found');
-      }
-
-      const scheduleRequest = {
-        user_id: user.id,
-        workspace_id: workspace?.id,
-        scheduled_date: dateKey,
-        scheduled_time: scheduledTime || '',
-        duration_minutes: durationMinutes
-      };
-
-      await fetchAPI(`/items/${itemId}/schedule`, {
-        method: 'POST',
-        body: JSON.stringify(scheduleRequest)
-      });
+      await saveItemSchedule(itemId, dateKey, scheduledTime, durationMinutes, workspace?.id);
     } catch (error) {
       console.error('Failed to update schedule:', error);
       throw error;
     }
+  }
+
+  function startCalendarItemDrag(event, workItem, day) {
+    if (!canScheduleItem(workItem)) {
+      event.preventDefault();
+      return;
+    }
+    isDragging = true;
+    event.dataTransfer.setData('text/plain', JSON.stringify({
+      ...workItem,
+      sourceDateKey: day.dateKey
+    }));
+  }
+
+  function endCalendarItemDrag() {
+    isDragging = false;
+    lastDragOrResizeEnd = Date.now();
   }
 
   async function unscheduleItemFromCalendar(itemId) {
@@ -708,6 +714,38 @@
     untrack(() => loadScheduledItems());
   });
 </script>
+
+{#snippet dueDateLine(workItem)}
+  {#if workItem.dueDate}
+    {@const dueDate = dateOnlyKey(workItem.dueDate)}
+    {@const isOverdue = dueDate < profileToday()}
+    <p class="text-[10px]" style="color: {isOverdue ? 'var(--ds-text-danger)' : 'var(--ds-text-subtle)'};">
+      Due: {formatDateOnly(dueDate, { month: 'short', day: 'numeric' })}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet itemKeyButton(workItem)}
+  <button
+    onclick={(e) => { e.stopPropagation(); openWorkItem(workItem); }}
+    class="text-[10px] font-mono cursor-pointer hover:underline text-left"
+    style="color: {workItem.is_personal ? 'var(--ds-accent-orange)' : 'var(--ds-accent-blue)'};"
+  >
+    {workItem.workspace_key || 'WORK'}-{workItem.id}
+  </button>
+{/snippet}
+
+{#snippet unscheduleButton(workItem, day)}
+  {#if canScheduleItem(workItem)}
+    <button
+      onclick={(e) => { e.stopPropagation(); removeWorkItem(day.dateKey, workItem.id); }}
+      data-testid={`calendar-unschedule-${workItem.id}`}
+      aria-label={t('common.delete')}
+      class="opacity-0 group-hover/item:opacity-100 text-xs"
+      style="color: var(--ds-text-subtlest);"
+    >×</button>
+  {/if}
+{/snippet}
 
 <div class="min-h-screen flex">
   <!-- Tasks Sidebar -->
@@ -1050,18 +1088,8 @@
                         class:calendar-item-work={!workItem.is_personal}
                         data-testid={`calendar-scheduled-item-${workItem.id}`}
                         draggable={canScheduleItem(workItem)}
-                        ondragstart={(e) => {
-                          if (!canScheduleItem(workItem)) {
-                            e.preventDefault();
-                            return;
-                          }
-                          isDragging = true;
-                          e.dataTransfer.setData('text/plain', JSON.stringify({
-                            ...workItem,
-                            sourceDateKey: day.dateKey
-                          }));
-                        }}
-                        ondragend={() => { isDragging = false; lastDragOrResizeEnd = Date.now(); }}
+                        ondragstart={(e) => startCalendarItemDrag(e, workItem, day)}
+                        ondragend={endCalendarItemDrag}
                       >
                         {#if canScheduleItem(workItem)}
                           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1088,30 +1116,10 @@
                               <p class="text-[10px]" style="color: var(--ds-text-subtle);">
                                 {workItem.scheduledTime} - {minutesToTime(timeToMinutes(workItem.scheduledTime) + workItem.durationMinutes)}
                               </p>
-                              {#if workItem.dueDate}
-                                {@const dueDate = dateOnlyKey(workItem.dueDate)}
-                                {@const isOverdue = dueDate < profileToday()}
-                                <p class="text-[10px]" style="color: {isOverdue ? 'var(--ds-text-danger)' : 'var(--ds-text-subtle)'};">
-                                  Due: {formatDateOnly(dueDate, { month: 'short', day: 'numeric' })}
-                                </p>
-                              {/if}
-                              <button
-                                onclick={(e) => { e.stopPropagation(); openWorkItem(workItem); }}
-                                class="text-[10px] font-mono cursor-pointer hover:underline"
-                                style="color: {workItem.is_personal ? 'var(--ds-accent-orange)' : 'var(--ds-accent-blue)'};"
-                              >
-                                {workItem.workspace_key || 'WORK'}-{workItem.id}
-                              </button>
+                              {@render dueDateLine(workItem)}
+                              {@render itemKeyButton(workItem)}
                             </div>
-                            {#if canScheduleItem(workItem)}
-                              <button
-                                onclick={(e) => { e.stopPropagation(); removeWorkItem(day.dateKey, workItem.id); }}
-                                data-testid={`calendar-unschedule-${workItem.id}`}
-                                aria-label={t('common.delete')}
-                                class="opacity-0 group-hover/item:opacity-100 text-xs"
-                                style="color: var(--ds-text-subtlest);"
-                              >×</button>
-                            {/if}
+                            {@render unscheduleButton(workItem, day)}
                           </div>
                         </div>
 
@@ -1135,18 +1143,8 @@
                         class:calendar-item-work={!workItem.is_personal}
                         data-testid={`calendar-scheduled-item-${workItem.id}`}
                         draggable={canScheduleItem(workItem)}
-                        ondragstart={(e) => {
-                          if (!canScheduleItem(workItem)) {
-                            e.preventDefault();
-                            return;
-                          }
-                          isDragging = true;
-                          e.dataTransfer.setData('text/plain', JSON.stringify({
-                            ...workItem,
-                            sourceDateKey: day.dateKey
-                          }));
-                        }}
-                        ondragend={() => { isDragging = false; lastDragOrResizeEnd = Date.now(); }}
+                        ondragstart={(e) => startCalendarItemDrag(e, workItem, day)}
+                        ondragend={endCalendarItemDrag}
                       >
                         <div class="flex flex-col gap-0.5">
                           <div class="flex items-center justify-between gap-1">
@@ -1157,30 +1155,10 @@
                             >
                               {workItem.title}
                             </button>
-                            {#if canScheduleItem(workItem)}
-                              <button
-                                onclick={(e) => { e.stopPropagation(); removeWorkItem(day.dateKey, workItem.id); }}
-                                data-testid={`calendar-unschedule-${workItem.id}`}
-                                aria-label={t('common.delete')}
-                                class="opacity-0 group-hover/item:opacity-100 text-xs"
-                                style="color: var(--ds-text-subtlest);"
-                              >×</button>
-                            {/if}
+                            {@render unscheduleButton(workItem, day)}
                           </div>
-                          {#if workItem.dueDate}
-                            {@const dueDate = dateOnlyKey(workItem.dueDate)}
-                            {@const isOverdue = dueDate < profileToday()}
-                            <p class="text-[10px]" style="color: {isOverdue ? 'var(--ds-text-danger)' : 'var(--ds-text-subtle)'};">
-                              Due: {formatDateOnly(dueDate, { month: 'short', day: 'numeric' })}
-                            </p>
-                          {/if}
-                          <button
-                            onclick={(e) => { e.stopPropagation(); openWorkItem(workItem); }}
-                            class="text-[10px] font-mono cursor-pointer hover:underline text-left"
-                            style="color: {workItem.is_personal ? 'var(--ds-accent-orange)' : 'var(--ds-accent-blue)'};"
-                          >
-                            {workItem.workspace_key || 'WORK'}-{workItem.id}
-                          </button>
+                          {@render dueDateLine(workItem)}
+                          {@render itemKeyButton(workItem)}
                         </div>
                       </div>
                     {/if}

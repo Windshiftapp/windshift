@@ -13,7 +13,6 @@
 	import Checkbox from '../components/Checkbox.svelte';
 	import NativeSelect from '../components/NativeSelect.svelte';
 	import FormField from '../components/FormField.svelte';
-	import AlertBox from '../components/AlertBox.svelte';
 	import EmptyState from '../components/EmptyState.svelte';
 	import Lozenge from '../components/Lozenge.svelte';
 	import SectionHeader from '../layout/SectionHeader.svelte';
@@ -31,7 +30,6 @@
 
 	let providers = $state([]);
 	let loading = $state(true);
-	let error = $state('');
 	let showModal = $state(false);
 	let editingProvider = $state(null);
 	let saving = $state(false);
@@ -57,12 +55,11 @@
 
 	async function loadProviders() {
 		loading = true;
-		error = '';
 		try {
 			providers = await integrationProviders.getAll() || [];
 		} catch (err) {
 			console.error('Failed to load providers:', err);
-			error = t('integrations.providers.loadFailed');
+			errorToast(t('integrations.providers.loadFailed'));
 		} finally {
 			loading = false;
 		}
@@ -183,12 +180,6 @@
 			</Button>
 		{/snippet}
 	</SectionHeader>
-
-	{#if error}
-		<div class="mb-4">
-			<AlertBox message={error} />
-		</div>
-	{/if}
 
 	{#if loading}
 		<StateDisplay type="loading" />

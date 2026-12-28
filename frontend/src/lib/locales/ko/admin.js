@@ -72,6 +72,7 @@ export default {
         "title": "우선순위",
         "description": "아이콘과 색상으로 우선순위 수준 설정"
       },
+      "labels": { "title": "라벨", "description": "모든 워크스페이스가 공유하는 작업 라벨 관리" },
       "configurationSets": {
         "title": "구성 집합",
         "description": "구성 집합 관리"
@@ -587,11 +588,11 @@ export default {
       "autoProvisionUsers": "사용자 자동 생성",
       "autoProvisionUsersDesc": "첫 SSO 로그인 시 사용자 계정을 자동으로 만듭니다",
       "manualUserCreationOnly": "수동으로만 사용자 생성",
-      "trustIdpEmailVerification": "IdP 이메일 인증 없이 계정 연결",
-      "trustIdpEmailVerificationDesc": "사용하면 제공자가 이메일 주소를 인증하지 않아도 해당 주소로 기존 Windshift 계정에 연결합니다. 사용하지 않으면 제공자가 인증한 이메일 주소가 있어야 계정을 연결할 수 있습니다.",
-      "idpVerificationNotEnforced": "계정 연결에 인증된 이메일 필요",
-      "unsafeProvisioningWarningTitle": "미인증 이메일로 계정 연결 허용됨",
-      "unsafeProvisioningWarningBody": "제공자가 이메일 주소를 미인증으로 표시해도 해당 주소로 기존 계정에 연결합니다. 제공자가 사용자의 이메일 주소를 관리하는 경우에만 사용하세요.",
+      "trustProviderEmail": "이 제공자의 이메일 주소 신뢰",
+      "trustProviderEmailDesc": "관리자가 이메일 주소를 할당하고 제공자가 인증 상태를 생략할 수 있는 경우에 사용하세요. 끄면 제공자가 주소를 인증해야 Windshift에서 계정을 연결할 수 있습니다.",
+      "verifiedEmailRequired": "계정 연결에 인증된 이메일 필요",
+      "providerEmailTrustEnabled": "Windshift에서 이 제공자의 이메일 주소를 신뢰합니다",
+      "providerEmailTrustWarning": "제공자가 이메일 주소를 미인증으로 표시해도 Windshift는 로그인 시 해당 주소로 기존 계정에 연결합니다. 사용자가 다른 사람의 주소를 자신의 주소로 등록할 수 없는 경우에만 켜세요.",
       "testConnection": "연결 테스트",
       "testing": "테스트 중...",
       "connectionSuccessful": "연결 성공",
@@ -742,6 +743,18 @@ export default {
           "description": "작업이 지식 페이지를 참조함"
         }
       }
+    },
+    "labels": {
+      "subtitle": "모든 워크스페이스가 공유하는 라벨의 이름과 색상을 변경하거나 삭제",
+      "addLabel": "라벨 추가",
+      "editLabel": "라벨 편집",
+      "usage": "작업",
+      "searchPlaceholder": "라벨 검색...",
+      "namePlaceholder": "예: 백엔드",
+      "empty": "라벨이 없습니다. 작업을 정리하려면 첫 라벨을 만드세요.",
+      "alreadyExists": "이름이 “{name}”인 라벨이 이미 있습니다.",
+      "confirmDelete": "라벨 “{name}”을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.",
+      "confirmDeleteInUse": "라벨 “{name}”을(를) 삭제하시겠습니까? 이 라벨을 사용하는 모든 작업({count})에서 제거됩니다. 되돌릴 수 없습니다."
     },
     "statusCategories": {
       "title": "상태 카테고리",

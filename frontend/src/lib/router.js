@@ -218,39 +218,56 @@ function parseQuery(search) {
   return query;
 }
 
+function currentRoutePath() {
+  return window.history.state?.routePath ?? toLogical(window.location.pathname);
+}
+
+/**
+ * Show another path in the address bar without leaving the current route. The
+ * history entry remembers the route, so Back, Forward, and reload restore it.
+ *
+ * @param {string} path
+ */
+export function setDisplayPath(path) {
+  const routePath = currentRoutePath();
+  const externalPath = toExternal(path);
+  if (externalPath === window.location.pathname) return;
+  window.history.replaceState(
+    { ...window.history.state, routePath },
+    '',
+    externalPath + window.location.search + window.location.hash
+  );
+  currentLocationKey = window.location.pathname + window.location.search;
+  currentHistoryState = window.history.state;
+}
+
 export function navigate(path, { replace = false } = {}) {
   const logicalPath = toLogical(path);
   const externalPath = toExternal(logicalPath);
   const currentURL = window.location.pathname + window.location.search;
-  if (externalPath === currentURL) {
+  const currentRouteURL = toExternal(currentRoutePath()) + window.location.search;
+  if (externalPath === currentURL || externalPath === currentRouteURL) {
     if (currentLocationKey !== currentURL) updateRoute();
     return;
   }
-  withMobileViewTransition('push', () => {
-    if (replace) {
-      window.history.replaceState({}, '', externalPath);
-    } else {
-      window.history.pushState({}, '', externalPath);
-    }
-    updateRoute();
-  });
+  if (replace) {
+    window.history.replaceState({}, '', externalPath);
+  } else {
+    window.history.pushState({}, '', externalPath);
+  }
+  updateRouteWithTransition('push');
 }
 
-function withMobileViewTransition(direction, update) {
-  const root = document.documentElement;
+function updateRouteWithTransition(direction) {
   const canAnimate =
     typeof document.startViewTransition === 'function' &&
-    root.classList.contains('mobile-shell-active') &&
     !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!canAnimate) {
-    update();
+    updateRoute();
     return;
   }
-  root.dataset.nav = direction;
-  const before = window.location.pathname + window.location.search + window.location.hash;
-  const transition = document.startViewTransition(() => update());
-  const after = window.location.pathname + window.location.search + window.location.hash;
-  if (before === after) transition.skipTransition();
+  document.documentElement.dataset.nav = direction;
+  document.startViewTransition(updateRoute);
 }
 
 export function updateQueryParams(updates, { push = false } = {}) {
@@ -263,11 +280,12 @@ export function updateQueryParams(updates, { push = false } = {}) {
     }
   }
   const qs = params.toString();
-  const path = toExternal(toLogical(window.location.pathname) + (qs ? `?${qs}` : ''));
+  const path = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
   if (push) {
-    window.history.pushState({}, '', path);
+    const routePath = window.history.state?.routePath;
+    window.history.pushState(routePath ? { routePath } : {}, '', path);
   } else {
-    window.history.replaceState({}, '', path);
+    window.history.replaceState(window.history.state, '', path);
   }
   updateRoute();
 }
@@ -287,7 +305,7 @@ export function matchRoute(path) {
 }
 
 function updateRoute() {
-  let path = toLogical(window.location.pathname);
+  let path = currentRoutePath();
   const search = window.location.search;
 
   const legacyAgentSettings = path.match(/^\/workspaces\/([^/]+)\/settings\/coding-agents$/);
@@ -342,7 +360,7 @@ export function initRouter() {
       window.history.pushState(beforeState ?? {}, '', beforeUrl);
       return;
     }
-    withMobileViewTransition('pop', updateRoute);
+    updateRouteWithTransition('pop');
   });
 
   document.addEventListener('click', (e) => {

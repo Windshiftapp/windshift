@@ -360,6 +360,7 @@ export default {
     workItems: 'Itens de Trabalho',
     noItemsAssigned: 'Nenhum item atribuído',
     assignItemsHint: 'Atribua itens de trabalho a este marco para acompanhar o progresso',
+    copyReleaseNotes: 'Copiar notas de versão',
     milestoneName: 'Nome do Marco',
     milestoneNamePlaceholder: 'ex.: Release T1, Lançamento Beta',
     targetDate: 'Data Alvo',

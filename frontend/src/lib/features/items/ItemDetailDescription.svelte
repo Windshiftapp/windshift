@@ -12,10 +12,10 @@
   import ItemDetailDescriptionEditor from './ItemDetailDescriptionEditor.svelte';
   import AttachmentDiagramList from '../assets/AttachmentDiagramList.svelte';
   import AIActionsDropdown from './itemdetailview/AIActionsDropdown.svelte';
-  import { toLogical } from '../../runtime/contextPath.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { attachmentStatus } from '../../stores/attachmentStatus.svelte.js';
   import { aiStore } from '../../stores/aiStore.svelte.js';
+  import { clickedAttachmentImage } from '../../utils/attachmentImage.js';
   import { isExternalRequest } from '../../utils/requestOrigin.js';
   import { onClickOutside } from 'runed';
 
@@ -107,14 +107,10 @@
   }
 
   function previewDescriptionImage(event) {
-    if (isInteractiveTarget(event)) return false;
-    const image = event.target?.closest?.('img');
-    const src = toLogical(image?.getAttribute('src'));
-    const id = Number(src?.match(/^\/api\/(?:v2\/)?attachments\/(\d+)\//)?.[1]);
-    if (!id) return false;
+    const image = clickedAttachmentImage(event);
+    if (!image) return false;
     attachmentList?.openLightbox(
-      attachments.find((attachment) => attachment.id === id)
-        ?? { id, original_filename: image.alt || 'image', mime_type: 'image/*' }
+      attachments.find((attachment) => attachment.id === image.id) ?? image
     );
     return true;
   }

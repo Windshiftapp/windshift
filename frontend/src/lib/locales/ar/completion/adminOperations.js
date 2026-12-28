@@ -192,6 +192,10 @@ export default {
     },
     deleteData: 'حذف البيانات',
     unavailable: 'غير متاح',
+    importErrors: 'أخطاء الاستيراد',
+    imported: 'تم استيرادها',
+    notImported: 'فشلت',
+    worklogs: 'سجلات العمل',
     removeFromList: 'إزالة من القائمة',
     importRemovedFromHistory: 'تمت إزالة الاستيراد من السجل',
     dataDeleted: 'تم حذف بيانات Jira المستوردة. يمكنك تشغيل الاستيراد مرة أخرى.',
@@ -353,8 +357,8 @@ export default {
         description: 'يمكنه عرض دليل المستخدمين',
       },
       asset_manage: {
-        name: 'إدارة مجموعات الموارد',
-        description: 'يمكنه إنشاء وإدارة مجموعات الموارد',
+        name: 'إدارة مجموعات الأصول',
+        description: 'يمكنه إنشاء وإدارة مجموعات الأصول',
       },
       customers_manage: {
         name: 'إدارة العملاء',
@@ -423,6 +427,26 @@ export default {
       public_board_manage: {
         name: 'إدارة اللوحات العامة',
         description: 'يمكنه جعل المجموعات عامة وتكوين مشاركة اللوحة العامة',
+      },
+      page_view: {
+        name: 'عرض الصفحات',
+        description: 'يمكنه عرض صفحات المعرفة في مساحة العمل',
+      },
+      page_create: {
+        name: 'إنشاء الصفحات',
+        description: 'يمكنه إنشاء صفحات المعرفة في مساحة العمل',
+      },
+      page_edit: {
+        name: 'تعديل الصفحات',
+        description: 'يمكنه تعديل صفحات المعرفة في مساحة العمل',
+      },
+      page_delete: {
+        name: 'حذف الصفحات',
+        description: 'يمكنه حذف صفحات المعرفة أو أرشفتها في مساحة العمل',
+      },
+      page_admin: {
+        name: 'إدارة الصفحات',
+        description: 'يمكنه إدارة أذونات الصفحات واستعادة إصداراتها',
       },
     },
   },

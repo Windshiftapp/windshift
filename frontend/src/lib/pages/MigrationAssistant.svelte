@@ -8,10 +8,10 @@
   import BasePicker from '../pickers/BasePicker.svelte';
   import Modal from '../dialogs/Modal.svelte';
   import AlertBox from '../components/AlertBox.svelte';
+  import MigrationMappingCard from '../features/migration/MigrationMappingCard.svelte';
   import Badge from '../components/Badge.svelte';
   import TabStrip from '../components/TabStrip.svelte';
   import X from '@lucide/svelte/icons/x';
-  import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import Type from '@lucide/svelte/icons/type';
   import FileText from '@lucide/svelte/icons/file-text';
   import Flag from '@lucide/svelte/icons/flag';
@@ -422,62 +422,47 @@
                 {:else}
                   <div class="space-y-4">
                     {#each itemTypeMappings as mapping}
-                      <div
-                        data-testid={`migration-item-type-${mapping.from_item_type_id ?? 'none'}`}
-                        class="rounded p-4"
-                        style="background-color: var(--ds-surface-raised);"
+                      <MigrationMappingCard
+                        sourceLabel={objectDisplayName({ id: mapping.from_item_type_id, name: mapping.from_item_type_name }, 'item_type')}
+                        itemCount={mapping.item_count}
+                        requiresMigration={mapping.requires_migration}
+                        dataTestId={`migration-item-type-${mapping.from_item_type_id ?? 'none'}`}
                       >
-                        <div class="flex items-center justify-between">
-                          <div class="flex-1">
-                            <div class="flex items-center space-x-3">
-                              <Badge variant="neutral" size="sm">
-                                {objectDisplayName({ id: mapping.from_item_type_id, name: mapping.from_item_type_name }, 'item_type')}
-                              </Badge>
-                              <ArrowRight size={16} style="color: var(--ds-text-subtle);" />
-                              {#if mapping.requires_migration}
-                                {#if mapping.available_targets.length === 0}
-                                  <div
-                                    data-testid={`migration-item-type-no-target-${mapping.from_item_type_id ?? 'none'}`}
-                                    class="text-sm"
-                                    style="color: var(--ds-text-danger);"
-                                  >
-                                    No item type is available at the same hierarchy level.
-                                  </div>
-                                {:else}
-                                  <div class="w-48">
-                                    <BasePicker
-                                      id={`migration-item-type-target-${mapping.from_item_type_id ?? 'none'}`}
-                                      bind:value={mapping.to_item_type_id}
-                                      items={mapping.available_targets}
-                                      placeholder={t('migrationAssistant.selectTargetType')}
-                                      showUnassigned={true}
-                                      unassignedLabel={t('migrationAssistant.selectTargetType')}
-                                      getValue={(type) => type.id}
-                                      getLabel={(type) => objectDisplayName(type, 'item_type')}
-                                      optionTestid={(option) => `migration-item-type-option-${mapping.from_item_type_id ?? 'none'}-${option.value ?? 'none'}`}
-                                      onSelect={(type) => {
-                                        if (type) {
-                                          updateItemTypeMapping(mapping.from_item_type_id, type.id, type.name);
-                                        }
-                                      }}
-                                    />
-                                  </div>
-                                {/if}
-                              {:else}
-                                <Badge variant="success" size="sm">
-                                  {objectDisplayName({ id: mapping.to_item_type_id, name: mapping.to_item_type_name }, 'item_type') || t('migrationAssistant.compatible')}
-                                </Badge>
-                              {/if}
+                        {#if mapping.requires_migration}
+                          {#if mapping.available_targets.length === 0}
+                            <div
+                              data-testid={`migration-item-type-no-target-${mapping.from_item_type_id ?? 'none'}`}
+                              class="text-sm"
+                              style="color: var(--ds-text-danger);"
+                            >
+                              No item type is available at the same hierarchy level.
                             </div>
-                            <p class="text-sm mt-2" style="color: var(--ds-text-subtle);">
-                              {mapping.item_count} item{mapping.item_count !== 1 ? 's' : ''}
-                              {#if mapping.requires_migration}
-                                <span class="text-ds-text-warning"> - {t('migrationAssistant.requiresMigration')}</span>
-                              {/if}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
+                          {:else}
+                            <div class="w-48">
+                              <BasePicker
+                                id={`migration-item-type-target-${mapping.from_item_type_id ?? 'none'}`}
+                                bind:value={mapping.to_item_type_id}
+                                items={mapping.available_targets}
+                                placeholder={t('migrationAssistant.selectTargetType')}
+                                showUnassigned={true}
+                                unassignedLabel={t('migrationAssistant.selectTargetType')}
+                                getValue={(type) => type.id}
+                                getLabel={(type) => objectDisplayName(type, 'item_type')}
+                                optionTestid={(option) => `migration-item-type-option-${mapping.from_item_type_id ?? 'none'}-${option.value ?? 'none'}`}
+                                onSelect={(type) => {
+                                  if (type) {
+                                    updateItemTypeMapping(mapping.from_item_type_id, type.id, type.name);
+                                  }
+                                }}
+                              />
+                            </div>
+                          {/if}
+                        {:else}
+                          <Badge variant="success" size="sm">
+                            {objectDisplayName({ id: mapping.to_item_type_id, name: mapping.to_item_type_name }, 'item_type') || t('migrationAssistant.compatible')}
+                          </Badge>
+                        {/if}
+                      </MigrationMappingCard>
                     {/each}
                   </div>
                 {/if}
@@ -531,51 +516,38 @@
                 {:else}
                   <div class="space-y-4">
                     {#each statusMappings as mapping}
-                      <div class="rounded p-4" style="background-color: var(--ds-surface-raised);">
-                        <div class="flex items-center justify-between">
-                          <div class="flex-1">
-                            {#if mapping.item_type_name}
-                              <span class="text-xs mb-2 block" style="color: var(--ds-text-subtle);">
-                                {objectDisplayName({ id: mapping.item_type_id, name: mapping.item_type_name }, 'item_type')}
-                              </span>
-                            {/if}
-                            <div class="flex items-center space-x-3">
-                              <Badge variant="neutral" size="sm">
-                                {mapping.from_status}
-                              </Badge>
-                              <ArrowRight size={16} style="color: var(--ds-text-subtle);" />
-                              {#if mapping.requires_migration}
-                                <div class="w-48">
-                                  <BasePicker
-                                    bind:value={mapping.to_status_id}
-                                    items={workflowStatuses}
-                                    placeholder="Select target status..."
-                                    showUnassigned={true}
-                                    unassignedLabel="Select target status..."
-                                    getValue={(status) => status.id}
-                                    getLabel={(status) => objectDisplayName(status, 'status')}
-                                    onSelect={(status) => {
-                                      if (status) {
-                                        updateStatusMapping(mapping.from_status, mapping.item_type_id, status.id);
-                                      }
-                                    }}
-                                  />
-                                </div>
-                              {:else}
-                                <Badge variant="success" size="sm">
-                                  {objectDisplayName(workflowStatuses.find(s => s.id === mapping.to_status_id), 'status') || t('migrationAssistant.compatible')}
-                                </Badge>
-                              {/if}
-                            </div>
-                            <p class="text-sm mt-2" style="color: var(--ds-text-subtle);">
-                              {mapping.item_count} item{mapping.item_count !== 1 ? 's' : ''}
-                              {#if mapping.requires_migration}
-                                <span class="text-ds-text-warning"> - {t('migrationAssistant.requiresMigration')}</span>
-                              {/if}
-                            </p>
+                      {@const note = mapping.item_type_name
+                        ? objectDisplayName({ id: mapping.item_type_id, name: mapping.item_type_name }, 'item_type')
+                        : ''}
+                      <MigrationMappingCard
+                        sourceLabel={mapping.from_status}
+                        itemCount={mapping.item_count}
+                        requiresMigration={mapping.requires_migration}
+                        {note}
+                      >
+                        {#if mapping.requires_migration}
+                          <div class="w-48">
+                            <BasePicker
+                              bind:value={mapping.to_status_id}
+                              items={workflowStatuses}
+                              placeholder="Select target status..."
+                              showUnassigned={true}
+                              unassignedLabel="Select target status..."
+                              getValue={(status) => status.id}
+                              getLabel={(status) => objectDisplayName(status, 'status')}
+                              onSelect={(status) => {
+                                if (status) {
+                                  updateStatusMapping(mapping.from_status, mapping.item_type_id, status.id);
+                                }
+                              }}
+                            />
                           </div>
-                        </div>
-                      </div>
+                        {:else}
+                          <Badge variant="success" size="sm">
+                            {objectDisplayName(workflowStatuses.find(s => s.id === mapping.to_status_id), 'status') || t('migrationAssistant.compatible')}
+                          </Badge>
+                        {/if}
+                      </MigrationMappingCard>
                     {/each}
                   </div>
                 {/if}
@@ -591,46 +563,34 @@
                 {:else}
                   <div class="space-y-4">
                     {#each priorityMappings as mapping}
-                      <div class="rounded p-4" style="background-color: var(--ds-surface-raised);">
-                        <div class="flex items-center justify-between">
-                          <div class="flex-1">
-                            <div class="flex items-center space-x-3">
-                              <Badge variant="neutral" size="sm">
-                                {objectDisplayName({ id: mapping.from_priority_id, name: mapping.from_priority_name }, 'priority')}
-                              </Badge>
-                              <ArrowRight size={16} style="color: var(--ds-text-subtle);" />
-                              {#if mapping.requires_migration}
-                                <div class="w-48">
-                                  <BasePicker
-                                    bind:value={mapping.to_priority_id}
-                                    items={mapping.available_targets}
-                                    placeholder="Select target priority..."
-                                    showUnassigned={true}
-                                    unassignedLabel="Select target priority..."
-                                    getValue={(priority) => priority.id}
-                                    getLabel={(priority) => objectDisplayName(priority, 'priority')}
-                                    onSelect={(priority) => {
-                                      if (priority) {
-                                        updatePriorityMapping(mapping.from_priority_id, priority.id, priority.name);
-                                      }
-                                    }}
-                                  />
-                                </div>
-                              {:else}
-                                <Badge variant="success" size="sm">
-                                  {objectDisplayName({ id: mapping.to_priority_id, name: mapping.to_priority_name }, 'priority') || t('migrationAssistant.compatible')}
-                                </Badge>
-                              {/if}
-                            </div>
-                            <p class="text-sm mt-2" style="color: var(--ds-text-subtle);">
-                              {mapping.item_count} item{mapping.item_count !== 1 ? 's' : ''}
-                              {#if mapping.requires_migration}
-                                <span class="text-ds-text-warning"> - {t('migrationAssistant.requiresMigration')}</span>
-                              {/if}
-                            </p>
+                      <MigrationMappingCard
+                        sourceLabel={objectDisplayName({ id: mapping.from_priority_id, name: mapping.from_priority_name }, 'priority')}
+                        itemCount={mapping.item_count}
+                        requiresMigration={mapping.requires_migration}
+                      >
+                        {#if mapping.requires_migration}
+                          <div class="w-48">
+                            <BasePicker
+                              bind:value={mapping.to_priority_id}
+                              items={mapping.available_targets}
+                              placeholder="Select target priority..."
+                              showUnassigned={true}
+                              unassignedLabel="Select target priority..."
+                              getValue={(priority) => priority.id}
+                              getLabel={(priority) => objectDisplayName(priority, 'priority')}
+                              onSelect={(priority) => {
+                                if (priority) {
+                                  updatePriorityMapping(mapping.from_priority_id, priority.id, priority.name);
+                                }
+                              }}
+                            />
                           </div>
-                        </div>
-                      </div>
+                        {:else}
+                          <Badge variant="success" size="sm">
+                            {objectDisplayName({ id: mapping.to_priority_id, name: mapping.to_priority_name }, 'priority') || t('migrationAssistant.compatible')}
+                          </Badge>
+                        {/if}
+                      </MigrationMappingCard>
                     {/each}
                   </div>
                 {/if}

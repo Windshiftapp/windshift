@@ -78,13 +78,16 @@ to sign in again.
 
 ## `ADDITIONAL_PROXIES`
 
-`ADDITIONAL_PROXIES` is a comma-separated list of trusted proxy addresses. It
-accepts **literal IPv4 and IPv6 addresses only** — no CIDR ranges, hostnames, or
-wildcards. An entry that is not a literal IP is ignored with a startup warning.
+`ADDITIONAL_PROXIES` is a comma-separated list of trusted proxies. Each entry is
+an IPv4 or IPv6 address (`10.0.0.11`) or a CIDR range (`100.64.0.0/10`) — no
+hostnames or wildcards. An invalid entry is ignored with a startup warning, and
+so is a `/0` range, which would trust every peer.
 
-Because of that constraint, a proxy whose address changes (a Kubernetes Ingress
-pod, a recreated Docker container) cannot be trusted by listing its dynamic
-address. Use one of the stable-source setups below.
+**Every host inside a range can supply forwarding headers and choose its own
+resolved IP.** List a range only when nothing but the proxy can reach Windshift
+from it, and keep it as narrow as possible. A range that also covers other pods,
+containers or LAN users brings back the problem strict mode solves. Prefer a
+single address or one of the stable-source setups below when the proxy has one.
 
 In strict mode, an unlisted proxy is treated as the client. Its clients then
 collapse to the proxy address, and `X-Forwarded-Proto` is ignored, so session
@@ -333,6 +336,22 @@ The published-port path also works: when the proxy runs on the host and
 forwards to the published container port, the peer is the Docker bridge
 gateway (for example `172.17.0.1`), which is stable. Confirm the actual peer
 address on the Diagnostics → Proxy trust tab before listing it.
+
+### Managed platforms: a proxy with a changing address
+
+Some platforms route requests through an internal proxy whose address changes
+with every deployment, so no single address can be listed. List the range the
+platform reserves for it. If a CDN sits in front, it appears as the last hop in
+`X-Forwarded-For`; add its published ranges as well, or its clients are
+attributed to the CDN address.
+
+```
+# DigitalOcean App Platform: its internal proxy, then Cloudflare's ranges
+ADDITIONAL_PROXIES=100.64.0.0/10,172.64.0.0/13,...
+```
+
+This is safe only while the platform keeps other tenants and workloads from
+reaching the container directly.
 
 ## Verify the setup
 

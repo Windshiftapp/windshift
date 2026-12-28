@@ -336,6 +336,9 @@ func (s *BindingService) CreateStudioProfile(ctx context.Context, req CreateStud
 	if err != nil {
 		return nil, err
 	}
+	if err := s.validateSCMConnections(ctx, req.WorkspaceID, repos); err != nil {
+		return nil, err
+	}
 	runnerImage, err := validateRunnerImage(req.RunnerImage)
 	if err != nil {
 		return nil, err
@@ -582,6 +585,10 @@ func (s *BindingService) ValidateStudioProfile(ctx context.Context, workspaceID,
 			result.Errors = append(result.Errors, ProfileValidationError{
 				Code: "repository_required", Message: "Select at least one centrally configured SCM repository.", Dependency: "repositories",
 			})
+		} else if err := s.validateSCMConnections(ctx, workspaceID, binding.Repos); err != nil {
+			result.Errors = append(result.Errors, ProfileValidationError{
+				Code: "scm_connection_unavailable", Message: "A bound source-control connection is missing, disabled, or not available to this workspace.", Dependency: "repositories",
+			})
 		}
 		if binding.TargetPoolID == nil {
 			result.Errors = append(result.Errors, ProfileValidationError{
@@ -596,6 +603,10 @@ func (s *BindingService) ValidateStudioProfile(ctx context.Context, workspaceID,
 		if len(binding.Repos) == 0 {
 			result.Errors = append(result.Errors, ProfileValidationError{
 				Code: "repository_required", Message: "Select at least one centrally configured SCM repository.", Dependency: "repositories",
+			})
+		} else if err := s.validateSCMConnections(ctx, workspaceID, binding.Repos); err != nil {
+			result.Errors = append(result.Errors, ProfileValidationError{
+				Code: "scm_connection_unavailable", Message: "A bound source-control connection is missing, disabled, or not available to this workspace.", Dependency: "repositories",
 			})
 		}
 		if s.runs == nil || !s.runs.LocalExecutionEnabled() {

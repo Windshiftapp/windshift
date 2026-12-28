@@ -36,6 +36,11 @@ var ErrBindingRepoNeedsSCMConnection = errors.New("binding service: repo_slug re
 // schemes, no leading slashes).
 var ErrBindingInvalidRepoSlug = errors.New("binding service: repo_slug must be namespace/project, alphanumerics + . _ - only")
 
+// ErrBindingInvalidSCMConnection is returned when a binding references an SCM
+// connection that is disabled, missing, restricted from this workspace, or
+// owned by another workspace.
+var ErrBindingInvalidSCMConnection = errors.New("binding service: scm connection is not available to this workspace")
+
 // validRepoSlug accepts a namespace with one or more segments followed by a
 // project. No traversal segments, leading slashes, or schemes are allowed.
 var validRepoSlug = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+$`)
@@ -129,8 +134,8 @@ var (
 // triggering user's OAuth token without falling back to workspace credentials;
 // PAT and GitHub App resolution is unchanged.
 type SCMCredentialResolver interface {
-	ResolveForRun(ctx context.Context, connectionID int) (token string, providerType string, baseURL string, err error)
-	ResolveForRunAsUser(ctx context.Context, connectionID, userID int) (token string, providerType string, baseURL string, err error)
+	ResolveForRun(ctx context.Context, workspaceID, connectionID int) (token string, providerType string, baseURL string, err error)
+	ResolveForRunAsUser(ctx context.Context, workspaceID, connectionID, userID int) (token string, providerType string, baseURL string, err error)
 }
 
 // ErrTriggerUserSCMNotConnected prevents runs from using another user's SCM
@@ -438,6 +443,9 @@ func (s *BindingService) Create(ctx context.Context, req CreateBindingRequest) (
 	if err != nil {
 		return nil, err
 	}
+	if err := s.validateSCMConnections(ctx, req.WorkspaceID, repos); err != nil {
+		return nil, err
+	}
 	if len(req.Instructions) > maxBindingInstructionsLen {
 		return nil, ErrBindingInstructionsTooLong
 	}
@@ -574,6 +582,82 @@ func normalizeRepoInputs(inputs []RepoInput) ([]models.BindingRepo, error) {
 	return out, nil
 }
 
+// validateSCMConnections ensures every repository in a binding points at an
+// SCM connection that belongs to the binding's workspace and is usable there.
+// This prevents a workspace admin from binding another workspace's connection
+// by integer id and using its server-side credentials.
+func (s *BindingService) validateSCMConnections(ctx context.Context, workspaceID int, repos []models.BindingRepo) error {
+	if len(repos) == 0 {
+		return nil
+	}
+	if s.db == nil || workspaceID <= 0 {
+		return ErrBindingInvalidSCMConnection
+	}
+	connections := repository.NewSCMWorkspaceRepository(s.db)
+	seen := make(map[int]bool, len(repos))
+	for _, repo := range repos {
+		if repo.SCMConnectionID == nil {
+			return ErrBindingInvalidSCMConnection
+		}
+		id := *repo.SCMConnectionID
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		allowed, err := connections.CanUseConnection(ctx, workspaceID, id)
+		if err != nil {
+			return fmt.Errorf("validate binding SCM connection: %w", err)
+		}
+		if !allowed {
+			return ErrBindingInvalidSCMConnection
+		}
+	}
+	return nil
+}
+
+// ValidateDedicatedRunnerPool authorizes a workspace admin to manage runner
+// onboarding for a pool that is dedicated to that workspace. Global or
+// multi-workspace pools stay system-admin managed because enrolling a runner
+// into them would expose every workspace's runs to the enrolling admin.
+func (s *BindingService) ValidateDedicatedRunnerPool(ctx context.Context, workspaceID, poolID int) error {
+	if s.pools == nil || s.db == nil {
+		return ErrBindingInvalidPool
+	}
+	pools, err := s.pools.ListCapabilitiesForWorkspace(workspaceID, string(models.CapabilityRunnerPool))
+	if err != nil {
+		return fmt.Errorf("list runner pools: %w", err)
+	}
+	found := false
+	for _, p := range pools {
+		if p.ID == poolID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return ErrBindingInvalidPool
+	}
+	var appliesAll bool
+	var scopedCount, thisWorkspaceCount int
+	err = s.db.QueryRowContext(ctx, `
+		SELECT ac.applies_to_all_workspaces,
+		       (SELECT COUNT(*) FROM action_capability_workspaces acw WHERE acw.capability_id = ac.id),
+		       (SELECT COUNT(*) FROM action_capability_workspaces acw WHERE acw.capability_id = ac.id AND acw.workspace_id = ?)
+		FROM action_capabilities ac
+		WHERE ac.id = ? AND ac.capability_type = ? AND ac.is_enabled = true
+	`, workspaceID, poolID, models.CapabilityRunnerPool).Scan(&appliesAll, &scopedCount, &thisWorkspaceCount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrBindingInvalidPool
+	}
+	if err != nil {
+		return fmt.Errorf("load runner pool scope: %w", err)
+	}
+	if appliesAll || scopedCount != 1 || thisWorkspaceCount != 1 {
+		return ErrBindingInvalidPool
+	}
+	return nil
+}
+
 // UpdateBindingRequest carries the editable configuration of an existing
 // binding (WI-450 functional edit). The acting service user, its kind, the
 // workspace, and the target pool are fixed at create and are NOT updatable
@@ -641,6 +725,9 @@ func (s *BindingService) UpdateBinding(ctx context.Context, req UpdateBindingReq
 	}
 	repos, err := normalizeRepoInputs(req.Repos)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.validateSCMConnections(ctx, req.WorkspaceID, repos); err != nil {
 		return nil, err
 	}
 	// LLM connection stays mandatory (a binding with no LLM can't run an agent).
@@ -899,6 +986,9 @@ func (s *BindingService) startTestRun(ctx context.Context, bindingID, workspaceI
 	if binding.WorkspaceID != workspaceID {
 		return 0, ErrBindingNotFound
 	}
+	if err := s.validateSCMConnections(ctx, workspaceID, orderReposPrimaryFirst(binding)); err != nil {
+		return 0, err
+	}
 	if !binding.HasRepo() {
 		return 0, ErrBindingNoRepo
 	}
@@ -925,7 +1015,7 @@ func (s *BindingService) startTestRun(ctx context.Context, bindingID, workspaceI
 	}
 
 	// Derive the trusted clone URL; askpass receives the triggering user's token.
-	token, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, *binding.SCMConnectionID, triggeredByUserID)
+	token, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, workspaceID, *binding.SCMConnectionID, triggeredByUserID)
 	if err != nil {
 		if errors.Is(err, ErrTriggerUserSCMNotConnected) {
 			req := RunRequest{
@@ -1256,6 +1346,12 @@ func (s *BindingService) startRunForBinding(ctx context.Context, binding *models
 	if binding == nil || binding.Lifecycle != models.AgentLifecycleReady {
 		return 0, ErrBindingUnavailable
 	}
+	if binding.WorkspaceID != workspaceID {
+		return 0, ErrBindingNotFound
+	}
+	if err := s.validateSCMConnections(ctx, workspaceID, orderReposPrimaryFirst(binding)); err != nil {
+		return 0, err
+	}
 	if binding.ProfileType == models.AgentProfileStandard {
 		if s.standardRuns == nil {
 			return 0, ErrStandardAgentRuntimeUnavailable
@@ -1344,7 +1440,7 @@ func (s *BindingService) startRunForBinding(ctx context.Context, binding *models
 				if br.SCMConnectionID == nil {
 					continue
 				}
-				_, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, *br.SCMConnectionID, triggeredByUserID)
+				_, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, workspaceID, *br.SCMConnectionID, triggeredByUserID)
 				if err == nil {
 					_, err = deriveCloneURL(providerType, baseURL, br.RepoSlug)
 				}
@@ -1410,7 +1506,7 @@ func (s *BindingService) startRunForBinding(ctx context.Context, binding *models
 				}
 				return 0, err
 			}
-			token, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, *br.SCMConnectionID, triggeredByUserID)
+			token, providerType, baseURL, err := s.scmCreds.ResolveForRunAsUser(ctx, workspaceID, *br.SCMConnectionID, triggeredByUserID)
 			var cloneURL string
 			if err == nil {
 				cloneURL, err = deriveCloneURL(providerType, baseURL, br.RepoSlug)
@@ -1563,6 +1659,16 @@ func (s *BindingService) StartPRCommentContinuationDetailed(ctx context.Context,
 	if in.HeadBranch == "" || in.ItemID == 0 {
 		return PRCommentStartResult{Terminal: true, Reason: "This PR is not linked to a continuable Windshift item."}, nil
 	}
+	itemWorkspaceID, err := s.itemWorkspaceID(ctx, in.ItemID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return PRCommentStartResult{Terminal: true, Reason: "This PR is not linked to a continuable Windshift item."}, nil
+		}
+		return PRCommentStartResult{}, err
+	}
+	if itemWorkspaceID != in.WorkspaceID {
+		return PRCommentStartResult{Terminal: true, Reason: "This PR is not linked to a continuable Windshift item."}, nil
+	}
 	if in.HeadRepo != "" && !strings.EqualFold(in.HeadRepo, in.RepoSlug) {
 		return PRCommentStartResult{Terminal: true, Reason: "The coding agent cannot update this fork PR because its head repository is not bound for push access."}, nil
 	}
@@ -1593,6 +1699,9 @@ func (s *BindingService) StartPRCommentContinuationDetailed(ctx context.Context,
 	binding, err := s.repo.Get(ctx, bindingID)
 	if err != nil {
 		return PRCommentStartResult{}, fmt.Errorf("load binding %d: %w", bindingID, err)
+	}
+	if binding.WorkspaceID != in.WorkspaceID {
+		return PRCommentStartResult{Terminal: true, Reason: "The PR owner no longer has push access to this repository."}, nil
 	}
 	// Continue only repositories bound for this agent's push access.
 	if !binding.HasRepo() || !binding.HasRepoSlug(in.RepoSlug) {
@@ -1635,17 +1744,37 @@ func (s *BindingService) StartPRCommentContinuationDetailed(ctx context.Context,
 	return PRCommentStartResult{Started: true, RunID: runID}, nil
 }
 
+// itemWorkspaceID resolves the workspace currently owning an item.
+func (s *BindingService) itemWorkspaceID(ctx context.Context, itemID int) (int, error) {
+	if s.db == nil {
+		return 0, errors.New("binding service: database unavailable")
+	}
+	var workspaceID int
+	err := s.db.QueryRowContext(ctx, `SELECT workspace_id FROM items WHERE id = ?`, itemID).Scan(&workspaceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, repository.ErrNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("load item workspace: %w", err)
+	}
+	return workspaceID, nil
+}
+
 // RerunForItem restarts the binding from an item's latest run using the caller's
 // SCM identity. A false nil result means an active run already exists.
 func (s *BindingService) RerunForItem(ctx context.Context, itemID, triggeredByUserID int) (started bool, err error) {
 	if s.runs == nil {
 		return false, ErrRerunUnavailable
 	}
+	itemWorkspaceID, err := s.itemWorkspaceID(ctx, itemID)
+	if err != nil {
+		return false, ErrAgentRunItemNotVisible
+	}
 	latest, err := s.runs.LatestRunForItem(ctx, itemID)
 	if err != nil {
 		return false, fmt.Errorf("find latest run: %w", err)
 	}
-	if latest == nil {
+	if latest == nil || latest.WorkspaceID != itemWorkspaceID {
 		return false, ErrRerunNoPriorRun
 	}
 	if latest.Trigger.IsReview() {
@@ -1655,8 +1784,7 @@ func (s *BindingService) RerunForItem(ctx context.Context, itemID, triggeredByUs
 		return false, ErrRerunNoBinding
 	}
 	binding, err := s.repo.Get(ctx, *latest.BindingID)
-	if err != nil || binding == nil {
-		// Binding deleted since the last run — nothing to reconstruct.
+	if err != nil || binding == nil || binding.WorkspaceID != itemWorkspaceID {
 		return false, ErrRerunNoBinding
 	}
 	// Dedup: never stack a second run while one is queued/running for this
@@ -1747,6 +1875,12 @@ func (s *BindingService) ResolveRunInputs(ctx context.Context, run *models.Agent
 	binding, err := s.repo.Get(ctx, *run.BindingID)
 	if err != nil {
 		return nil, fmt.Errorf("resolve run inputs: load binding %d: %w", *run.BindingID, err)
+	}
+	if binding.WorkspaceID != run.WorkspaceID {
+		return nil, fmt.Errorf("resolve run inputs: binding %d belongs to another workspace", binding.ID)
+	}
+	if err := s.validateSCMConnections(ctx, run.WorkspaceID, orderReposPrimaryFirst(binding)); err != nil {
+		return nil, fmt.Errorf("resolve run inputs: %w", err)
 	}
 	itemID := 0
 	if run.ItemID != nil {

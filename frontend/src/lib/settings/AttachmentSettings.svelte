@@ -13,7 +13,7 @@
   import PageHeader from '../layout/PageHeader.svelte';
   import Lozenge from '../components/Lozenge.svelte';
   import Label from '../components/Label.svelte';
-  import { successToast } from '../stores/toasts.svelte.js';
+  import { errorToast, successToast } from '../stores/toasts.svelte.js';
   import { attachmentStatus } from '../stores/attachmentStatus.svelte.js';
   import Toggle from '../components/Toggle.svelte';
   import { t } from '../stores/i18n.svelte.js';
@@ -33,7 +33,6 @@
   });
   let loading = $state(true);
   let saving = $state(false);
-  let error = $state(null);
   
   // Form fields
   let maxFileSizeMB = $state(50);
@@ -86,7 +85,7 @@
     } catch (err) {
       if (err.status === 404) {
         // Attachment functionality is not configured
-        error = t('settings.attachments.notAvailable');
+        errorToast(t('settings.attachments.notAvailable'));
         settings = {
           id: 1,
           enabled: false,
@@ -96,7 +95,7 @@
         };
       } else {
         console.error('Failed to load attachment settings:', err);
-        error = t('settings.attachments.failedToLoad');
+        errorToast(t('settings.attachments.failedToLoad'));
       }
     }
   }
@@ -121,7 +120,6 @@
 
     try {
       saving = true;
-      error = null;
 
       const requestData = {
         max_file_size: maxFileSizeMB * 1048576, // MB to bytes
@@ -139,7 +137,7 @@
 
     } catch (err) {
       console.error('Failed to save settings:', err);
-      error = err.message || t('settings.attachments.failedToSave');
+      errorToast(err.message || t('settings.attachments.failedToSave'));
     } finally {
       saving = false;
     }
@@ -177,11 +175,6 @@
     // Auto-save after clearing all MIME types
     if (!initialLoad) saveSettings();
   }
-  
-  function clearError() {
-    error = null;
-  }
-  
   // Format file size for display
   function formatFileSize(bytes) {
     if (bytes === 0) return '0 Bytes';
@@ -415,14 +408,5 @@
             </div>
           {/if}
         </div>
-
-        <!-- Error Messages -->
-        {#if error}
-          <div class="flex items-center gap-2 text-ds-text-danger">
-            <AlertCircle class="w-4 h-4" />
-            <span class="text-sm">{error}</span>
-            <Button variant="ghost" icon={X} size="small" onclick={clearError} title="Dismiss" />
-          </div>
-        {/if}
       </div>
     {/if}

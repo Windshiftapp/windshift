@@ -236,12 +236,8 @@ func (am *AuthMiddleware) shouldSkipAuth(r *http.Request) bool {
 		return true
 	}
 
-	// Check if setup is completed using cached atomic value (no database query)
-	// This value is determined at startup and can only transition from false→true
-	setupCompleted := am.setupCompleted.Load()
-
-	if !setupCompleted {
-		return true // Setup mode - skip authentication
+	if am.inSetupMode(r.Context()) {
+		return true
 	}
 
 	// For completed setup, only skip auth for specific public endpoints
@@ -262,6 +258,27 @@ func (am *AuthMiddleware) shouldSkipAuth(r *http.Request) bool {
 	}
 
 	return false
+}
+
+// inSetupMode reports whether initial setup is still open. The cached value can
+// only transition from false→true, so the database is queried only until setup
+// completes. Another replica may have completed it since this one started. A
+// failed query enables authentication.
+func (am *AuthMiddleware) inSetupMode(ctx context.Context) bool {
+	if am.setupCompleted.Load() {
+		return false
+	}
+	var value string
+	err := am.db.QueryRowContext(ctx, `SELECT value FROM system_settings WHERE key = 'setup_completed'`).Scan(&value)
+	if err != nil {
+		slog.Error("error checking setup status", slog.Any("error", err))
+		return false
+	}
+	if value == "true" {
+		am.MarkSetupCompleted()
+		return false
+	}
+	return true
 }
 
 // MarkSetupCompleted transitions the authentication middleware from setup mode to production mode.
@@ -459,21 +476,23 @@ func (pam *PortalAuthMiddleware) tryPortalAuthenticate(r *http.Request) (context
 		return r.Context(), true
 	}
 	clientIP := pam.clientIP(r)
-
-	if sessionToken := r.Header.Get("X-Session-Token"); sessionToken != "" {
-		if session, err := pam.sessionManager.ValidateSessionContext(r.Context(), sessionToken, clientIP); err == nil {
-			ctx := context.WithValue(r.Context(), ContextKeySession, session)
-			ctx = context.WithValue(ctx, ContextKeyUser, session.User)
-			ctx = context.WithValue(ctx, ContextKeyAuthMethod, "session-header")
+	internalSession := func(token, method string) (context.Context, bool) {
+		session, err := pam.sessionManager.ValidateSessionContext(r.Context(), token, clientIP)
+		if err != nil || session.EnrollmentRequired || session.AuthPendingType != "" {
+			return nil, false
+		}
+		ctx := context.WithValue(r.Context(), ContextKeySession, session)
+		ctx = context.WithValue(ctx, ContextKeyUser, session.User)
+		return context.WithValue(ctx, ContextKeyAuthMethod, method), true
+	}
+	if token := r.Header.Get("X-Session-Token"); token != "" {
+		if ctx, ok := internalSession(token, "session-header"); ok {
 			return ctx, true
 		}
 	}
 
 	if token, err := pam.sessionManager.GetSessionFromRequest(r); err == nil {
-		if session, err := pam.sessionManager.ValidateSessionContext(r.Context(), token, clientIP); err == nil {
-			ctx := context.WithValue(r.Context(), ContextKeySession, session)
-			ctx = context.WithValue(ctx, ContextKeyUser, session.User)
-			ctx = context.WithValue(ctx, ContextKeyAuthMethod, "session")
+		if ctx, ok := internalSession(token, "session"); ok {
 			return ctx, true
 		}
 	}

@@ -30,6 +30,7 @@ import IconSettings2 from '@tabler/icons-svelte-runes/icons/settings-2';
 import IconShield from '@tabler/icons-svelte-runes/icons/shield';
 import IconShieldLock from '@tabler/icons-svelte-runes/icons/shield-lock';
 import IconStack2 from '@tabler/icons-svelte-runes/icons/stack-2';
+import IconTags from '@tabler/icons-svelte-runes/icons/tags';
 import IconUserCheck from '@tabler/icons-svelte-runes/icons/user-check';
 import IconUserStar from '@tabler/icons-svelte-runes/icons/user-star';
 import IconUsers from '@tabler/icons-svelte-runes/icons/users';
@@ -102,6 +103,12 @@ export const adminGroups = [
         labelKey: 'settings.adminItems.priorities.title',
         icon: IconAlertCircle,
         descriptionKey: 'settings.adminItems.priorities.description',
+      },
+      {
+        id: 'labels',
+        labelKey: 'settings.adminItems.labels.title',
+        icon: IconTags,
+        descriptionKey: 'settings.adminItems.labels.description',
       },
       {
         id: 'configuration-sets',

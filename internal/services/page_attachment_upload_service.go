@@ -62,7 +62,7 @@ func (s *PageAttachmentUploadService) UploadPolicy() (ItemAttachmentUploadPolicy
 	if !s.storage.Enabled() {
 		return ItemAttachmentUploadPolicy{}, nil
 	}
-	settings, err := loadAttachmentSettings(s.db)
+	settings, err := LoadAttachmentSettings(s.db)
 	if err != nil {
 		return ItemAttachmentUploadPolicy{}, err
 	}
@@ -245,10 +245,10 @@ func (s *PageAttachmentUploadService) checkPageAccess(userID, wsID, pageID int, 
 	return nil
 }
 
-// loadAttachmentSettings loads the system-wide attachment settings, falling
+// LoadAttachmentSettings loads the system-wide attachment settings, falling
 // back to permissive defaults when no row exists. Shared by the page and item
 // attachment upload services so both surfaces read storage limits identically.
-func loadAttachmentSettings(db database.Database) (*models.AttachmentSettings, error) {
+func LoadAttachmentSettings(db database.Database) (*models.AttachmentSettings, error) {
 	settings := &models.AttachmentSettings{
 		MaxFileSize:      52428800, // 50MB default
 		AllowedMimeTypes: "",

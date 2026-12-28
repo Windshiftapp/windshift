@@ -369,6 +369,13 @@ func (s *IssueSyncService) reconcileIssue(ctx context.Context, provider IssuePro
 		}
 		return nil
 	}
+	belongs, err := s.itemBelongsToWorkspace(ctx, itemID, config.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if !belongs {
+		return nil
+	}
 	lastGHUpdated := tracked.lastUpdated
 	if tracked.syncLock {
 		now := time.Now()
@@ -553,6 +560,8 @@ func (s *IssueSyncService) PushStatusToGitHub(ctx context.Context, itemID, newSt
 		FROM issue_sync_items isi
 		JOIN issue_sync_configs isc ON isc.id = isi.issue_sync_config_id
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN items i ON i.id = isi.item_id AND i.workspace_id = wsc.workspace_id
 		WHERE isi.item_id = ? AND isc.sync_enabled = ?
 	`, itemID, true).Scan(&syncItemID, &configID, &issueNumber, &repoName, &connectionID, &reverseMapping)
 	if err != nil {
@@ -818,6 +827,13 @@ func (s *IssueSyncService) backfillPendingIssueComments(ctx context.Context, pro
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("backfill interrupted: %w", err)
 		}
+		belongs, belongsErr := s.itemBelongsToWorkspace(ctx, row.itemID, config.WorkspaceID)
+		if belongsErr != nil {
+			return belongsErr
+		}
+		if !belongs {
+			continue
+		}
 		issue, issueErr := provider.GetIssue(ctx, owner, repo, row.number)
 		if errors.Is(issueErr, ErrNotFound) {
 			if clearErr := s.clearCommentBackfillPending(ctx, row.syncItemID); clearErr != nil {
@@ -1007,9 +1023,15 @@ func (s *IssueSyncService) trackedSyncItems(ctx context.Context, configID int, n
 	for _, number := range numbers {
 		args = append(args, number)
 	}
-	rows, err := s.db.QueryContext(ctx,
-		"SELECT github_issue_number, id, item_id, last_github_updated_at, COALESCE(sync_lock, FALSE) FROM issue_sync_items WHERE issue_sync_config_id = ? AND github_issue_number IN ("+placeholders+")",
-		args...)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT isi.github_issue_number, isi.id, isi.item_id, isi.last_github_updated_at, COALESCE(isi.sync_lock, FALSE)
+		FROM issue_sync_items isi
+		JOIN issue_sync_configs isc ON isc.id = isi.issue_sync_config_id
+		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN items i ON i.id = isi.item_id AND i.workspace_id = wsc.workspace_id
+		WHERE isi.issue_sync_config_id = ? AND isi.github_issue_number IN (`+placeholders+`)
+	`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("look up tracked issues: %w", err)
 	}
@@ -1124,6 +1146,19 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 	}
 
 	return &config, nil
+}
+
+// itemBelongsToWorkspace reports whether the item still belongs to the
+// workspace that owns an issue-sync config.
+func (s *IssueSyncService) itemBelongsToWorkspace(ctx context.Context, itemID, workspaceID int) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM items WHERE id = ? AND workspace_id = ?)
+	`, itemID, workspaceID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("check issue sync item workspace: %w", err)
+	}
+	return ok, nil
 }
 
 // VerifyRepositoryInWorkspace returns true when the given workspace repository

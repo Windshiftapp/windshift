@@ -63,6 +63,10 @@ export default {
         title: 'Prioridades',
         description: 'Configurar niveles de prioridad con íconos y colores',
       },
+      labels: {
+        title: 'Etiquetas',
+        description: 'Gestionar las etiquetas de elementos compartidas por todos los espacios de trabajo',
+      },
       configurationSets: {
         title: 'Conjuntos de configuración',
         description: 'Gestionar conjuntos de configuración',
@@ -561,12 +565,12 @@ export default {
       autoProvisionUsers: 'Aprovisionar usuarios automáticamente',
       autoProvisionUsersDesc: 'Crear cuentas de usuario automáticamente en el primer inicio de sesión SSO',
       manualUserCreationOnly: 'Solo creación manual de usuarios',
-      trustIdpEmailVerification: 'Vincular cuentas sin verificación de correo del IdP',
-      trustIdpEmailVerificationDesc: 'Cuando está activado, las identidades de este proveedor se vinculan por correo con cuentas de Windshift existentes incluso cuando el proveedor no verifica la dirección. Cuando está desactivado, la vinculación requiere un correo verificado por el proveedor.',
-      idpVerificationNotEnforced: 'Se requiere correo verificado para vincular cuentas',
-      unsafeProvisioningWarningTitle: 'Vinculación sin verificación activada',
-      unsafeProvisioningWarningBody:
-        'Las identidades de este proveedor se vinculan por correo con cuentas existentes incluso cuando el proveedor marca la dirección como no verificada. Actívalo solo si el proveedor controla las direcciones de correo de sus usuarios.',
+      trustProviderEmail: 'Confiar en las direcciones de correo de este proveedor',
+      trustProviderEmailDesc: 'Usa esta opción si los administradores asignan las direcciones y el proveedor no siempre indica si están verificadas. Si la desactivas, el proveedor debe confirmar la dirección antes de que Windshift vincule las cuentas.',
+      verifiedEmailRequired: 'Se requiere correo verificado para vincular cuentas',
+      providerEmailTrustEnabled: 'Windshift confía en las direcciones de correo de este proveedor',
+      providerEmailTrustWarning:
+        'Windshift vincula los inicios de sesión a cuentas existentes por correo aunque el proveedor marque la dirección como no verificada. Activa esta opción solo si los usuarios no pueden asignarse la dirección de otra persona.',
       testConnection: 'Probar conexión',
       testing: 'Probando...',
       connectionSuccessful: 'Conexión exitosa',
@@ -694,6 +698,18 @@ export default {
         childOf: { name: 'Secundario de', description: 'Relación jerárquica alternativa' },
         page: { name: 'Página', description: 'El elemento de trabajo hace referencia a una página de conocimiento' },
       },
+    },
+    labels: {
+      subtitle: 'Cambiar el nombre y el color de las etiquetas compartidas por todos los espacios de trabajo, o eliminarlas',
+      addLabel: 'Agregar etiqueta',
+      editLabel: 'Editar etiqueta',
+      usage: 'Elementos',
+      searchPlaceholder: 'Buscar etiquetas...',
+      namePlaceholder: 'p. ej. Backend',
+      empty: 'No se encontraron etiquetas. Crea la primera para empezar a organizar elementos.',
+      alreadyExists: 'Ya existe una etiqueta llamada «{name}».',
+      confirmDelete: '¿Eliminar la etiqueta «{name}»? Esta acción no se puede deshacer.',
+      confirmDeleteInUse: '¿Eliminar la etiqueta «{name}»? Se quitará de todos los elementos que la usan ({count}). Esta acción no se puede deshacer.',
     },
     statusCategories: {
       title: 'Categorías de estados',

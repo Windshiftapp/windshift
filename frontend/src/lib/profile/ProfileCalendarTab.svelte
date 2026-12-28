@@ -9,7 +9,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { createCalendarFeedToken, getCalendarFeedToken, revokeCalendarFeedToken } from '../api/misc.js';
-  import AlertBox from '../components/AlertBox.svelte';
+  import { errorToast } from '../stores/toasts.svelte.js';
   import Button from '../components/Button.svelte';
   import Input from '../components/Input.svelte';
   import { confirm } from '../composables/useConfirm.js';
@@ -46,15 +46,14 @@
 
   async function generate() {
     generating = true;
-    error = '';
     try {
       await createCalendarFeedToken();
       await load();
       showFullURL = true;
     } catch (err) {
-      error = err.message?.includes('disabled')
+      errorToast(err.message?.includes('disabled')
         ? t('users.calendarFeedsDisabled')
-        : err.message || t('dialogs.alerts.failedToCreate', { error: 'calendar feed' });
+        : err.message || t('dialogs.alerts.failedToCreate', { error: 'calendar feed' }));
     } finally {
       generating = false;
     }
@@ -71,13 +70,12 @@
     if (!confirmed) return;
 
     revoking = true;
-    error = '';
     try {
       await revokeCalendarFeedToken();
       feedInfo = { has_token: false };
       showFullURL = false;
     } catch (err) {
-      error = err.message || t('dialogs.alerts.failedToDelete', { error: 'calendar feed' });
+      errorToast(err.message || t('dialogs.alerts.failedToDelete', { error: 'calendar feed' }));
     } finally {
       revoking = false;
     }
@@ -113,12 +111,10 @@
   <p class="text-sm" style="color: var(--ds-text-subtle);">{t('users.calendarIntegrationDesc')}</p>
 </div>
 
-{#if error}
-  <AlertBox message={error} />
-{/if}
-
 {#if loading}
   <StateDisplay type="loading" />
+{:else if error}
+  <StateDisplay type="error" message={error} onRetry={load} />
 {:else if !feedInfo}
   <div class="py-4">
     <Button variant="default" onclick={load}>{t('users.loadCalendarFeedSettings')}</Button>

@@ -1,9 +1,7 @@
 <script>
   import Chart from '../../widgets/Chart.svelte';
-  import { groupRows } from '../aggregate.js';
-  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
-  import { useChartSource } from './chartSource.svelte.js';
+  import { useGroupedChart } from './useGroupedChart.svelte.js';
 
   /**
    * Share-of-total as a pie: one slice per distinct value of `group_by`.
@@ -26,41 +24,18 @@
    */
   let { props } = $props();
 
-  const chart = useChartSource(() => props);
-
-  const buckets = $derived.by(() => {
-    const rows = chart.source?.rows ?? [];
-    if (rows.length === 0) return [];
-    return groupRows(rows, {
-      groupBy: props.group_by,
-      metric: props.metric ?? 'count',
-      field: props.field,
-      mode: props.link_mode ?? 'fanout',
-      limit: props.group_limit ?? 8,
-    });
-  });
-
-  const bucketLinks = $derived(
-    groupSearchLinks(buckets, {
-      query: props.query,
-      groupBy: props.group_by,
-      groupLinks: props.group_links,
-      rows: chart.source?.rows ?? [],
-      entity: chart.entity,
-      searchHref: chart.context?.searchHref,
-    })
-  );
+  const grouped = useGroupedChart(() => props, { defaultLimit: 8 });
 
   const slices = $derived(
-    buckets.map((bucket, index) => ({
+    grouped.buckets.map((bucket, index) => ({
       label: bucket.label,
       value: bucket.value,
-      href: bucketLinks[index],
+      href: grouped.bucketLinks[index],
     }))
   );
 </script>
 
-<SourceBoundary source={chart.source}>
+<SourceBoundary source={grouped.chart.source}>
   {#snippet ready()}
     <Chart
       type="pie"

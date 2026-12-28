@@ -143,8 +143,7 @@
         window.location.href = result.auth_url;
       }
     }).catch(err => {
-      error = t('scm.failedToStartConnection');
-      surfaceError(err, { context: 'startScmOAuth' });
+      surfaceError(err, { context: 'startScmOAuth', title: t('scm.failedToStartConnection') });
     });
   }
 
@@ -177,7 +176,7 @@
       if (signal?.aborted || itemId !== currentItemId || version !== loadVersion || err?.name === 'AbortError' || err?.status === 404) return;
       error = t('scm.failedToLoadLinks');
       links = [];
-      surfaceError(err, { context: 'loadScmLinks' });
+      surfaceError(err, { context: 'loadScmLinks', silent: true });
     } finally {
       if (itemId === currentItemId && version === loadVersion) loading = false;
     }

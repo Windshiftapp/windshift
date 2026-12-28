@@ -7,32 +7,33 @@
   import WorkingCalendarEditor from './WorkingCalendarEditor.svelte';
   import Calendar from '@lucide/svelte/icons/calendar';
   import Plus from '@lucide/svelte/icons/plus';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Edit from '@lucide/svelte/icons/edit';
   import { t } from '../../stores/i18n.svelte.js';
-  import { confirm } from '../../composables/useConfirm.js';
-  import { successToast, errorToast } from '../../stores/toasts.svelte.js';
   import { toHotkeyString } from '../../utils/keyboardShortcuts.js';
+  import {
+    CalendarTabState,
+    calendarDeleteAction,
+    calendarEditAction,
+  } from './calendarTabState.svelte.js';
 
   let { workspaceId = null } = $props();
 
-  let calendars = $state([]);
-  let loading = $state(true);
-  let error = $state(null);
-  let showEditor = $state(false);
-  let editing = $state(null);
-
-  async function loadCalendars() {
-    try {
-      loading = true;
-      error = null;
-      calendars = await sla.getAvailableCalendars(workspaceId);
-    } catch (err) {
-      error = err?.message || t('workspaceSettings.serviceLevels.loadFailed');
-    } finally {
-      loading = false;
-    }
-  }
+  const calendarState = new CalendarTabState({
+    api: {
+      load: () => sla.getAvailableCalendars(workspaceId),
+      create: (payload) => sla.createCalendar(workspaceId, payload),
+      update: (id, payload) => sla.updateCalendar(workspaceId, id, payload),
+      remove: (id) => sla.deleteCalendar(workspaceId, id),
+    },
+    messages: {
+      loadFailed: 'workspaceSettings.serviceLevels.loadFailed',
+      updated: 'workspaceSettings.serviceLevels.calendarUpdated',
+      created: 'workspaceSettings.serviceLevels.calendarCreated',
+      deleted: 'workspaceSettings.serviceLevels.calendarDeleted',
+      deleteTitle: 'workspaceSettings.serviceLevels.deleteCalendar',
+      deleteConfirm: 'workspaceSettings.serviceLevels.deleteCalendarConfirm',
+      deleteBlocked: 'workspaceSettings.serviceLevels.deleteCalendarBlocked',
+    },
+  });
 
   // WorkspaceSettings keeps one component mounted across /settings/* routes,
   // so follow the prop instead of loading once on mount.
@@ -40,46 +41,8 @@
   $effect(() => {
     if (!workspaceId || workspaceId === loadedWorkspaceId) return;
     loadedWorkspaceId = workspaceId;
-    void loadCalendars();
+    void calendarState.loadCalendars();
   });
-
-  function startCreate() {
-    editing = null;
-    showEditor = true;
-  }
-
-  function startEdit(calendar) {
-    editing = calendar;
-    showEditor = true;
-  }
-
-  async function save(payload) {
-    if (editing) {
-      await sla.updateCalendar(workspaceId, editing.id, payload);
-      successToast(t('workspaceSettings.serviceLevels.calendarUpdated'));
-    } else {
-      await sla.createCalendar(workspaceId, payload);
-      successToast(t('workspaceSettings.serviceLevels.calendarCreated'));
-    }
-    await loadCalendars();
-  }
-
-  async function remove(calendar) {
-    const ok = await confirm({
-      title: t('workspaceSettings.serviceLevels.deleteCalendar'),
-      message: t('workspaceSettings.serviceLevels.deleteCalendarConfirm', { name: calendar.name }),
-      confirmText: t('common.delete'),
-      variant: 'danger',
-    });
-    if (!ok) return;
-    try {
-      await sla.deleteCalendar(workspaceId, calendar.id);
-      successToast(t('workspaceSettings.serviceLevels.calendarDeleted'));
-      await loadCalendars();
-    } catch (err) {
-      errorToast(err?.message || t('workspaceSettings.serviceLevels.deleteCalendarBlocked'));
-    }
-  }
 
   const columns = $derived([
     { key: 'name', label: t('common.name') },
@@ -99,24 +62,8 @@
     // Team-owned calendars are managed by the team's admins elsewhere.
     if (calendar.team_id) return [];
     return [
-      {
-        id: 'edit',
-        testid: `sla-calendar-edit-${calendar.id}`,
-        type: 'regular',
-        icon: Edit,
-        title: t('common.edit'),
-        onClick: () => startEdit(calendar),
-      },
-      {
-        id: 'delete',
-        testid: `sla-calendar-delete-${calendar.id}`,
-        type: 'regular',
-        icon: Trash2,
-        title: t('common.delete'),
-        color: 'var(--ds-text-danger)',
-        hoverClass: 'hover-danger',
-        onClick: () => remove(calendar),
-      },
+      calendarEditAction(calendar, () => calendarState.startEdit(calendar), 'sla-calendar'),
+      calendarDeleteAction(calendar, () => calendarState.remove(calendar), 'sla-calendar'),
     ];
   }
 </script>
@@ -130,28 +77,28 @@
     <Button
       variant="primary"
       icon={Plus}
-      onclick={startCreate}
-      disabled={loading}
+      onclick={calendarState.startCreate}
+      disabled={calendarState.loading}
       dataTestid="sla-calendar-add"
       keyboardHint="A"
-      hotkeyConfig={{ key: toHotkeyString('serviceLevels', 'add'), guard: () => !showEditor }}
+      hotkeyConfig={{ key: toHotkeyString('serviceLevels', 'add'), guard: () => !calendarState.showEditor }}
     >
       {t('workspaceSettings.serviceLevels.createCalendar')}
     </Button>
   {/snippet}
 </PageHeader>
 
-{#if error}
+{#if calendarState.error}
   <div class="mb-3 text-sm" style="color: var(--ds-text-danger)" data-testid="sla-calendars-error">
-    {error}
+    {calendarState.error}
   </div>
 {/if}
 
 <DataTable
   columns={columns}
-  data={calendars}
+  data={calendarState.calendars}
   keyField="id"
-  {loading}
+  loading={calendarState.loading}
   emptyMessage={t('workspaceSettings.serviceLevels.noCalendars')}
   emptyIcon={Calendar}
   actionItems={buildActions}
@@ -169,12 +116,11 @@
 </DataTable>
 
 <WorkingCalendarEditor
-  bind:isOpen={showEditor}
-  calendar={editing}
+  bind:isOpen={calendarState.showEditor}
+  calendar={calendarState.editing}
   {workspaceId}
-  onSave={save}
+  onSave={calendarState.save}
   onClose={() => {
-    showEditor = false;
-    editing = null;
+    calendarState.closeEditor();
   }}
 />

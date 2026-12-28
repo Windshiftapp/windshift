@@ -279,6 +279,7 @@ CREATE INDEX IF NOT EXISTS idx_wab_repos_binding
 -- row of type 'runner_pool'; these tables hang off it by soft ref (no FK,
 -- mirroring the agent-table convention).
 CREATE TABLE IF NOT EXISTS runner_registration_tokens (
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
     id SERIAL PRIMARY KEY,
     pool_capability_id INTEGER NOT NULL, -- soft ref to action_capabilities (runner_pool)
     token_hash TEXT NOT NULL UNIQUE,
@@ -293,6 +294,7 @@ CREATE INDEX IF NOT EXISTS idx_runner_registration_tokens_pool
     ON runner_registration_tokens(pool_capability_id);
 
 CREATE TABLE IF NOT EXISTS runner_instances (
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
     id SERIAL PRIMARY KEY,
     pool_capability_id INTEGER NOT NULL, -- soft ref to action_capabilities (runner_pool)
     name TEXT NOT NULL DEFAULT '',

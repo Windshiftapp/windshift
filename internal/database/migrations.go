@@ -5040,7 +5040,87 @@ END $$;
 			CREATE UNIQUE INDEX IF NOT EXISTS uq_on_call_active_policy_team ON on_call_escalation_policies(team_id) WHERE is_active = true;
 		`,
 	},
+	{
+		Version:       "20261224_runner_registration_workspace",
+		Name:          "Retain workspace selection during runner registration",
+		CheckSQLite:   sqliteColumnCheck("runner_registration_tokens", "workspace_id"),
+		CheckPostgres: pgColumnCheck("runner_registration_tokens", "workspace_id"),
+		SQLite:        runnerRegistrationWorkspace,
+		Postgres:      runnerRegistrationWorkspace,
+	},
+	{
+		Version:       "20261224_runner_instance_workspace",
+		Name:          "Retain workspace selection on runner instances",
+		CheckSQLite:   sqliteColumnCheck("runner_instances", "workspace_id"),
+		CheckPostgres: pgColumnCheck("runner_instances", "workspace_id"),
+		SQLite:        runnerInstanceWorkspace,
+		Postgres:      runnerInstanceWorkspace,
+	},
+	{
+		Version:       "20261227_session_sso_logout",
+		Name:          "Retain sealed identity-provider logout context per session",
+		CheckSQLite:   sqliteColumnCheck("user_sessions", "sso_logout_context"),
+		CheckPostgres: pgColumnCheck("user_sessions", "sso_logout_context"),
+		SQLite:        "ALTER TABLE user_sessions ADD COLUMN sso_logout_context TEXT NOT NULL DEFAULT ''",
+		Postgres:      "ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS sso_logout_context TEXT NOT NULL DEFAULT ''",
+	},
+	{
+		Version:       "20261227_hash_legacy_sessions",
+		Name:          "Hash legacy internal and portal session tokens",
+		CheckSQLite:   checkLegacySessionsHashed,
+		CheckPostgres: checkLegacySessionsHashed,
+		SQLite:        "hash-legacy-sessions-v1",
+		Postgres:      "hash-legacy-sessions-v1",
+		ApplySQLite:   hashLegacySessions,
+		ApplyPostgres: hashLegacySessions,
+	},
+	{
+		Version:       "20261231_email_reply_outbox_relay_message_id",
+		Name:          "Store the SMTP relay-assigned reply Message-ID on the outbox row",
+		CheckSQLite:   sqliteColumnCheck("email_reply_outbox", "relay_message_id"),
+		CheckPostgres: pgColumnCheck("email_reply_outbox", "relay_message_id"),
+		SQLite: `
+			ALTER TABLE email_reply_outbox ADD COLUMN relay_message_id TEXT NOT NULL DEFAULT '';
+			CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+				ON email_reply_outbox(relay_message_id);
+		`,
+		Postgres: `
+			ALTER TABLE email_reply_outbox ADD COLUMN IF NOT EXISTS relay_message_id TEXT NOT NULL DEFAULT '';
+			CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+				ON email_reply_outbox(relay_message_id);
+		`,
+	},
 }
+
+const runnerAdminIssuers = `
+	SELECT ugp.user_id FROM user_global_permissions ugp
+	JOIN permissions p ON p.id = ugp.permission_id WHERE p.permission_key = 'system.admin'
+	UNION
+	SELECT gm.user_id FROM group_members gm
+	JOIN groups g ON g.id = gm.group_id
+	JOIN group_global_permissions ggp ON ggp.group_id = gm.group_id
+	JOIN permissions p ON p.id = ggp.permission_id
+	WHERE p.permission_key = 'system.admin' AND g.is_active = true`
+
+const runnerRegistrationWorkspace = `
+	ALTER TABLE runner_registration_tokens ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE;
+	UPDATE runner_registration_tokens SET revoked_at = CURRENT_TIMESTAMP
+	WHERE revoked_at IS NULL AND (created_by_user_id IS NULL OR created_by_user_id NOT IN (` + runnerAdminIssuers + `));`
+
+// Legacy instances cannot be matched to individual registration tokens.
+const runnerInstanceWorkspace = `
+	ALTER TABLE runner_instances ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE;
+	UPDATE runner_instances SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP
+	WHERE status = 'active' AND pool_capability_id NOT IN (
+		SELECT pool_capability_id FROM runner_registration_tokens
+		GROUP BY pool_capability_id
+		HAVING COUNT(*) = SUM(CASE WHEN created_by_user_id IN (` + runnerAdminIssuers + `) THEN 1 ELSE 0 END)
+	);
+	DELETE FROM api_tokens WHERE is_temporary = true AND id IN (
+		SELECT ar.run_token_id FROM agent_runs ar
+		JOIN runner_instances ri ON ri.id = ar.runner_id
+		WHERE ri.status = 'revoked' AND ar.run_token_id IS NOT NULL
+	);`
 
 const userItemActivityRecencyIndexes = `
 	CREATE INDEX IF NOT EXISTS idx_user_item_activities_recent ON user_item_activities(user_id, activity_type, last_activity_at DESC);
@@ -6168,6 +6248,49 @@ func checkEmailTrackingCompletedBackfill(db Database) (bool, error) {
 		return false, err
 	}
 	return pending == 0, nil
+}
+
+const checkLegacySessionsHashed = `SELECT CASE WHEN
+	EXISTS (SELECT 1 FROM user_sessions WHERE session_token NOT LIKE 'sha256:%') OR
+	EXISTS (SELECT 1 FROM portal_customer_sessions WHERE session_token NOT LIKE 'sha256:%')
+	THEN 0 ELSE 1 END`
+
+func hashLegacySessions(db Database) error {
+	return WithTx(db, func(tx Tx) error {
+		for _, table := range []string{"user_sessions", "portal_customer_sessions"} {
+			var lastID int64
+			for {
+				rows, err := tx.Query(`SELECT id, session_token FROM `+table+` WHERE id > ? AND session_token NOT LIKE 'sha256:%' ORDER BY id LIMIT 500`, lastID)
+				if err != nil {
+					return err
+				}
+				digests := make(map[int64]string)
+				for rows.Next() {
+					var raw string
+					if err := rows.Scan(&lastID, &raw); err != nil {
+						rows.Close()
+						return err
+					}
+					digests[lastID] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(raw)))
+				}
+				if err := rows.Close(); err != nil {
+					return err
+				}
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				if len(digests) == 0 {
+					break
+				}
+				for id, digest := range digests {
+					if _, err := tx.Exec(`UPDATE `+table+` SET session_token = ? WHERE id = ?`, digest, id); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // checkNotificationDigestLinksMigration reports the migration as already

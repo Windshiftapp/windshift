@@ -87,6 +87,7 @@ type jiraIssueReferences struct {
 	dueDate                 *time.Time
 	createdAt               *time.Time
 	updatedAt               *time.Time
+	statusChangedAt         *time.Time
 	iterationID             *int
 	storyPoints             *float64
 	estimateMinutes         *int

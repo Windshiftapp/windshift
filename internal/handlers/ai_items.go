@@ -12,6 +12,7 @@ import (
 	"windshift/internal/models"
 	"windshift/internal/repository"
 	"windshift/internal/services"
+	"windshift/internal/utils"
 )
 
 // CatchMeUpResponse is the response for the Catch Me Up endpoint.
@@ -193,6 +194,11 @@ func (h *AIHandler) CatchMeUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	visibility, err := h.permService.WorkspaceVisibility(utils.GetCurrentUser(r).ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
 	itemID := item.ID
 
 	// Build item key
@@ -232,7 +238,7 @@ func (h *AIHandler) CatchMeUp(w http.ResponseWriter, r *http.Request) {
 		loadedParent, err := crudService.GetByID(*item.ParentID)
 		if err != nil {
 			slog.Warn("failed to load parent item", slog.String("component", "ai"), slog.Any("error", err))
-		} else {
+		} else if visible, checkErr := visibility.CanView(loadedParent.WorkspaceID); checkErr == nil && visible {
 			parent = loadedParent
 		}
 	}
@@ -283,6 +289,9 @@ func (h *AIHandler) CatchMeUp(w http.ResponseWriter, r *http.Request) {
 		}
 		var historyLines []string
 		for _, entry := range history[:limit] {
+			if entry.FieldName == "parent_id" {
+				continue
+			}
 			line := fmt.Sprintf("- %s changed '%s'", entry.UserName, entry.FieldName)
 			oldVal := ""
 			newVal := ""
@@ -312,6 +321,9 @@ func (h *AIHandler) CatchMeUp(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		links := make([]string, 0, len(linkRows))
 		for _, link := range linkRows {
+			if visible, checkErr := visibility.CanView(link.WorkspaceID); checkErr != nil || !visible {
+				continue
+			}
 			links = append(links, fmt.Sprintf("- %s: [%s] %s", link.LinkType, link.ItemKey, link.Title))
 		}
 		if len(links) > 0 {

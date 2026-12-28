@@ -456,6 +456,7 @@ export default {
       "queued": "در صف"
     },
     "phases": {
+      "admission_waiting": "در انتظار جای خالی",
       "initializing": "مقدار دهی اولیه",
       "importing_project": "پروژه درون‌ریزی",
       "completed": "تکمیل شد",
@@ -466,6 +467,10 @@ export default {
     },
     "deleteData": "داده ها را حذف کنید",
     "unavailable": "در دسترس نیست",
+    "importErrors": "خطاهای درون‌ریزی",
+    "imported": "درون‌ریزی‌شده",
+    "notImported": "ناموفق",
+    "worklogs": "گزارش‌های کار",
     "removeFromList": "حذف از لیست",
     "repeatImport": "تکرار واردسازی",
     "importRemovedFromHistory": "درون‌ریزی از سابقه حذف شد",
@@ -706,6 +711,26 @@ export default {
       "public_board_manage": {
         "name": "مدیریت بردهای عمومی",
         "description": "می‌تواند مجموعه‌ها را عمومی کند و اشتراک‌گذاری برد عمومی را پیکربندی کند"
+      },
+      "page_view": {
+        "name": "مشاهده صفحات",
+        "description": "می‌تواند صفحات دانش فضای کاری را مشاهده کند"
+      },
+      "page_create": {
+        "name": "ایجاد صفحات",
+        "description": "می‌تواند صفحات دانش را در فضای کاری ایجاد کند"
+      },
+      "page_edit": {
+        "name": "ویرایش صفحات",
+        "description": "می‌تواند صفحات دانش را در فضای کاری ویرایش کند"
+      },
+      "page_delete": {
+        "name": "حذف صفحات",
+        "description": "می‌تواند صفحات دانش را در فضای کاری حذف یا بایگانی کند"
+      },
+      "page_admin": {
+        "name": "مدیریت صفحات",
+        "description": "می‌تواند مجوزهای صفحه را مدیریت کند و نسخه‌های صفحه را بازیابی کند"
       }
     }
   },

@@ -65,10 +65,10 @@
   const sizeClass = $derived.by(() => {
     if (badge) {
       return size === 'compact'
-        ? 'text-[10px] leading-4 px-1 py-0.5'
+        ? 'text-[0.625rem] leading-4 px-1 py-0.5'
         : 'text-xs leading-4 px-1.5 py-0.5';
     }
-    return size === 'compact' ? 'text-[10px] leading-4 tracking-[0.02em]' : 'text-xs';
+    return size === 'compact' ? 'text-[0.625rem] leading-4 tracking-[0.02em]' : 'text-xs';
   });
 
   const classes = $derived.by(() => {

@@ -74,6 +74,10 @@ export const deactivateUser = (id) =>
   fetchAPI(`/users/${id}/deactivate`, {
     method: 'POST',
   });
+export const logoutUser = (id) =>
+  fetchV2Data(`/admin/users/${id}/logout`, {
+    method: 'POST',
+  });
 
 // User Credentials
 export const getUserCredentials = (userId) => fetchAPI(`/users/${userId}/credentials`);

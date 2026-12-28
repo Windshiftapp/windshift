@@ -11,6 +11,7 @@ const WORKSPACE_ID_BATCH = 200;
 
 export const workspaces = {
   ...workspaceCRUD,
+  getRecentIds: () => fetchV2Data('/users/me/recent-workspaces'),
   getAll: (filters = {}, requestOptions = {}) =>
     fetchAllV2Pages(`/workspaces${buildQueryString(filters)}`, requestOptions),
   // Single paged directory read: { page, page_size, search, sort, order } in,

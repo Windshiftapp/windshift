@@ -13,7 +13,7 @@
   import Crown from '@lucide/svelte/icons/crown';
   import PageHeader from '../layout/PageHeader.svelte';
   import AssigneePicker from '../pickers/AssigneePicker.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
+  import { errorToast, successToast } from '../stores/toasts.svelte.js';
   import Lozenge from '../components/Lozenge.svelte';
   import DataTable from '../components/DataTable.svelte';
   import Button from '../components/Button.svelte';
@@ -32,8 +32,6 @@
   let userPermissions = $state(new Map()); // Map of userId -> Set of permissionIds
   let groupPermissions = $state(new Map()); // Map of groupId -> Set of permissionIds
   let loading = $state(false);
-  let error = $state('');
-  let success = $state('');
 
   // Assign modal state
   let assignModalOpen = $state(false);
@@ -48,7 +46,6 @@
 
   async function loadData() {
     loading = true;
-    error = '';
 
     try {
       await permissionStore.loadAllPermissions(authStore.currentUser);
@@ -61,7 +58,7 @@
       userPermissions = data.userPermissions;
       groupPermissions = data.groupPermissions;
     } catch (err) {
-      error = t('settings.permissions.failedToLoadData') + err.message;
+      errorToast(t('settings.permissions.failedToLoadData') + err.message);
     } finally {
       loading = false;
     }
@@ -145,7 +142,7 @@
           permission_id: permissionId,
         });
 
-        success = t('settings.permissions.permissionGrantedToUser');
+        successToast(t('settings.permissions.permissionGrantedToUser'));
 
         if (!userPermissions.has(assignUserId)) {
           userPermissions.set(assignUserId, new Set());
@@ -158,7 +155,7 @@
           permission_id: permissionId,
         });
 
-        success = t('settings.permissions.permissionGrantedToGroup');
+        successToast(t('settings.permissions.permissionGrantedToGroup'));
 
         if (!groupPermissions.has(assignGroupId)) {
           groupPermissions.set(assignGroupId, new Set());
@@ -169,11 +166,9 @@
         await loadAllUserPermissions();
       }
 
-      setTimeout(() => success = '', 3000);
       closeAssignModal();
     } catch (err) {
-      error = t('settings.permissions.failedToGrantPermission') + err.message;
-      setTimeout(() => error = '', 5000);
+      errorToast(t('settings.permissions.failedToGrantPermission') + err.message);
     }
   }
 
@@ -182,8 +177,7 @@
     if (permissionKey === 'system.admin') {
       const admins = getUsersWithPermission(permissionId);
       if (admins.length <= 1) {
-        error = t('settings.permissions.cannotRevokeLastAdmin');
-        setTimeout(() => error = '', 5000);
+        errorToast(t('settings.permissions.cannotRevokeLastAdmin'));
         return;
       }
     }
@@ -191,8 +185,7 @@
     try {
       await permissionsApi.revokeGlobal(userId, permissionId);
 
-      success = t('settings.permissions.permissionRevokedFromUser');
-      setTimeout(() => success = '', 3000);
+      successToast(t('settings.permissions.permissionRevokedFromUser'));
 
       // Update local state
       if (userPermissions.has(userId)) {
@@ -200,8 +193,7 @@
         userPermissions = new Map(userPermissions);
       }
     } catch (err) {
-      error = t('settings.permissions.failedToRevokePermission') + err.message;
-      setTimeout(() => error = '', 5000);
+      errorToast(t('settings.permissions.failedToRevokePermission') + err.message);
     }
   }
 
@@ -209,8 +201,7 @@
     try {
       await permissionsApi.revokeGlobalFromGroup(groupId, permissionId);
 
-      success = t('settings.permissions.permissionRevokedFromGroup');
-      setTimeout(() => success = '', 3000);
+      successToast(t('settings.permissions.permissionRevokedFromGroup'));
 
       // Update local state
       if (groupPermissions.has(groupId)) {
@@ -221,8 +212,7 @@
       // Refresh user permissions to update inherited permissions
       await loadAllUserPermissions();
     } catch (err) {
-      error = t('settings.permissions.failedToRevokePermissionFromGroup') + err.message;
-      setTimeout(() => error = '', 5000);
+      errorToast(t('settings.permissions.failedToRevokePermissionFromGroup') + err.message);
     }
   }
 
@@ -255,18 +245,6 @@
     title={t('settings.permissions.title')}
     subtitle={t('settings.permissions.subtitle')}
   />
-
-  {#if error}
-    <div class="mb-6">
-      <AlertBox type="error">{error}</AlertBox>
-    </div>
-  {/if}
-
-  {#if success}
-    <div class="mb-6">
-      <AlertBox type="success">{success}</AlertBox>
-    </div>
-  {/if}
 
   {#if loading}
     <StateDisplay type="loading" size="lg" message={t('settings.permissions.loadingPermissions')} />

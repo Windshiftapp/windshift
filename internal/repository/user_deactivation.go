@@ -68,6 +68,9 @@ func DeactivateOwnedAgentsAndTokensTx(tx database.Tx, ownerID int) (DeprovisionC
 	// Row IDs are collected first so the caller can evict validation-cache
 	// entries after commit (the cache is keyed by token hash, not user).
 	userIDs := append([]int{ownerID}, cascade.OwnedAgentIDs...)
+	if err := RevokeUserSessionsTx(tx, userIDs...); err != nil {
+		return cascade, err
+	}
 	tokenRows, err := tx.Query(scopedInQuery(`SELECT id FROM api_tokens WHERE user_id IN (`, len(userIDs)), scopedInArgs(userIDs)...)
 	if err != nil {
 		return cascade, fmt.Errorf("failed to load api_tokens: %w", err)
@@ -129,6 +132,22 @@ func DeactivateOwnedAgentsAndTokensTx(tx database.Tx, ownerID int) (DeprovisionC
 	}
 
 	return cascade, nil
+}
+
+// RevokeUserSessionsTx deactivates every session for the supplied users and
+// clears any sealed identity-provider logout context so a later reactivation
+// cannot revive a pre-deactivation session.
+func RevokeUserSessionsTx(tx database.Tx, userIDs ...int) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(
+		scopedInQuery(`UPDATE user_sessions SET is_active = false, sso_logout_context = '' WHERE user_id IN (`, len(userIDs)),
+		scopedInArgs(userIDs)...,
+	); err != nil {
+		return fmt.Errorf("failed to revoke user sessions: %w", err)
+	}
+	return nil
 }
 
 // scopedInQuery renders `prefix?,?,...,?)` sized for n placeholders.

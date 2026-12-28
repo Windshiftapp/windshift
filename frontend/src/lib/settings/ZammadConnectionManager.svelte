@@ -16,7 +16,6 @@
   import WorkspacePicker from '../pickers/WorkspacePicker.svelte';
   import NativeSelect from '../components/NativeSelect.svelte';
   import FormField from '../components/FormField.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Lozenge from '../components/Lozenge.svelte';
   import SectionHeader from '../layout/SectionHeader.svelte';
@@ -33,7 +32,6 @@
   let testingId = $state(null);
   let authorizingId = $state(null);
   let refreshingAll = $state(false);
-  let error = $state('');
   let showModal = $state(false);
   let editing = $state(null);
   let form = $state(emptyForm());
@@ -83,7 +81,6 @@
 
   async function load() {
     loading = true;
-    error = '';
     try {
       [connections, statuses] = await Promise.all([
         zammadConnections.getAll(),
@@ -91,7 +88,7 @@
       ]);
     } catch (err) {
       console.error('Failed to load Zammad settings:', err);
-      error = t('zammad.loadConnectionsFailed');
+      errorToast(t('zammad.loadConnectionsFailed'));
     } finally {
       loading = false;
     }
@@ -320,8 +317,6 @@
       </div>
     {/snippet}
   </SectionHeader>
-
-  {#if error}<div class="mb-4"><AlertBox message={error} /></div>{/if}
 
   {#if loading}
     <StateDisplay type="loading" />

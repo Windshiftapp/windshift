@@ -1,10 +1,12 @@
 <script>
   import { onMount } from 'svelte';
   import StateDisplay from '../components/StateDisplay.svelte';
+  import { importPhaseLabel, importStatusLabel } from './importLabels.js';
   import { jiraImport } from './JiraImportStore.svelte.js';
   import { toHotkeyString, getShortcutDisplay } from '../utils/keyboardShortcuts.js';
   import JiraImportWizard from './JiraImportWizard.svelte';
   import JiraCsvWizard from './JiraCsvWizard.svelte';
+  import JiraImportErrorsDialog from './JiraImportErrorsDialog.svelte';
   import { jiraCsv } from '../api/jiraCsv.js';
   import { jiraImport as jiraImportApi } from '../api/misc.js';
   import Button from '../components/Button.svelte';
@@ -58,6 +60,7 @@
     csvJob = id;
     csvOpen = true;
   }
+  let errorsJob = $state(null);
   let deleteJob = $state(null);
   let deleteConfirmation = $state('');
   let isDeletingImportedData = $state(false);
@@ -179,23 +182,18 @@
     }
   }
 
-  function statusLabel(status) {
-    const known = new Set(['completed', 'running', 'failed', 'data_deleted', 'queued']);
-    if (status === 'completed_with_errors') return t('jiraImport.import.completeWithErrors');
-    return known.has(status) ? t(`systemImport.statuses.${status}`) : status?.replaceAll('_', ' ');
-  }
-
-  function phaseLabel(phase) {
-    const known = new Set(['initializing', 'importing_project', 'completed', 'running']);
-    return known.has(phase) ? t(`systemImport.phases.${phase}`) : phase?.replaceAll('_', ' ');
-  }
-
   function scopeLabel(scope) {
     return scope === 'work_items' ? t('systemImport.scopes.workItems') : scope?.replaceAll('_', ' ');
   }
 
   function canDeleteImportedData(job) {
     return job && !['queued', 'running', 'data_deleted'].includes(job.status);
+  }
+
+  function hasImportErrors(job) {
+    return Object.entries(job.progress ?? {}).some(
+      ([counter, count]) => counter.startsWith('failed_') && count > 0
+    );
   }
 
   function openDeleteImportedData(job) {
@@ -290,6 +288,15 @@
         testid: `jira-import-history-repeat-${job.id}`,
         disabled: loadingRepeat,
         onClick: () => repeatImport(job)
+      });
+    }
+    if (hasImportErrors(job)) {
+      items.unshift({
+        id: 'errors',
+        icon: AlertTriangle,
+        title: t('systemImport.importErrors'),
+        testid: `jira-import-history-errors-${job.id}`,
+        onClick: () => (errorsJob = job)
       });
     }
     if (canDeleteImportedData(job)) {
@@ -469,13 +476,13 @@
                     <div class="flex items-center gap-2">
                       <StatusIcon size={16} style="color: {getStatusColor(job.status)};"
                                   class={job.status === 'running' ? 'animate-spin' : ''} />
-                      <span data-testid="jira-import-history-status" class="text-sm capitalize" style="color: {getStatusColor(job.status)};">
-                        {statusLabel(job.status)}
+                      <span data-testid="jira-import-history-status" class="text-sm" style="color: {getStatusColor(job.status)};">
+                        {importStatusLabel(job.status)}
                       </span>
                     </div>
                     {#if job.phase && job.status === 'running'}
                       <span class="text-xs mt-1 block" style="color: var(--ds-text-subtle);">
-                        {phaseLabel(job.phase)}
+                        {importPhaseLabel(job.phase)}
                       </span>
                     {/if}
                     {#if job.error_message}
@@ -491,7 +498,7 @@
                   </td>
                   <td class="py-3 px-4">
                     <div class="flex flex-col gap-1">
-                      <span class="text-xs px-2 py-1 rounded capitalize w-fit"
+                      <span class="text-xs px-2 py-1 rounded w-fit"
                             style="background: var(--ds-background-neutral); color: var(--ds-text-subtle);">
                         {scopeLabel(job.scope)}
                       </span>
@@ -542,13 +549,17 @@
       {#if csvHistoryError}<AlertBox variant="warning" message={csvHistoryError} />{/if}
       {#each csvHistory as job (job.id)}
         <div class="flex items-center justify-between gap-3 border-t border-ds-border py-3">
-          <span>{t('systemImport.csv.fileSource')} · {job.filename} · {statusLabel(job.status)}</span>
+          <span>{t('systemImport.csv.fileSource')} · {job.filename} · {importStatusLabel(job.status)}</span>
           <Button size="small" dataTestid={`jira-csv-history-${job.id}`} onclick={() => openCsv(job.id)}>{t('testing.viewResults')}</Button>
         </div>
       {/each}
     </div>
   </div>
 </div>
+
+{#if errorsJob}
+  <JiraImportErrorsDialog job={errorsJob} onClose={() => (errorsJob = null)} />
+{/if}
 
 {#if deleteJob}
   <Modal

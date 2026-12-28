@@ -1,6 +1,5 @@
 <script>
   const dialogId = $props.id();
-  import X from '@lucide/svelte/icons/x';
   import Mail from '@lucide/svelte/icons/mail';
   import Lock from '@lucide/svelte/icons/lock';
   import KeyRound from '@lucide/svelte/icons/key-round';
@@ -10,11 +9,12 @@
   import { t } from '../stores/i18n.svelte.js';
   import { isWebAuthnSupported, prepareCredentialRequestOptions, processCredentialRequestResponse } from '../utils/webauthn-utils.js';
   import Button from '../components/Button.svelte';
-  import Input from '../components/Input.svelte';
   import AlertBox from '../components/AlertBox.svelte';
   import ModalBackdrop from '../components/ModalBackdrop.svelte';
   import { customerAccess } from '../api/customerAccess.js';
   import CustomerGitHubButtons from '../customer/CustomerGitHubButtons.svelte';
+  import PortalLoginHeader from './PortalLoginHeader.svelte';
+  import PortalLoginField from './PortalLoginField.svelte';
 
   // One sign-in flow for portals and boards. The caller owns the open flag and
   // the post-sign-in refresh; the modal only renders the shared mechanisms.
@@ -200,23 +200,15 @@
     >
       {#if emailSent}
         <div class="p-6 sm:p-7" data-testid="portal-login-email-sent">
-          <div
-            class="-mx-6 sm:-mx-7 -mt-6 sm:-mt-7 px-6 sm:px-7 py-5 flex items-start justify-between gap-4 mb-6 border-b"
-            style="{headerStyle} border-color: {hasVisual ? 'rgba(255,255,255,0.18)' : 'var(--ds-border)'};"
-          >
-            <div class="flex items-start gap-3">
-              <div class="w-9 h-9 rounded-md flex items-center justify-center" style="background-color: {hasVisual ? 'rgba(255,255,255,0.14)' : 'var(--ds-background-neutral)'}; color: {hasVisual ? '#ffffff' : 'var(--ds-text)'};">
-                <Mail class="w-4 h-4" />
-              </div>
-              <div>
-                <h2 id="{dialogId}-title" class="text-xl font-medium" style="color: {hasVisual ? '#ffffff' : 'var(--ds-text)'};">{t('portal.checkYourEmail')}</h2>
-                <p class="text-sm mt-1" style="color: {hasVisual ? 'rgba(255,255,255,0.82)' : 'var(--ds-text-subtle)'};">{t('portal.magicLinkSent')}</p>
-              </div>
-            </div>
-            <button type="button" onclick={closeModal} class="modal-close" style="color: {hasVisual ? 'rgba(255,255,255,0.88)' : 'var(--ds-text-subtle)'};" aria-label={t('aria.close')}>
-              <X class="w-5 h-5" />
-            </button>
-          </div>
+          <PortalLoginHeader
+            {dialogId}
+            icon={Mail}
+            title={t('portal.checkYourEmail')}
+            subtitle={t('portal.magicLinkSent')}
+            {hasVisual}
+            {headerStyle}
+            onclose={closeModal}
+          />
           <p class="text-sm mb-5" style="color: var(--ds-text-subtle);">
             {t('portal.linkExpiresIn')}
           </p>
@@ -230,18 +222,14 @@
         </div>
       {:else if loginMode === 'magic'}
         <div class="p-6 sm:p-7">
-          <div
-            class="-mx-6 sm:-mx-7 -mt-6 sm:-mt-7 px-6 sm:px-7 py-5 flex items-start justify-between gap-4 mb-6 border-b"
-            style="{headerStyle} border-color: {hasVisual ? 'rgba(255,255,255,0.18)' : 'var(--ds-border)'};"
-          >
-            <div>
-              <h2 id="{dialogId}-title" class="text-xl font-medium" style="color: {hasVisual ? '#ffffff' : 'var(--ds-text)'};">{t('portal.signInTitle')}</h2>
-              <p class="text-sm mt-1 leading-relaxed" style="color: {hasVisual ? 'rgba(255,255,255,0.82)' : 'var(--ds-text-subtle)'};">{t('portal.signInDescription')}</p>
-            </div>
-            <button type="button" onclick={closeModal} class="modal-close" style="color: {hasVisual ? 'rgba(255,255,255,0.88)' : 'var(--ds-text-subtle)'};" aria-label={t('aria.close')}>
-              <X class="w-5 h-5" />
-            </button>
-          </div>
+          <PortalLoginHeader
+            {dialogId}
+            title={t('portal.signInTitle')}
+            subtitle={t('portal.signInDescription')}
+            {hasVisual}
+            {headerStyle}
+            onclose={closeModal}
+          />
 
           {#if error}
             <AlertBox variant="error" message={error} class="mb-4" />
@@ -249,27 +237,16 @@
 
           <div class="space-y-3 mb-4"><CustomerGitHubButtons {kind} {slug} {providers} /></div>
           <form onsubmit={handleMagicLinkSubmit} class="space-y-4">
-            <div>
-              <label for="email" class="block text-sm mb-2" style="color: var(--ds-text);">
-                {t('common.email')}
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail class="h-4 w-4" style="color: var(--ds-text-subtle);" />
-                </div>
-                <Input
-                  id="email"
-                  dataAutofocus
-                  type="email"
-                  bind:value={email}
-                  placeholder={t('portal.enterEmail')}
-                  required
-                  class="block w-full pl-10 pr-3 py-2.5 rounded-md border leading-5 focus:outline-none focus:ring-2"
-                  style="background-color: var(--ds-surface); color: var(--ds-text); border-color: var(--ds-border);"
-                  disabled={busy}
-                />
-              </div>
-            </div>
+            <PortalLoginField
+              id="email"
+              label={t('common.email')}
+              type="email"
+              bind:value={email}
+              placeholder={t('portal.enterEmail')}
+              icon={Mail}
+              disabled={busy}
+              autofocus
+            />
 
             <Button
               variant="primary"
@@ -324,66 +301,39 @@
         </div>
       {:else}
         <div class="p-6 sm:p-7">
-          <div
-            class="-mx-6 sm:-mx-7 -mt-6 sm:-mt-7 px-6 sm:px-7 py-5 flex items-start justify-between gap-4 mb-6 border-b"
-            style="{headerStyle} border-color: {hasVisual ? 'rgba(255,255,255,0.18)' : 'var(--ds-border)'};"
-          >
-            <div>
-              <div class="text-xs font-medium uppercase tracking-[0.14em] mb-2" style="color: {hasVisual ? 'rgba(255,255,255,0.72)' : 'var(--ds-text-subtle)'};">Windshift staff</div>
-              <h2 id="{dialogId}-title" class="text-xl font-medium" style="color: {hasVisual ? '#ffffff' : 'var(--ds-text)'};">{t('portal.internalSignIn')}</h2>
-            </div>
-            <button type="button" onclick={closeModal} class="modal-close" style="color: {hasVisual ? 'rgba(255,255,255,0.88)' : 'var(--ds-text-subtle)'};" aria-label={t('aria.close')}>
-              <X class="w-5 h-5" />
-            </button>
-          </div>
+          <PortalLoginHeader
+            {dialogId}
+            eyebrow="Windshift staff"
+            title={t('portal.internalSignIn')}
+            {hasVisual}
+            {headerStyle}
+            onclose={closeModal}
+          />
 
           {#if internalError}
             <AlertBox variant="error" message={internalError} class="mb-4" />
           {/if}
 
           <form onsubmit={handleInternalSubmit} class="space-y-4">
-            <div>
-              <label for="internal-email" class="block text-sm mb-2" style="color: var(--ds-text);">
-                {t('common.email')}
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail class="h-4 w-4" style="color: var(--ds-text-subtle);" />
-                </div>
-                <Input
-                  id="internal-email"
-                  dataAutofocus
-                  type="text"
-                  bind:value={email}
-                  placeholder={t('portal.enterEmail')}
-                  required
-                  class="block w-full pl-10 pr-3 py-2.5 rounded-md border leading-5 focus:outline-none focus:ring-2"
-                  style="background-color: var(--ds-surface); color: var(--ds-text); border-color: var(--ds-border);"
-                  disabled={authStore.loading}
-                />
-              </div>
-            </div>
+            <PortalLoginField
+              id="internal-email"
+              label={t('common.email')}
+              bind:value={email}
+              placeholder={t('portal.enterEmail')}
+              icon={Mail}
+              disabled={authStore.loading}
+              autofocus
+            />
 
-            <div>
-              <label for="password" class="block text-sm mb-2" style="color: var(--ds-text);">
-                {t('portal.password')}
-              </label>
-              <div class="relative">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock class="h-4 w-4" style="color: var(--ds-text-subtle);" />
-                </div>
-                <Input
-                  id="password"
-                  type="password"
-                  bind:value={password}
-                  placeholder={t('portal.enterPassword')}
-                  required
-                  class="block w-full pl-10 pr-3 py-2.5 rounded-md border leading-5 focus:outline-none focus:ring-2"
-                  style="background-color: var(--ds-surface); color: var(--ds-text); border-color: var(--ds-border);"
-                  disabled={authStore.loading}
-                />
-              </div>
-            </div>
+            <PortalLoginField
+              id="password"
+              label={t('portal.password')}
+              type="password"
+              bind:value={password}
+              placeholder={t('portal.enterPassword')}
+              icon={Lock}
+              disabled={authStore.loading}
+            />
 
             <Button
               variant="primary"
@@ -412,16 +362,3 @@
   </ModalBackdrop>
 {/if}
 
-<style>
-  .modal-close {
-    flex: none;
-    padding: 0.375rem;
-    border-radius: 0.375rem;
-    color: var(--ds-text-subtle);
-    transition: background-color 120ms ease;
-  }
-
-  .modal-close:hover {
-    background-color: var(--ds-background-neutral);
-  }
-</style>

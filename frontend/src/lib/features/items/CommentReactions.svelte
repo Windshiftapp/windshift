@@ -97,7 +97,7 @@
 </script>
 
 {#if reactions.length > 0 || canReact}
-	<div bind:this={root} class="relative mt-1 flex flex-wrap items-center gap-1" data-testid="comment-reactions">
+	<div bind:this={root} class="flex flex-wrap items-center gap-1 {reactions.length > 0 ? 'relative mt-1' : 'absolute -mt-1 pointer-coarse:relative pointer-coarse:mt-1'}" data-testid="comment-reactions">
 		{#each reactions as group (group.reaction)}
 			<Tooltip content={tooltip(group)} placement="top">
 				<button
@@ -109,7 +109,7 @@
 					aria-pressed={mine(group)}
 					class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors disabled:cursor-default"
 					style={mine(group)
-						? 'border-color: var(--ds-interactive); background: var(--ds-interactive-subtle); color: var(--ds-interactive);'
+						? 'border-color: var(--ds-interactive); background: color-mix(in srgb, var(--ds-interactive) 12%, transparent); color: var(--ds-text);'
 						: 'border-color: var(--ds-border); background: var(--ds-surface); color: var(--ds-text);'}
 				>
 					<span aria-hidden="true">{byKey.get(group.reaction).emoji}</span>

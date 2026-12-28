@@ -118,7 +118,7 @@ func NewChannelHandler(
 		service:           channelService,
 		configUpdate:      services.NewChannelConfigUpdateService(channelService, permissionService),
 	}
-	handler.configUpdate.SetURLValidator(webhook.ValidateWebhookURL)
+	handler.configUpdate.SetURLValidator(webhook.ValidateDestination)
 	handler.configUpdate.SetEmailConfigValidator(email.ValidateConfigForEnable)
 	handler.configUpdate.SetSubscriptionInvalidator(handler.invalidateWebhookSubscriptions)
 	return handler
@@ -771,7 +771,8 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second) // Longer timeout for network operations
 	defer cancel()
 
-	if _, ok := h.requireChannelManageAccess(ctx, w, r, id); !ok {
+	user, ok := h.requireChannelManageAccess(ctx, w, r, id)
+	if !ok {
 		return
 	}
 
@@ -794,21 +795,6 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 		respondInternalError(w, r, err)
 		return
 	}
-	if channelType == "smtp" && testData.Config.SMTPPassword == "" {
-		rawConfig, configErr := h.service.GetConfig(ctx, id)
-		if configErr != nil {
-			respondInternalError(w, r, configErr)
-			return
-		}
-		var stored models.ChannelConfig
-		if configErr = json.Unmarshal([]byte(rawConfig), &stored); configErr != nil {
-			respondInternalError(w, r, configErr)
-			return
-		}
-		// Preserve an omitted password for tests just as config updates do. The
-		// SMTP sender owns decryption immediately before authentication.
-		testData.Config.SMTPPassword = stored.SMTPPassword
-	}
 	if channelType == "webhook" && testData.Config.WebhookSecret == "" {
 		rawConfig, configErr := h.service.GetConfig(ctx, id)
 		if configErr != nil {
@@ -820,12 +806,14 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 			respondInternalError(w, r, configErr)
 			return
 		}
-		secret, decryptErr := email.DecryptOrLegacy(h.encryption, stored.WebhookSecret)
-		if decryptErr != nil {
-			respondInternalError(w, r, decryptErr)
-			return
+		if testData.Config.WebhookURL == stored.WebhookURL {
+			secret, decryptErr := email.DecryptOrLegacy(h.encryption, stored.WebhookSecret)
+			if decryptErr != nil {
+				respondInternalError(w, r, decryptErr)
+				return
+			}
+			testData.Config.WebhookSecret = secret
 		}
-		testData.Config.WebhookSecret = secret
 	}
 
 	result := make(map[string]any)
@@ -842,6 +830,12 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 		}
 	case "webhook":
 		if h.webhookSender != nil {
+			admin, adminErr := h.service.UserIsSystemAdmin(user.ID)
+			if adminErr != nil {
+				respondInternalError(w, r, adminErr)
+				return
+			}
+			testData.Config.WebhookAllowLocal = admin
 			success, message := h.webhookSender.SendTestWebhook(ctx, &testData.Config)
 			result["success"] = success
 			result["message"] = message
@@ -2020,7 +2014,6 @@ func (h *ChannelHandler) GetEmailLog(w http.ResponseWriter, r *http.Request) {
 		RateLimitedAt       *time.Time `json:"rate_limited_at,omitempty"`
 		WorkspaceKey        string     `json:"workspace_key,omitempty"`
 		WorkspaceItemNumber int        `json:"workspace_item_number,omitempty"`
-		SenderAuth          string     `json:"sender_auth,omitempty"`
 		SkippedReason       string     `json:"skipped_reason,omitempty"`
 		Redacted            bool       `json:"redacted,omitempty"`
 	}
@@ -2055,7 +2048,6 @@ func (h *ChannelHandler) GetEmailLog(w http.ResponseWriter, r *http.Request) {
 			RateLimitedAt:       m.RateLimitedAt,
 			WorkspaceKey:        m.WorkspaceKey,
 			WorkspaceItemNumber: m.WorkspaceItemNumber,
-			SenderAuth:          m.SenderAuth,
 			SkippedReason:       m.SkippedReason,
 		}
 		// Redact sender/subject PII for rows whose target workspace the channel

@@ -17,7 +17,6 @@
   import Card from '../components/Card.svelte';
   import Lozenge from '../components/Lozenge.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import AlertBox from '../components/AlertBox.svelte';
   import ScheduleEditor from './ScheduleEditor.svelte';
   import LayerEditor from './LayerEditor.svelte';
   import OverrideEditor from './OverrideEditor.svelte';
@@ -32,7 +31,6 @@
   let policies = $state([]);
   let incidents = $state([]);
   let loading = $state(false);
-  let error = $state('');
 
   let showScheduleEditor = $state(false);
   let editingSchedule = $state(null);
@@ -56,9 +54,8 @@
       incidents = (Array.isArray(loadedIncidents) ? loadedIncidents : []).filter(
         (incident) => incident.team_id === team.id
       );
-      error = '';
     } catch (err) {
-      error = err.message || t('teams.oncall.failedToLoad');
+      errorToast(err.message || t('teams.oncall.failedToLoad'));
     } finally {
       loading = false;
     }
@@ -207,10 +204,6 @@
       </Button>
     {/if}
   </div>
-
-  {#if error}
-    <AlertBox message={error} />
-  {/if}
 
   <div class="space-y-3" data-testid="on-call-incidents">
     <h3 class="text-base text-ds-text">

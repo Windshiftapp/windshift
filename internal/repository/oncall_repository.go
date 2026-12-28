@@ -1383,7 +1383,8 @@ func (r *OnCallRepository) GetEscalationRuleByID(id int) (*models.OnCallEscalati
 	return &rule, nil
 }
 
-// ListIncidents returns incidents for the caller's teams/workspaces.
+// ListIncidents returns incidents for the caller's teams. When WorkspaceIDs is
+// non-nil it also limits results to incidents on items in those workspaces.
 func (r *OnCallRepository) ListIncidents(filter IncidentFilter) ([]models.Incident, error) {
 	if !filter.AllTeams && len(filter.TeamIDs) == 0 {
 		return []models.Incident{}, nil
@@ -1411,6 +1412,15 @@ func (r *OnCallRepository) ListIncidents(filter IncidentFilter) ([]models.Incide
 		query += " AND inc.team_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.TeamIDs)), ",") + ")"
 		for _, teamID := range filter.TeamIDs {
 			args = append(args, teamID)
+		}
+	}
+	if filter.WorkspaceIDs != nil {
+		if len(filter.WorkspaceIDs) == 0 {
+			return []models.Incident{}, nil
+		}
+		query += " AND i.workspace_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(filter.WorkspaceIDs)), ",") + ")"
+		for _, workspaceID := range filter.WorkspaceIDs {
+			args = append(args, workspaceID)
 		}
 	}
 

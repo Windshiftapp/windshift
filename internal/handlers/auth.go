@@ -1,12 +1,15 @@
 package handlers
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +41,26 @@ type AuthHandler struct {
 	ipExtractor              *utils.IPExtractor
 	authPolicyHandler        *AuthPolicyHandler
 	adminRateLimiter         *middleware.AdminFallbackRateLimiter
+	ssoLogoutURL             func(context.Context, *http.Request, *auth.SSOLogoutContext) string
+}
+
+// SetSSOLogoutURLBuilder wires the lookup that turns a session's stored SSO
+// logout context into the provider's RP-initiated logout URL.
+func (h *AuthHandler) SetSSOLogoutURLBuilder(fn func(context.Context, *http.Request, *auth.SSOLogoutContext) string) {
+	h.ssoLogoutURL = fn
+}
+
+func (h *AuthHandler) logoutResponse(r *http.Request, ssoLogout *auth.SSOLogoutContext) map[string]any {
+	response := map[string]any{
+		"success": true,
+		"message": "Logout successful",
+	}
+	if h.ssoLogoutURL != nil && ssoLogout != nil {
+		if logoutURL := h.ssoLogoutURL(r.Context(), r, ssoLogout); logoutURL != "" {
+			response["logout_url"] = logoutURL
+		}
+	}
+	return response
 }
 
 // LoginRequest represents the login request payload
@@ -110,6 +133,12 @@ func (h *AuthHandler) populateIsSystemAdmin(user *models.User) error {
 	return nil
 }
 
+// setRetryAfter tells the client how long a login lockout lasts, so the UI can
+// show the wait in the user's language.
+func setRetryAfter(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(wait.Seconds())))))
+}
+
 // Login handles user authentication
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeJSON[LoginRequest](w, r)
@@ -126,6 +155,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	ipAddress := h.getClientIP(r)
 
 	if locked, duration := h.loginLockout.IsLockedOut(ipAddress); locked {
+		setRetryAfter(w, duration)
 		respondTooManyRequests(w, r, fmt.Sprintf("Too many failed login attempts. Please try again in %s", middleware.FormatLockoutDuration(duration)))
 		return
 	}
@@ -209,6 +239,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 				if !allowed {
 					var msg string
 					if lockedUntil != nil {
+						setRetryAfter(w, time.Until(*lockedUntil))
 						msg = fmt.Sprintf("Admin fallback rate limit exceeded. Try again after %s", lockedUntil.Format(time.RFC3339))
 					} else {
 						msg = "Admin fallback rate limit exceeded. Try again later."
@@ -241,6 +272,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 				if !allowed {
 					var msg string
 					if lockedUntil != nil {
+						setRetryAfter(w, time.Until(*lockedUntil))
 						msg = fmt.Sprintf("Admin fallback rate limit exceeded. Try again after %s", lockedUntil.Format(time.RFC3339))
 					} else {
 						msg = "Admin fallback rate limit exceeded. Try again later."
@@ -335,13 +367,11 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	token, err := h.sessionManager.GetSessionFromRequest(r)
 	if err != nil {
 		h.sessionManager.ClearSessionCookie(w, r)
-		respondJSONOK(w, map[string]any{
-			"success": true,
-			"message": "Logout successful",
-		})
+		respondJSONOK(w, h.logoutResponse(r, nil))
 		return
 	}
 
+	ssoLogout := h.sessionManager.GetSessionSSOLogout(token)
 	if err := h.sessionManager.DeleteSession(token); err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -354,10 +384,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		h.auditor.Log(r, &models.User{ID: session.UserID}, logger.ActionLogout, logger.ResourceUser, nil, "")
 	}
 
-	respondJSONOK(w, map[string]any{
-		"success": true,
-		"message": "Logout successful",
-	})
+	respondJSONOK(w, h.logoutResponse(r, ssoLogout))
 }
 
 // GetCurrentUser returns information about the currently authenticated user
@@ -447,6 +474,10 @@ func (h *AuthHandler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var ssoLogout *auth.SSOLogoutContext
+	if token, err := h.sessionManager.GetSessionFromRequest(r); err == nil {
+		ssoLogout = h.sessionManager.GetSessionSSOLogout(token)
+	}
 	if err := h.sessionManager.DeleteAllUserSessions(session.UserID); err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -454,10 +485,9 @@ func (h *AuthHandler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 
 	h.sessionManager.ClearSessionCookie(w, r)
 
-	respondJSONOK(w, map[string]any{
-		"success": true,
-		"message": "All sessions logged out",
-	})
+	response := h.logoutResponse(r, ssoLogout)
+	response["message"] = "All sessions logged out"
+	respondJSONOK(w, response)
 }
 
 // rejectPasswordLogin applies identical expensive password work, rate-limit

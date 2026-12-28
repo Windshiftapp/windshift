@@ -1,8 +1,7 @@
 <script>
-  import { t } from '../../stores/i18n.svelte.js';
-  import SourceBoundary from './SourceBoundary.svelte';
+  import GraphCanvas from './GraphCanvas.svelte';
   import { useGraphSource } from './graphSource.svelte.js';
-  import { prepareCanvas, splitGraphNodes } from './graphCanvas.js';
+  import { splitGraphNodes } from './graphCanvas.js';
 
   /**
    * Bipartite layout: items in one column, assets in another, links as lines.
@@ -24,25 +23,13 @@
   const COLUMN_WIDTH = 220;
   const ROW_HEIGHT = 18;
 
-  let canvas = $state(null);
-  let canvasUnavailable = $state(false);
-
   const { items, assets, renderedItems, renderedAssets, rendered } = $derived(
     splitGraphNodes(graph, props.rendered_nodes, { minRendered: 20 })
   );
 
   const height = $derived(Math.max(120, Math.max(renderedItems.length, renderedAssets.length) * ROW_HEIGHT + 24));
 
-  function draw() {
-    const width = canvas?.clientWidth || 400;
-    const context = prepareCanvas(canvas, width, height);
-    if (context === undefined) return;
-    if (context === null) {
-      canvasUnavailable = true;
-      return;
-    }
-    canvasUnavailable = false;
-
+  function draw(context, width) {
     const itemIndex = new Map(renderedItems.map((node, index) => [node.id, index]));
     const assetIndex = new Map(renderedAssets.map((node, index) => [node.id, index]));
     const assetX = Math.min(COLUMN_WIDTH, width / 2);
@@ -73,39 +60,20 @@
       context.fillText(node.title.slice(0, 26), assetX + 8, yFor(index) + 3);
     });
   }
-
-  $effect(() => {
-    // Track the data and the size so a resize redraws.
-    void graph;
-    void height;
-    draw();
-  });
 </script>
 
-<SourceBoundary {source} loadingRows={4}>
-  {#snippet ready()}
-    {#if graph.edges.length === 0}
-      <p class="text-sm" style="color: var(--ds-text-subtle);" data-testid="openui-network-empty">
-        {t('dashboard.customWidgets.noLinks')}
-      </p>
-    {:else if canvasUnavailable}
-      <p class="text-sm" style="color: var(--ds-text-subtle);" data-testid="openui-network-unavailable">
-        {t('dashboard.customWidgets.canvasUnavailable')}
-      </p>
-    {:else}
-      <canvas
-        bind:this={canvas}
-        style="width: 100%; height: {height}px;"
-        data-testid="openui-network-canvas"
-      ></canvas>
-    {/if}
-    {#if rendered}
-      <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);" data-testid="openui-rendered-nodes-badge">
-        {t('dashboard.customWidgets.renderedNodes', {
-          shown: Math.max(renderedItems.length, renderedAssets.length),
-          total: Math.max(items.length, assets.length),
-        })}
-      </p>
-    {/if}
-  {/snippet}
-</SourceBoundary>
+<GraphCanvas
+  {source}
+  {graph}
+  {items}
+  {assets}
+  {renderedItems}
+  {renderedAssets}
+  {rendered}
+  {height}
+  canvasStyle={`width: 100%; height: ${height}px;`}
+  emptyTestId="openui-network-empty"
+  unavailableTestId="openui-network-unavailable"
+  canvasTestId="openui-network-canvas"
+  {draw}
+/>

@@ -137,6 +137,11 @@ type ItemCreationParams struct {
 	// import time. Both fall back to time.Now() when nil.
 	CreatedAt *time.Time
 	UpdatedAt *time.Time
+	// StatusChangedAt is when an imported item entered its current status in the
+	// source. When it is after CreatedAt, the status history starts in the
+	// workflow's initial status and reaches the current one at this time, so
+	// completion dates and status age follow the source.
+	StatusChangedAt *time.Time
 	// SkipAssigneeTrigger suppresses the coding-agent assignee trigger for
 	// bulk paths (e.g. the Jira importer) where pre-assigned items must not
 	// each start an agent run.

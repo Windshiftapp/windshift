@@ -62,18 +62,22 @@ const SHELL_SECTION_PARAMS = {
   'workspace-requirements': ['requirementNumber'],
 };
 
-export function mainAppNavigationIdentity(route, personalWorkspaceId) {
+export function mainAppShellIdentity(route, personalWorkspaceId) {
   const context = resolveMainAppWorkspaceContext(route, personalWorkspaceId);
+  if (context.kind === 'workspace') return `workspace:${Number(context.workspaceId)}`;
+  if (context.kind === 'global-collection') return `collection:${route.params?.id ?? ''}`;
+  return context.kind;
+}
+
+export function mainAppNavigationIdentity(route, personalWorkspaceId) {
   const params = route.params ?? {};
-  const collectionId = context.kind === 'global-collection' ? params.id : params.collectionId;
   const sectionParams = SHELL_SECTION_PARAMS[route.view] ?? [];
   const entities = Object.entries(params)
     .filter(([key]) => key !== 'id' && key !== 'collectionId' && !sectionParams.includes(key))
     .sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify([
-    context.kind,
-    context.workspaceId ? Number(context.workspaceId) : null,
-    collectionId ? String(collectionId) : null,
+    mainAppShellIdentity(route, personalWorkspaceId),
+    params.collectionId ? String(params.collectionId) : null,
     route.view,
     entities,
   ]);

@@ -1,8 +1,6 @@
 <script>
-  import { groupRows } from '../aggregate.js';
-  import { groupSearchLinks } from '../drilldown.js';
   import SourceBoundary from './SourceBoundary.svelte';
-  import { useChartSource } from './chartSource.svelte.js';
+  import { useGroupedChart } from './useGroupedChart.svelte.js';
 
   /**
    * Share-of-total bars: one row per distinct value of `group_by`.
@@ -24,32 +22,9 @@
    */
   let { props } = $props();
 
-  const chart = useChartSource(() => props);
+  const grouped = useGroupedChart(() => props, { defaultLimit: 8 });
 
-  const buckets = $derived.by(() => {
-    const rows = chart.source?.rows ?? [];
-    if (rows.length === 0) return [];
-    return groupRows(rows, {
-      groupBy: props.group_by,
-      metric: props.metric ?? 'count',
-      field: props.field,
-      mode: props.link_mode ?? 'fanout',
-      limit: props.group_limit ?? 8,
-    });
-  });
-
-  const total = $derived(buckets.reduce((sum, bucket) => sum + bucket.value, 0));
-
-  const bucketLinks = $derived(
-    groupSearchLinks(buckets, {
-      query: props.query,
-      groupBy: props.group_by,
-      groupLinks: props.group_links,
-      rows: chart.source?.rows ?? [],
-      entity: chart.entity,
-      searchHref: chart.context?.searchHref,
-    })
-  );
+  const total = $derived(grouped.buckets.reduce((sum, bucket) => sum + bucket.value, 0));
 </script>
 
 {#snippet progressRow(bucket)}
@@ -65,15 +40,15 @@
   </div>
 {/snippet}
 
-<SourceBoundary source={chart.source}>
+<SourceBoundary source={grouped.chart.source}>
   {#snippet ready()}
     <ul class="space-y-2" data-testid="openui-progress-list">
-      {#each buckets as bucket, index (bucket.label)}
+      {#each grouped.buckets as bucket, index (bucket.label)}
         <li>
-          {#if bucketLinks[index]}
+          {#if grouped.bucketLinks[index]}
             <a
               class="block no-underline transition-opacity hover:opacity-90"
-              href={bucketLinks[index]}
+              href={grouped.bucketLinks[index]}
               data-testid="openui-progress-link-{index}"
             >
               {@render progressRow(bucket)}

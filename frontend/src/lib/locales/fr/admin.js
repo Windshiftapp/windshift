@@ -100,6 +100,10 @@ export default {
         title: 'Priorités',
         description: 'Configurer les niveaux de priorité avec icônes et couleurs',
       },
+      labels: {
+        title: 'Libellés',
+        description: 'Gérer les libellés d’éléments partagés par tous les espaces de travail',
+      },
       configurationSets: { title: 'Ensembles de configuration', description: 'Gérer les ensembles de configuration' },
       statuses: {
         title: 'Statuts',
@@ -637,13 +641,13 @@ export default {
       noCustomerOrganisation: 'Aucune organisation',
       customerOrganisationHelp: 'Attribuez éventuellement les nouveaux clients à cette organisation et exigez que les clients existants en soient membres. Laissez vide pour ne pas restreindre la connexion par organisation. Ne donne jamais accès au back-office. Le type de compte et l’organisation ne peuvent plus être modifiés après la création du fournisseur.',
       manualUserCreationOnly: 'Création manuelle d\'utilisateurs uniquement',
-      trustIdpEmailVerification: 'Faire confiance aux e-mails vérifiés du fournisseur',
-      trustIdpEmailVerificationDesc:
-        'Ignorer la vérification d’e-mail Windshift si le fournisseur omet le statut. Les adresses explicitement non vérifiées nécessiteront toujours une confirmation.',
-      idpVerificationNotEnforced: 'Windshift vérifie les e-mails non confirmés',
-      unsafeProvisioningWarningTitle: 'Confiance aux e-mails du fournisseur activée',
-      unsafeProvisioningWarningBody:
-        "Les utilisateurs dont le fournisseur omet la vérification d’e-mail peuvent être liés à des comptes existants par leur e-mail. N'activez ceci que si le fournisseur gère strictement ces adresses.",
+      trustProviderEmail: 'Faire confiance à ce fournisseur pour les adresses e-mail',
+      trustProviderEmailDesc:
+        'À utiliser si les administrateurs attribuent les adresses et que le fournisseur ne précise pas toujours leur statut de vérification. Sinon, le fournisseur doit confirmer l’adresse avant que Windshift associe les comptes.',
+      verifiedEmailRequired: 'Adresse e-mail vérifiée requise pour associer les comptes',
+      providerEmailTrustEnabled: 'Windshift fait confiance aux adresses e-mail de ce fournisseur',
+      providerEmailTrustWarning:
+        'Windshift associe les connexions aux comptes existants par e-mail même si le fournisseur indique que l’adresse n’est pas vérifiée. Activez cette option uniquement si les utilisateurs ne peuvent pas s’attribuer l’adresse de quelqu’un d’autre.',
       testConnection: 'Tester la connexion',
       testing: 'Test en cours...',
       connectionSuccessful: 'Connexion réussie',
@@ -785,6 +789,19 @@ export default {
         childOf: { name: 'Enfant de', description: 'Relation hiérarchique alternative' },
         page: { name: 'Page', description: 'L\'élément fait référence à une page de connaissances' },
       },
+    },
+
+    labels: {
+      subtitle: 'Renommer, recolorer et supprimer les libellés partagés par tous les espaces de travail',
+      addLabel: 'Ajouter un libellé',
+      editLabel: 'Modifier le libellé',
+      usage: 'Éléments',
+      searchPlaceholder: 'Rechercher des libellés...',
+      namePlaceholder: 'ex. Backend',
+      empty: 'Aucun libellé trouvé. Créez votre premier libellé pour organiser les éléments.',
+      alreadyExists: 'Un libellé nommé « {name} » existe déjà.',
+      confirmDelete: 'Supprimer le libellé « {name} » ? Cette action est irréversible.',
+      confirmDeleteInUse: 'Supprimer le libellé « {name} » ? Il sera retiré de tous les éléments qui l’utilisent ({count}). Cette action est irréversible.',
     },
 
     // Status Categories

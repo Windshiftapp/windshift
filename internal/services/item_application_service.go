@@ -317,9 +317,21 @@ func (s *ItemApplicationService) Search(ctx context.Context, request ItemListReq
 }
 
 func (s *ItemApplicationService) List(ctx context.Context, request ItemListRequest) (ItemListResult, error) {
+	p, script := ActionScriptProvenanceFrom(ctx)
+	if script {
+		if p.WorkspaceID <= 0 || request.CollectionID != 0 || (request.WorkspaceID != 0 && request.WorkspaceID != p.WorkspaceID) ||
+			slices.ContainsFunc(request.WorkspaceIDs, func(id int) bool { return id != p.WorkspaceID }) {
+			return ItemListResult{}, repository.ErrNotFound
+		}
+		request.WorkspaceID = p.WorkspaceID
+		request.WorkspaceIDs = []int{p.WorkspaceID}
+	}
 	params, err := s.authorizedItemList(request)
 	if err != nil {
 		return ItemListResult{}, err
+	}
+	if script {
+		params.ParentWorkspaceIDs = params.WorkspaceIDs
 	}
 	workspaceIDs := params.WorkspaceIDs
 	if len(workspaceIDs) == 0 {
@@ -771,7 +783,7 @@ type ItemReference struct {
 func (s *ItemApplicationService) VisibleItem(ctx context.Context, userID int, reference ItemReference) (itemID, workspaceID int, err error) {
 	itemID = reference.ID
 	if itemID == 0 {
-		itemID, err = s.items.FindIDByKeyAndNumber(reference.WorkspaceKey, reference.ItemNumber)
+		itemID, err = s.items.ResolveItemReadKey(reference.WorkspaceKey, reference.ItemNumber)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -790,6 +802,9 @@ func (s *ItemApplicationService) VisibleItem(ctx context.Context, userID int, re
 // requireItemVisible applies the item-read visibility contract to an item
 // whose workspace state is already loaded.
 func (s *ItemApplicationService) requireItemVisible(ctx context.Context, userID, itemID, workspaceID int, workspaceActive bool) error {
+	if p, script := ActionScriptProvenanceFrom(ctx); script && p.WorkspaceID != workspaceID {
+		return repository.ErrNotFound
+	}
 	allowed, err := s.canView(ctx, userID, itemID, workspaceID)
 	if err != nil {
 		return err
@@ -854,7 +869,7 @@ func (s *ItemApplicationService) GetByKey(ctx context.Context, userID int, works
 }
 
 func (s *ItemApplicationService) GetByKeyWithOptions(ctx context.Context, userID int, workspaceKey string, itemNumber int, options ItemReadOptions) (*models.Item, error) {
-	id, err := s.items.FindIDByKeyAndNumber(workspaceKey, itemNumber)
+	id, err := s.items.ResolveItemReadKey(workspaceKey, itemNumber)
 	if err != nil {
 		return nil, err
 	}
@@ -924,6 +939,18 @@ func (s *ItemApplicationService) Batch(ctx context.Context, userID int, ids []in
 }
 
 func (s *ItemApplicationService) Create(ctx context.Context, actor AuditActor, input ItemCreateInput) (*models.Item, error) {
+	if p, script := ActionScriptProvenanceFrom(ctx); script {
+		if input.WorkspaceID != p.WorkspaceID {
+			return nil, repository.ErrNotFound
+		}
+		for _, ref := range []*int{input.ParentID, input.RelatedWorkItemID} {
+			if ref != nil {
+				if err := s.requireScriptItems(ctx, p.WorkspaceID, *ref); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	// Creation is gated by item.create (held by Editor, Administrator, and
 	// Tester) — not item.edit, so Testers can file defects without broad
 	// editing rights.
@@ -938,6 +965,9 @@ func (s *ItemApplicationService) Create(ctx context.Context, actor AuditActor, i
 	// The post-commit joined read attached milestones. Only the snapshot
 	// fallback (detail read failed) still needs the milestone lookup.
 	if err := s.enrichWithMilestones(ctx, actor.UserID, items, !result.MilestonesLoaded); err != nil {
+		if _, script := ActionScriptProvenanceFrom(ctx); script {
+			return nil, err
+		}
 		// Enrichment masks project names and related-item metadata before the
 		// label and milestone reads. Return the caller-facing copy either way so
 		// a later read failure cannot discard those redactions.
@@ -952,6 +982,21 @@ func (s *ItemApplicationService) Create(ctx context.Context, actor AuditActor, i
 }
 
 func (s *ItemApplicationService) Patch(ctx context.Context, actor AuditActor, itemID int, fields map[string]json.RawMessage) (*models.Item, error) {
+	if p, script := ActionScriptProvenanceFrom(ctx); script {
+		ids := []int{itemID}
+		if raw, ok := fields["parent_id"]; ok {
+			var parent *int
+			if err := json.Unmarshal(raw, &parent); err != nil {
+				return nil, repository.ErrNotFound
+			}
+			if parent != nil {
+				ids = append(ids, *parent)
+			}
+		}
+		if err := s.requireScriptItems(ctx, p.WorkspaceID, ids...); err != nil {
+			return nil, err
+		}
+	}
 	allowed, err := s.update.CanUserEditItem(actor.UserID, itemID)
 	if err != nil {
 		return nil, err
@@ -1342,6 +1387,9 @@ func (s *ItemApplicationService) transitionItem(ctx context.Context, actor Audit
 	if err != nil {
 		return nil, err
 	}
+	if p, script := ActionScriptProvenanceFrom(ctx); script && (p.WorkspaceID != item.WorkspaceID || fields["parent_id"] != nil || fields["related_work_item_id"] != nil) {
+		return nil, repository.ErrNotFound
+	}
 	if err := s.require(actor.UserID, item.WorkspaceID, models.PermissionItemEdit); err != nil {
 		return nil, err
 	}
@@ -1349,6 +1397,9 @@ func (s *ItemApplicationService) transitionItem(ctx context.Context, actor Audit
 		_ = s.activity.TrackItemActivity(actor.UserID, itemID, ActivityEdit)
 	}
 	applyFields := func(ctx context.Context, tx database.Tx, locked *models.Item) error {
+		if p, script := ActionScriptProvenanceFrom(ctx); script && p.WorkspaceID != locked.WorkspaceID {
+			return repository.ErrNotFound
+		}
 		if err := s.bulk.ApplyFieldsInTx(ctx, tx, locked.ID, screenUpdateData(fields), actor.UserID); err != nil {
 			return err
 		}
@@ -1488,6 +1539,11 @@ func (s *ItemApplicationService) BulkTransition(ctx context.Context, actor Audit
 	}
 	if toStatusID <= 0 {
 		return ItemBulkTransitionResult{}, &validation.ValidationError{Field: "to_status_id", Message: "to_status_id is required"}
+	}
+	if p, script := ActionScriptProvenanceFrom(ctx); script {
+		if err := s.requireScriptItems(ctx, p.WorkspaceID, ids...); err != nil {
+			return ItemBulkTransitionResult{}, err
+		}
 	}
 	blocked, err := s.screenBlockedItems(ids, toStatusID)
 	if err != nil {
@@ -2688,6 +2744,16 @@ func (s *ItemApplicationService) enrich(ctx context.Context, userID int, items [
 // the milestone lookup. A caller whose items already carry milestones passes
 // false so a single detail read loads them exactly once.
 func (s *ItemApplicationService) enrichWithMilestones(ctx context.Context, userID int, items []models.Item, loadMilestones bool) error {
+	if p, script := ActionScriptProvenanceFrom(ctx); script {
+		for i := range items {
+			if items[i].WorkspaceID != p.WorkspaceID {
+				return repository.ErrNotFound
+			}
+			if items[i].RelatedWorkItemWorkspaceID != p.WorkspaceID {
+				clearRelatedWorkItem(&items[i])
+			}
+		}
+	}
 	NewTimePermissionService(s.db, s.perm).MaskInaccessibleProjectNamesContext(ctx, userID, items)
 	MaskInaccessibleRelatedWorkItems(userID, items, s.perm)
 	s.decorateItemKeys(ctx, userID, items)
@@ -2704,6 +2770,7 @@ func (s *ItemApplicationService) enrichWithMilestones(ctx context.Context, userI
 // context. Parent resolution is delegated to HierarchyService so the
 // cross-workspace permission gate has one implementation shared with AI reads.
 func (s *ItemApplicationService) decorateItemKeys(ctx context.Context, userID int, items []models.Item) {
+	_, script := ActionScriptProvenanceFrom(ctx)
 	refs := make([]ParentRef, 0, len(items))
 	for i := range items {
 		item := &items[i]
@@ -2722,7 +2789,7 @@ func (s *ItemApplicationService) decorateItemKeys(ctx context.Context, userID in
 			ParentTitle:               item.ParentTitle,
 		})
 	}
-	if len(refs) == 0 {
+	if len(refs) == 0 && !script {
 		return
 	}
 
@@ -2738,6 +2805,10 @@ func (s *ItemApplicationService) decorateItemKeys(ctx context.Context, userID in
 		}
 		summary, ok := summaries[item.ID]
 		if !ok {
+			if script {
+				item.ParentID = nil
+				item.ParentKey = ""
+			}
 			item.ParentTitle = ""
 			item.ParentWorkspaceItemNumber = nil
 			continue

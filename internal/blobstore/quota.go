@@ -204,7 +204,8 @@ func (b *localBackend) usage(ctx context.Context) (int64, error) {
 		return 0, nil
 	}
 	var total int64
-	err := filepath.WalkDir(b.root, func(_ string, entry fs.DirEntry, err error) error {
+	staging := filepath.Join(b.root, stagingDirName)
+	err := filepath.WalkDir(b.root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -215,6 +216,9 @@ func (b *localBackend) usage(ctx context.Context) (int64, error) {
 			return ErrOutsideRoot
 		}
 		if entry.IsDir() {
+			if path == staging {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		info, err := entry.Info()

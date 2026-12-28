@@ -318,6 +318,7 @@ CREATE INDEX IF NOT EXISTS idx_wab_repos_binding
 -- credential (runner_instances).
 CREATE TABLE IF NOT EXISTS runner_registration_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
     pool_capability_id INTEGER NOT NULL, -- soft ref to action_capabilities (runner_pool)
     token_hash TEXT NOT NULL UNIQUE,
     token_prefix TEXT NOT NULL,
@@ -335,6 +336,7 @@ CREATE INDEX IF NOT EXISTS idx_runner_registration_tokens_pool
 -- last_heartbeat_at drives lease reaping.
 CREATE TABLE IF NOT EXISTS runner_instances (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE,
     pool_capability_id INTEGER NOT NULL, -- soft ref to action_capabilities (runner_pool)
     name TEXT NOT NULL DEFAULT '',
     credential_hash TEXT NOT NULL UNIQUE,

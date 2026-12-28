@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS intakes (
 	item_type_id INTEGER,
 	rate_limit_per_hour INTEGER,
 	processing_disposition TEXT NOT NULL DEFAULT '',
-	-- sender_authentication: see email.sql for the column contract.
+	-- sender_authentication: legacy unused column; see email.sql.
 	sender_authentication TEXT NOT NULL DEFAULT '',
 	send_confirmation BOOLEAN NOT NULL DEFAULT false,
 	import_existing_mail BOOLEAN NOT NULL DEFAULT false,
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS email_message_tracking (
 	uid_validity BIGINT NOT NULL DEFAULT 0,
 	rate_limited_at TIMESTAMPTZ,
 	completed_at TIMESTAMPTZ,
-	-- skipped_reason/sender_auth: see email.sql for the column contract.
+	-- skipped_reason/sender_auth: see email.sql.
 	skipped_reason TEXT,
 	sender_auth TEXT,
 	processed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -156,6 +156,11 @@ CREATE TABLE IF NOT EXISTS email_reply_outbox (
 	html_body TEXT NOT NULL,
 	text_body TEXT NOT NULL,
 	message_id TEXT NOT NULL,
+	-- relay_message_id is the Message-ID the SMTP relay assigned (for example
+	-- SES's rewritten header), stored canonical with angle brackets. It is a
+	-- second key on the same recipient-bound outbox row so replies naming the
+	-- recipient-visible ID authorize exactly like the generated one.
+	relay_message_id TEXT NOT NULL DEFAULT '',
 	-- key_generation: see email.sql for the reply-key contract.
 	key_generation INTEGER NOT NULL DEFAULT 0,
 	in_reply_to TEXT NOT NULL DEFAULT '',
@@ -189,6 +194,8 @@ CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_pending
 -- Reply-key lookup by Message-ID and thread assembly by item.
 CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_message_id
 	ON email_reply_outbox(message_id);
+CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_relay_message_id
+	ON email_reply_outbox(relay_message_id);
 CREATE INDEX IF NOT EXISTS idx_email_reply_outbox_item_created
 	ON email_reply_outbox(item_id, created_at);
 

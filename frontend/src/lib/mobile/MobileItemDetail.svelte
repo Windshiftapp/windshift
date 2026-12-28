@@ -26,6 +26,7 @@
   import { formatItemKey } from '../utils/itemKey.js';
   import { workspacesStore } from '../stores/workspaces.svelte.js';
   import MobileHeader from './MobileHeader.svelte';
+  import MobileDetailGate from './MobileDetailGate.svelte';
   import MobileItemRow from './MobileItemRow.svelte';
   import MobileOptionSheet from './MobileOptionSheet.svelte';
   import StatusPill from '../components/StatusPill.svelte';
@@ -410,14 +411,15 @@
 
 <MobileHeader title={itemKey} onback={() => (window.history.length > 1 ? window.history.back() : navigate('/m'))} />
 
-{#if loading}
-  <div class="center" data-testid="detail-loading"><Loader class="spin" size={22} /></div>
-{:else if errored || !item}
-  <div class="msg" data-testid="detail-error">
-    <p>{t('mobile.item.loadFailed')}</p>
-    <button class="retry" onclick={retryLoadItem} disabled={loading} type="button">{t('common.retry')}</button>
-  </div>
-{:else}
+<MobileDetailGate
+  {loading}
+  errored={errored || !item}
+  loadingTestId="detail-loading"
+  errorTestId="detail-error"
+  errorMessage={t('mobile.item.loadFailed')}
+  onretry={retryLoadItem}
+  retryDisabled={loading}
+>
   <div
     class="detail"
     class:pulling={ptr.pulling || ptr.refreshing}
@@ -645,7 +647,7 @@
       {/key}
     </section>
   </div>
-{/if}
+</MobileDetailGate>
 
 {#if item && transitions.length > 0}
   <MobileOptionSheet
@@ -710,25 +712,8 @@
 {/if}
 
 <style>
-  .center { display: flex; justify-content: center; padding: 3rem; color: var(--ds-text-subtle); }
   :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-
-  .msg { padding: 3rem 1.25rem; text-align: center; color: var(--ds-text-subtle); }
-  .msg p { margin: 0; }
-  .retry {
-    min-height: 40px;
-    margin-top: 0.75rem;
-    padding: 0.45rem 1rem;
-    border: 1px solid var(--ds-interactive);
-    border-radius: var(--radius-md, 6px);
-    background: var(--ds-interactive);
-    color: var(--ds-text-inverse, #fff);
-    font: inherit;
-    font-weight: var(--ds-weight-medium);
-    cursor: pointer;
-  }
-  .retry:disabled { opacity: 0.6; }
 
   .detail { padding: 0.75rem 0.875rem 2rem; position: relative; }
   /* Promote to its own layer only while the pull gesture is active. A

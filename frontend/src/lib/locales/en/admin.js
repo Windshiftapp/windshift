@@ -98,6 +98,10 @@ export default {
         title: 'Priorities',
         description: 'Configure priority levels with icons and colors',
       },
+      labels: {
+        title: 'Labels',
+        description: 'Manage the work item labels shared by all workspaces',
+      },
       contactLevels: {
         title: 'Contact levels',
         description: 'Manage the portal contact levels used for organisation request sharing',
@@ -684,13 +688,13 @@ export default {
       noCustomerOrganisation: 'No organisation',
       customerOrganisationHelp: 'Optionally assign new customers to this organisation and require existing customers to belong to it. Leave empty to allow customers without an organisation restriction. Never grants backend access. Account type and organisation assignment cannot be changed after provider creation.',
       manualUserCreationOnly: 'Manual user creation only',
-      trustIdpEmailVerification: 'Link accounts without IdP email verification',
-      trustIdpEmailVerificationDesc:
-        'When enabled, identities from this provider are linked to existing Windshift accounts by email even when the provider does not verify the address. When disabled, account linking requires a verified email claim from the provider.',
-      idpVerificationNotEnforced: 'Verified email required for account linking',
-      unsafeProvisioningWarningTitle: 'Unverified linking enabled',
-      unsafeProvisioningWarningBody:
-        "Identities from this provider are linked to existing accounts by email even when the provider reports the address unverified. Enable this only when the provider controls its users' email addresses.",
+      trustProviderEmail: 'Trust this provider for email addresses',
+      trustProviderEmailDesc:
+        'Use this when administrators assign email addresses and the provider may omit verification status. When off, the provider must confirm the address before Windshift links accounts by email.',
+      verifiedEmailRequired: 'Verified email required for account linking',
+      providerEmailTrustEnabled: 'Windshift trusts this provider’s email addresses',
+      providerEmailTrustWarning:
+        'Windshift links sign-ins to existing accounts by email even if the provider marks the address as unverified. Enable this only if users cannot claim someone else’s address.',
       testConnection: 'Test Connection',
       testing: 'Testing...',
       connectionSuccessful: 'Connection successful',
@@ -834,6 +838,19 @@ export default {
         childOf: { name: 'Child Of', description: 'Alternative hierarchy relationship' },
         page: { name: 'Page', description: 'Work item references a knowledge page' },
       },
+    },
+
+    labels: {
+      subtitle: 'Rename, recolor, and delete the labels shared by all workspaces',
+      addLabel: 'Add Label',
+      editLabel: 'Edit Label',
+      usage: 'Items',
+      searchPlaceholder: 'Search labels...',
+      namePlaceholder: 'e.g. Backend',
+      empty: 'No labels found. Create your first label to start organizing items.',
+      alreadyExists: 'A label named “{name}” already exists.',
+      confirmDelete: 'Delete the label “{name}”? This action cannot be undone.',
+      confirmDeleteInUse: 'Delete the label “{name}”? It will be removed from every item that uses it ({count}). This action cannot be undone.',
     },
 
     // Status Categories

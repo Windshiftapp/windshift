@@ -440,6 +440,9 @@ export default {
       "themeLight": "نور",
       "themeDark": "تاریک",
       "themeSystem": "سیستم",
+      "textSizeTitle": "اندازه متن: {size}",
+      "textSizeDefault": "پیش‌فرض",
+      "textSizeLarge": "بزرگ",
       "desktopSite": "سایت دسکتاپ",
       "addToHomeScreen": "به صفحه اصلی اضافه کنید"
     }

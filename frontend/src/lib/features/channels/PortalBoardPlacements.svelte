@@ -1,6 +1,7 @@
 <script>
   import { portalBoards } from '../../api/portalBoards.js';
   import AlertBox from '../../components/AlertBox.svelte';
+  import { errorToast, surfaceError } from '../../stores/toasts.svelte.js';
   import Button from '../../components/Button.svelte';
   import Checkbox from '../../components/Checkbox.svelte';
   import DescriptionText from '../../components/DescriptionText.svelte';
@@ -14,7 +15,6 @@
   let draft = $state(null);
   let selected = $state(null);
   let pickerOpen = $state(false);
-  let error = $state('');
   let busy = $state(false);
   let refresh = $state(0);
 
@@ -22,14 +22,13 @@
     const id = channelId;
     refresh;
     let active = true;
-    error = '';
     portalBoards
       .list(id)
       .then((rows) => {
         if (active) placements = rows;
       })
       .catch((err) => {
-        if (active) error = err.message;
+        if (active) surfaceError(err, { context: 'loadPortalBoardPlacements' });
       });
     return () => {
       active = false;
@@ -84,7 +83,6 @@
 
   async function save() {
     busy = true;
-    error = '';
     try {
       await portalBoards.save(channelId, {
         id: draft.id,
@@ -99,11 +97,12 @@
       selected = null;
       refresh++;
     } catch (err) {
-      error =
+      errorToast(
         err.message ||
         (err.status === 409
           ? 'This placement changed. Reopen it before saving.'
-          : 'Could not save the placement.');
+          : 'Could not save the placement.')
+      );
     } finally {
       busy = false;
     }
@@ -111,12 +110,11 @@
 
   async function remove(placement) {
     busy = true;
-    error = '';
     try {
       await portalBoards.remove(channelId, placement);
       refresh++;
     } catch (err) {
-      error = err.message;
+      surfaceError(err, { context: 'removePortalBoardPlacement' });
     } finally {
       busy = false;
     }
@@ -130,7 +128,6 @@
     audience, and this placement audience must all allow the visitor. Linking never changes
     standalone availability.
   </DescriptionText>
-  {#if error}<AlertBox variant="error" message={error} />{/if}
   {#each placements as placement (placement.id)}
     <div
       class="flex flex-wrap items-center justify-between gap-2 rounded border border-ds-border p-3"

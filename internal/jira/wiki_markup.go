@@ -230,7 +230,7 @@ func convertWikiInline(value string, mediaResolver MediaResolver, mention func(s
 	result = wikiImagePattern.ReplaceAllStringFunc(result, func(match string) string {
 		filename := wikiMediaFilename(strings.Trim(match, "!"))
 		if mediaResolver != nil {
-			if resolution := mediaResolver(filename); resolution.Resolved && resolution.Markdown != "" {
+			if resolution := mediaResolver(MediaReference{Filename: filename}); resolution.Resolved && resolution.Markdown != "" {
 				return resolution.Markdown
 			}
 		}
@@ -240,7 +240,7 @@ func convertWikiInline(value string, mediaResolver MediaResolver, mention func(s
 	result = wikiAttachmentLinkPattern.ReplaceAllStringFunc(result, func(match string) string {
 		filename := wikiMediaFilename(strings.TrimSuffix(strings.TrimPrefix(match, "[^"), "]"))
 		if mediaResolver != nil {
-			if resolution := mediaResolver(filename); resolution.Resolved && resolution.Markdown != "" {
+			if resolution := mediaResolver(MediaReference{Filename: filename}); resolution.Resolved && resolution.Markdown != "" {
 				return resolution.Markdown
 			}
 		}

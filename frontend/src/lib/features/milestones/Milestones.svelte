@@ -55,6 +55,7 @@
     timestampSortValue
   } from './milestoneListSort.js';
   import {
+    DEFAULT_STATUS_FILTER,
     GLOBAL_WORKSPACE_KEY,
     MILESTONE_STATUSES,
     defaultMilestoneListFilters,
@@ -397,7 +398,7 @@
           search: searchQuery
         })
       : hideCompleted
-        ? filteredMilestones.filter(m => m.status !== 'completed')
+        ? filterMilestones(filteredMilestones, { statuses: DEFAULT_STATUS_FILTER })
         : filteredMilestones
   );
 

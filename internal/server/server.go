@@ -677,12 +677,13 @@ func (s *Server) initialize() error {
 		channelService,
 	)
 	workflowService := s.workflowService
+	adminUsers := services.NewAdminUserService(s.db, userDeactivationService)
 	userHandler := handlers.NewUserHandler(
 		repository.NewUserRepository(s.db),
 		logger.NewAuditor(s.db),
 		permService,
 		invitationService,
-		services.NewUserReadService(s.db),
+		adminUsers,
 		func(id int) error {
 			result, err := services.OffboardUser(s.db, id, s.notificationService, authorizationCacheInvalidator)
 			if len(result.RevokedAPITokenIDs) > 0 {
@@ -726,6 +727,9 @@ func (s *Server) initialize() error {
 			if err := attachmentStorage.Probe(context.Background()); err != nil {
 				return fmt.Errorf("attachment object storage is unavailable: %w", err)
 			}
+		}
+		if err := attachmentStorage.ClearStaging(); err != nil {
+			slog.Warn("failed to remove leftover attachment staging files", slog.Any("error", err))
 		}
 		slog.Info("attachments enabled", "backend", attachmentStorage.Backend(), "location", attachmentStorage.Describe())
 	} else {
@@ -965,6 +969,7 @@ func (s *Server) initialize() error {
 	setupHandler := handlers.NewSetupHandler(s.db, sessionManager, authMiddleware, ipExtractor)
 
 	ssoHandler := handlers.NewSSOHandlerWithTrust(s.db, sessionManager, permService, emailVerificationService, s.pluginManager, cfg.Auth.SessionSecret, baseURL, cfg.AllowedHosts, cfg.DisableCSRF, ipExtractor, trustPolicy)
+	authHandler.SetSSOLogoutURLBuilder(ssoHandler.BuildLogoutURL)
 
 	s.scmHTTPClients = scm.NewHTTPClientPool()
 	scmBaseURL := cfg.BaseURL
@@ -1198,7 +1203,7 @@ func (s *Server) initialize() error {
 	issueSyncHandler.SetWebhookProvisioner(scmItemLinksHandler)
 	s.refreshIssueSyncLoop(issueSyncService)
 
-	go s.runMagicLinkCleanup(magicLinkService)
+	go s.runAuthCleanup(magicLinkService)
 
 	webhookSender := webhook.NewWebhookSender(s.db, scmProviderHandler.GetEncryption())
 	s.webhookSender = webhookSender
@@ -2158,7 +2163,7 @@ func (s *Server) initialize() error {
 		GlobalPermission:             permService,
 		TeamAccess:                   teamRepo,
 		Groups:                       groupHandler.Application(),
-		AdminUsers:                   services.NewAdminUserService(s.db, userDeactivationService),
+		AdminUsers:                   adminUsers,
 		AuditLogs:                    repository.NewAuditLogRepository(s.db),
 		AdminTokens:                  tokenManager,
 		AdminAuditor:                 logger.NewAuditor(s.db),
@@ -3071,19 +3076,21 @@ func (s *Server) runActivityCleanup() {
 	}
 }
 
-// runMagicLinkCleanup runs periodic cleanup of expired magic link tokens.
-func (s *Server) runMagicLinkCleanup(magicLinkService *services.MagicLinkService) {
+func (s *Server) runAuthCleanup(magicLinkService *services.MagicLinkService) {
 	ticker := time.NewTicker(1 * time.Hour)
 	defer ticker.Stop()
-	slog.Info("magic link cleanup scheduler started (1-hour interval)")
+	slog.Info("auth cleanup scheduler started (1-hour interval)")
 	for {
 		select {
 		case <-ticker.C:
+			if err := s.sessionManager.CleanupExpiredSessions(); err != nil {
+				slog.Error("session cleanup error", "error", err)
+			}
 			if err := magicLinkService.CleanupExpiredMagicLinks(); err != nil {
 				slog.Error("magic link cleanup error", "error", err)
 			}
 		case <-s.magicLinkStopChan:
-			slog.Info("magic link cleanup scheduler stopped")
+			slog.Info("auth cleanup scheduler stopped")
 			return
 		}
 	}
@@ -3296,8 +3303,8 @@ type scmCredsAdapter struct {
 }
 
 // ResolveForRun resolves SCM credentials for run-start Git authentication.
-func (a *scmCredsAdapter) ResolveForRun(ctx context.Context, connectionID int) (token, providerType, baseURL string, err error) {
-	creds, err := a.cr.GetCredentialsByConnectionID(ctx, connectionID)
+func (a *scmCredsAdapter) ResolveForRun(ctx context.Context, workspaceID, connectionID int) (token, providerType, baseURL string, err error) {
+	creds, err := a.cr.ForWorkspace(workspaceID).GetCredentialsByConnectionID(ctx, connectionID)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -3306,8 +3313,8 @@ func (a *scmCredsAdapter) ResolveForRun(ctx context.Context, connectionID int) (
 
 // ResolveForRunAsUser requires a triggering user's OAuth token while retaining
 // PAT and GitHub App connection-level resolution.
-func (a *scmCredsAdapter) ResolveForRunAsUser(ctx context.Context, connectionID, userID int) (token, providerType, baseURL string, err error) {
-	creds, err := a.cr.GetCredentialsForUser(ctx, connectionID, userID)
+func (a *scmCredsAdapter) ResolveForRunAsUser(ctx context.Context, workspaceID, connectionID, userID int) (token, providerType, baseURL string, err error) {
+	creds, err := a.cr.ForWorkspace(workspaceID).GetCredentialsForUser(ctx, connectionID, userID)
 	if err != nil {
 		if errors.Is(err, scm.ErrUserSCMNotConnected) {
 			return "", "", "", fmt.Errorf("user %d on connection %d: %w", userID, connectionID, services.ErrTriggerUserSCMNotConnected)
@@ -3403,9 +3410,9 @@ func openPRViaCredentialResolver(cr *scm.CredentialResolver) services.OpenPRFn {
 		var creds *scm.ProviderCredentials
 		var err error
 		if req.UserID > 0 {
-			creds, err = cr.GetCredentialsForUser(ctx, req.ConnectionID, req.UserID)
+			creds, err = cr.ForWorkspace(req.WorkspaceID).GetCredentialsForUser(ctx, req.ConnectionID, req.UserID)
 		} else {
-			creds, err = cr.GetCredentialsByConnectionID(ctx, req.ConnectionID)
+			creds, err = cr.ForWorkspace(req.WorkspaceID).GetCredentialsByConnectionID(ctx, req.ConnectionID)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("resolve connection %d: %w", req.ConnectionID, err)
@@ -3449,9 +3456,9 @@ func commentPRViaCredentialResolver(cr *scm.CredentialResolver) services.Comment
 		var creds *scm.ProviderCredentials
 		var err error
 		if req.UserID > 0 {
-			creds, err = cr.GetCredentialsForUser(ctx, req.ConnectionID, req.UserID)
+			creds, err = cr.ForWorkspace(req.WorkspaceID).GetCredentialsForUser(ctx, req.ConnectionID, req.UserID)
 		} else {
-			creds, err = cr.GetCredentialsByConnectionID(ctx, req.ConnectionID)
+			creds, err = cr.ForWorkspace(req.WorkspaceID).GetCredentialsByConnectionID(ctx, req.ConnectionID)
 		}
 		if err != nil {
 			return fmt.Errorf("resolve connection %d: %w", req.ConnectionID, err)
@@ -3485,8 +3492,9 @@ func (r *itemPRContinuationResolver) ContinuationForItem(ctx context.Context, it
 
 func (r *itemPRContinuationResolver) ContinuationForItemAsUser(ctx context.Context, itemID, userID int, allowedRepoSlugs []string) (*services.ContinuationTarget, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT l.external_id, wr.repository_name, wr.workspace_scm_connection_id
+		SELECT l.external_id, wr.repository_name, wr.workspace_scm_connection_id, i.workspace_id
 		FROM item_scm_links l
+		JOIN items i ON i.id = l.item_id
 		JOIN workspace_repositories wr ON l.workspace_repository_id = wr.id
 		WHERE l.item_id = ? AND l.link_type = 'pull_request' AND lower(l.state) = 'open'
 		ORDER BY l.updated_at DESC
@@ -3495,13 +3503,13 @@ func (r *itemPRContinuationResolver) ContinuationForItemAsUser(ctx context.Conte
 		return nil, fmt.Errorf("query open PR links: %w", err)
 	}
 	type prLink struct {
-		externalID, repoName string
-		connectionID         int
+		externalID, repoName      string
+		connectionID, workspaceID int
 	}
 	var links []prLink
 	for rows.Next() {
 		var l prLink
-		if err := rows.Scan(&l.externalID, &l.repoName, &l.connectionID); err != nil {
+		if err := rows.Scan(&l.externalID, &l.repoName, &l.connectionID, &l.workspaceID); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
@@ -3534,9 +3542,9 @@ func (r *itemPRContinuationResolver) ContinuationForItemAsUser(ctx context.Conte
 		}
 		var creds *scm.ProviderCredentials
 		if userID > 0 {
-			creds, err = r.cr.GetCredentialsForUser(ctx, l.connectionID, userID)
+			creds, err = r.cr.ForWorkspace(l.workspaceID).GetCredentialsForUser(ctx, l.connectionID, userID)
 		} else {
-			creds, err = r.cr.GetCredentialsByConnectionID(ctx, l.connectionID)
+			creds, err = r.cr.ForWorkspace(l.workspaceID).GetCredentialsByConnectionID(ctx, l.connectionID)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("resolve connection %d: %w", l.connectionID, err)

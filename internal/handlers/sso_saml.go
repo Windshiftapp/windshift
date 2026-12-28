@@ -375,7 +375,7 @@ func (h *SSOHandler) samlAssertionToClaims(info *sso.SAMLAssertionInfo, provider
 			return claims
 		}
 	}
-	claims.EmailVerified = provider.RequireVerifiedEmail
+	claims.EmailVerified = provider.TrustProviderEmail
 
 	return claims
 }

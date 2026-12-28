@@ -154,6 +154,16 @@ export default defineConfig({
               priority: 20,
             },
             {
+              name: 'preload-helper',
+              test: /vite\/preload-helper/,
+              priority: 20,
+            },
+            {
+              name: 'react',
+              test: /node_modules\/(?:react|react-dom|scheduler)\//,
+              priority: 10,
+            },
+            {
               name: 'milkdown',
               test: /@milkdown/,
             },
@@ -167,8 +177,7 @@ export default defineConfig({
             },
             {
               name: 'excalidraw',
-              test: /@excalidraw\/(?!excalidraw\/dist\/(?:prod|dev)\/locales)/,
-              includeDependenciesRecursively: false,
+              test: /@excalidraw\/excalidraw\/dist\/(?:prod|dev)\/(?!locales|index\.css)/,
             },
             {
               name: 'mermaid',

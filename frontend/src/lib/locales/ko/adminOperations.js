@@ -409,6 +409,10 @@ export default {
     },
     "deleteData": "데이터 삭제",
     "unavailable": "사용 불가",
+    "importErrors": "가져오기 오류",
+    "imported": "가져옴",
+    "notImported": "실패",
+    "worklogs": "작업 로그",
     "removeFromList": "목록에서 제거",
     "importRemovedFromHistory": "가져오기 기록에서 제거했습니다",
     "dataDeleted": "가져온 Jira 데이터를 삭제했습니다. 다시 가져올 수 있습니다.",
@@ -540,8 +544,8 @@ export default {
         "description": "사용자 디렉터리 조회 가능"
       },
       "asset_manage": {
-        "name": "리소스 집합 관리",
-        "description": "리소스 집합 생성 및 관리 가능"
+        "name": "자산 집합 관리",
+        "description": "자산 집합 생성 및 관리 가능"
       },
       "customers_manage": {
         "name": "고객 관리",
@@ -610,6 +614,26 @@ export default {
       "public_board_manage": {
         "name": "공개 보드 관리",
         "description": "컬렉션 공개 및 공개 보드 공유 설정 가능"
+      },
+      "page_view": {
+        "name": "페이지 조회",
+        "description": "워크스페이스의 지식 페이지 조회 가능"
+      },
+      "page_create": {
+        "name": "페이지 생성",
+        "description": "워크스페이스에서 지식 페이지 생성 가능"
+      },
+      "page_edit": {
+        "name": "페이지 편집",
+        "description": "워크스페이스에서 지식 페이지 편집 가능"
+      },
+      "page_delete": {
+        "name": "페이지 삭제",
+        "description": "워크스페이스에서 지식 페이지 삭제 또는 보관 가능"
+      },
+      "page_admin": {
+        "name": "페이지 관리",
+        "description": "페이지 권한 관리 및 페이지 버전 복원 가능"
       }
     }
   },

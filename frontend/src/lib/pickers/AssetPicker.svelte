@@ -22,6 +22,8 @@
     // loaded options (options load lazily on open).
     resolveMissingLabel = null,
     class: className = '',
+    onOpen = () => {},
+    onClose = () => {},
     onSelect = () => {},
     onCancel = () => {},
     onChange = () => {}
@@ -85,6 +87,7 @@
   }
 
   function handleOpen() {
+    onOpen();
     if (!opened) {
       opened = true;
     } else if (optionLoader) {
@@ -135,6 +138,7 @@
   serverSearch
   {resolveMissingLabel}
   onOpen={handleOpen}
+  {onClose}
   onSearchChange={handleSearchChange}
   getValue={(asset) => asset?.id}
   getLabel={(asset) => {

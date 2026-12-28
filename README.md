@@ -11,8 +11,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-2e7dbd?style=flat-square" alt="AGPL-3.0 License"></a>
   <a href="https://windshift.sh/docs"><img src="https://img.shields.io/badge/docs-windshift.sh-2e7dbd?style=flat-square" alt="Documentation"></a>
   <a href="https://matrix.to/#/%23windshift:matrix.org"><img src="https://img.shields.io/badge/matrix-%23windshift-2e7dbd?style=flat-square" alt="Matrix chat"></a>
-  <a href="https://github.com/Windshiftapp/windshift/stargazers"><img src="https://img.shields.io/github/stars/Windshiftapp/windshift?style=flat-square&label=stars&color=2e7dbd" alt="GitHub stars"></a>
-  <a href="https://github.com/Windshiftapp/windshift/releases/latest"><img src="https://img.shields.io/github/v/release/Windshiftapp/windshift?style=flat-square&label=release&color=2e7dbd" alt="Latest release"></a>
+  <a href="https://github.com/Windshiftapp/windshift/stargazers"><img src="https://badgen.net/github/stars/Windshiftapp/windshift?label=stars&amp;color=2e7dbd" alt="GitHub stars"></a>
+  <a href="https://github.com/Windshiftapp/windshift/releases/latest"><img src="https://badgen.net/github/tag/Windshiftapp/windshift?label=release&amp;color=2e7dbd" alt="Latest release"></a>
 </p>
 
 <p align="center">Windshift is an open-source, self-hosted work management platform and a Jira alternative, licensed under AGPL v3. It runs as a single Go binary with the Svelte frontend built in, using embedded SQLite by default or PostgreSQL, and ships as an official Docker image and a desktop app. See <a href="https://windshift.sh">windshift.sh</a> and the <a href="https://windshift.sh/docs">documentation</a>.</p>
@@ -106,7 +106,7 @@ It ships as a single Go binary with the Svelte frontend built in, SQLite by defa
 
 **Internationalization**
 
-- Fifteen built-in languages: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), العربية, فارسی, Русский, Українська, 简体中文, 日本語, and 한국어, with right-to-left support for Arabic and Persian.
+- Sixteen built-in languages: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Türkçe, العربية, فارسی, Русский, Українська, 简体中文, 日本語, and 한국어, with right-to-left support for Arabic and Persian.
 
 </details>
 
@@ -207,9 +207,9 @@ Booking and worklog corrections require `time:write`. Item edits, watch changes,
 
 ## Language support
 
-<p align="center"><strong>Available in many languages · Beschikbaar in het Nederlands · Disponibile in molte lingue · Dostępne w wielu językach · متوفر بالعديد من اللغات · 支持多种语言<br>Доступно на многих языках · Доступно багатьма мовами · 多言語に対応 · 다양한 언어로 사용 가능</strong></p>
+<p align="center"><strong>Available in many languages · Beschikbaar in veel talen · Disponibile in molte lingue · Dostępne w wielu językach · Birçok dilde kullanılabilir · متوفر بالعديد من اللغات · 支持多种语言<br>Доступно на многих языках · Доступно багатьма мовами · 多言語に対応 · 다양한 언어로 사용 가능</strong></p>
 
-Windshift ships with fifteen built-in languages: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), العربية, فارسی, Русский, Українська, 简体中文, 日本語, and 한국어, including right-to-left support for Arabic and Persian.
+Windshift ships with sixteen built-in languages: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Türkçe, العربية, فارسی, Русский, Українська, 简体中文, 日本語, and 한국어, including right-to-left support for Arabic and Persian.
 
 <p align="center">
   <picture>

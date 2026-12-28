@@ -16,10 +16,10 @@
   import { agentSecurity } from '../api/agentSecurity.js';
   import { authPolicy, getSecuritySettings, updateSecuritySettings } from '../api/admin.js';
   import AgentSecurityAllowlistEditor from './AgentSecurityAllowlistEditor.svelte';
+  import SecuritySettingPanel from './SecuritySettingPanel.svelte';
   import Toggle from '../components/Toggle.svelte';
   import Input from '../components/Input.svelte';
   import Select from '../components/Select.svelte';
-  import Panel from '../components/Panel.svelte';
   import AlertBox from '../components/AlertBox.svelte';
   import ConfirmWithReasonDialog from '../dialogs/ConfirmWithReasonDialog.svelte';
   import { t } from '../stores/i18n.svelte.js';
@@ -297,419 +297,325 @@
     <StateDisplay type="loading" />
   {:else}
     <!-- Public Boards Settings -->
-    <Panel padding="spacious">
-      <div class="flex items-start gap-4">
-        <div class="p-2 rounded-lg bg-ds-background-neutral">
-          <Globe class="w-5 h-5 text-ds-icon" />
+    <SecuritySettingPanel
+      icon={Globe}
+      title="Public boards"
+      description="Allow external board publications"
+      spaced={false}
+    >
+      {#snippet action()}
+        <Toggle
+          id="security-public-boards-enabled"
+          dataTestid="security-public-boards-enabled"
+          bind:checked={publicBoardsEnabled}
+          disabled={saving}
+          onchange={handlePublicBoardsToggle}
+          ariaLabel="Allow external board publications"
+        />
+      {/snippet}
+
+      <p class="text-xs mt-2 text-ds-text-subtle">
+        Pausing retains publication settings and URLs. Re-enabling resumes boards that have not been disabled or revoked.
+      </p>
+
+      {#if !publicBoardsEnabled}
+        <div class="mt-3">
+          <AlertBox variant="warning" message="External board access is paused on this instance." />
         </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-4">
-            <div class="min-w-0">
-              <h3 class="text-base text-ds-text">Public boards</h3>
-              <p class="text-sm mt-1 text-ds-text-subtle">
-                Allow external board publications
+      {/if}
+    </SecuritySettingPanel>
+
+    <!-- Calendar Feed Settings -->
+    <SecuritySettingPanel
+      icon={Calendar}
+      title={t('settings.security.calendarFeeds')}
+      description={t('settings.security.calendarFeedsDesc')}
+    >
+      {#snippet action()}
+        <Toggle
+          bind:checked={calendarFeedEnabled}
+          disabled={saving}
+          onchange={handleCalendarToggle}
+        />
+      {/snippet}
+
+      {#if !calendarFeedEnabled}
+        <div class="mt-3">
+          <AlertBox variant="warning" message={t('settings.security.calendarFeedsWarning')} />
+        </div>
+      {/if}
+    </SecuritySettingPanel>
+
+    <!-- External Markdown Images -->
+    <SecuritySettingPanel
+      icon={ImageIcon}
+      title={t('settings.security.externalImages')}
+      description={t('settings.security.externalImagesDesc')}
+    >
+      {#snippet action()}
+        <Toggle
+          bind:checked={allowExternalImages}
+          ariaLabel={t('settings.security.externalImages')}
+          dataTestid="external-images-toggle"
+          disabled={saving}
+          onchange={handleExternalImagesToggle}
+        />
+      {/snippet}
+
+      <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
+        {t('settings.security.externalImagesRefresh')}
+      </p>
+
+      {#if allowExternalImages}
+        <div class="mt-3">
+          <AlertBox variant="warning" message={t('settings.security.externalImagesWarning')} />
+        </div>
+      {/if}
+    </SecuritySettingPanel>
+
+    <!-- Plugin CLI Execution Settings -->
+    <SecuritySettingPanel
+      icon={Terminal}
+      title={t('settings.security.pluginExecution')}
+      description={t('settings.security.pluginExecutionDesc')}
+    >
+      {#snippet action()}
+        <Toggle
+          bind:checked={pluginCliExecEnabled}
+          disabled={saving || !capabilitiesStore.operatorAllows('plugin_exec')}
+          dataTestid="security-plugin-execution-toggle"
+          onchange={handleCliExecToggle}
+        />
+      {/snippet}
+
+      {#if pluginCliExecEnabled}
+        <div class="mt-3">
+          <AlertBox variant="error" message={t('settings.security.pluginExecutionWarning')} />
+        </div>
+      {/if}
+      {#if !capabilitiesStore.operatorAllows('plugin_exec')}
+        <AlertBox variant="info" message={t('operatorControls.restricted', 'This capability is managed by the instance operator.')} />
+      {/if}
+    </SecuritySettingPanel>
+
+    <!-- User-Managed Agents Settings -->
+    <SecuritySettingPanel
+      icon={Users}
+      title={t('securitySettings.workspaceAgents')}
+      description={t('securitySettings.workspaceAgentsDescription')}
+    >
+      {#snippet action()}
+        <Toggle
+          bind:checked={workspaceManagedAgents}
+          dataTestid="workspace-managed-agents-toggle"
+          disabled={saving}
+          onchange={handleWorkspaceManagedAgentsToggle}
+        />
+      {/snippet}
+    </SecuritySettingPanel>
+
+    <!-- User-Managed Agents Settings -->
+    <SecuritySettingPanel
+      icon={Users}
+      title={t('securitySettings.userAgents')}
+      description={t('securitySettings.userAgentsDescription')}
+    >
+      {#snippet action()}
+        <Toggle
+          bind:checked={allowUserManagedAgents}
+          disabled={saving}
+          onchange={handleUserManagedAgentsToggle}
+          dataTestid="user-managed-agents-toggle"
+        />
+      {/snippet}
+
+      {#if allowUserManagedAgents}
+        <div class="mt-4">
+          <label for="max-agents-per-user" class="block text-sm mb-2" style="color: var(--ds-text);">
+            {t('securitySettings.maxAgentsPerUser')}
+          </label>
+          <div class="w-32">
+            <Input
+              id="max-agents-per-user"
+              type="number"
+              min="0"
+              max="1000"
+              step="1"
+              bind:value={maxAgentsPerUser}
+              onblur={handleMaxAgentsBlur}
+              disabled={saving}
+            />
+          </div>
+          <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
+            {t('securitySettings.maxAgentsDescription')}
+          </p>
+        </div>
+      {/if}
+    </SecuritySettingPanel>
+
+    <!-- Coding-Agent Harness: Centralized Service Users (WI-87) -->
+    <SecuritySettingPanel
+      icon={UserCog}
+      title={t('securitySettings.centralizedUsers')}
+      description={t('securitySettings.centralizedUsersDescription')}
+    >
+      {#snippet action()}
+        {#if loadingAgentCentralized}
+          <Spinner size="sm" />
+        {:else}
+          <Toggle
+            bind:checked={allowCentralizedAgentUsers}
+            disabled={savingAgentCentralized}
+            onchange={handleAgentCentralizedToggle}
+          />
+        {/if}
+      {/snippet}
+
+      {#if allowCentralizedAgentUsers}
+        <div class="mt-3">
+          <AlertBox variant="warning" message={t('securitySettings.centralizedUsersWarning')} />
+        </div>
+      {/if}
+
+      <div class="mt-6 pt-4 border-t" style="border-color: var(--ds-border);">
+        <AgentSecurityAllowlistEditor flagEnabled={allowCentralizedAgentUsers} />
+      </div>
+    </SecuritySettingPanel>
+
+    <!-- Authentication Policy Settings -->
+    <SecuritySettingPanel
+      icon={Key}
+      title={t('securitySettings.authenticationPolicy')}
+      description={t('securitySettings.authenticationPolicyDescription')}
+    >
+      {#if loadingPolicy}
+        <StateDisplay type="loading" />
+      {:else}
+        <div class="mt-4">
+          <label for="auth-policy-select" class="block text-sm mb-2" style="color: var(--ds-text);">
+            {t('securitySettings.authenticationMethod')}
+          </label>
+          <Select
+            id="auth-policy-select"
+            value={authPolicyConfig.policy}
+            onchange={(v) => handlePolicyChange({ target: { value: v } })}
+            disabled={savingPolicy}
+            options={policyOptions.map(o => ({
+              value: o.value,
+              label: isPolicyDisabled(o) ? `${getPolicyLabel(o)} (${getPolicyDisabledReason(o)})` : getPolicyLabel(o),
+              disabled: isPolicyDisabled(o)
+            }))}
+          />
+          <DescriptionText>
+            {getPolicyDescription(policyOptions.find(o => o.value === authPolicyConfig.policy))}
+          </DescriptionText>
+        </div>
+
+        {#if authPolicyConfig.policy !== 'password'}
+          <div class="mt-4 flex items-center justify-between">
+            <div>
+              <span class="text-sm" style="color: var(--ds-text);">{t('securitySettings.previewMode')}</span>
+              <p class="text-xs" style="color: var(--ds-text-subtle);">
+                {t('securitySettings.previewModeDescription')}
               </p>
             </div>
             <Toggle
-              id="security-public-boards-enabled"
-              dataTestid="security-public-boards-enabled"
-              bind:checked={publicBoardsEnabled}
-              disabled={saving}
-              onchange={handlePublicBoardsToggle}
-              ariaLabel="Allow external board publications"
+              bind:checked={authPolicyConfig.preview_mode}
+              disabled={savingPolicy}
+              onchange={handlePreviewToggle}
             />
           </div>
+        {/if}
 
-          <p class="text-xs mt-2 text-ds-text-subtle">
-            Pausing retains publication settings and URLs. Re-enabling resumes boards that have not been disabled or revoked.
-          </p>
-
-          {#if !publicBoardsEnabled}
-            <div class="mt-3">
-              <AlertBox variant="warning" message="External board access is paused on this instance." />
+        {#if authPolicyStats}
+          <div class="mt-4 p-3 rounded-md" style="background-color: var(--ds-background-neutral);">
+            <div class="flex items-center gap-2 mb-2">
+              <Users class="w-4 h-4" style="color: var(--ds-icon);" />
+              <span class="text-sm" style="color: var(--ds-text);">{t('securitySettings.userStatistics')}</span>
             </div>
-          {/if}
-        </div>
-      </div>
-    </Panel>
-
-    <!-- Calendar Feed Settings -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <Calendar class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">{t('settings.security.calendarFeeds')}</h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('settings.security.calendarFeedsDesc')}
-                </p>
-              </div>
-              <Toggle
-                bind:checked={calendarFeedEnabled}
-                disabled={saving}
-                onchange={handleCalendarToggle}
-              />
-            </div>
-
-            {#if !calendarFeedEnabled}
-              <div class="mt-3">
-                <AlertBox variant="warning" message={t('settings.security.calendarFeedsWarning')} />
-              </div>
-            {/if}
-          </div>
-        </div>
-      </Panel>
-    </div>
-
-    <!-- External Markdown Images -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <ImageIcon class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">
-                  {t('settings.security.externalImages')}
-                </h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('settings.security.externalImagesDesc')}
-                </p>
-                <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-                  {t('settings.security.externalImagesRefresh')}
-                </p>
-              </div>
-              <Toggle
-                bind:checked={allowExternalImages}
-                ariaLabel={t('settings.security.externalImages')}
-                dataTestid="external-images-toggle"
-                disabled={saving}
-                onchange={handleExternalImagesToggle}
-              />
-            </div>
-
-            {#if allowExternalImages}
-              <div class="mt-3">
-                <AlertBox variant="warning" message={t('settings.security.externalImagesWarning')} />
-              </div>
-            {/if}
-          </div>
-        </div>
-      </Panel>
-    </div>
-
-    <!-- Plugin CLI Execution Settings -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <Terminal class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">{t('settings.security.pluginExecution')}</h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('settings.security.pluginExecutionDesc')}
-                </p>
-              </div>
-              <Toggle
-                bind:checked={pluginCliExecEnabled}
-                disabled={saving || !capabilitiesStore.operatorAllows('plugin_exec')}
-                dataTestid="security-plugin-execution-toggle"
-                onchange={handleCliExecToggle}
-              />
-            </div>
-
-            {#if pluginCliExecEnabled}
-              <div class="mt-3">
-                <AlertBox variant="error" message={t('settings.security.pluginExecutionWarning')} />
-              </div>
-            {/if}
-            {#if !capabilitiesStore.operatorAllows('plugin_exec')}
-              <AlertBox variant="info" message={t('operatorControls.restricted', 'This capability is managed by the instance operator.')} />
-            {/if}
-          </div>
-        </div>
-      </Panel>
-    </div>
-
-    <!-- User-Managed Agents Settings -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <Users class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">{t('securitySettings.workspaceAgents')}</h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('securitySettings.workspaceAgentsDescription')}
-                </p>
-              </div>
-              <Toggle
-                bind:checked={workspaceManagedAgents}
-                dataTestid="workspace-managed-agents-toggle"
-                disabled={saving}
-                onchange={handleWorkspaceManagedAgentsToggle}
-              />
-            </div>
-          </div>
-        </div>
-      </Panel>
-    </div>
-
-    <!-- User-Managed Agents Settings -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <Users class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">{t('securitySettings.userAgents')}</h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('securitySettings.userAgentsDescription')}
-                </p>
-              </div>
-              <Toggle
-                bind:checked={allowUserManagedAgents}
-                disabled={saving}
-                onchange={handleUserManagedAgentsToggle}
-                dataTestid="user-managed-agents-toggle"
-              />
-            </div>
-
-            {#if allowUserManagedAgents}
-              <div class="mt-4">
-                <label for="max-agents-per-user" class="block text-sm mb-2" style="color: var(--ds-text);">
-                  {t('securitySettings.maxAgentsPerUser')}
-                </label>
-                <div class="w-32">
-                  <Input
-                    id="max-agents-per-user"
-                    type="number"
-                    min="0"
-                    max="1000"
-                    step="1"
-                    bind:value={maxAgentsPerUser}
-                    onblur={handleMaxAgentsBlur}
-                    disabled={saving}
-                  />
-                </div>
-                <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-                  {t('securitySettings.maxAgentsDescription')}
-                </p>
-              </div>
-            {/if}
-          </div>
-        </div>
-      </Panel>
-    </div>
-
-    <!-- Coding-Agent Harness: Centralized Service Users (WI-87) -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-          <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-            <UserCog class="w-5 h-5" style="color: var(--ds-icon);" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <h3 class="text-base" style="color: var(--ds-text);">{t('securitySettings.centralizedUsers')}</h3>
-                <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                  {t('securitySettings.centralizedUsersDescription')}
-                </p>
-              </div>
-              {#if loadingAgentCentralized}
-                <Spinner size="sm" />
-              {:else}
-                <Toggle
-                  bind:checked={allowCentralizedAgentUsers}
-                  disabled={savingAgentCentralized}
-                  onchange={handleAgentCentralizedToggle}
-                />
+            <div class="grid grid-cols-2 gap-2 text-sm">
+              <div style="color: var(--ds-text-subtle);">{t('securitySettings.totalUsers')}:</div>
+              <div style="color: var(--ds-text);">{authPolicyStats.total_users}</div>
+              <div style="color: var(--ds-text-subtle);">{t('securitySettings.withPasskey')}:</div>
+              <div style="color: var(--ds-text);">{authPolicyStats.users_with_passkey}</div>
+              <div style="color: var(--ds-text-subtle);">{t('securitySettings.withoutPasskey')}:</div>
+              <div style="color: var(--ds-text);">{authPolicyStats.users_without_passkey}</div>
+              {#if authPolicyConfig.sso_configured}
+                <div style="color: var(--ds-text-subtle);">{t('securitySettings.ssoUsers')}:</div>
+                <div style="color: var(--ds-text);">{authPolicyStats.sso_users}</div>
               {/if}
-            </div>
-
-            {#if allowCentralizedAgentUsers}
-              <div class="mt-3">
-                <AlertBox variant="warning" message={t('securitySettings.centralizedUsersWarning')} />
-              </div>
-            {/if}
-
-            <!-- Allowlist editor -->
-            <div class="mt-6 pt-4 border-t" style="border-color: var(--ds-border);">
-              <AgentSecurityAllowlistEditor flagEnabled={allowCentralizedAgentUsers} />
+              <div style="color: var(--ds-text-subtle);">{t('securitySettings.systemAdmins')}:</div>
+              <div style="color: var(--ds-text);">{authPolicyStats.system_admins}</div>
             </div>
           </div>
-        </div>
-      </Panel>
-    </div>
+        {/if}
 
-    <!-- Authentication Policy Settings -->
-    <div class="mt-4">
-      <Panel padding="spacious">
-        <div class="flex items-start gap-4">
-        <div class="p-2 rounded-lg" style="background-color: var(--ds-background-neutral);">
-          <Key class="w-5 h-5" style="color: var(--ds-icon);" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <div>
-            <h3 class="text-base" style="color: var(--ds-text);">{t('securitySettings.authenticationPolicy')}</h3>
-            <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-              {t('securitySettings.authenticationPolicyDescription')}
-            </p>
-          </div>
+        {#if authPolicyConfig.policy !== 'password' && affectedUsers.length > 0}
+          <div class="mt-4">
+            <button
+              type="button"
+              onclick={() => showAffectedUsers = !showAffectedUsers}
+              class="flex items-center gap-2 text-sm"
+              style="color: var(--ds-text);"
+            >
+              <AlertTriangle class="w-4 h-4" style="color: var(--ds-icon-warning);" />
+              {t('securitySettings.affectedUsers', { count: affectedUsersCount })}
+              {#if showAffectedUsers}
+                <ChevronUp class="w-4 h-4" />
+              {:else}
+                <ChevronDown class="w-4 h-4" />
+              {/if}
+            </button>
 
-          {#if loadingPolicy}
-            <StateDisplay type="loading" />
-          {:else}
-            <!-- Policy Selector -->
-            <div class="mt-4">
-              <label for="auth-policy-select" class="block text-sm mb-2" style="color: var(--ds-text);">
-                {t('securitySettings.authenticationMethod')}
-              </label>
-              <Select
-                id="auth-policy-select"
-                value={authPolicyConfig.policy}
-                onchange={(v) => handlePolicyChange({ target: { value: v } })}
-                disabled={savingPolicy}
-                options={policyOptions.map(o => ({
-                  value: o.value,
-                  label: isPolicyDisabled(o) ? `${getPolicyLabel(o)} (${getPolicyDisabledReason(o)})` : getPolicyLabel(o),
-                  disabled: isPolicyDisabled(o)
-                }))}
-              />
-              <DescriptionText>
-                {getPolicyDescription(policyOptions.find(o => o.value === authPolicyConfig.policy))}
-              </DescriptionText>
-            </div>
-
-            <!-- Preview Mode Toggle -->
-            {#if authPolicyConfig.policy !== 'password'}
-              <div class="mt-4 flex items-center justify-between">
-                <div>
-                  <span class="text-sm" style="color: var(--ds-text);">{t('securitySettings.previewMode')}</span>
-                  <p class="text-xs" style="color: var(--ds-text-subtle);">
-                    {t('securitySettings.previewModeDescription')}
-                  </p>
-                </div>
-                <Toggle
-                  bind:checked={authPolicyConfig.preview_mode}
-                  disabled={savingPolicy}
-                  onchange={handlePreviewToggle}
-                />
-              </div>
-            {/if}
-
-            <!-- Statistics -->
-            {#if authPolicyStats}
-              <div class="mt-4 p-3 rounded-md" style="background-color: var(--ds-background-neutral);">
-                <div class="flex items-center gap-2 mb-2">
-                  <Users class="w-4 h-4" style="color: var(--ds-icon);" />
-                  <span class="text-sm" style="color: var(--ds-text);">{t('securitySettings.userStatistics')}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 text-sm">
-                  <div style="color: var(--ds-text-subtle);">{t('securitySettings.totalUsers')}:</div>
-                  <div style="color: var(--ds-text);">{authPolicyStats.total_users}</div>
-                  <div style="color: var(--ds-text-subtle);">{t('securitySettings.withPasskey')}:</div>
-                  <div style="color: var(--ds-text);">{authPolicyStats.users_with_passkey}</div>
-                  <div style="color: var(--ds-text-subtle);">{t('securitySettings.withoutPasskey')}:</div>
-                  <div style="color: var(--ds-text);">{authPolicyStats.users_without_passkey}</div>
-                  {#if authPolicyConfig.sso_configured}
-                    <div style="color: var(--ds-text-subtle);">{t('securitySettings.ssoUsers')}:</div>
-                    <div style="color: var(--ds-text);">{authPolicyStats.sso_users}</div>
-                  {/if}
-                  <div style="color: var(--ds-text-subtle);">{t('securitySettings.systemAdmins')}:</div>
-                  <div style="color: var(--ds-text);">{authPolicyStats.system_admins}</div>
-                </div>
-              </div>
-            {/if}
-
-            <!-- Affected Users (when not password policy) -->
-            {#if authPolicyConfig.policy !== 'password' && affectedUsers.length > 0}
-              <div class="mt-4">
-                <button
-                  type="button"
-                  onclick={() => showAffectedUsers = !showAffectedUsers}
-                  class="flex items-center gap-2 text-sm"
-                  style="color: var(--ds-text);"
-                >
-                  <AlertTriangle class="w-4 h-4" style="color: var(--ds-icon-warning);" />
-                  {t('securitySettings.affectedUsers', { count: affectedUsersCount })}
-                  {#if showAffectedUsers}
-                    <ChevronUp class="w-4 h-4" />
-                  {:else}
-                    <ChevronDown class="w-4 h-4" />
-                  {/if}
-                </button>
-
-                {#if showAffectedUsers}
-                  <div class="mt-2 max-h-48 overflow-y-auto border rounded-md" style="border-color: var(--ds-border);">
-                    {#each affectedUsers as user}
-                      <div class="px-3 py-2 border-b last:border-b-0 text-sm" style="border-color: var(--ds-border);">
-                        <div style="color: var(--ds-text);">{user.full_name || user.username}</div>
-                        <div style="color: var(--ds-text-subtle);" class="text-xs">{user.email}</div>
-                        <div class="flex gap-2 mt-1">
-                          {#if user.is_admin}
-                            <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-brand-bold); color: white;">{t('securitySettings.admin')}</span>
-                          {/if}
-                          {#if user.has_sso}
-                            <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text);">SSO</span>
-                          {/if}
-                        </div>
-                      </div>
-                    {/each}
+            {#if showAffectedUsers}
+              <div class="mt-2 max-h-48 overflow-y-auto border rounded-md" style="border-color: var(--ds-border);">
+                {#each affectedUsers as user}
+                  <div class="px-3 py-2 border-b last:border-b-0 text-sm" style="border-color: var(--ds-border);">
+                    <div style="color: var(--ds-text);">{user.full_name || user.username}</div>
+                    <div style="color: var(--ds-text-subtle);" class="text-xs">{user.email}</div>
+                    <div class="flex gap-2 mt-1">
+                      {#if user.is_admin}
+                        <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-brand-bold); color: white;">{t('securitySettings.admin')}</span>
+                      {/if}
+                      {#if user.has_sso}
+                        <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text);">SSO</span>
+                      {/if}
+                    </div>
                   </div>
-                {/if}
+                {/each}
               </div>
             {/if}
+          </div>
+        {/if}
 
-            <!-- Policy Enforcement Notice -->
-            {#if authPolicyConfig.policy !== 'password' && !authPolicyConfig.preview_mode}
-              <div class="mt-4">
-                <AlertBox variant="warning" class="security-fallback-alert">
-                  <strong>{t('securitySettings.policyActive')}:</strong> {t('securitySettings.policyActiveDescription')}
-                  {#if authPolicyConfig.fallback_enabled}
-                    {t('securitySettings.adminFallbackShort')}
-                  {/if}
-                </AlertBox>
-              </div>
-            {/if}
+        {#if authPolicyConfig.policy !== 'password' && !authPolicyConfig.preview_mode}
+          <div class="mt-4">
+            <AlertBox variant="warning" class="security-fallback-alert">
+              <strong>{t('securitySettings.policyActive')}:</strong> {t('securitySettings.policyActiveDescription')}
+              {#if authPolicyConfig.fallback_enabled}
+                {t('securitySettings.adminFallbackShort')}
+              {/if}
+            </AlertBox>
+          </div>
+        {/if}
 
-            <!-- Admin Fallback Notice -->
-            {#if authPolicyConfig.fallback_enabled}
-              <div class="mt-4">
-                <AlertBox variant="warning">
-                  <strong>{t('securitySettings.fallbackEnabled')}:</strong> {t('securitySettings.fallbackEnabledDescription')}
-                  {t('securitySettings.disableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code>.
-                </AlertBox>
-              </div>
-            {:else}
-              <div class="mt-4">
-                <AlertBox variant="success" class="security-fallback-alert">
-                  <strong>{t('securitySettings.fallbackDisabled')}:</strong> {t('securitySettings.fallbackDisabledDescription')}
-                  {t('securitySettings.enableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code> {t('common.or')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">ENABLE_ADMIN_FALLBACK=true</code>.
-                </AlertBox>
-              </div>
-            {/if}
-          {/if}
-        </div>
-      </div>
-      </Panel>
-    </div>
+        {#if authPolicyConfig.fallback_enabled}
+          <div class="mt-4">
+            <AlertBox variant="warning">
+              <strong>{t('securitySettings.fallbackEnabled')}:</strong> {t('securitySettings.fallbackEnabledDescription')}
+              {t('securitySettings.disableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code>.
+            </AlertBox>
+          </div>
+        {:else}
+          <div class="mt-4">
+            <AlertBox variant="success" class="security-fallback-alert">
+              <strong>{t('securitySettings.fallbackDisabled')}:</strong> {t('securitySettings.fallbackDisabledDescription')}
+              {t('securitySettings.enableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code> {t('common.or')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">ENABLE_ADMIN_FALLBACK=true</code>.
+            </AlertBox>
+          </div>
+        {/if}
+      {/if}
+    </SecuritySettingPanel>
   {/if}
 </div>
 

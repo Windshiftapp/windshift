@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Hide password',
     usernameRequired: 'Email or username is required',
     loginOptionsError: 'Unable to load Single Sign-On options. Please retry.',
+    tooManyLoginAttempts: 'Too many login attempts. Please try again {time}.',
     passwordDisabled: 'Password login is disabled',
     useSSO: 'Please use Single Sign-On (SSO) to sign in.',
     usePasskey: 'Please use a passkey to sign in.',
@@ -108,6 +109,7 @@ export default {
     confirmDelete: 'Are you sure you want to delete {name}? This action cannot be undone.',
     confirmActivate:
       'Are you sure you want to activate {name}? They will be able to access the system.',
+    confirmSignOut: 'Sign out {name} from all Windshift sessions?',
     confirmDeactivate:
       'Are you sure you want to deactivate {name}? They will no longer be able to access the system.',
     failedToLoad: 'Failed to load users',

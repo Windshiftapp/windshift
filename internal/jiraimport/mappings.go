@@ -217,6 +217,27 @@ func (s *Service) RecordMappingAndTransferOwnership(
 	return nil
 }
 
+// SetProjectAvatar records cleanup ownership only if the workspace still has its default icon.
+func (s *Service) SetProjectAvatar(jobID, projectKey string, workspaceID, attachmentID int, avatar string) (bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecWrite(`UPDATE workspaces SET avatar_url = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND COALESCE(avatar_url, '') = ''`, avatar, workspaceID)
+	if err != nil {
+		return false, err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	if err := recordMappingInStore(tx, jobID, "attachment", "project-avatar:"+projectKey, projectKey, attachmentID, nil); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
 func (s *Service) MappedEntity(jobID, entityType, jiraID string) (int, bool) {
 	var id int
 	err := s.db.QueryRow(`

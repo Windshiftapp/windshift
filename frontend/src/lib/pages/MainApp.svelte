@@ -426,8 +426,12 @@
         effectiveView === 'personal-task-detail' ||
         MAIN_APP_TEST_VIEWS.has($currentRoute.view))
   );
+  const navigationLifetime = useMainAppWorkspaceContext(
+    () => $currentRoute,
+    () => $workspacesStore.personalWorkspace?.id
+  );
   const showWorkspaceNav = $derived(
-    !$uiStore.reviewFullscreen && !!$currentWorkspace && onWorkspaceSurfaceRoute
+    !$uiStore.reviewFullscreen && !!navigationLifetime.shellWorkspace && onWorkspaceSurfaceRoute
   );
   const showWorkspaceBreadcrumbs = $derived(
     !$uiStore.reviewFullscreen &&
@@ -449,11 +453,6 @@
     }
     previousRoutePath = routePath;
   });
-
-  const navigationLifetime = useMainAppWorkspaceContext(
-    () => $currentRoute,
-    () => $workspacesStore.personalWorkspace?.id
-  );
 
   $effect(() => {
     const redirect = getMainAppWorkspaceRedirect($currentRoute, $currentWorkspace);
@@ -537,13 +536,12 @@
     <div class="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden" class:has-mobile-context-nav={showWorkspaceNav}>
     {#if showWorkspaceBreadcrumbs}
       <WorkspaceBreadcrumbs
-        workspace={showWorkspaceNav ? $currentWorkspace : null}
+        workspace={showWorkspaceNav && navigationLifetime.shellReady ? navigationLifetime.shellWorkspace : null}
         onOpen={closeAllSidebarSurfaces}
       />
     {/if}
     <div class="authenticated-body flex flex-1 min-h-0 overflow-hidden">
-      {#if showWorkspaceNav && navigationLifetime.ready}
-        {#key navigationLifetime.generation}
+      {#if showWorkspaceNav && navigationLifetime.shellReady}
         <Button
           class="mobile-workspace-nav-trigger"
           variant="default"
@@ -575,15 +573,14 @@
             workspaceId={$currentRoute.path?.startsWith('/personal')
               ? $workspacesStore.personalWorkspace?.id
               : $currentRoute.params.id}
+            workspace={navigationLifetime.shellWorkspace}
+            pending={!navigationLifetime.ready}
           />
         </div>
-        {/key}
-      {:else if showCollectionNav && navigationLifetime.ready}
-        {#key navigationLifetime.generation}
+      {:else if showCollectionNav && navigationLifetime.shellReady}
         <div class="h-full min-h-0 shrink-0" bind:this={contextNavElement} bind:clientWidth={contextNavWidth}>
-          <CollectionNavigation collectionId={$currentRoute.params.id} />
+          <CollectionNavigation collectionId={$currentRoute.params.id} pending={!navigationLifetime.ready} />
         </div>
-        {/key}
       {/if}
 
       <div class="flex-1 flex min-w-0 min-h-0 overflow-hidden main-split-container">
@@ -594,7 +591,7 @@
           paint stationary, and its element identity survives route swaps.
         -->
         <div
-          class="flex flex-col min-w-0 min-h-0"
+          class="route-content flex flex-col min-w-0 min-h-0"
           class:view-dot-grid={paneDotGrid}
           data-testid="main-content-background"
           style={`${mainPaneStyle} ${paneBackgroundStyle}`.trim()}
@@ -602,7 +599,7 @@
           <main
             bind:this={mainScrollElement}
             data-testid="main-content-scroll"
-            class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+            class="flex-1 min-h-0 overflow-y-auto"
             style={paneBaselineContextVars}
           >
             {#if navigationLifetime.ready && requirementsReady}

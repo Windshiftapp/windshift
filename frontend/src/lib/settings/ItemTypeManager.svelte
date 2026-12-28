@@ -102,7 +102,6 @@
     originalHierarchyLevel = itemType.hierarchy_level;
   }
 
-  // Already surfaced via a toast; the scaffold should not also show its banner.
   class ValidationError extends Error {}
 
   async function saveItemType() {
@@ -132,7 +131,6 @@
       errorToast(`${t('settings.itemTypes.failedToSave')} ${err?.message || err}`);
       return true;
     }
-    // Load and delete errors fall back to the scaffold's banner.
     return false;
   }
 
@@ -241,7 +239,6 @@
   createTitle={t('itemTypes.createItemType')}
   editTitle={t('itemTypes.editItemType')}
   confirmTestid="dialog-confirm"
-  errorTestid="item-type-error"
   onError={handleError}
   errorLabels={{
     load: t('settings.itemTypes.failedToLoad'),

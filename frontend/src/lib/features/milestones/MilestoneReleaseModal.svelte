@@ -24,7 +24,6 @@
 
   let loading = $state(true);
   let submitting = $state(false);
-  let error = $state(null);
   let generatingNotes = $state(false);
   let generateError = $state(null);
   let aiAvailable = $state(false);
@@ -70,7 +69,6 @@
 
   async function loadConnections() {
     loading = true;
-    error = null;
     try {
       connections = await loadMilestoneReleaseConnections(workspaceId);
 
@@ -80,7 +78,7 @@
       }
     } catch (err) {
       console.error('Failed to load SCM connections:', err);
-      error = 'Failed to load SCM connections.';
+      errorToast('Failed to load SCM connections.');
     } finally {
       loading = false;
     }
@@ -128,7 +126,7 @@
       if (releaseCandidates.length === 1) tagName = releaseCandidates[0].tag_name;
     } catch (err) {
       console.error('Failed to load release candidates:', err);
-      error = err.message || 'Failed to load existing tags and releases.';
+      errorToast(err.message || 'Failed to load existing tags and releases.');
     } finally {
       loadingCandidates = false;
     }
@@ -177,7 +175,6 @@
   async function submit() {
     if (!canSubmit) return;
     submitting = true;
-    error = null;
 
     try {
       const payload = {
@@ -209,8 +206,7 @@
       onreleased?.(updatedMilestone);
     } catch (err) {
       console.error('Failed to release milestone:', err);
-      error = err.message || 'Failed to create release.';
-      errorToast(error, 'Release failed');
+      errorToast(err.message || 'Failed to create release.', 'Release failed');
     } finally {
       submitting = false;
     }
@@ -234,10 +230,6 @@
   {#if loading}
     <StateDisplay type="loading" message="Loading SCM connections…" />
   {:else}
-    {#if error}
-      <AlertBox variant="error" message={error} />
-    {/if}
-
     <!-- SCM Connection -->
     {#if connections.length > 0}
       <div>

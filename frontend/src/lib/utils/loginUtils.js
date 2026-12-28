@@ -1,4 +1,6 @@
 import { auth } from '../api/auth.js';
+import { t, translateError } from '../stores/i18n.svelte.js';
+import { formatWaitTime } from './dateFormatter.js';
 import { authenticateWithCredential, getWebAuthnErrorMessage } from './webauthn-utils.js';
 export async function performFidoLogin(emailOrUsername, rememberMe = false, options = {}) {
   const { signal, conditional = false, onCredential } = options;
@@ -35,4 +37,18 @@ export async function performFidoLogin(emailOrUsername, rememberMe = false, opti
 
 export function deriveFidoError(error) {
   return getWebAuthnErrorMessage(error);
+}
+
+/**
+ * Get the localized message for a failed password login
+ * @param {any} error - Error thrown by the login request
+ * @returns {string}
+ */
+export function deriveLoginError(error) {
+  if (error?.status === 401) return t('validation.invalidCredentials');
+  const retryAfter = Number(error?.retryAfter);
+  if (error?.status === 429 && retryAfter > 0) {
+    return t('auth.tooManyLoginAttempts', { time: formatWaitTime(retryAfter) });
+  }
+  return translateError(error);
 }

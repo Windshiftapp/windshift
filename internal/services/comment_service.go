@@ -616,6 +616,15 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if scriptProvenance != nil {
+		locked, err := s.itemRepo.FindByIDForUpdate(tx, params.ItemID)
+		if err != nil {
+			return nil, err
+		}
+		if locked.WorkspaceID != scriptProvenance.WorkspaceID {
+			return nil, repository.ErrNotFound
+		}
+	}
 	var commentID int64
 	if params.PortalCustomerID != nil && params.AuthorID == 0 {
 		// Portal customer without linked user — insert with portal_customer_id

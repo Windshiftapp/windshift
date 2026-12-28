@@ -350,6 +350,7 @@ type objectLocalizer interface {
 }
 
 type labelApplication interface {
+	ListWithUsage() ([]models.LabelUsage, error)
 	Create(services.AuditActor, string, string) (*models.Label, error)
 	Update(services.AuditActor, int, services.LabelUpdate) (*models.Label, error)
 	Delete(services.AuditActor, int) error
@@ -535,6 +536,7 @@ type adminUserApplication interface {
 	GetByID(int) (*models.User, error)
 	GetGroupIDs(int) ([]int, error)
 	UpdateAdmin(int, services.AdminUserUpdate) (*services.AdminUserUpdateResult, error)
+	LogoutUser(int) (*repository.UpdateProfileSnapshot, error)
 }
 
 type commentApplication interface {
@@ -1224,6 +1226,15 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("page_size", "Maximum number of resources to return.", maxPageSize, defaultPageSize))
 	}
 	switch route.Method + " " + route.Path {
+	case "POST /admin/users/{user_id}/logout":
+		route.Tag = "Administration"
+		route.Summary = "Sign a user out of all Windshift sessions"
+		route.Description = "Requires a system administrator session. Revokes the selected user's Windshift sessions without revoking API tokens or ending external identity provider sessions."
+		upsertParameter(route, canonicalPathParameter("user_id"))
+		if !slices.Contains(route.DocumentedErrors, http.StatusBadRequest) {
+			route.DocumentedErrors = append(route.DocumentedErrors, http.StatusBadRequest)
+			slices.Sort(route.DocumentedErrors)
+		}
 	case "GET /items/{item_id}/scm-repositories":
 		route.Tag = "Work items"
 		route.Summary = "List item SCM repositories"
@@ -1446,6 +1457,14 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("limit", "Maximum number of matches.", 100, 20))
 	case "GET /time/projects", "GET /workspaces/{workspace_id}/time-projects":
 		upsertParameter(route, stringQuery("status", "Restricts time projects to one status."))
+	case "GET /labels":
+		route.Description = "Lists the global label catalog in name order with the number of items each label is assigned to across all workspaces. Merged items are not counted. Requires system administrator permission."
+	case "POST /labels":
+		route.Description += " Labels are shared by every workspace. Requires system administrator permission."
+	case "PATCH /labels/{label_id}":
+		route.Description += " Labels are shared by every workspace, so a new name or color applies to every item the label is assigned to. Requires system administrator permission."
+	case "DELETE /labels/{label_id}":
+		route.Description += " Labels are shared by every workspace, so the label is also removed from every item it is assigned to. Requires system administrator permission."
 	case "GET /link-types":
 		upsertParameter(route, booleanQuery("include_inactive", "Whether inactive link types are included.", false))
 	case "GET /links/batch":
@@ -1846,7 +1865,7 @@ func registerMount(mux *http.ServeMux, prefix string, routes []route, deps Deps,
 					handler = requireSession(handler)
 				} else {
 					handler = limitConcurrency(deps.Concurrency)(handler)
-					handler = requireBearer(deps.Tokens, selected.Scopes, selected.ScopesAny)(handler)
+					handler = requireBearer(deps.Tokens, selected.Path, selected.Scopes, selected.ScopesAny)(handler)
 				}
 			}
 			// One recorder per request: handlers append, and the middleware
@@ -2080,7 +2099,30 @@ func hasCRWBearer(header string) bool {
 	return strings.HasPrefix(header, "Bearer crw_")
 }
 
-func requireBearer(tokens tokenAuthenticator, scopes, anyScopes []string) Middleware {
+type scriptTokenAuthenticator interface {
+	ValidateActionScriptToken(string, int) (*models.User, *models.APIToken, error)
+}
+
+func authenticateBearer(r *http.Request, tokens tokenAuthenticator, raw, path string) (*models.User, *models.APIToken, error) {
+	provenance, script := services.ActionScriptProvenanceFrom(r.Context())
+	if !script {
+		return tokens.ValidateToken(raw)
+	}
+	validator, ok := tokens.(scriptTokenAuthenticator)
+	if !ok || provenance.WorkspaceID <= 0 {
+		return nil, nil, tokenauth.ErrTokenNotFound
+	}
+	switch r.Method + " " + path {
+	case "GET /items", "GET /items/search", "GET /items/{item_id}", "GET /items/{item_id}/comments",
+		"POST /items", "PATCH /items/{item_id}", "POST /items/{item_id}/comments",
+		"POST /items/{item_id}/transition", "POST /items/bulk-transition":
+		return validator.ValidateActionScriptToken(raw, provenance.WorkspaceID)
+	default:
+		return nil, nil, repository.ErrNotFound
+	}
+}
+
+func requireBearer(tokens tokenAuthenticator, path string, scopes, anyScopes []string) Middleware {
 	return func(next Handler) Handler {
 		return func(w http.ResponseWriter, r *http.Request) error {
 			header := r.Header.Get("Authorization")
@@ -2094,7 +2136,10 @@ func requireBearer(tokens tokenAuthenticator, scopes, anyScopes []string) Middle
 			if !strings.HasPrefix(raw, "crw_") {
 				return bearerError("invalid_token", "Bearer token is invalid")
 			}
-			user, token, err := tokens.ValidateToken(raw)
+			user, token, err := authenticateBearer(r, tokens, raw, path)
+			if errors.Is(err, repository.ErrNotFound) {
+				return newError(http.StatusNotFound, "not_found", "Resource not found")
+			}
 			if err != nil || user == nil || token == nil {
 				return bearerError("invalid_token", "Bearer token is invalid")
 			}

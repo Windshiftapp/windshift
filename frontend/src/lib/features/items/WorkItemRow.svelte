@@ -52,7 +52,7 @@
   const itemType = $derived(item.item_type_id ? itemTypes.find(t => t.id === item.item_type_id) : null);
 
   // Build the href if not provided (disabled if onclick is set)
-  const itemHref = $derived(onclick ? null : (href || `/workspaces/${item.workspace_id}/items/${item.id}`));
+  const itemHref = $derived(href || (onclick ? null : `/workspaces/${item.workspace_id}/items/${item.id}`));
 
   // Format the timestamp
   const formattedTimestamp = $derived.by(() => {

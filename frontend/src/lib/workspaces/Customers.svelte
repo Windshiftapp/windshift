@@ -26,7 +26,7 @@
   import { realCustomers } from '../utils/customerLabel.js';
   import { fieldValue } from '../utils/customFieldValues.js';
   import { permissionStore, isSystemAdmin } from '../stores/permissions.svelte.js';
-  import AlertBox from '../components/AlertBox.svelte';
+  import StateDisplay from '../components/StateDisplay.svelte';
 
   // Route-derived state
   let contactDetailId = $derived(
@@ -111,11 +111,15 @@
     }
   });
 
-  onMount(async () => {
+  onMount(loadCustomers);
+
+  async function loadCustomers() {
+    loading = true;
+    error = null;
     await Promise.all([loadOrganisations(), loadCustomFields()]);
     await loadPortalCustomers({ reset: true });
     loading = false;
-  });
+  }
 
   $effect(() => {
     return () => {
@@ -180,7 +184,8 @@
       }
     } catch (err) {
       console.error('Failed to load portal customers:', err);
-      error = t('workspaces.customers.failedToLoadCustomers');
+      if (reset) error = t('workspaces.customers.failedToLoadCustomers');
+      else errorToast(t('workspaces.customers.failedToLoadCustomers'));
     } finally {
       loadingCustomers = false;
     }
@@ -456,7 +461,7 @@
         <Spinner />
       </div>
     {:else if error}
-      <AlertBox variant="error" message={error} />
+      <StateDisplay type="error" message={error} onRetry={loadCustomers} />
     {:else if contactDetailId}
       <ContactDetail
         contactId={contactDetailId}

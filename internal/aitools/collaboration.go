@@ -250,7 +250,7 @@ func init() {
 				return nil, errors.New("to must be a date in YYYY-MM-DD format")
 			}
 			return services.NewAnalyticsService(env.DB).GetAnalyticsContext(ctx, services.ResolveDatasetParams{
-				UserID: env.UserID, WorkspaceID: a.WorkspaceID, StartDate: start, EndDate: end})
+				UserID: env.UserID, VisibleWorkspaceIDs: env.AccessibleWorkspaceIDs, WorkspaceID: a.WorkspaceID, StartDate: start, EndDate: end})
 		})
 	registerApplicationRead("get_my_work_overview", "Find overdue, upcoming and blocked work assigned to the caller.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a myWorkArgs) (any, error) {

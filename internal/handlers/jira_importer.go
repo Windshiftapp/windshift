@@ -109,6 +109,7 @@ func sanitizeStartImportRequest(req *StartImportRequest) {
 		sanitize.ApplyAll(
 			sanitize.Pair{Target: &m.Versions[i].JiraID, Policy: sanitize.ShortIdentifier},
 			sanitize.Pair{Target: &m.Versions[i].JiraName, Policy: sanitize.PlainTextField},
+			sanitize.Pair{Target: &m.Versions[i].Description, Policy: sanitize.RichText},
 			sanitize.Pair{Target: &m.Versions[i].ProjectKey, Policy: sanitize.ShortIdentifier},
 			sanitize.Pair{Target: &m.Versions[i].ReleaseDate, Policy: sanitize.ShortIdentifier},
 		)

@@ -16,6 +16,7 @@ export default {
     hidePassword: 'Ukryj hasło',
     usernameRequired: 'Wymagany jest e-mail lub nazwa użytkownika',
     loginOptionsError: 'Nie udało się załadować opcji SSO. Spróbuj ponownie.',
+    tooManyLoginAttempts: 'Zbyt wiele prób logowania. Spróbuj ponownie {time}.',
     passwordDisabled: 'Logowanie hasłem jest wyłączone',
     useSSO: 'Zaloguj się przez jednokrotne logowanie (SSO).',
     usePasskey: 'Użyj klucza dostępu, aby się zalogować.',
@@ -110,6 +111,7 @@ export default {
     confirmDelete: 'Czy na pewno chcesz usunąć {name}? Tej operacji nie można cofnąć.',
     confirmActivate:
       'Czy na pewno chcesz aktywować {name}? Będzie mieć dostęp do systemu.',
+    confirmSignOut: 'Wylogować użytkownika {name} ze wszystkich sesji Windshift?',
     confirmDeactivate:
       'Czy na pewno chcesz dezaktywować {name}? Nie będzie już mieć dostępu do systemu.',
     failedToLoad: 'Nie udało się załadować użytkowników',

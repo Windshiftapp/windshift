@@ -5,6 +5,7 @@
   import { items } from '../../api/items.js';
   import { updateCustomFieldValue } from '../../utils/customFieldValueUpdates.js';
   import InlineFieldEditor from '../../editors/InlineFieldEditor.svelte';
+  import ListDateCell from './ListDateCell.svelte';
   import ItemPicker from '../../pickers/ItemPicker.svelte';
   import UserPicker from '../../pickers/UserPicker.svelte';
   import MilestoneCombobox from '../../pickers/MilestoneCombobox.svelte';
@@ -18,7 +19,7 @@
   import Target from '@lucide/svelte/icons/target';
   import FolderKanban from '@lucide/svelte/icons/folder-kanban';
   import ItemTypeIcon from '../../components/ItemTypeIcon.svelte';
-  import { formatDateSimple, formatDateOnly, formatDateTimeLocale } from '../../utils/dateFormatter.js';
+  import { formatDateSimple, formatDateTimeLocale } from '../../utils/dateFormatter.js';
   import { durationToString } from '../../utils/timeUtils.js';
   import {
     priorityPickerConfig as priorityConfig,
@@ -369,57 +370,36 @@
 
   {:else if column.field_identifier === 'due_date'}
     <!-- Due Date -->
-    {#if canEdit}
-      <InlineFieldEditor
-        {item}
-        field="due_date"
-        fieldType="date"
-        placeholder="Set due date"
-        onitemUpdated={(detail) => onitemUpdated?.(detail)}
-        onupdateError={(detail) => onupdateError?.(detail)}
-      />
-    {:else}
-      <div class="flex items-center gap-1 text-sm whitespace-nowrap" style="color: var(--ds-text-subtle);">
-        <Calendar class="w-4 h-4 flex-shrink-0" />
-        {item.due_date ? formatDateOnly(item.due_date) : '-'}
-      </div>
-    {/if}
+    <ListDateCell
+      {item}
+      field="due_date"
+      placeholder="Set due date"
+      {canEdit}
+      {onitemUpdated}
+      {onupdateError}
+    />
 
   {:else if column.field_identifier === 'start_date'}
     <!-- Start Date -->
-    {#if canEdit}
-      <InlineFieldEditor
-        {item}
-        field="start_date"
-        fieldType="date"
-        placeholder={t('items.setField', { field: t('common.startDate').toLowerCase() })}
-        onitemUpdated={(detail) => onitemUpdated?.(detail)}
-        onupdateError={(detail) => onupdateError?.(detail)}
-      />
-    {:else}
-      <div class="flex items-center gap-1 text-sm whitespace-nowrap" style="color: var(--ds-text-subtle);">
-        <Calendar class="w-4 h-4 flex-shrink-0" />
-        {item.start_date ? formatDateOnly(item.start_date) : '-'}
-      </div>
-    {/if}
+    <ListDateCell
+      {item}
+      field="start_date"
+      placeholder={t('items.setField', { field: t('common.startDate').toLowerCase() })}
+      {canEdit}
+      {onitemUpdated}
+      {onupdateError}
+    />
 
   {:else if column.field_identifier === 'end_date'}
     <!-- End Date -->
-    {#if canEdit}
-      <InlineFieldEditor
-        {item}
-        field="end_date"
-        fieldType="date"
-        placeholder={t('items.setField', { field: t('common.endDate').toLowerCase() })}
-        onitemUpdated={(detail) => onitemUpdated?.(detail)}
-        onupdateError={(detail) => onupdateError?.(detail)}
-      />
-    {:else}
-      <div class="flex items-center gap-1 text-sm whitespace-nowrap" style="color: var(--ds-text-subtle);">
-        <Calendar class="w-4 h-4 flex-shrink-0" />
-        {item.end_date ? formatDateOnly(item.end_date) : '-'}
-      </div>
-    {/if}
+    <ListDateCell
+      {item}
+      field="end_date"
+      placeholder={t('items.setField', { field: t('common.endDate').toLowerCase() })}
+      {canEdit}
+      {onitemUpdated}
+      {onupdateError}
+    />
 
   {:else if column.field_identifier === 'story_points'}
     <!-- Story Points -->

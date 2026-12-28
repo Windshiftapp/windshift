@@ -41,6 +41,17 @@
     timeReportPrint: () => import('./lib/features/time/TimeReportPrintView.svelte'),
     testRunSummaryPrint: () => import('./lib/features/testing/TestRunSummaryPrintView.svelte'),
   };
+  const STANDALONE_VIEWS = [
+    'portal',
+    'public-form',
+    'public-board',
+    'set-password',
+    'page-print',
+    'time-report-print',
+    'test-run-summary-print',
+  ];
+
+  let { startupLabel = '' } = $props();
 
   let showLoginDialog = $state(false);
   let setupCompleted = $state(false);
@@ -64,6 +75,18 @@
   let themeLoadGeneration = 0;
   const enrollmentRequired = $derived(
     $authStore.isAuthenticated && $authStore.session?.enrollment_required === true
+  );
+  const loaderLabel = $derived(startupLabel || getStartupCopy('common.loading', i18nReady, t));
+  const isDesktopRoute = $derived(
+    !STANDALONE_VIEWS.includes($currentRoute.view) && !isMobileRoute($currentRoute.view)
+  );
+  const desktopShellPending = $derived(
+    isDesktopRoute &&
+      $authStore.isAuthenticated &&
+      setupCompleted &&
+      !enrollmentRequired &&
+      !authenticatedShellUIReady &&
+      !authenticatedShellUIError
   );
 
   const BOOTSTRAP_TIMEOUT_MS = 10_000;
@@ -191,6 +214,7 @@
       force,
       timeout: BOOTSTRAP_TIMEOUT_MS,
     });
+    if (hydrated && isDesktopRoute) await ROOT_VIEW_LOADERS.desktop().catch(() => {});
 
     if (generation !== authenticatedShellUILoadGeneration) return;
     if (!$authStore.isAuthenticated || authStore.currentUser?.id !== userId) return;
@@ -376,14 +400,8 @@
   // surface — those only exist there today. Public/auth/print surfaces are
   // never redirected.
   const MOBILE_REDIRECT_SKIP_VIEWS = new Set([
+    ...STANDALONE_VIEWS,
     '404',
-    'portal',
-    'public-form',
-    'public-board',
-    'set-password',
-    'page-print',
-    'time-report-print',
-    'test-run-summary-print',
     'oauth-authorize',
     'cli-authorize',
     'zammad-resolve',
@@ -492,9 +510,9 @@
       </div>
     </div>
   <!-- Show loading screen during initial setup/session checks -->
-  {:else if setupLoading}
+  {:else if setupLoading || desktopShellPending}
     <BrandedLoader
-      label={getStartupCopy('common.loading', i18nReady, t)}
+      label={loaderLabel}
       detail={startupSlow ? getStartupCopy('common.loadingSlow', i18nReady, t) : ''}
     />
   {:else if enrollmentRequired && appInitialized}
@@ -568,12 +586,6 @@
         </Button>
       </div>
     </div>
-  <!-- Mount desktop navigation only after its permission/capability snapshot is stable. -->
-  {:else if $authStore.isAuthenticated && appInitialized && !authenticatedShellUIReady}
-    <BrandedLoader
-      label={getStartupCopy('common.loading', i18nReady, t)}
-      fullViewport={false}
-    />
   <!-- Show main app when user is authenticated -->
   {:else if $authStore.isAuthenticated && appInitialized}
     <LazyRootView loader={ROOT_VIEW_LOADERS.desktop} label="workspace" />
@@ -581,10 +593,7 @@
     <!-- Show loading or login screen while waiting for auth -->
     <div class="flex-1 flex items-center justify-center">
       {#if $authStore.loading}
-        <BrandedLoader
-          label={getStartupCopy('common.loading', i18nReady, t)}
-          fullViewport={false}
-        />
+        <BrandedLoader label={loaderLabel} fullViewport={false} />
       {:else if showLoginDialog}
         <!-- Login dialog will show, but we can show a minimal background -->
         <div class="text-center">

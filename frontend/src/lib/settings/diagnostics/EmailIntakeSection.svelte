@@ -17,7 +17,6 @@
   const CATEGORY_LABELS = {
     delivery_failure: 'Delivery failure',
     auto_reply: 'Auto-reply',
-    unauthenticated_sender: 'Unauthenticated sender',
   };
 
   let window = $state('24h');
@@ -48,13 +47,13 @@
 
   function categoryVariant(category) {
     if (category === 'delivery_failure') return 'danger';
-    return category === 'unauthenticated_sender' ? 'warning' : 'neutral';
+    return 'neutral';
   }
 </script>
 
 <DiagnosticsSection
   title="Email intake: held and skipped mail"
-  subtitle="Bounces, auto-replies, and (under a strict sender-authentication policy) mail whose sender could not be authenticated. These messages were deliberately not turned into work items and are kept here so delivery failures, responder loops, and spoofing attempts stay visible without cluttering the backlog."
+  subtitle="Bounces and auto-replies that were deliberately not turned into work items, kept here so delivery failures and responder loops stay visible without cluttering the backlog."
   dataTestId="diagnostics-email-intake"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -135,11 +134,6 @@
                     <Badge variant={categoryVariant(message.category)} size="xs">
                       {categoryLabel(message.category)}
                     </Badge>
-                    {#if message.sender_auth}
-                      <div class="text-xs mt-1 text-ds-text-subtle">
-                        {message.sender_auth}
-                      </div>
-                    {/if}
                   </td>
                   <td class="py-2 pr-4" style="color: var(--ds-text);">
                     {#if message.from_name}

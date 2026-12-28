@@ -8,78 +8,43 @@
   import WorkingCalendarEditor from '../features/sla/WorkingCalendarEditor.svelte';
   import Clock from '@lucide/svelte/icons/clock';
   import Plus from '@lucide/svelte/icons/plus';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Edit from '@lucide/svelte/icons/edit';
-  import Eye from '@lucide/svelte/icons/eye';
   import { t } from '../stores/i18n.svelte.js';
-  import { confirm } from '../composables/useConfirm.js';
-  import { successToast, errorToast } from '../stores/toasts.svelte.js';
+  import { errorToast } from '../stores/toasts.svelte.js';
   import { toHotkeyString } from '../utils/keyboardShortcuts.js';
+  import {
+    CalendarTabState,
+    calendarDeleteAction,
+    calendarEditAction,
+    calendarImpactAction,
+  } from '../features/sla/calendarTabState.svelte.js';
 
   let { team, canEdit = false } = $props();
 
-  let calendars = $state([]);
-  let loading = $state(true);
-  let error = $state(null);
-  let showEditor = $state(false);
-  let editing = $state(null);
+  const calendarState = new CalendarTabState({
+    api: {
+      load: () => sla.getTeamCalendars(team.id),
+      create: (payload) => sla.createTeamCalendar(team.id, payload),
+      update: (id, payload) => sla.updateTeamCalendar(team.id, id, payload),
+      remove: (id) => sla.deleteTeamCalendar(team.id, id),
+    },
+    messages: {
+      loadFailed: 'teams.serviceHours.loadFailed',
+      updated: 'teams.serviceHours.updated',
+      created: 'teams.serviceHours.created',
+      deleted: 'teams.serviceHours.deleted',
+      deleteTitle: 'teams.serviceHours.deleteCalendar',
+      deleteConfirm: 'teams.serviceHours.deleteConfirm',
+      deleteBlocked: 'teams.serviceHours.deleteBlocked',
+    },
+  });
+
   let impact = $state(null);
   let impactLoading = $state(false);
 
-  async function loadCalendars() {
-    try {
-      loading = true;
-      error = null;
-      calendars = (await sla.getTeamCalendars(team.id)) ?? [];
-    } catch (err) {
-      error = err?.message || t('teams.serviceHours.loadFailed');
-    } finally {
-      loading = false;
-    }
-  }
-
   $effect(() => {
     if (!team?.id) return;
-    void loadCalendars();
+    void calendarState.loadCalendars();
   });
-
-  function startCreate() {
-    editing = null;
-    showEditor = true;
-  }
-
-  function startEdit(calendar) {
-    editing = calendar;
-    showEditor = true;
-  }
-
-  async function save(payload) {
-    if (editing) {
-      await sla.updateTeamCalendar(team.id, editing.id, payload);
-      successToast(t('teams.serviceHours.updated'));
-    } else {
-      await sla.createTeamCalendar(team.id, payload);
-      successToast(t('teams.serviceHours.created'));
-    }
-    await loadCalendars();
-  }
-
-  async function remove(calendar) {
-    const ok = await confirm({
-      title: t('teams.serviceHours.deleteCalendar'),
-      message: t('teams.serviceHours.deleteConfirm', { name: calendar.name }),
-      confirmText: t('common.delete'),
-      variant: 'danger',
-    });
-    if (!ok) return;
-    try {
-      await sla.deleteTeamCalendar(team.id, calendar.id);
-      successToast(t('teams.serviceHours.deleted'));
-      await loadCalendars();
-    } catch (err) {
-      errorToast(err?.message || t('teams.serviceHours.deleteBlocked'));
-    }
-  }
 
   async function previewImpact(calendar) {
     impact = { calendar, workspaces: [] };
@@ -104,32 +69,9 @@
   function buildActions(calendar) {
     if (!canEdit) return [];
     return [
-      {
-        id: 'impact',
-        testid: `team-calendar-impact-${calendar.id}`,
-        type: 'regular',
-        icon: Eye,
-        title: t('teams.serviceHours.previewImpact'),
-        onClick: () => previewImpact(calendar),
-      },
-      {
-        id: 'edit',
-        testid: `team-calendar-edit-${calendar.id}`,
-        type: 'regular',
-        icon: Edit,
-        title: t('common.edit'),
-        onClick: () => startEdit(calendar),
-      },
-      {
-        id: 'delete',
-        testid: `team-calendar-delete-${calendar.id}`,
-        type: 'regular',
-        icon: Trash2,
-        title: t('common.delete'),
-        color: 'var(--ds-text-danger)',
-        hoverClass: 'hover-danger',
-        onClick: () => remove(calendar),
-      },
+      calendarImpactAction(calendar, () => previewImpact(calendar), 'team-calendar'),
+      calendarEditAction(calendar, () => calendarState.startEdit(calendar), 'team-calendar'),
+      calendarDeleteAction(calendar, () => calendarState.remove(calendar), 'team-calendar'),
     ];
   }
 </script>
@@ -148,27 +90,27 @@
       <Button
         variant="primary"
         icon={Plus}
-        onclick={startCreate}
+        onclick={calendarState.startCreate}
         dataTestid="team-calendar-add"
         keyboardHint="A"
-        hotkeyConfig={{ key: toHotkeyString('serviceLevels', 'add'), guard: () => !showEditor }}
+        hotkeyConfig={{ key: toHotkeyString('serviceLevels', 'add'), guard: () => !calendarState.showEditor }}
       >
         {t('teams.serviceHours.createCalendar')}
       </Button>
     {/if}
   </div>
 
-  {#if error}
+  {#if calendarState.error}
     <div class="text-sm" style="color: var(--ds-text-danger)" data-testid="team-service-hours-error">
-      {error}
+      {calendarState.error}
     </div>
   {/if}
 
   <DataTable
     columns={columns}
-    data={calendars}
+    data={calendarState.calendars}
     keyField="id"
-    {loading}
+    loading={calendarState.loading}
     emptyMessage={t('teams.serviceHours.noCalendars')}
     emptyIcon={Clock}
     actionItems={buildActions}
@@ -184,12 +126,11 @@
 </div>
 
 <WorkingCalendarEditor
-  bind:isOpen={showEditor}
-  calendar={editing}
-  onSave={save}
+  bind:isOpen={calendarState.showEditor}
+  calendar={calendarState.editing}
+  onSave={calendarState.save}
   onClose={() => {
-    showEditor = false;
-    editing = null;
+    calendarState.closeEditor();
   }}
 />
 

@@ -5,6 +5,7 @@
   import X from '@tabler/icons-svelte-runes/icons/x';
   import { runnerPools } from '../../api/ai.js';
   import AlertBox from '../../components/AlertBox.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
   import CopyButton from '../../components/CopyButton.svelte';
   import Badge from '../../components/Badge.svelte';
   import Button from '../../components/Button.svelte';
@@ -203,7 +204,7 @@
       installCommand = response.install_command || '';
       setupStatus = 'waiting';
     } catch (err) {
-      error = err.message || 'A runner setup token could not be created.';
+      errorToast(err.message || 'A runner setup token could not be created.');
     } finally {
       minting = false;
     }
@@ -215,7 +216,7 @@
     try {
       await revokePending();
     } catch (err) {
-      error = err.message || 'Runner setup could not be cancelled.';
+      errorToast(err.message || 'Runner setup could not be cancelled.');
     } finally {
       cancelling = false;
     }
@@ -293,7 +294,7 @@
               label="Copy command"
               copiedLabel="Copied"
               dataTestid="agent-runner-copy-command"
-              onError={() => (error = 'Clipboard access is unavailable. Select and copy the value manually.')}
+              onError={() => errorToast('Clipboard access is unavailable. Select and copy the value manually.')}
             />
           </div>
           <code
@@ -312,7 +313,7 @@
               label="Copy token"
               copiedLabel="Copied"
               dataTestid="agent-runner-copy-token"
-              onError={() => (error = 'Clipboard access is unavailable. Select and copy the value manually.')}
+              onError={() => errorToast('Clipboard access is unavailable. Select and copy the value manually.')}
             />
           </div>
           <code
@@ -352,7 +353,7 @@
         runner image, revoke tokens or instances, and remove the pool.
       </AlertBox>
 
-      {#if error}<AlertBox variant="error" message={error} />{/if}
+      {#if error}<p role="status" class="text-sm text-ds-text-danger">{error}</p>{/if}
 
       <div class="flex flex-wrap gap-2">
         <Button

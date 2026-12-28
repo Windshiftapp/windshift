@@ -52,17 +52,17 @@ class WorkspaceDataStore {
   #bootstrapPromises = new Map();
   workspace = $state(null);
   homepageLayout = $state(null);
-  statuses = $state([]);
-  statusCategories = $state([]);
-  itemTypes = $state([]);
-  users = $state([]);
+  statuses = $state.raw([]);
+  statusCategories = $state.raw([]);
+  itemTypes = $state.raw([]);
+  users = $state.raw([]);
   usersById = $derived(new Map(this.users.map((user) => [user.id, user])));
-  milestones = $state([]);
-  iterations = $state([]);
-  priorities = $state([]);
-  projects = $state([]);
-  customFieldDefinitions = $state([]);
-  labels = $state([]);
+  milestones = $state.raw([]);
+  iterations = $state.raw([]);
+  priorities = $state.raw([]);
+  projects = $state.raw([]);
+  customFieldDefinitions = $state.raw([]);
+  labels = $state.raw([]);
   // Resolved effective configuration keyed by "<workspaceId>:<itemTypeId|default>".
   // Bounded and invalidated on workspace switch and config mutation.
   /** @type {Record<string, any>} */

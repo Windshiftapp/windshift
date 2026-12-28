@@ -136,7 +136,11 @@ func (g *SQLGenerator) matchReference(ref referenceField, operator string, value
 			if ref.ignoreCase {
 				field, placeholder = "LOWER("+field+")", "LOWER(?)"
 			}
-			clauses = append(clauses, referencePredicate(field, operator, placeholdersForReferences(placeholder, len(names))))
+			clause := referencePredicate(field, operator, placeholdersForReferences(placeholder, len(names)))
+			if ref.parent && op == "IN" {
+				clause, names = withItemNumbers("rp.workspace_item_number", clause, names)
+			}
+			clauses = append(clauses, clause)
 			args = append(args, names...)
 		}
 	}

@@ -1,4 +1,5 @@
 <script>
+  import { onDestroy } from 'svelte';
   import { notifications, notificationActions } from '../stores/notifications.js';
   import { useNotificationSeen } from '../features/notifications/useNotificationSeen.svelte.js';
   import Bell from '@lucide/svelte/icons/bell';
@@ -17,14 +18,57 @@
   import SearchInput from '../components/SearchInput.svelte';
   import Card from '../components/Card.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
+  import { currentRoute, updateQueryParams } from '../router.js';
+
+  const SEARCH_DEBOUNCE_MS = 250;
+  const VALID_STATUSES = new Set(['all', 'unread', 'read']);
+  const VALID_TYPES = new Set([
+    'all',
+    'assignment',
+    'comment',
+    'mention',
+    'approval',
+    'info',
+    'warning',
+    'success',
+    'error',
+    'status_change',
+    'reminder',
+    'milestone'
+  ]);
+
+  function filtersFromRoute(route) {
+    const query = route?.query ?? {};
+    return {
+      status: VALID_STATUSES.has(query.status) ? query.status : 'all',
+      type: VALID_TYPES.has(query.type) ? query.type : 'all',
+      q: typeof query.q === 'string' ? query.q : ''
+    };
+  }
+
+  function hasActiveFilters(filters) {
+    return filters.status !== 'all' || filters.type !== 'all' || Boolean(filters.q);
+  }
 
   const filteredNotifications = $derived(applyFilters($notifications));
   const unreadCount = $derived(notificationActions.getUnreadCount($notifications));
   let searchQuery = $state('');
-  let selectedType = $state('all'); // all, assignment, comment, status_change, reminder, milestone
-  let selectedStatus = $state('all'); // all, read, unread
+  let selectedType = $state('all');
+  let selectedStatus = $state('all');
   let showFilters = $state(false);
   let clearing = $state(false);
+  let searchDebounceTimer;
+
+  $effect(() => {
+    const filters = filtersFromRoute($currentRoute);
+    selectedStatus = filters.status;
+    selectedType = filters.type;
+    searchQuery = filters.q;
+    if (hasActiveFilters(filters)) showFilters = true;
+  });
+
+  onDestroy(() => clearTimeout(searchDebounceTimer));
+
   useNotificationSeen(() => notificationActions.getNewIDs(filteredNotifications));
 
   // Filter options
@@ -106,10 +150,43 @@
     showFilters = !showFilters;
   }
 
+  function scheduleSearchUpdate() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = undefined;
+      updateQueryParams({ q: searchQuery.trim() || null }, { push: false });
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
+  function handleSearchInput(event) {
+    searchQuery = event.currentTarget.value;
+    scheduleSearchUpdate();
+  }
+
+  function setTypeFilter(value) {
+    selectedType = value;
+    updateQueryParams({ type: value === 'all' ? null : value }, { push: false });
+  }
+
+  function setStatusFilter(value) {
+    selectedStatus = value;
+    updateQueryParams({ status: value === 'all' ? null : value }, { push: false });
+  }
+
+  function clearSearchFilter() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = undefined;
+    searchQuery = '';
+    updateQueryParams({ q: null }, { push: false });
+  }
+
   function clearFilters() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = undefined;
     searchQuery = '';
     selectedType = 'all';
     selectedStatus = 'all';
+    updateQueryParams({ status: null, type: null, q: null }, { push: false });
   }
 
   // Build action menu items
@@ -176,19 +253,31 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- Search -->
           <SearchInput
-            bind:value={searchQuery}
+            value={searchQuery}
+            on_input={handleSearchInput}
             placeholder={t('notifications.searchNotifications')}
             className="w-full"
+            dataTestid="notifications-search"
           />
 
           <!-- Type Filter -->
           <div>
-            <Select bind:value={selectedType} size="small" options={typeOptions} />
+            <Select
+              value={selectedType}
+              onchange={setTypeFilter}
+              size="small"
+              options={typeOptions}
+            />
           </div>
 
           <!-- Status Filter -->
           <div>
-            <Select bind:value={selectedStatus} size="small" options={statusOptions} />
+            <Select
+              value={selectedStatus}
+              onchange={setStatusFilter}
+              size="small"
+              options={statusOptions}
+            />
           </div>
         </div>
 
@@ -198,17 +287,17 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm" style="color: var(--ds-text-subtle);">Active filters:</span>
               {#if searchQuery}
-                <Chip color="blue" removable onRemove={() => (searchQuery = '')}>
+                <Chip color="blue" removable onRemove={clearSearchFilter}>
                   Search: "{searchQuery}"
                 </Chip>
               {/if}
               {#if selectedType !== 'all'}
-                <Chip color="green" removable onRemove={() => (selectedType = 'all')}>
+                <Chip color="green" removable onRemove={() => setTypeFilter('all')}>
                   {typeOptions.find(opt => opt.value === selectedType)?.label}
                 </Chip>
               {/if}
               {#if selectedStatus !== 'all'}
-                <Chip color="purple" removable onRemove={() => (selectedStatus = 'all')}>
+                <Chip color="purple" removable onRemove={() => setStatusFilter('all')}>
                   {statusOptions.find(opt => opt.value === selectedStatus)?.label}
                 </Chip>
               {/if}
@@ -217,6 +306,7 @@
               onclick={clearFilters}
               variant="secondary"
               size="small"
+              dataTestid="notifications-clear-filters"
             >
               {t('common.clear')}
             </Button>

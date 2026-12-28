@@ -321,7 +321,7 @@ func createSecurityHeadersWithTrust(enableHTTPS bool, trust utils.TrustPolicy, j
 
 			// Keep remote images restricted unless an administrator explicitly
 			// accepts the tracking and browser-network request risk.
-			imgSrc := "'self' data: blob: https://images.unsplash.com https://api.atlassian.com"
+			imgSrc := "'self' data: blob: https://images.unsplash.com https://api.atlassian.com https://*.atlassian.net"
 			if externalImagesAllowed != nil && externalImagesAllowed() {
 				imgSrc = "'self' data: blob: https: http:"
 			}

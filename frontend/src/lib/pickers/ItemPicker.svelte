@@ -41,6 +41,7 @@
     // items yet (options may load lazily on open).
     resolveMissingLabel = null,
     onOpen = null,
+    onClose = () => {},
     onSelect = null,
     onCancel = null
   } = $props();
@@ -92,6 +93,7 @@
   {optionTestid}
   onSearchChange={(query) => onSearchChange?.(query)}
   onOpen={() => onOpen?.()}
+  {onClose}
   onSelect={(item) => onSelect?.(item)}
   onChange={(values) => onSelect?.(values)}
   onCancel={() => onCancel?.()}
@@ -152,7 +154,7 @@
         </div>
         <div class="flex items-center gap-1 flex-shrink-0">
           {#if multiSelect && allowClear && values.length > 0 && !disabled}
-            <button type="button" onclick={() => { values = []; onSelect?.([]); }} class="p-0.5 rounded hover:bg-opacity-10" style="color: var(--ds-text-subtle);" aria-label={t('pickers.clearSelection')}>
+            <button type="button" onclick={(event) => { event.stopPropagation(); values = []; onSelect?.([]); }} class="p-0.5 rounded hover:bg-opacity-10" style="color: var(--ds-text-subtle);" aria-label={t('pickers.clearSelection')}>
               <X size={14} />
             </button>
           {:else if !multiSelect && allowClear && value != null && !disabled && showSelectedInTrigger}

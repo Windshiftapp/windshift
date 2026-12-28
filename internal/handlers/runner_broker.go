@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -337,7 +338,7 @@ func (h *RunnerBrokerHandler) ProxyGit(w http.ResponseWriter, r *http.Request) {
 		respondUnauthorized(w, r)
 		return
 	}
-	_, _, grants, status, err := h.runs.GetRunByTokenID(r.Context(), apiToken.ID)
+	_, workspaceID, grants, status, err := h.runs.GetRunByTokenID(r.Context(), apiToken.ID)
 	if err != nil {
 		respondNotFound(w, r, "agent run")
 		return
@@ -346,7 +347,16 @@ func (h *RunnerBrokerHandler) ProxyGit(w http.ResponseWriter, r *http.Request) {
 	// Select the grant authorizing THIS repo (WI-449: a run may bind several).
 	// Deny-by-default: no matching grant → forbidden.
 	gitGrant := grants.GitGrantFor(repoName)
-	if status != models.AgentRunStatusRunning || gitGrant == nil {
+	if status != models.AgentRunStatusRunning || gitGrant == nil || r.PathValue("ws") != strconv.Itoa(workspaceID) {
+		respondForbidden(w, r)
+		return
+	}
+	belongs, err := h.runs.SCMConnectionInWorkspace(r.Context(), gitGrant.ConnectionID, workspaceID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+	if !belongs {
 		respondForbidden(w, r)
 		return
 	}
@@ -390,9 +400,9 @@ func (h *RunnerBrokerHandler) ProxyGit(w http.ResponseWriter, r *http.Request) {
 	// keeps the connection-level credential.
 	var scmToken, scmProviderType, scmBase string
 	if gitGrant.UserID > 0 {
-		scmToken, scmProviderType, scmBase, err = h.scm.ResolveForRunAsUser(r.Context(), gitGrant.ConnectionID, gitGrant.UserID)
+		scmToken, scmProviderType, scmBase, err = h.scm.ResolveForRunAsUser(r.Context(), workspaceID, gitGrant.ConnectionID, gitGrant.UserID)
 	} else {
-		scmToken, scmProviderType, scmBase, err = h.scm.ResolveForRun(r.Context(), gitGrant.ConnectionID)
+		scmToken, scmProviderType, scmBase, err = h.scm.ResolveForRun(r.Context(), workspaceID, gitGrant.ConnectionID)
 	}
 	if err != nil {
 		respondServiceUnavailable(w, r, "scm credential unavailable")

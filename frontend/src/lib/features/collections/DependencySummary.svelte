@@ -70,7 +70,7 @@
     {/snippet}
 
     <span
-      class="inline-flex items-center gap-2 text-[11px] leading-4"
+      class="inline-flex items-center gap-2 text-[0.6875rem] leading-4"
       style="color: var(--ds-text-subtle);"
       data-testid={`board-card-dependency-summary-${currentItemId}`}
     >

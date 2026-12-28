@@ -18,6 +18,7 @@ import (
 
 // OpenPRRequest is what AgentPRService hands to the OpenPRFn adapter.
 type OpenPRRequest struct {
+	WorkspaceID  int
 	ConnectionID int
 	// UserID is the credential principal: on OAuth connections the PR is
 	// opened with this user's personal token (the run's triggering user,
@@ -55,6 +56,7 @@ type OpenPRFn func(ctx context.Context, req OpenPRRequest) (*OpenedPR, error)
 // PRCommentRequest is what AgentPRService hands to the CommentPRFn adapter to
 // post a comment on an existing PR — a continuation run's "pushed updates" note.
 type PRCommentRequest struct {
+	WorkspaceID  int
 	ConnectionID int
 	UserID       int // credential principal, as OpenPRRequest.UserID
 	Owner        string
@@ -300,6 +302,7 @@ func (s *AgentPRService) openRepoPR(ctx context.Context, info PostRunInfo, bindi
 	}
 
 	opened, err := s.openPRWithRetry(ctx, info.RunID, OpenPRRequest{
+		WorkspaceID:  binding.WorkspaceID,
 		ConnectionID: pr.connID,
 		UserID:       info.TriggeredByUserID,
 		Owner:        owner,
@@ -627,7 +630,7 @@ func (s *AgentPRService) completeContinuation(ctx context.Context, info PostRunI
 	if s.commentPR == nil {
 		return
 	}
-	err = s.commentPR(ctx, PRCommentRequest{ConnectionID: *repoMeta.SCMConnectionID, UserID: info.TriggeredByUserID, Owner: owner, Repo: repo, Number: info.Trigger.ContinuePRNumber, Body: body})
+	err = s.commentPR(ctx, PRCommentRequest{WorkspaceID: binding.WorkspaceID, ConnectionID: *repoMeta.SCMConnectionID, UserID: info.TriggeredByUserID, Owner: owner, Repo: repo, Number: info.Trigger.ContinuePRNumber, Body: body})
 	if err != nil {
 		if eventID > 0 {
 			_, _ = s.db.ExecWriteContext(ctx, `UPDATE agent_pr_review_events SET last_error=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, RedactString(err.Error()), eventID)

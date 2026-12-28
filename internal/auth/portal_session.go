@@ -173,13 +173,10 @@ func (sm *PortalSessionManager) ValidatePortalSession(token, ipAddress string) (
 			pc.name, pc.email, pc.phone, pc.customer_organisation_id, pc.created_at, pc.updated_at
 		FROM portal_customer_sessions s
 		JOIN portal_customers pc ON s.portal_customer_id = pc.id
-		WHERE s.session_token IN (?, ?) AND s.is_active = true AND pc.deactivated_at IS NULL
+		WHERE s.session_token = ? AND s.is_active = true AND pc.deactivated_at IS NULL
 	`
 
-	// New sessions are stored as SHA-256 digests. Keep a bounded plaintext
-	// fallback so sessions issued before this upgrade remain valid until their
-	// normal seven-day expiry.
-	row := sm.db.QueryRow(query, hashSessionToken(token), token)
+	row := sm.db.QueryRow(query, hashSessionToken(token))
 
 	session := &PortalSession{Customer: &PortalCustomer{}}
 	var phone sql.NullString
@@ -274,10 +271,8 @@ func (sm *PortalSessionManager) ValidatePortalSession(token, ipAddress string) (
 // nothing needs invalidating; the in-memory session is advanced on success
 // because it is returned to the caller.
 func (sm *PortalSessionManager) rebindPortalSessionIP(token string, session *PortalSession, ipAddress string) {
-	// Portal tokens are stored as digests with the same legacy plaintext
-	// fallback as user sessions, so the predicate must match both forms.
-	query := `UPDATE portal_customer_sessions SET ip_address = ? WHERE session_token IN (?, ?) AND is_active = true`
-	if _, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token), token); err != nil {
+	query := `UPDATE portal_customer_sessions SET ip_address = ? WHERE session_token = ? AND is_active = true`
+	if _, err := sm.db.ExecWrite(query, ipAddress, hashSessionToken(token)); err != nil {
 		slog.Error("failed to rebind portal session to the new client IP",
 			slog.Int("portal_customer_id", session.PortalCustomerID),
 			slog.Int("session_id", session.ID),
@@ -290,8 +285,8 @@ func (sm *PortalSessionManager) rebindPortalSessionIP(token string, session *Por
 
 // DeletePortalSession invalidates a session
 func (sm *PortalSessionManager) DeletePortalSession(token string) error {
-	query := `UPDATE portal_customer_sessions SET is_active = false WHERE session_token IN (?, ?)`
-	_, err := sm.db.ExecWrite(query, hashSessionToken(token), token)
+	query := `UPDATE portal_customer_sessions SET is_active = false WHERE session_token = ?`
+	_, err := sm.db.ExecWrite(query, hashSessionToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to delete portal session: %w", err)
 	}

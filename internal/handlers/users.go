@@ -599,6 +599,10 @@ func (h *UserHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if id == currentUser.ID {
+		respondConflict(w, r, "Change your own password in Security settings")
+		return
+	}
 	req, ok := decodeJSON[ResetPasswordRequest](w, r)
 	if !ok {
 		return
@@ -632,28 +636,19 @@ func (h *UserHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target, err := h.repo.GetPasswordResetTarget(id)
+	target, err := h.userSvc.ResetUserPassword(id, string(hashedBytes), requiresReset)
 	if errors.Is(err, repository.ErrNotFound) {
 		respondNotFound(w, r, "user")
+		return
+	}
+	if errors.Is(err, services.ErrUserOffboarded) {
+		respondConflict(w, r, "User has been offboarded and cannot be reactivated")
 		return
 	}
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
-
-	// Password material on an offboarded account is meaningless state; refuse
-	// instead of writing credentials onto a retired row.
-	if target.Offboarded {
-		respondConflict(w, r, "User has been offboarded and cannot be reactivated")
-		return
-	}
-
-	if err := h.repo.SetPassword(id, string(hashedBytes), requiresReset); err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-	h.invalidateUserSessions(id)
 
 	h.auditor.LogWithDetails(r, currentUser,
 		logger.ActionUserPasswordReset, logger.ResourceUser,
@@ -662,6 +657,7 @@ func (h *UserHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 			"email":                   target.Email,
 			"requires_password_reset": requiresReset,
 			"password_type":           map[bool]string{true: "generated", false: "custom"}[req.GenerateRandom || req.Password == ""],
+			"sessions_revoked":        true,
 		},
 	)
 
@@ -725,33 +721,25 @@ func (h *UserHandler) ActivateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target, err := h.repo.GetActivationTarget(id)
+	target, err := h.userSvc.ActivateUser(id)
 	if errors.Is(err, repository.ErrNotFound) {
 		respondNotFound(w, r, "user")
 		return
 	}
-	if err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-
-	if target.IsActive {
+	if errors.Is(err, services.ErrUserAlreadyActive) {
 		respondValidationError(w, r, "User is already active")
 		return
 	}
 
-	// Offboarding is irreversible; activation must never resurrect the
-	// anonymized account.
-	if target.Offboarded {
+	if errors.Is(err, services.ErrUserOffboarded) {
 		respondConflict(w, r, "User has been offboarded and cannot be reactivated")
 		return
 	}
 
-	if err := h.repo.SetActive(id, true); err != nil {
+	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
-	h.invalidateUserSessions(id)
 
 	currentUser := utils.GetCurrentUser(r)
 	if currentUser != nil {

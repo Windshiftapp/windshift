@@ -52,9 +52,10 @@ func (r *ItemLinkRepository) ListCaptureItemLinks(itemID int) ([]CaptureItemLink
 
 // LinkedItemSummary is the small projection used by item briefings.
 type LinkedItemSummary struct {
-	LinkType string
-	Title    string
-	ItemKey  string
+	WorkspaceID int
+	LinkType    string
+	Title       string
+	ItemKey     string
 }
 
 // NewItemLinkRepository creates a new ItemLinkRepository.
@@ -112,7 +113,7 @@ func (r *ItemLinkRepository) FindItemToItemLinksWithin(itemIDs []int) ([]ItemLin
 // ListLinkedItemSummaries returns both incoming and outgoing item links.
 func (r *ItemLinkRepository) ListLinkedItemSummaries(itemID int) ([]LinkedItemSummary, error) {
 	rows, err := r.db.Query(`
-		SELECT lt.name, linked.title, w.key || '-' || linked.workspace_item_number
+		SELECT linked.workspace_id, lt.name, linked.title, w.key || '-' || linked.workspace_item_number
 		FROM item_links il
 		JOIN link_types lt ON il.link_type_id = lt.id
 		JOIN items linked ON linked.id = CASE
@@ -131,7 +132,7 @@ func (r *ItemLinkRepository) ListLinkedItemSummaries(itemID int) ([]LinkedItemSu
 	out := make([]LinkedItemSummary, 0)
 	for rows.Next() {
 		var summary LinkedItemSummary
-		if err := rows.Scan(&summary.LinkType, &summary.Title, &summary.ItemKey); err != nil {
+		if err := rows.Scan(&summary.WorkspaceID, &summary.LinkType, &summary.Title, &summary.ItemKey); err != nil {
 			return nil, fmt.Errorf("scan linked item summary for item %d: %w", itemID, err)
 		}
 		out = append(out, summary)

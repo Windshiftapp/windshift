@@ -1035,15 +1035,30 @@ func knowledgeBaseSearchFailed(configuredSources, failedSources int) bool {
 	return configuredSources > 0 && failedSources == configuredSources
 }
 
+var docmostSearchClient = &http.Client{
+	Timeout:       10 * time.Second,
+	Transport:     &http.Transport{DialContext: utils.PublicNetDialer(10 * time.Second).DialContext, IdleConnTimeout: 90 * time.Second},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// docmostSearchHit lists the result fields the portal shows. Other fields of the
+// response stay on the server.
+type docmostSearchHit struct {
+	SlugID    string `json:"slugId"`
+	Title     string `json:"title"`
+	Highlight string `json:"highlight"`
+	Excerpt   string `json:"excerpt"`
+}
+
 // searchDocmostKnowledgeBase proxies a search to the connected Docmost
 // share and appends its result items (tagged source "docmost") to data.
 // A non-2xx or oversized response is a BAD_GATEWAY APIError.
 func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config models.ChannelConfig, query string, data *[]map[string]any) *restapi.APIError {
-	if err := utils.ValidateExternalURL(config.KnowledgeBaseURL); err != nil {
+	docmostURL, err := services.DocmostSearchURL(config.KnowledgeBaseURL)
+	if err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Failed to connect to knowledge base")
 	}
 
-	docmostURL := fmt.Sprintf("%s/api/search/share-search", config.KnowledgeBaseURL)
 	requestBody, err := json.Marshal(map[string]string{
 		"query":   query,
 		"shareId": config.KnowledgeBaseShareID,
@@ -1058,8 +1073,7 @@ func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config m
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	client := utils.NewSSRFSafeHTTPClient(10 * time.Second)
-	resp, err := client.Do(req)
+	resp, err := docmostSearchClient.Do(req)
 	if err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Failed to connect to knowledge base")
 	}
@@ -1081,16 +1095,24 @@ func (h *PortalHandler) searchDocmostKnowledgeBase(ctx context.Context, config m
 	}
 
 	var parsed struct {
-		Data []map[string]any `json:"data"`
+		Data struct {
+			Items []docmostSearchHit `json:"items"`
+		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return restapi.NewAPIError(http.StatusBadGateway, "BAD_GATEWAY", "Knowledge base search failed")
 	}
-	for _, item := range parsed.Data {
-		if item != nil {
-			item["source"] = "docmost"
-			*data = append(*data, item)
+	for _, hit := range parsed.Data.Items {
+		if hit.SlugID == "" {
+			continue
 		}
+		*data = append(*data, map[string]any{
+			"source":    "docmost",
+			"slugId":    hit.SlugID,
+			"title":     hit.Title,
+			"highlight": hit.Highlight,
+			"excerpt":   hit.Excerpt,
+		})
 	}
 	return nil
 }

@@ -667,6 +667,16 @@ func (s *ItemWorkspaceMoveService) MoveContext(ctx context.Context, itemID, acto
 	if _, err := tx.Exec(`DELETE FROM item_scm_links WHERE item_id = ?`, itemID); err != nil {
 		return nil, fmt.Errorf("clear item SCM links for workspace move: %w", err)
 	}
+	for _, stmt := range []string{
+		`DELETE FROM agent_pr_ownerships WHERE item_id = ?`,
+		`DELETE FROM agent_pr_review_events WHERE item_id = ?`,
+		`DELETE FROM agent_pr_reviews WHERE item_id = ?`,
+		`DELETE FROM issue_sync_items WHERE item_id = ?`,
+	} {
+		if _, err := tx.Exec(stmt, itemID); err != nil {
+			return nil, fmt.Errorf("clear workspace-scoped SCM mappings for workspace move: %w", err)
+		}
+	}
 	if _, err := tx.Exec(`UPDATE recurrence_rules SET workspace_id = ?, status_on_create = NULL, updated_at = ? WHERE template_item_id = ?`, input.DestinationWorkspaceID, now, itemID); err != nil {
 		return nil, fmt.Errorf("remap recurrence: %w", err)
 	}

@@ -34,7 +34,7 @@ func NewIssueURLRewriter(instanceURL string) *IssueURLRewriter {
 		return nil
 	}
 	base := regexp.QuoteMeta(parsed.Host + strings.TrimRight(parsed.Path, "/"))
-	issueURL := `(?i:https?://` + base + `)/browse/([A-Za-z][A-Za-z0-9_]*-[0-9]+)\b((?:[?#][^\s<>()\[\]"|` + "`" + `]*)?)`
+	issueURL := `(?i:https?://` + base + `)(?:/jira)?/browse/([A-Za-z][A-Za-z0-9_]*-[0-9]+)\b((?:[?#][^\s<>()\[\]"|` + "`" + `]*)?)`
 	return &IssueURLRewriter{
 		issueURL: regexp.MustCompile(issueURL),
 		token:    regexp.MustCompile(markdownCodePattern + `|` + markdownLinkPattern + `|<` + issueURL + `>|` + issueURL),

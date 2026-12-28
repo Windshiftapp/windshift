@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"windshift/internal/models"
+	"windshift/internal/repository"
 )
 
 // ActionScriptProvenance carries the trusted automation context for REST calls
@@ -15,6 +16,7 @@ import (
 // zero and looping forever.
 type ActionScriptProvenance struct {
 	ActionID                int
+	WorkspaceID             int
 	ExecutionLogID          int
 	NodeID                  int
 	DefinitionRevisionID    *int
@@ -25,6 +27,19 @@ type ActionScriptProvenance struct {
 }
 
 type actionScriptProvenanceKey struct{}
+
+func (s *ItemApplicationService) requireScriptItems(ctx context.Context, workspaceID int, ids ...int) error {
+	workspaces, err := s.items.GetWorkspaceIDsContext(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if workspaceID <= 0 || workspaces[id] != workspaceID {
+			return repository.ErrNotFound
+		}
+	}
+	return nil
+}
 
 // WithActionScriptProvenance attaches trusted provenance to a request context.
 func WithActionScriptProvenance(ctx context.Context, p ActionScriptProvenance) context.Context {
@@ -50,6 +65,7 @@ func (p ActionScriptProvenance) ActionContext() ActionContext {
 		source = "automation"
 	}
 	return ActionContext{
+		ScriptWorkspaceID:       p.WorkspaceID,
 		TriggeredByAction:       true,
 		ExecutionChainID:        p.ExecutionChainID,
 		CascadeDepth:            p.CascadeDepth,
@@ -68,6 +84,7 @@ func provenanceFromExecution(ctx *models.ExecutionContext, nodeID int) ActionScr
 	}
 	if ctx.Action != nil {
 		p.ActionID = ctx.Action.ID
+		p.WorkspaceID = ctx.Action.WorkspaceID
 	}
 	p.ExecutionLogID = ctx.ExecutionLogID
 	p.DefinitionRevisionID = ctx.DefinitionRevisionID

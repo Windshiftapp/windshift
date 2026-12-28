@@ -156,7 +156,7 @@
       applyPrefill(prefillValues);
     } catch (err) {
       error = err.message || t('requestForm.failedToLoadFields');
-      surfaceError(err, { context: 'loadRequestTypeFields' });
+      surfaceError(err, { context: 'loadRequestTypeFields', silent: true });
     } finally {
       loading = false;
     }
@@ -388,7 +388,7 @@
       );
     } catch (err) {
       error = err.message || t('requestForm.failedToSubmit');
-      surfaceError(err, { context: 'submitRequest' });
+      surfaceError(err, { context: 'submitRequest', silent: true });
     } finally {
       submitting = false;
     }

@@ -1,8 +1,9 @@
 <script>
 	import { onMount } from 'svelte';
 	import Avatar from '../components/Avatar.svelte';
-	import { activateUser as activateUserApi, createApiToken, createUser, deactivateUser as deactivateUserApi, deleteUser as deleteUserApi, getAdminUsers, getApiTokens, inviteUser, resetUserPassword as resetUserPasswordApi, revokeApiToken, updateUser } from '../api/users.js';
+	import { activateUser as activateUserApi, createApiToken, createUser, deactivateUser as deactivateUserApi, deleteUser as deleteUserApi, getAdminUsers, getApiTokens, inviteUser, logoutUser as logoutUserApi, resetUserPassword as resetUserPasswordApi, revokeApiToken, updateUser } from '../api/users.js';
 	import { authStore } from '../stores/auth.svelte.js';
+	import { navigate } from '../router.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Edit from '@lucide/svelte/icons/edit';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -13,6 +14,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import UserCheck from '@lucide/svelte/icons/user-check';
 	import UserX from '@lucide/svelte/icons/user-x';
+	import LogOut from '@lucide/svelte/icons/log-out';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import Send from '@lucide/svelte/icons/send';
 	import Link from '@lucide/svelte/icons/link';
@@ -40,7 +42,6 @@
 
 	let users = $state([]);
 	let loading = $state(false);
-	let error = $state('');
 	let searchQuery = $state('');
 	let showCreateForm = $state(false);
 	let editingUser = $state(null);
@@ -104,17 +105,15 @@
 		loading = true;
 		try {
 			users = await getAdminUsers();
-			error = '';
 		} catch (err) {
-			error = userErrorMessage(err, t('users.failedToLoad'));
+			reportUserError(err, t('users.failedToLoad'));
 		} finally {
 			loading = false;
 		}
 	}
 
 	function reportUserError(err, fallback) {
-		error = userErrorMessage(err, fallback);
-		surfaceError(err, { context: 'UserManager', message: error });
+		surfaceError(err, { context: 'UserManager', message: userErrorMessage(err, fallback) });
 	}
 
 	async function saveUser() {
@@ -193,6 +192,21 @@
 		}
 	}
 
+	async function signOutUser(user) {
+		const ok = await confirm({
+			title: t('auth.signOut'),
+			message: t('users.confirmSignOut', { name: user.full_name?.trim() || user.username }),
+			confirmText: t('auth.signOut'),
+			variant: 'warning',
+		});
+		if (!ok) return;
+		try {
+			await logoutUserApi(user.id);
+		} catch (err) {
+			reportUserError(err, t('toast.failed'));
+		}
+	}
+
 	function resetUserPassword(userId, userName) {
 		resetPasswordUser = { id: userId, name: userName };
 		newPassword = '';
@@ -251,14 +265,25 @@
 				onClick: () => editUser(user)
 			},
 			{
-				id: 'reset-password',
+				id: isCurrentUser ? 'change-password' : 'reset-password',
 				type: 'regular',
 				icon: RotateCcw,
-				title: t('auth.resetPassword'),
+				title: isCurrentUser ? t('auth.changePassword') : t('auth.resetPassword'),
 				hoverClass: 'hover-bg',
-				onClick: () => resetUserPassword(user.id, user.full_name)
+				onClick: () => isCurrentUser ? navigate('/security') : resetUserPassword(user.id, user.full_name)
 			}
 		];
+
+		if (!isCurrentUser && user.is_active && !user.is_agent) {
+			items.push({
+				id: 'sign-out',
+				type: 'regular',
+				icon: LogOut,
+				title: t('auth.signOut'),
+				hoverClass: 'hover-bg',
+				onClick: () => signOutUser(user)
+			});
+		}
 
 		// Admins can mint API tokens for agents (service users or user-owned).
 		// The backend enforces: admin + target-is-agent OR caller-is-owner.
@@ -498,10 +523,11 @@
 		subtitle={t('users.subtitle')}
 	>
 		{#snippet actions()}
-			<div class="flex gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<SearchInput
 					bind:value={searchQuery}
 					placeholder={t('users.searchUsers')}
+					size="small"
 					class="w-64"
 				/>
 				<Button
@@ -526,10 +552,6 @@
 			</div>
 		{/snippet}
 	</PageHeader>
-
-	{#if error}
-		<AlertBox message={error} />
-	{/if}
 
 	<Modal isOpen={showCreateForm} onclose={resetForm} maxWidth="max-w-2xl">
 		<ModalHeader
@@ -584,36 +606,35 @@
 				</div>
 
 				{#if !editingUser && !isInviteMode}
-					<TextField
-						label={formData.is_agent ? `${t('common.password')} (not used for agents)` : t('common.password')}
-						id="password"
-						labelColor="default"
-						type="password"
-						required={!formData.is_agent}
-						disabled={formData.is_agent}
-						placeholder={formData.is_agent ? 'Agents authenticate via API token only' : t('placeholders.enterPassword')}
-						bind:value={formData.password}
+					<div>
+						<TextField
+							label={formData.is_agent ? `${t('common.password')} (not used for agents)` : t('common.password')}
+							id="password"
+							labelColor="default"
+							type="password"
+							required={!formData.is_agent}
+							disabled={formData.is_agent}
+							placeholder={formData.is_agent ? 'Agents authenticate via API token only' : t('placeholders.enterPassword')}
+							bind:value={formData.password}
+						/>
+					</div>
+
+					<Checkbox
+						bind:checked={formData.is_agent}
+						label="Service user (agent)"
+						hint="Agents are non-human identities that authenticate via API tokens only — they cannot log in interactively. This flag is permanent and cannot be changed later."
 					/>
 
-					<div class="flex items-start gap-3 p-3 rounded border" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
-						<Checkbox
-							bind:checked={formData.is_agent}
-							label="Service user (agent)"
-							hint="Agents are non-human identities that authenticate via API tokens only — they cannot log in interactively. This flag is permanent and cannot be changed later."
-						/>
-					</div>
-
-					<div class="flex items-start gap-3 p-3 rounded border" data-testid="create-user-active-row" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
-						<Checkbox
-							bind:checked={formData.is_active}
-							label={t('users.activeLabel')}
-							hint={t('users.activeHint')}
-						/>
-					</div>
+					<Checkbox
+						bind:checked={formData.is_active}
+						label={t('users.activeLabel')}
+						hint={t('users.activeHint')}
+						dataTestid="create-user-active-row"
+					/>
 				{/if}
 
 				{#if editingUser && editingUser.is_agent}
-					<div class="flex items-center gap-2 p-3 rounded border" style="border-color: var(--ds-border); background-color: var(--ds-background-neutral);">
+					<div class="flex items-center gap-2">
 						<Lozenge appearance="new">Service user (agent)</Lozenge>
 						<span class="text-xs" style="color: var(--ds-text-subtle);">
 							The agent flag is immutable once set at creation.

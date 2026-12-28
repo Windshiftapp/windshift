@@ -109,7 +109,7 @@
     use:overlayAnnouncement
     class="fixed left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center"
     style="
-      top: max(3rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+      top: max(2.5rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
       width: min(
         22.5rem,
         calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))

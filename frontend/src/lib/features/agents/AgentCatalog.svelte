@@ -18,6 +18,7 @@
   import Card from '../../components/Card.svelte';
   import SearchInput from '../../components/SearchInput.svelte';
   import StateDisplay from '../../components/StateDisplay.svelte';
+  import TabStrip from '../../components/TabStrip.svelte';
   import { getShortcutDisplay, toHotkeyString } from '../../utils/keyboardShortcuts.js';
 
   let { workspaceId } = $props();
@@ -28,13 +29,21 @@
   let loading = $state(true);
   let error = $state('');
   let query = $state('');
+  let activeTab = $state('active');
   let recentRunByAgent = $state({});
 
   const canAdmin = $derived(workspacePermissions.canAdminWorkspace(workspaceId));
+  const activeAgents = $derived(agents.filter((agent) => agent.availability !== 'archived'));
+  const archivedAgents = $derived(agents.filter((agent) => agent.availability === 'archived'));
+  const tabAgents = $derived(activeTab === 'archived' ? archivedAgents : activeAgents);
+  const tabTabs = $derived([
+    { id: 'active', label: t('workspaceAgents.catalog.tabs.active'), count: activeAgents.length },
+    { id: 'archived', label: t('workspaceAgents.catalog.tabs.archived'), count: archivedAgents.length },
+  ]);
   const visibleAgents = $derived.by(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return agents;
-    return agents.filter((agent) =>
+    if (!needle) return tabAgents;
+    return tabAgents.filter((agent) =>
       [agent.name, agent.handle, agent.purpose, agent.profile_type]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle))
@@ -190,15 +199,25 @@
           </div>
         {/if}
       </Card>
-    {:else if visibleAgents.length === 0}
-      <Card variant="outlined" padding="spacious">
-        <StateDisplay
-          type="empty"
-          title={t('workspaceAgents.catalog.noMatchesTitle')}
-          description={t('workspaceAgents.catalog.noMatchesDescription')}
-        />
-      </Card>
     {:else}
+      <TabStrip tabs={tabTabs} bind:activeTab ariaLabel={t('workspaceAgents.catalog.title')} />
+      {#if visibleAgents.length === 0}
+        <Card variant="outlined" padding="spacious">
+          <StateDisplay
+            type="empty"
+            title={query.trim()
+              ? t('workspaceAgents.catalog.noMatchesTitle')
+              : activeTab === 'archived'
+                ? t('workspaceAgents.catalog.emptyArchivedTitle')
+                : t('workspaceAgents.catalog.emptyActiveTitle')}
+            description={query.trim()
+              ? t('workspaceAgents.catalog.noMatchesDescription')
+              : activeTab === 'archived'
+                ? t('workspaceAgents.catalog.emptyArchivedDescription')
+                : t('workspaceAgents.catalog.emptyActiveDescription')}
+          />
+        </Card>
+      {:else}
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {#each visibleAgents as agent (agent.id)}
           <Card
@@ -292,6 +311,7 @@
           </Card>
         {/each}
       </div>
+      {/if}
     {/if}
   </div>
 </section>

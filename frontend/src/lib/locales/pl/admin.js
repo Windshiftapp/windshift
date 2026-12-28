@@ -98,6 +98,10 @@ export default {
         title: 'Priorytety',
         description: 'Konfiguruj poziomy priorytetów z ikonami i kolorami',
       },
+      labels: {
+        title: 'Etykiety',
+        description: 'Zarządzaj etykietami elementów wspólnymi dla wszystkich przestrzeni roboczych',
+      },
       contactLevels: {
         title: 'Poziomy kontaktów',
         description: 'Zarządzaj poziomami kontaktów portalu używanymi do udostępniania zgłoszeń w organizacji',
@@ -684,13 +688,13 @@ export default {
       noCustomerOrganisation: 'Brak organizacji',
       customerOrganisationHelp: 'Opcjonalnie przypisz nowych klientów do tej organizacji i wymagaj członkostwa istniejących klientów. Pozostaw puste, aby nie ograniczać logowania do organizacji. Nigdy nie przyznaje dostępu do panelu wewnętrznego. Typu konta i przypisania organizacji nie można zmienić po utworzeniu dostawcy.',
       manualUserCreationOnly: 'Tylko ręczne tworzenie użytkowników',
-      trustIdpEmailVerification: 'Łącz konta bez weryfikacji e-mail u dostawcy tożsamości',
-      trustIdpEmailVerificationDesc:
-        'Po włączeniu tożsamości od tego dostawcy są łączone z istniejącymi kontami Windshift po adresie e-mail, nawet jeśli dostawca nie weryfikuje tego adresu. Po wyłączeniu łączenie kont wymaga zweryfikowanego oświadczenia e-mail od dostawcy.',
-      idpVerificationNotEnforced: 'Zweryfikowany e-mail wymagany do łączenia kont',
-      unsafeProvisioningWarningTitle: 'Włączono łączenie bez weryfikacji',
-      unsafeProvisioningWarningBody:
-        'Tożsamości od tego dostawcy są łączone z istniejącymi kontami po adresie e-mail, nawet jeśli dostawca zgłasza adres jako niezweryfikowany. Włączaj to tylko wtedy, gdy dostawca kontroluje adresy e-mail swoich użytkowników.',
+      trustProviderEmail: 'Ufaj adresom e-mail od tego dostawcy',
+      trustProviderEmailDesc:
+        'Użyj tej opcji, gdy administratorzy przydzielają adresy e-mail, a dostawca czasem pomija stan weryfikacji. Po jej wyłączeniu dostawca musi potwierdzić adres, zanim Windshift połączy konta.',
+      verifiedEmailRequired: 'Do łączenia kont wymagany jest zweryfikowany adres e-mail',
+      providerEmailTrustEnabled: 'Windshift ufa adresom e-mail od tego dostawcy',
+      providerEmailTrustWarning:
+        'Windshift łączy logowania z istniejącymi kontami na podstawie adresu e-mail, nawet jeśli dostawca oznaczy go jako niezweryfikowany. Włącz tę opcję tylko wtedy, gdy użytkownicy nie mogą przypisać sobie cudzego adresu.',
       testConnection: 'Testuj połączenie',
       testing: 'Testowanie...',
       connectionSuccessful: 'Połączenie udane',
@@ -834,6 +838,19 @@ export default {
         childOf: { name: 'Podrzędny wobec', description: 'Alternatywna relacja hierarchii' },
         page: { name: 'Strona', description: 'Element pracy odwołuje się do strony wiedzy' },
       },
+    },
+
+    labels: {
+      subtitle: 'Zmieniaj nazwy i kolory etykiet wspólnych dla wszystkich przestrzeni roboczych oraz je usuwaj',
+      addLabel: 'Dodaj etykietę',
+      editLabel: 'Edytuj etykietę',
+      usage: 'Elementy',
+      searchPlaceholder: 'Szukaj etykiet...',
+      namePlaceholder: 'np. Backend',
+      empty: 'Nie znaleziono etykiet. Utwórz pierwszą etykietę, aby porządkować elementy.',
+      alreadyExists: 'Etykieta o nazwie „{name}” już istnieje.',
+      confirmDelete: 'Usunąć etykietę „{name}”? Tej operacji nie można cofnąć.',
+      confirmDeleteInUse: 'Usunąć etykietę „{name}”? Zostanie usunięta ze wszystkich elementów, które jej używają ({count}). Tej operacji nie można cofnąć.',
     },
 
     // Kategorie statusów

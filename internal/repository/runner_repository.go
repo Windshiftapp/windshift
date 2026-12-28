@@ -28,14 +28,14 @@ func nullTimeArg(t *time.Time) any {
 
 // InsertRegistrationToken stores a new pool-scoped registration token (by
 // hash) and returns its id.
-func (r *RunnerRepository) InsertRegistrationToken(ctx context.Context, poolID int, tokenHash, tokenPrefix, description string, createdBy *int, expiresAt *time.Time) (int, error) {
+func (r *RunnerRepository) InsertRegistrationToken(ctx context.Context, poolID int, workspaceID *int, tokenHash, tokenPrefix, description string, createdBy *int, expiresAt *time.Time) (int, error) {
 	var id int64
 	err := r.db.QueryRowWriteContext(ctx, `
-		INSERT INTO runner_registration_tokens(pool_capability_id, token_hash, token_prefix, description, created_by_user_id, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO runner_registration_tokens(pool_capability_id, workspace_id, token_hash, token_prefix, description, created_by_user_id, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		RETURNING id
 	`,
-		poolID, tokenHash, tokenPrefix, description, nullIntArg(createdBy), nullTimeArg(expiresAt),
+		poolID, nullIntArg(workspaceID), tokenHash, tokenPrefix, description, nullIntArg(createdBy), nullTimeArg(expiresAt),
 	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert runner registration token: %w", err)
@@ -63,7 +63,7 @@ func (r *RunnerRepository) IsEnabledRunnerPool(ctx context.Context, poolID int) 
 // sql.ErrNoRows when no such active token exists.
 func (r *RunnerRepository) GetActiveRegistrationTokenByHash(ctx context.Context, tokenHash string, now time.Time) (*models.RunnerRegistrationToken, error) {
 	row := r.db.QueryRowContext(ctx, `
-		SELECT id, pool_capability_id, token_prefix, description, created_by_user_id, created_at, expires_at, revoked_at
+		SELECT id, pool_capability_id, workspace_id, token_prefix, description, created_by_user_id, created_at, expires_at, revoked_at
 		FROM runner_registration_tokens
 		WHERE token_hash = ?
 		  AND revoked_at IS NULL
@@ -110,7 +110,7 @@ func (r *RunnerRepository) ConsumeRegistrationToken(ctx context.Context, id int,
 // ListRegistrationTokensForPool includes revoked and expired metadata, newest first.
 func (r *RunnerRepository) ListRegistrationTokensForPool(ctx context.Context, poolID int) ([]*models.RunnerRegistrationToken, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, pool_capability_id, token_prefix, description, created_by_user_id, created_at, expires_at, revoked_at
+		SELECT id, pool_capability_id, workspace_id, token_prefix, description, created_by_user_id, created_at, expires_at, revoked_at
 		FROM runner_registration_tokens
 		WHERE pool_capability_id = ?
 		ORDER BY created_at DESC, id DESC
@@ -133,7 +133,7 @@ func (r *RunnerRepository) ListRegistrationTokensForPool(ctx context.Context, po
 // ListInstancesForPool includes revoked instances, newest first.
 func (r *RunnerRepository) ListInstancesForPool(ctx context.Context, poolID int) ([]*models.RunnerInstance, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, pool_capability_id, name, status, registered_at, last_heartbeat_at, revoked_at
+		SELECT id, pool_capability_id, workspace_id, name, status, registered_at, last_heartbeat_at, revoked_at
 		FROM runner_instances
 		WHERE pool_capability_id = ?
 		ORDER BY registered_at DESC, id DESC
@@ -155,14 +155,14 @@ func (r *RunnerRepository) ListInstancesForPool(ctx context.Context, poolID int)
 
 // InsertInstance stores a newly-registered runner (by credential hash) in
 // the active state and returns its id.
-func (r *RunnerRepository) InsertInstance(ctx context.Context, poolID int, name, credentialHash string, now time.Time) (int, error) {
+func (r *RunnerRepository) InsertInstance(ctx context.Context, poolID int, workspaceID *int, name, credentialHash string, now time.Time) (int, error) {
 	var id int64
 	err := r.db.QueryRowWriteContext(ctx, `
-		INSERT INTO runner_instances(pool_capability_id, name, credential_hash, status, registered_at)
-		VALUES (?, ?, ?, ?, ?)
+		INSERT INTO runner_instances(pool_capability_id, workspace_id, name, credential_hash, status, registered_at)
+		VALUES (?, ?, ?, ?, ?, ?)
 		RETURNING id
 	`,
-		poolID, name, credentialHash, models.RunnerInstanceStatusActive, now,
+		poolID, nullIntArg(workspaceID), name, credentialHash, models.RunnerInstanceStatusActive, now,
 	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert runner instance: %w", err)
@@ -174,7 +174,7 @@ func (r *RunnerRepository) InsertInstance(ctx context.Context, poolID int, name,
 // credential hashes to the given value, or sql.ErrNoRows if none is active.
 func (r *RunnerRepository) GetActiveInstanceByCredentialHash(ctx context.Context, credentialHash string) (*models.RunnerInstance, error) {
 	row := r.db.QueryRowContext(ctx, `
-		SELECT id, pool_capability_id, name, status, registered_at, last_heartbeat_at, revoked_at
+		SELECT id, pool_capability_id, workspace_id, name, status, registered_at, last_heartbeat_at, revoked_at
 		FROM runner_instances
 		WHERE credential_hash = ? AND status = ? AND revoked_at IS NULL
 	`, credentialHash, models.RunnerInstanceStatusActive)
@@ -232,7 +232,7 @@ func (r *RunnerRepository) RevokeStaleInstances(ctx context.Context, staleBefore
 // An instance without a heartbeat is evaluated by registration time.
 func (r *RunnerRepository) ListLiveInstancesForPool(ctx context.Context, poolID int, freshSince time.Time) ([]*models.RunnerInstance, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, pool_capability_id, name, status, registered_at, last_heartbeat_at, revoked_at
+		SELECT id, pool_capability_id, workspace_id, name, status, registered_at, last_heartbeat_at, revoked_at
 		FROM runner_instances
 		WHERE pool_capability_id = ? AND status = ?
 		  AND ((last_heartbeat_at IS NOT NULL AND last_heartbeat_at >= ?)
@@ -254,14 +254,15 @@ func (r *RunnerRepository) ListLiveInstancesForPool(ctx context.Context, poolID 
 	return out, rows.Err()
 }
 
-// CountLiveInstancesForPool uses the same freshness rules as ListLiveInstancesForPool.
-func (r *RunnerRepository) CountLiveInstancesForPool(ctx context.Context, poolID int, freshSince time.Time) (int, error) {
+// CountLiveInstancesForWorkspace counts fresh runners that can serve the workspace.
+func (r *RunnerRepository) CountLiveInstancesForWorkspace(ctx context.Context, poolID, workspaceID int, freshSince time.Time) (int, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM runner_instances
 		WHERE pool_capability_id = ? AND status = ?
+		  AND (workspace_id IS NULL OR workspace_id = ?)
 		  AND ((last_heartbeat_at IS NOT NULL AND last_heartbeat_at >= ?)
 		    OR (last_heartbeat_at IS NULL AND registered_at >= ?))
-	`, poolID, models.RunnerInstanceStatusActive, freshSince, freshSince)
+	`, poolID, models.RunnerInstanceStatusActive, workspaceID, freshSince, freshSince)
 	var n int
 	if err := row.Scan(&n); err != nil {
 		return 0, fmt.Errorf("count live instances for pool: %w", err)
@@ -275,7 +276,7 @@ func scanRegistrationToken(row interface{ Scan(...any) error }) (*models.RunnerR
 	var createdBy sql.NullInt64
 	var expiresAt, revokedAt sql.NullTime
 	if err := row.Scan(
-		&tok.ID, &tok.PoolCapabilityID, &tok.TokenPrefix, &description,
+		&tok.ID, &tok.PoolCapabilityID, &tok.WorkspaceID, &tok.TokenPrefix, &description,
 		&createdBy, &tok.CreatedAt, &expiresAt, &revokedAt,
 	); err != nil {
 		return nil, err
@@ -301,7 +302,7 @@ func scanInstance(row interface{ Scan(...any) error }) (*models.RunnerInstance, 
 	var name sql.NullString
 	var lastHeartbeat, revokedAt sql.NullTime
 	if err := row.Scan(
-		&inst.ID, &inst.PoolCapabilityID, &name, &inst.Status,
+		&inst.ID, &inst.PoolCapabilityID, &inst.WorkspaceID, &name, &inst.Status,
 		&inst.RegisteredAt, &lastHeartbeat, &revokedAt,
 	); err != nil {
 		return nil, err

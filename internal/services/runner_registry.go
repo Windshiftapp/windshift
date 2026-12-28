@@ -79,6 +79,14 @@ var ErrRunnerUnauthenticated = errors.New("runner registry: unauthenticated runn
 // MintRegistrationToken returns a single-use pool token whose plaintext is not
 // stored. A nonpositive TTL means the token does not expire.
 func (s *RunnerRegistryService) MintRegistrationToken(ctx context.Context, poolID int, createdBy *int, description string, ttl time.Duration) (string, *models.RunnerRegistrationToken, error) {
+	return s.mintRegistrationToken(ctx, nil, poolID, createdBy, description, ttl)
+}
+
+func (s *RunnerRegistryService) MintWorkspaceRegistrationToken(ctx context.Context, workspaceID, poolID int, createdBy *int, description string, ttl time.Duration) (string, *models.RunnerRegistrationToken, error) {
+	return s.mintRegistrationToken(ctx, &workspaceID, poolID, createdBy, description, ttl)
+}
+
+func (s *RunnerRegistryService) mintRegistrationToken(ctx context.Context, workspaceID *int, poolID int, createdBy *int, description string, ttl time.Duration) (string, *models.RunnerRegistrationToken, error) {
 	enabled, err := s.repo.IsEnabledRunnerPool(ctx, poolID)
 	if err != nil {
 		return "", nil, err
@@ -96,13 +104,14 @@ func (s *RunnerRegistryService) MintRegistrationToken(ctx context.Context, poolI
 		t := s.now().Add(ttl)
 		expiresAt = &t
 	}
-	id, err := s.repo.InsertRegistrationToken(ctx, poolID, hash, prefix, description, createdBy, expiresAt)
+	id, err := s.repo.InsertRegistrationToken(ctx, poolID, workspaceID, hash, prefix, description, createdBy, expiresAt)
 	if err != nil {
 		return "", nil, err
 	}
 	return full, &models.RunnerRegistrationToken{
 		ID:               id,
 		PoolCapabilityID: poolID,
+		WorkspaceID:      workspaceID,
 		TokenPrefix:      prefix,
 		Description:      description,
 		CreatedByUserID:  createdBy,
@@ -144,13 +153,14 @@ func (s *RunnerRegistryService) Register(ctx context.Context, registrationToken,
 		return "", nil, err
 	}
 	now := s.now()
-	id, err := s.repo.InsertInstance(ctx, tok.PoolCapabilityID, name, credHash, now)
+	id, err := s.repo.InsertInstance(ctx, tok.PoolCapabilityID, tok.WorkspaceID, name, credHash, now)
 	if err != nil {
 		return "", nil, fmt.Errorf("register runner: insert instance: %w", err)
 	}
 	return cred, &models.RunnerInstance{
 		ID:               id,
 		PoolCapabilityID: tok.PoolCapabilityID,
+		WorkspaceID:      tok.WorkspaceID,
 		Name:             name,
 		Status:           models.RunnerInstanceStatusActive,
 		RegisteredAt:     now,

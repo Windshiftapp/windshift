@@ -13,6 +13,7 @@ import (
 
 // ErrInvalidColorMode is returned when a preference update contains an unsupported color mode.
 var ErrInvalidColorMode = errors.New("invalid color mode")
+var ErrInvalidTextSize = errors.New("text_size must be default or large")
 var ErrInvalidCalendar = errors.New("calendar must be auto, gregory, or persian")
 var ErrInvalidWeekStart = errors.New("week_start must be auto or a lowercase weekday name")
 
@@ -49,6 +50,7 @@ type UserPreferencesSnapshot struct {
 	WeekStart    string
 	Calendar     string
 	ColorMode    string
+	TextSize     string
 	ThemeID      *int
 	Theme        *models.Theme
 	TUI          models.UserTUIPreferences
@@ -70,6 +72,8 @@ type UserPreferencesPatch struct {
 	Calendar           string
 	ColorModeSet       bool
 	ColorMode          string
+	TextSizeSet        bool
+	TextSize           string
 	ThemeIDSet         bool
 	ThemeID            *int
 	TUIThemeSet        bool
@@ -173,6 +177,13 @@ func normalizeCalendar(value string) string {
 	return "auto"
 }
 
+func normalizeTextSize(value string) string {
+	if value == "large" {
+		return value
+	}
+	return "default"
+}
+
 func validWeekStart(value string) bool {
 	switch value {
 	case "auto", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday":
@@ -217,7 +228,8 @@ func (s *UserPreferencesService) GetSnapshot(userID int) (UserPreferencesSnapsho
 	return UserPreferencesSnapshot{
 		WeekStart: normalizeWeekStart(prefs.WeekStart),
 		Calendar:  normalizeCalendar(prefs.Calendar), ColorMode: colorMode, ThemeID: prefs.ThemeID,
-		Theme: theme, TUI: tui,
+		TextSize: normalizeTextSize(prefs.TextSize),
+		Theme:    theme, TUI: tui,
 		ViewState:               prefs.ViewState,
 		SavedFilters:            prefs.SavedFilters,
 		DueDateRemindersEnabled: remindersEnabled,
@@ -240,12 +252,18 @@ func (s *UserPreferencesService) UpdateSnapshot(userID int, patch UserPreference
 	if patch.CalendarSet && patch.Calendar != "auto" && patch.Calendar != "gregory" && patch.Calendar != "persian" {
 		return UserPreferencesSnapshot{}, ErrInvalidCalendar
 	}
+	if patch.TextSizeSet && patch.TextSize != "default" && patch.TextSize != "large" {
+		return UserPreferencesSnapshot{}, ErrInvalidTextSize
+	}
 	err := s.updateData(userID, func(prefs *models.UserPreferencesData) error {
 		if patch.WeekStartSet {
 			prefs.WeekStart = patch.WeekStart
 		}
 		if patch.CalendarSet {
 			prefs.Calendar = patch.Calendar
+		}
+		if patch.TextSizeSet {
+			prefs.TextSize = patch.TextSize
 		}
 		if patch.DueDateReminderDaysSet && (patch.DueDateReminderDays < MinReminderDays || patch.DueDateReminderDays > MaxReminderDays) {
 			return ErrInvalidReminderDays

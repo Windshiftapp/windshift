@@ -500,6 +500,7 @@ const (
 	ActionUserPasswordReset = "user.password_reset"
 	ActionUserActivate      = "user.activate"
 	ActionUserDeactivate    = "user.deactivate"
+	ActionUserLogout        = "user.logout"
 	ActionUserErase         = "user.erase"
 
 	// Authentication

@@ -99,6 +99,33 @@ However, we welcome reports concerning vulnerabilities
 in third-party components that may affect the security
 of our projects.
 
+### Intentional security design decisions
+
+#### SSO: provider-managed email addresses
+
+Some enterprise and self-hosted identity providers assign email addresses
+centrally but do not send an email verification claim. Windshift can trust
+such a provider as the authority for its users' addresses.
+
+**Trust this provider for email addresses** is on by default for OIDC and
+SAML. When an SSO identity signs in for the first time, Windshift can link
+it to an existing internal account with the same email address, even if
+the provider omits the verification claim or explicitly reports
+`email_verified=false`. Use this setting only when the provider controls
+address assignment and users cannot claim someone else's address.
+
+With trust off, automatic linking by email requires a positive verification
+claim. GitHub always requires a verified address. Changing this setting
+does not remove existing links or control new account creation.
+
+For compatibility, the API and database still call this setting
+`require_verified_email`. Despite the name, `true` enables provider trust;
+`false` requires the provider to verify the address before linking.
+
+The documented default and linking behavior alone are known and out of
+scope. **Please report deviations privately**, including any way to bypass
+the configured policy or change it without authorization.
+
 ## Responsible Security Research
 
 We encourage security researchers to conduct their activities

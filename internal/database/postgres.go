@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	// Register the PostgreSQL driver.
@@ -222,6 +223,8 @@ type PostgresDB struct {
 	db         *sql.DB
 	dsn        string
 	instanceID uint64
+	preparedMu sync.RWMutex
+	prepared   map[string]*sql.Stmt
 }
 
 // schemaFile holds a schema file name and its content for execution
@@ -286,6 +289,7 @@ func NewPostgresDB(connectionString string, maxConns int) (Database, error) {
 		db:         db,
 		dsn:        connectionString,
 		instanceID: newDatabaseInstanceID(),
+		prepared:   make(map[string]*sql.Stmt),
 	}, nil
 }
 

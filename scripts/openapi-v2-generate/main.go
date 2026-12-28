@@ -330,6 +330,12 @@ func schemaFor(t reflect.Type, active map[reflect.Type]bool) map[string]any {
 				name = field.Name
 			}
 			propertySchema := schemaFor(field.Type, active)
+			if field.Tag.Get("nullable") == "false" {
+				delete(propertySchema, "nullable")
+			}
+			if pattern := field.Tag.Get("pattern"); pattern != "" {
+				propertySchema["pattern"] = pattern
+			}
 			properties[name] = propertySchema
 			applyFieldDescription(field, name, propertySchema)
 			if !options["omitempty"] && field.Type.Kind() != reflect.Pointer && !isOptional(field.Type) {

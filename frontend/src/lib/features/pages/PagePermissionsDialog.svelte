@@ -13,6 +13,8 @@
   import { pages } from '../../api/pages.js';
   import { confirm } from '../../composables/useConfirm.js';
   import { t } from '../../stores/i18n.svelte.js';
+  import StateDisplay from '../../components/StateDisplay.svelte';
+  import { errorToast } from '../../stores/toasts.svelte.js';
 
   /**
    * Page permissions dialog. Shows the inherit_permissions flag, the
@@ -97,13 +99,12 @@
   async function toggleInheritance() {
     if (!isAdmin) return;
     saving = true;
-    error = '';
     try {
       await pages.setInheritance(workspaceId, pageId, !data.inherit_permissions);
       await load();
       onUpdated?.();
     } catch (err) {
-      error = err?.message || t('pages.permsErrorInherit');
+      errorToast(err?.message || t('pages.permsErrorInherit'));
     } finally {
       saving = false;
     }
@@ -112,11 +113,10 @@
   async function addGrant() {
     if (!isAdmin) return;
     if (typeof newPrincipalId !== 'number' || newPrincipalId <= 0) {
-      error = t('pages.permsErrorNoPrincipal');
+      errorToast(t('pages.permsErrorNoPrincipal'));
       return;
     }
     saving = true;
-    error = '';
     try {
       await pages.grantPermission(workspaceId, pageId, {
         principalType: newPrincipalType,
@@ -127,7 +127,7 @@
       await load();
       onUpdated?.();
     } catch (err) {
-      error = err?.message || t('pages.permsErrorGrant');
+      errorToast(err?.message || t('pages.permsErrorGrant'));
     } finally {
       saving = false;
     }
@@ -144,13 +144,12 @@
     });
     if (!ok) return;
     saving = true;
-    error = '';
     try {
       await pages.revokePermission(workspaceId, pageId, permissionId);
       await load();
       onUpdated?.();
     } catch (err) {
-      error = err?.message || t('pages.permsErrorRevoke');
+      errorToast(err?.message || t('pages.permsErrorRevoke'));
     } finally {
       saving = false;
     }
@@ -169,11 +168,9 @@
   />
   <div class="dialog">
     {#if error}
-      <div class="error" role="alert">{error}</div>
-    {/if}
-
-    {#if loading || !data}
-      <p class="status">{t('pages.permsLoading')}</p>
+      <StateDisplay type="error" message={error} onRetry={load} />
+    {:else if loading || !data}
+      <StateDisplay type="loading" message={t('pages.permsLoading')} />
     {:else}
       <section class="inheritance">
         <Checkbox
@@ -320,16 +317,4 @@
     min-width: 0;
   }
 
-  .error {
-    padding: 0.625rem 0.875rem;
-    background: var(--ds-status-danger-bg, #fef2f2);
-    color: var(--ds-text-danger, #b91c1c);
-    border-radius: 0.25rem;
-    font-size: 0.875rem;
-  }
-
-  .status {
-    color: var(--ds-text-subtle, #6b7280);
-    font-size: 0.875rem;
-  }
 </style>

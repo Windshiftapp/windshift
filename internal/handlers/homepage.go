@@ -289,18 +289,7 @@ func (h *HomepageHandler) getWorkspaceActivitiesBatch(visits []services.Workspac
 		return []WorkspaceActivity{}, nil
 	}
 
-	allowed := make(map[int]struct{}, len(accessibleWorkspaceIDs))
-	for _, workspaceID := range accessibleWorkspaceIDs {
-		allowed[workspaceID] = struct{}{}
-	}
-
-	workspaceIDs := make([]int, 0, len(visits))
-	for _, visit := range visits {
-		if _, ok := allowed[visit.WorkspaceID]; !ok {
-			continue
-		}
-		workspaceIDs = append(workspaceIDs, visit.WorkspaceID)
-	}
+	workspaceIDs := services.VisibleWorkspaceVisitIDs(visits, accessibleWorkspaceIDs)
 	if len(workspaceIDs) == 0 {
 		return []WorkspaceActivity{}, nil
 	}
@@ -418,7 +407,7 @@ func (h *HomepageHandler) upcomingMilestoneProgress(workspaceIDs []int, today ti
 
 	results := make([]MilestoneProgress, 0, len(milestoneIDs))
 	for _, milestoneID := range milestoneIDs {
-		report, err := h.planningService.GetMilestoneProgress(milestoneID, workspaceIDs)
+		report, err := h.planningService.GetMilestoneProgressCounts(milestoneID, workspaceIDs)
 		if err != nil {
 			return nil, err
 		}

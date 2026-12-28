@@ -93,13 +93,20 @@ func (h *AnalyticsHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) 
 	// Optional direct QL query
 	qlQuery := r.URL.Query().Get("ql")
 
+	visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(user.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
+
 	result, err := h.analyticsService.GetAnalyticsContext(r.Context(), services.ResolveDatasetParams{
-		WorkspaceID:  workspaceID,
-		CollectionID: collectionID,
-		QLQuery:      qlQuery,
-		UserID:       user.ID,
-		StartDate:    startDate,
-		EndDate:      endDate,
+		WorkspaceID:         workspaceID,
+		CollectionID:        collectionID,
+		QLQuery:             qlQuery,
+		UserID:              user.ID,
+		VisibleWorkspaceIDs: visibleWorkspaceIDs,
+		StartDate:           startDate,
+		EndDate:             endDate,
 	})
 	if err != nil {
 		respondInternalError(w, r, err)

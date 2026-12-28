@@ -113,7 +113,7 @@ func E2BQueueWarning(ctx context.Context, caps *repository.ActionRepository, sto
 	}
 	message = "queued without an E2B controller lease"
 	if fresh {
-		message = "E2B pool last provider error: " + last
+		message = "E2B pool last provider error: see runner pool diagnostics"
 	}
 	payload, err := json.Marshal(map[string]any{"message": message, "target_pool_id": poolID, "leader": fresh})
 	if err != nil {

@@ -1,9 +1,9 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { errorToast, successToast } from '../stores/toasts.svelte.js';
   import Globe from '@lucide/svelte/icons/globe';
   import { updateUserRegionalSettings, userPreferences } from '../api/users.js';
   import { collectionPreferences } from '../stores/collectionPreferences.svelte.js';
-  import AlertBox from '../components/AlertBox.svelte';
+  import StateDisplay from '../components/StateDisplay.svelte';
   import Button from '../components/Button.svelte';
   import FormField from '../components/FormField.svelte';
   import BasePicker from '../pickers/BasePicker.svelte';
@@ -21,10 +21,7 @@
   let selectedWeekStart = $state('auto');
   let calendarHydrated = null;
   let saving = $state(false);
-  let saved = $state(false);
-  let error = $state('');
   let hydratedSettings = '';
-  let savedTimer = null;
 
   $effect(() => {
     if (!user) return;
@@ -42,16 +39,11 @@
       calendarHydrated = user.id;
     }
   });
-  onDestroy(() => {
-    if (savedTimer) clearTimeout(savedTimer);
-  });
 
   async function save() {
     if (!userId || !user) return;
 
     saving = true;
-    saved = false;
-    error = '';
     const savingUserId = userId;
     try {
       const updatedUser = await updateUserRegionalSettings(userId, {
@@ -81,12 +73,10 @@
       await i18n.setLocale(savedLanguage);
       if (authStore.currentUser?.id !== savingUserId) return;
       user = updatedUser || { ...user, timezone: selectedTimezone, language: savedLanguage };
-      saved = true;
-      if (savedTimer) clearTimeout(savedTimer);
-      savedTimer = setTimeout(() => (saved = false), 3000);
+      successToast(t('users.settingsSaved'));
     } catch (err) {
       if (authStore.currentUser?.id !== savingUserId) return;
-      error = err.message || t('dialogs.alerts.failedToSave', { error: 'regional settings' });
+      errorToast(err.message || t('dialogs.alerts.failedToSave', { error: 'regional settings' }));
     } finally {
       saving = false;
     }
@@ -117,15 +107,12 @@
   <p class="text-sm" style="color: var(--ds-text-subtle);">{t('users.regionalSettingsDesc')}</p>
 </div>
 
-{#if error}
-  <AlertBox message={error} />
-{/if}
-
 {#if collectionPreferences.loadError}
-  <AlertBox message={t('dialogs.alerts.failedToLoad', { error: t('users.calendar') })} />
-  <Button variant="secondary" onclick={() => collectionPreferences.ensureLoaded(userId)}>
-    {t('common.retry')}
-  </Button>
+  <StateDisplay
+    type="error"
+    message={t('dialogs.alerts.failedToLoad', { error: t('users.calendar') })}
+    onRetry={() => collectionPreferences.ensureLoaded(userId)}
+  />
 {/if}
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -184,7 +171,4 @@
   <Button variant="primary" onclick={save} disabled={!user || saving} size="medium" dataTestid="regional-settings-save">
     {saving ? t('common.saving') : t('users.saveSettings')}
   </Button>
-  {#if saved}
-    <AlertBox variant="success" message={t('users.settingsSaved')} />
-  {/if}
 </div>

@@ -3,6 +3,7 @@
   import { createAsyncLoader } from '../composables';
   import { pages as pagesApi } from '../api/pages.js';
   import FileText from '@lucide/svelte/icons/file-text';
+  import Plus from '@lucide/svelte/icons/plus';
   import { onDestroy, untrack } from 'svelte';
   import { t } from '../stores/i18n.svelte.js';
 
@@ -20,6 +21,7 @@
     optionTestid = null,
     onSelect = () => {},
     onCancel = () => {},
+    onCreate = null,
   } = $props();
 
   const resolvedPlaceholder = $derived(placeholder || t('pickers.searchPages'));
@@ -51,6 +53,20 @@
   }
 </script>
 
+{#snippet createFooter({ searchQuery: title })}
+  <button
+    type="button"
+    data-testid="page-create-option"
+    class="w-full px-4 py-3 flex items-center gap-2 text-sm text-left text-ds-interactive cursor-pointer transition-colors hover:bg-ds-background-neutral-hovered"
+    onclick={() => onCreate(title)}
+  >
+    <Plus class="w-4 h-4 flex-shrink-0" />
+    <span class="truncate">
+      {title ? t('pickers.createItem', { value: title }) : t('pages.createPage')}
+    </span>
+  </button>
+{/snippet}
+
 <BasePicker
   {id}
   bind:value
@@ -75,6 +91,9 @@
   getLabel={(page) => page?.title ?? ''}
   {onSelect}
   {onCancel}
+  emptyMessage={t('pickers.startTypingToSearch')}
+  footer={onCreate ? createFooter : null}
+  keepOpenOnFooterTab={!!onCreate}
 >
   {#snippet itemSnippet({ item: page })}
     <div class="flex items-center gap-3 flex-1 min-w-0">
@@ -92,11 +111,7 @@
 
   {#snippet noResultsSnippet({ searchQuery: sq })}
     <div class="px-4 py-4 text-center text-sm" style="color: var(--ds-text-subtle);">
-      {#if !sq}
-        {t('pickers.startTypingToSearch')}
-      {:else}
-        {t('pickers.noResultsFor', { query: sq })}
-      {/if}
+      {t('pickers.noResultsFor', { query: sq })}
     </div>
   {/snippet}
 </BasePicker>

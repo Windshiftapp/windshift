@@ -1,8 +1,9 @@
 package services
 
 import (
-	"regexp"
 	"time"
+
+	"windshift/internal/models"
 )
 
 // validColorNames contains Tailwind CSS color names that are valid
@@ -14,18 +15,9 @@ var validColorNames = map[string]bool{
 	"rose": true, "zinc": true, "grey": true, "gray": true,
 }
 
-// hexColorPattern matches valid 6-digit hex colors
-var hexColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-
 // ValidateColor checks if the color is either a valid hex code or a valid Tailwind color name
 func ValidateColor(color string) bool {
-	// Check if it's a valid color name
-	if validColorNames[color] {
-		return true
-	}
-
-	// Check if it's a valid hex color
-	return hexColorPattern.MatchString(color)
+	return validColorNames[color] || models.IsHexColor(color)
 }
 
 // ParseTimestamp parses a timestamp string from the database.

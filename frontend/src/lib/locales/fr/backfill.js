@@ -402,6 +402,7 @@ export default {
   },
   "pages": {
     "addPageAria": "Ajouter une page",
+    "createPage": "Créer une page",
     "addWorkItem": "Ajouter un élément de travail",
     "addWorkItemCancel": "Annuler",
     "addWorkItemSearchPlaceholder": "Rechercher des éléments de travail…",

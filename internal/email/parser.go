@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/mail"
-	"net/textproto"
 	"regexp"
 	"strings"
 
@@ -124,7 +123,6 @@ func (p *Parser) Parse(msg *FetchedMessage) *ParsedEmail {
 			for key, values := range headers.Header {
 				parsed.RawHeaders[key] = values
 			}
-			parsed.HeaderOrder = parseHeaderOrder(msg.Raw)
 		}
 	}
 
@@ -147,42 +145,6 @@ func (p *Parser) Parse(msg *FetchedMessage) *ParsedEmail {
 	}
 
 	return parsed
-}
-
-// parseHeaderOrder records the header field names of a raw message in order,
-// including duplicates. Continuation lines (leading space or tab) are folded
-// into the preceding field. Parsing stops at the blank line that ends the
-// header block.
-func parseHeaderOrder(raw []byte) []string {
-	var order []string
-	// Walk line by line with IndexByte rather than bytes.Split so a large body
-	// is never split into a slice of lines just to read the header block.
-	for len(raw) > 0 {
-		line := raw
-		if newline := bytes.IndexByte(raw, '\n'); newline >= 0 {
-			line = raw[:newline]
-			raw = raw[newline+1:]
-		} else {
-			raw = nil
-		}
-		line = bytes.TrimRight(line, "\r")
-		if len(line) == 0 {
-			break // end of the header block
-		}
-		if line[0] == ' ' || line[0] == '\t' {
-			continue // folded continuation of the previous field
-		}
-		colon := bytes.IndexByte(line, ':')
-		if colon <= 0 {
-			continue
-		}
-		name := textproto.CanonicalMIMEHeaderKey(string(line[:colon]))
-		if name == "" {
-			continue
-		}
-		order = append(order, name)
-	}
-	return order
 }
 
 // parseBody parses the email body, extracting text content and attachments
@@ -343,14 +305,18 @@ func decodeHeaderWord(s string) string {
 }
 
 // sanitizeAttachmentFilename strips control characters (0x00-0x1F, 0x7F) from
-// a decoded attachment filename. Also collapses whitespace so a filename
-// can't hide its real extension behind a huge run of spaces.
+// a decoded attachment filename and replaces path separators, so the sender
+// cannot choose a directory for the downloaded file. Also collapses whitespace
+// so a filename can't hide its real extension behind a huge run of spaces.
 func sanitizeAttachmentFilename(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
 		if r < 0x20 || r == 0x7F {
 			continue
+		}
+		if r == '/' || r == '\\' {
+			r = '_'
 		}
 		b.WriteRune(r)
 	}

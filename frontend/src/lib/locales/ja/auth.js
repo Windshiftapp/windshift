@@ -7,6 +7,7 @@ export default {
     usernameRequired: 'メールアドレスまたはユーザー名を入力してください',
     loginOptionsError:
       'シングルサインオンのオプションを読み込めませんでした。もう一度お試しください。',
+    tooManyLoginAttempts: 'ログインの試行回数が多すぎます。{time}にもう一度お試しください。',
     passwordDisabled: 'パスワードでのログインは無効です',
     useSSO: 'シングルサインオン（SSO）でサインインしてください。',
     usePasskey: 'パスキーでサインインしてください。',
@@ -99,6 +100,7 @@ export default {
       '無効なユーザーはサインインできません。アカウントは後から行のメニューで有効にできます。',
     confirmDelete: '{name}を削除しますか？ この操作は元に戻せません。',
     confirmActivate: '{name}を有効化しますか？ システムにアクセスできるようになります。',
+    confirmSignOut: '{name} をすべての Windshift セッションからサインアウトさせますか？',
     confirmDeactivate: '{name}を無効化しますか？ システムにアクセスできなくなります。',
     failedToLoad: 'ユーザーを読み込めませんでした',
     failedToSave: 'ユーザーを保存できませんでした',

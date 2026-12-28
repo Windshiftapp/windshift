@@ -336,6 +336,9 @@ export default {
       themeLight: '浅色',
       themeDark: '深色',
       themeSystem: '系统',
+      textSizeTitle: '文字大小：{size}',
+      textSizeDefault: '默认',
+      textSizeLarge: '大',
     },
   },
 

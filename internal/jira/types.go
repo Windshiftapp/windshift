@@ -395,12 +395,23 @@ type JiraIssueFields struct {
 	Sprint       any                     `json:"sprint"` // Can be object or customfield
 	Epic         *JiraIssue              `json:"epic"`   // Epic link for stories
 	CustomFields map[string]any          `json:"-"`      // Populated separately
+	// StatusCategoryChanged is when the issue entered its current status
+	// category. Jira Cloud sends it even for issues without a resolution; Data
+	// Center does not have it.
+	StatusCategoryChanged string `json:"statuscategorychangedate"`
 	// Watchers is populated from the paged issue-watchers endpoint. The issue
 	// payload contains only Watches.Count and never the identities needed for
 	// first-class Windshift item_watches rows.
 	Watchers                   []JiraUser `json:"-"`
 	WatcherIdentitiesAvailable bool       `json:"-"`
 	WatcherFetchError          string     `json:"-"`
+}
+
+// AttachmentMediaClient is the optional Cloud capability to look up the Media
+// Services id of an attachment. ADF media nodes carry that id, while the issue
+// payload lists attachments only by their Jira id.
+type AttachmentMediaClient interface {
+	GetAttachmentMediaID(ctx context.Context, attachmentID string) (string, error)
 }
 
 // IssueWatchersClient is the optional per-issue watcher capability shared by
@@ -562,6 +573,7 @@ type JiraAttachment struct {
 	MimeType  string    `json:"mimeType"`
 	Content   string    `json:"content"` // URL to download
 	Thumbnail string    `json:"thumbnail"`
+	MediaID   string    `json:"-"` // Media Services id used by ADF media nodes, see AttachmentMediaClient
 }
 
 // JiraCommentContainer holds comments with pagination info

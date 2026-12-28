@@ -131,7 +131,12 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 			respondInternalError(w, r, cfErr)
 			return
 		}
-		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName())
+		visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(authUser.ID)
+		if err != nil {
+			respondInternalError(w, r, err)
+			return
+		}
+		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithVisibleWorkspaces(visibleWorkspaceIDs)
 		resolvedQuery := cql.SubstituteFunctions(vqlQuery, cql.UserContext(authUser.ID))
 		filterSQL, filterArgs, err = evaluator.EvaluateToSQL(resolvedQuery)
 		if err != nil {

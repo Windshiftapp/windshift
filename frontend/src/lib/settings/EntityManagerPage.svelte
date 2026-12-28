@@ -5,11 +5,13 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Button from '../components/Button.svelte';
   import DataTable from '../components/DataTable.svelte';
+  import SearchInput from '../components/SearchInput.svelte';
   import PageHeader from '../layout/PageHeader.svelte';
   import EntityFormModal from './EntityFormModal.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
   import { confirm } from '../composables/useConfirm.js';
   import { t } from '../stores/i18n.svelte.js';
+  import { errorToast, userErrorMessage } from '../stores/toasts.svelte.js';
   import { toHotkeyString } from '../utils/keyboardShortcuts.js';
   import './settings-form.css';
 
@@ -33,6 +35,9 @@
    *   emptyMessage?: string,
    *   emptyDescription?: string,
    *   emptyIcon?: any,
+   *   searchText?: ((item: any) => string) | null,
+   *   searchPlaceholder?: string,
+   *   searchTestid?: string,
    *   columns?: any[],
    *   load: () => Promise<any[]>,
    *   create?: () => Promise<any>,
@@ -46,7 +51,6 @@
    *   actionTriggerTestid?: ((item: any) => string) | null,
    *   confirmTestid?: string,
    *   formMaxWidth?: string,
-   *   errorTestid?: string,
    *   canActOn?: (item: any) => boolean,
    *   rowTestid?: (item: any) => string,
    *   rowAttrs?: (item: any) => Record<string, any>,
@@ -80,6 +84,9 @@
     emptyMessage = '',
     emptyDescription = '',
     emptyIcon = icon,
+    searchText = null,
+    searchPlaceholder = '',
+    searchTestid = undefined,
     columns = [],
     load,
     create = undefined,
@@ -93,7 +100,6 @@
     actionTriggerTestid = null,
     confirmTestid = 'entity-form-confirm',
     formMaxWidth = 'max-w-lg',
-    errorTestid = undefined,
     canActOn = () => true,
     rowTestid = undefined,
     rowAttrs = undefined,
@@ -118,12 +124,18 @@
   let items = $state([]);
   let loading = $state(true);
   let saving = $state(false);
-  let error = $state(null);
   let showForm = $state(false);
   let editingItem = $state(null);
+  let searchQuery = $state('');
+
+  const visibleItems = $derived.by(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!searchText || query === '') return items;
+    return items.filter((item) => searchText(item).toLowerCase().includes(query));
+  });
+  const hasNoMatches = $derived(items.length > 0 && visibleItems.length === 0);
 
   function reportError(err, phase, item = editingItem) {
-    // Returning false lets the scaffold fall back to its own error banner.
     if (onError && onError(err, phase, item) !== false) {
       return;
     }
@@ -132,13 +144,12 @@
       save: t('dialogs.alerts.failedToSave', { error: title }),
       delete: t('dialogs.alerts.failedToDelete', { error: title }),
     }[phase];
-    error = err?.message || errorLabels[phase] || fallback;
+    errorToast(userErrorMessage(err, errorLabels[phase] || fallback));
   }
 
   async function reload() {
     try {
       loading = true;
-      error = null;
       items = (await load()) ?? [];
     } catch (err) {
       reportError(err, 'load');
@@ -173,7 +184,7 @@
     if (saving || submitDisabled()) return;
     const validationError = onValidate?.();
     if (validationError) {
-      error = validationError;
+      errorToast(validationError);
       return;
     }
     saving = true;
@@ -264,16 +275,23 @@
   {/snippet}
 </PageHeader>
 
-{#if error}
-  <div class="error" data-testid={errorTestid}>{error}</div>
+{#if searchText}
+  <div class="mb-6">
+    <SearchInput
+      bind:value={searchQuery}
+      placeholder={searchPlaceholder}
+      class="max-w-md"
+      dataTestid={searchTestid}
+    />
+  </div>
 {/if}
 
 <DataTable
   {columns}
-  data={items}
+  data={visibleItems}
   keyField="id"
-  {emptyMessage}
-  {emptyDescription}
+  emptyMessage={hasNoMatches ? t('search.noSearchResults') : emptyMessage}
+  emptyDescription={hasNoMatches ? '' : emptyDescription}
   {emptyIcon}
   rowAttrs={resolvedRowAttrs}
   actionItems={resolvedActionItems}
