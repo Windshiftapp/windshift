@@ -271,23 +271,7 @@ func listPageHistory(deps Deps) pageOperation[models.PageRevision] {
 		if err != nil {
 			return nil, page, total, pageError(err)
 		}
-		// Revision authors are identities: hide everyone except the viewer,
-		// admins, and viewers with the user-directory permission (legacy
-		// filterPageRevisionAuthors).
-		isAdmin, _ := deps.SystemAdmins.IsSystemAdmin(user.ID)
-		hasListPermission, _ := deps.GlobalPermission.HasGlobalPermission(user.ID, models.PermissionUserList)
-		filterPageRevisionAuthors(revisions, user.ID, isAdmin, hasListPermission)
 		return revisions, page, total, nil
-	}
-}
-
-func filterPageRevisionAuthors(revisions []models.PageRevision, userID int, isAdmin, hasListPermission bool) {
-	for i := range revisions {
-		author := revisions[i].Author
-		if author == nil || author.ID == userID || isAdmin || (hasListPermission && author.IsActive) {
-			continue
-		}
-		revisions[i].Author = nil
 	}
 }
 

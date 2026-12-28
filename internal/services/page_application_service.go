@@ -289,7 +289,11 @@ func (s *PageApplicationService) ListHistory(userID, workspaceID, pageID, limit,
 		return nil, 0, err
 	}
 	revisions, err := s.pages.ListRevisions(pageID, limit, offset)
-	return revisions, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	s.filterRevisionAuthors(userID, revisions)
+	return revisions, total, nil
 }
 
 func (s *PageApplicationService) GetRevision(userID, workspaceID, pageID, revisionID int) (*models.PageRevision, error) {
@@ -303,7 +307,26 @@ func (s *PageApplicationService) GetRevision(userID, workspaceID, pageID, revisi
 		}
 		return nil, err
 	}
-	return revision, nil
+	revisions := []models.PageRevision{*revision}
+	s.filterRevisionAuthors(userID, revisions)
+	return &revisions[0], nil
+}
+
+// filterRevisionAuthors hides revision identities unless the viewer is the
+// author, an admin, or holds users:list for an active author.
+func (s *PageApplicationService) filterRevisionAuthors(userID int, revisions []models.PageRevision) {
+	if len(revisions) == 0 {
+		return
+	}
+	isAdmin, _ := s.pageAuth.IsSystemAdmin(userID)
+	hasListPermission, _ := s.pageAuth.HasGlobalPermission(userID, models.PermissionUserList)
+	for i := range revisions {
+		author := revisions[i].Author
+		if author == nil || author.ID == userID || isAdmin || (hasListPermission && author.IsActive) {
+			continue
+		}
+		revisions[i].Author = nil
+	}
 }
 
 func (s *PageApplicationService) GetPermissions(userID, workspaceID, pageID int) (PagePermissionsResult, error) {

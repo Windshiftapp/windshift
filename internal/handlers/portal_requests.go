@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"windshift/internal/fileserve"
 	"windshift/internal/markdown"
@@ -297,7 +298,43 @@ func (h *PortalHandler) GetRequestAttachments(w http.ResponseWriter, r *http.Req
 		respondInternalError(w, r, err)
 		return
 	}
-	respondJSONOK(w, attachments)
+	projected := make([]portalRequestAttachment, len(attachments))
+	for i := range attachments {
+		projected[i] = portalRequestAttachmentFromModel(attachments[i])
+	}
+	respondJSONOK(w, projected)
+}
+
+// portalRequestAttachment is the portal-safe attachment projection. Internal
+// uploader identity stays on the authenticated attachment surfaces.
+type portalRequestAttachment struct {
+	ID                         int       `json:"id"`
+	ItemID                     *int      `json:"item_id,omitempty"`
+	Filename                   string    `json:"filename"`
+	OriginalFilename           string    `json:"original_filename"`
+	MimeType                   string    `json:"mime_type"`
+	FileSize                   int64     `json:"file_size"`
+	UploadedByPortalCustomerID *int      `json:"uploaded_by_portal_customer_id,omitempty"`
+	HasThumbnail               bool      `json:"has_thumbnail"`
+	IsInternal                 bool      `json:"is_internal"`
+	CreatedAt                  time.Time `json:"created_at"`
+	UploaderPortalCustomerName string    `json:"uploader_portal_customer_name,omitempty"`
+}
+
+func portalRequestAttachmentFromModel(attachment models.Attachment) portalRequestAttachment {
+	return portalRequestAttachment{
+		ID:                         attachment.ID,
+		ItemID:                     attachment.ItemID,
+		Filename:                   attachment.Filename,
+		OriginalFilename:           attachment.OriginalFilename,
+		MimeType:                   attachment.MimeType,
+		FileSize:                   attachment.FileSize,
+		UploadedByPortalCustomerID: attachment.UploadedByPortalCustomerID,
+		HasThumbnail:               attachment.HasThumbnail,
+		IsInternal:                 attachment.IsInternal,
+		CreatedAt:                  attachment.CreatedAt,
+		UploaderPortalCustomerName: attachment.UploaderPortalCustomerName,
+	}
 }
 
 // AddRequestAttachment stores a file uploaded by a request participant.
@@ -384,7 +421,11 @@ func (h *PortalHandler) AddRequestAttachment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	respondJSONCreated(w, response)
+	respondJSONCreated(w, map[string]any{
+		"success":    response.Success,
+		"message":    response.Message,
+		"attachment": portalRequestAttachmentFromModel(response.Attachment),
+	})
 }
 
 // DownloadRequestAttachment streams one request attachment to its owner or an

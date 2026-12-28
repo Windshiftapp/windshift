@@ -97,7 +97,7 @@ func (h *PublicBoardHandler) GetPublicBoardItem(w http.ResponseWriter, r *http.R
 		return
 	}
 	detail.Description = rewriteBoardAttachmentURLs(r, detail.Description, req.Slug)
-	detail.DescriptionHTML, err = markdown.Render(detail.Description)
+	detail.Description, detail.DescriptionHTML, err = publicBoardMarkdown(detail.Description)
 	if err != nil {
 		respondInternalError(w, r, fmt.Errorf("render public item description: %w", err))
 		return
@@ -105,13 +105,24 @@ func (h *PublicBoardHandler) GetPublicBoardItem(w http.ResponseWriter, r *http.R
 	for i := range detail.Comments {
 		comment := &detail.Comments[i]
 		comment.Content = rewriteBoardAttachmentURLs(r, comment.Content, req.Slug)
-		comment.ContentHTML, err = markdown.Render(comment.Content)
+		comment.Content, comment.ContentHTML, err = publicBoardMarkdown(comment.Content)
 		if err != nil {
 			respondInternalError(w, r, fmt.Errorf("render public comment: %w", err))
 			return
 		}
 	}
 	respondJSONOK(w, detail)
+}
+
+// publicBoardMarkdown projects markdown for anonymous/public board readers.
+// Internal page links degrade to their visible text and mention tokens lose
+// embedded user ids in both the raw markdown and rendered HTML forms.
+func publicBoardMarkdown(content string) (raw, html string, err error) {
+	raw = markdown.StripMentionIDs(markdown.RewritePageLinksInMarkdown(content, func(int) (string, bool) {
+		return "", false
+	}))
+	html, err = markdown.Render(raw)
+	return raw, html, err
 }
 
 func (h *PublicBoardHandler) GetPublicBoard(w http.ResponseWriter, r *http.Request) {

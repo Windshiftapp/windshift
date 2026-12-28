@@ -2620,6 +2620,9 @@ func (s *ItemApplicationService) historyUserName(res *historyResolution, id int)
 }
 
 func (s *ItemApplicationService) historyMilestoneName(res *historyResolution, id int) string {
+	if !s.milestoneVisible(res.userID, id) {
+		return ""
+	}
 	if res.milestoneNames != nil {
 		return res.milestoneNames[id]
 	}
@@ -2690,6 +2693,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "creator_portal_customer_id":
 		return s.resolver.ResolvePortalCustomerName(id)
 	case "workspace_id":
+		if !s.workspaceVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveWorkspaceName(id)
 	case "team_id":
 		return s.resolver.ResolveTeamName(id)
@@ -2698,6 +2704,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "status_id":
 		return s.resolver.ResolveStatusName(id)
 	case "parent_id", "merged_into_item_id", "merged_item_id", "split_item_id":
+		if !s.relatedItemVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveItemKey(id)
 	case "related_work_item_id":
 		if !s.relatedItemVisible(res.userID, id) {
@@ -2716,6 +2725,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "item_type_id":
 		return s.resolver.ResolveItemTypeName(id)
 	case "iteration_id":
+		if !s.iterationVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveIterationName(id)
 	default:
 		return ""

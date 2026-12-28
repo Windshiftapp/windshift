@@ -722,25 +722,32 @@ func (r *ItemRepository) ListChildBriefings(workspaceID, parentID, limit int) ([
 	return out, nil
 }
 
-func (r *ItemRepository) ListChildTitles(parentID int) ([]string, error) {
-	rows, err := r.db.Query(`SELECT title FROM items WHERE parent_id = ?`, parentID)
+// ChildTitleSummary identifies one direct child and its workspace so callers
+// can apply workspace visibility before using the title.
+type ChildTitleSummary struct {
+	WorkspaceID int
+	Title       string
+}
+
+func (r *ItemRepository) ListChildTitles(parentID int) ([]ChildTitleSummary, error) {
+	rows, err := r.db.Query(`SELECT workspace_id, title FROM items WHERE parent_id = ?`, parentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list child titles: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	titles := []string{}
+	children := []ChildTitleSummary{}
 	for rows.Next() {
-		var title string
-		if err := rows.Scan(&title); err != nil {
+		var child ChildTitleSummary
+		if err := rows.Scan(&child.WorkspaceID, &child.Title); err != nil {
 			return nil, fmt.Errorf("failed to scan child title: %w", err)
 		}
-		titles = append(titles, title)
+		children = append(children, child)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate child titles: %w", err)
 	}
-	return titles, nil
+	return children, nil
 }
 
 // GetTitles omits missing IDs because callers hydrate mixed entity sets.

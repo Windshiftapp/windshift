@@ -46,6 +46,11 @@ func (s *PagePermissionService) IsSystemAdmin(userID int) (bool, error) {
 	return s.perm.IsSystemAdmin(userID)
 }
 
+// HasGlobalPermission checks a global permission such as the user directory.
+func (s *PagePermissionService) HasGlobalPermission(userID int, permission string) (bool, error) {
+	return s.perm.HasGlobalPermission(userID, permission)
+}
+
 // Can reports whether userID may perform op on pageID. Cross-workspace and
 // missing pages return false to avoid leaking existence. Archived pages allow
 // view and restore only to system or workspace admins.

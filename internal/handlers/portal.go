@@ -1131,11 +1131,11 @@ func (h *PortalHandler) appendWorkspacePageHits(config models.ChannelConfig, que
 			"source":       "workspace_page",
 			"page_id":      hit.PageID,
 			"workspace_id": hit.WorkspaceID,
-			"title":        hit.Title,
-			"highlight":    hit.Snippet,
+			"title":        markdown.StripMentionIDs(hit.Title),
+			"highlight":    h.portalRawMarkdown(hit.Snippet, config),
 		}
 		if hit.HeadingPath != "" {
-			item["heading_path"] = hit.HeadingPath
+			item["heading_path"] = h.portalRawMarkdown(hit.HeadingPath, config)
 		}
 		*data = append(*data, item)
 	}
@@ -1208,8 +1208,8 @@ func (h *PortalHandler) GetKnowledgeBasePage(w http.ResponseWriter, r *http.Requ
 		"source":       "workspace_page",
 		"page_id":      page.ID,
 		"workspace_id": page.WorkspaceID,
-		"title":        page.Title,
-		"content":      page.Content,
+		"title":        markdown.StripMentionIDs(page.Title),
+		"content":      h.portalRawMarkdown(page.Content, config),
 		"updated_at":   page.UpdatedAt,
 	})
 }
