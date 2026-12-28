@@ -27,6 +27,7 @@
   } = $props();
 
   let editorComponent = $state(null);
+  let editorReady = $state(false);
   let diagramName = $state('');
   let initialData = $state(null);
   let loadingSeed = $state(false);
@@ -45,8 +46,10 @@
       loadError = '';
       diagramName = '';
       editorBaselineFingerprint = null;
+      editorReady = false;
       return;
     }
+    editorReady = false;
     diagramName = initialName || t('editors.diagramUntitled');
     if (mode === 'edit' && initialAttachmentId && initialAttachmentId !== lastLoadedId) {
       lastLoadedId = initialAttachmentId;
@@ -87,7 +90,7 @@
   }
 
   async function handleSave() {
-    if (!editorComponent || !workspaceId || !pageId) return;
+    if (!editorComponent || !editorReady || !workspaceId || !pageId) return;
     saving = true;
     try {
       const sceneData = editorComponent.getSceneData();
@@ -188,7 +191,7 @@
           </Button>
           <Button
             variant="primary"
-            disabled={saving || loadingSeed || !!loadError || !editorComponent}
+            disabled={saving || loadingSeed || !!loadError || !editorComponent || !editorReady}
             loading={saving}
             onclick={handleSave}
             dataTestid="page-diagram-save"
@@ -211,6 +214,7 @@
             bind:this={editorComponent}
             initialData={initialData}
             onChange={handleEditorChange}
+            onready={() => { editorReady = true; }}
             theme={themeStore.resolvedTheme}
           />
         {/if}

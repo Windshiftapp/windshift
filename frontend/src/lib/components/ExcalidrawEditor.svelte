@@ -8,12 +8,13 @@
     prepareExcalidrawInitialData,
   } from './excalidrawSetup.js';
 
-  let { initialData = null, onChange = () => {}, theme = 'light', readOnly = false } = $props();
+  let { initialData = null, onChange = () => {}, onready = () => {}, theme = 'light', readOnly = false } = $props();
 
   let container;
   let excalidrawRef;
   let reactComponent;
   let destroyed = false;
+  let ready = false;
 
   onMount(async () => {
     // Excalidraw otherwise falls back to esm.sh, which is deliberately blocked
@@ -33,6 +34,10 @@
         viewModeEnabled: readOnly || undefined,
         excalidrawAPI: (api) => {
           excalidrawRef = api;
+          if (!ready) {
+            ready = true;
+            onready();
+          }
         },
         initialData: editorInitialData,
         onChange: (elements, appState, files) => {
