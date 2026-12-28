@@ -28,6 +28,7 @@
   import PageLabelPicker from './PageLabelPicker.svelte';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
   import { workspaceIconMap } from '../../utils/icons.js';
+  import { safeCssColor } from '../../utils/sanitize';
   import { pagesTreeRefresh } from './pagesTreeRefresh.svelte.js';
   import { pagesFocusTitle } from './pagesFocusTitle.svelte.js';
   import { pagesFilter } from './pagesFilter.svelte.js';
@@ -849,13 +850,13 @@
     {#each activeFilterLabels as label (label.id)}
       <span
         class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs"
-        style="background-color: {label.color || '#3B82F6'}1A; color: var(--ds-text); border: 1px solid {label.color || '#3B82F6'};"
+        style="background-color: {safeCssColor(label.color, '#3B82F6')}1A; color: var(--ds-text); border: 1px solid {safeCssColor(label.color, '#3B82F6')};"
         data-testid="pages-filter-chip"
         data-label-id={label.id}
       >
         <span
           class="inline-block w-2 h-2 rounded-full"
-          style="background-color: {label.color || '#3B82F6'};"
+          style="background-color: {safeCssColor(label.color, '#3B82F6')};"
           aria-hidden="true"
         ></span>
         {label.name}
@@ -930,7 +931,7 @@
         {@const page = ctx.node}
         {@const key = documents.get(page.id)?.key}
         {@const PageIcon = page.metadata?.icon ? workspaceIconMap[page.metadata.icon] : null}
-        {@const pageColor = page.metadata?.color || 'var(--ds-text-subtle)'}
+        {@const pageColor = safeCssColor(page.metadata?.color, 'var(--ds-text-subtle)')}
         <button
           class="page-button"
           class:active={ctx.active}

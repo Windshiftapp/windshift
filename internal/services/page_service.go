@@ -1377,6 +1377,12 @@ func normalizePageMetadata(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
 		return "", ErrPageMetadataInvalid
 	}
+	if rawColor, ok := obj["color"]; ok {
+		color, ok := rawColor.(string)
+		if !ok || (color != "" && !models.IsHexColor(color)) {
+			return "", ErrPageMetadataInvalid
+		}
+	}
 	clean, err := json.Marshal(obj)
 	if err != nil {
 		return "", ErrPageMetadataInvalid

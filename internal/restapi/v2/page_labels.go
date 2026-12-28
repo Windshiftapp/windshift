@@ -233,7 +233,7 @@ func pageLabelError(err error) error {
 	switch {
 	case errors.Is(err, repository.ErrNotFound), errors.Is(err, services.ErrPageLabelWorkspaceMismatch):
 		return newError(http.StatusNotFound, "not_found", "Page label was not found")
-	case errors.Is(err, services.ErrPageLabelNameRequired), errors.Is(err, services.ErrPageLabelIDRequired):
+	case errors.Is(err, services.ErrPageLabelNameRequired), errors.Is(err, services.ErrPageLabelIDRequired), errors.Is(err, services.ErrLabelColorInvalid):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, repository.ErrDuplicateEntry):
 		return newError(http.StatusConflict, "conflict", "Page label already exists or is already assigned")

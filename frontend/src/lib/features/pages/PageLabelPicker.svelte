@@ -9,6 +9,7 @@
   import { pageLabels } from '../../api/pages.js';
   import { t } from '../../stores/i18n.svelte.js';
   import { errorToast } from '../../stores/toasts.svelte.js';
+  import { safeCssColor } from '../../utils/sanitize';
   import Button from '../../components/Button.svelte';
   import Input from '../../components/Input.svelte';
 
@@ -196,7 +197,7 @@
             >
               <span
                 class="swatch"
-                style="background-color: {label.color || '#3B82F6'};"
+                style="background-color: {safeCssColor(label.color, '#3B82F6')};"
                 aria-hidden="true"
               ></span>
               <span class="name">{label.name}</span>

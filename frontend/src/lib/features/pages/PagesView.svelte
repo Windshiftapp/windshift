@@ -21,6 +21,7 @@
   import Lozenge from '../../components/Lozenge.svelte';
   import { requirements as requirementsApi } from '../../api/requirements.js';
   import { workspaceIconMap } from '../../utils/icons.js';
+  import { safeCssColor } from '../../utils/sanitize';
   import { parseMarkdownHeadings, slugify } from './markdownToc.js';
   import { confirm } from '../../composables/useConfirm.js';
   import { useDocumentTitle } from '../../composables/useDocumentTitle.svelte.js';
@@ -88,7 +89,7 @@
   let pickerIcon = $state('Plus');
   let pickerColor = $state('#3b82f6');
   let PageTitleIcon = $derived(selectedPage?.metadata?.icon ? workspaceIconMap[selectedPage.metadata.icon] : null);
-  let pageTitleIconColor = $derived(selectedPage?.metadata?.color || 'var(--ds-text-subtle)');
+  let pageTitleIconColor = $derived(safeCssColor(selectedPage?.metadata?.color, 'var(--ds-text-subtle)'));
 
   // 'idle' = nothing to save; 'pending' = waiting for the debounce
   // timer; 'saving' = request in flight; 'saved' = last write
@@ -200,7 +201,7 @@
       draftTitle = page.title;
       draftContent = page.content;
       pickerIcon = page.metadata?.icon || 'Plus';
-      pickerColor = page.metadata?.color || '#3b82f6';
+      pickerColor = safeCssColor(page.metadata?.color, '#3b82f6');
       dirty = false;
       saveStatus = 'idle';
       pageEffectiveLevel = '';
@@ -533,7 +534,7 @@
       if (selectedPage?.id === updated.id) {
         selectedPage = mergePageUpdate(selectedPage, updated, draftContent);
         pickerIcon = updated.metadata?.icon || 'Plus';
-        pickerColor = updated.metadata?.color || '#3b82f6';
+        pickerColor = safeCssColor(updated.metadata?.color, '#3b82f6');
       }
       pagesTreeRefresh.bump();
     } catch (err) {

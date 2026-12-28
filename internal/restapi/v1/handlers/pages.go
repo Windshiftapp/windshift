@@ -215,17 +215,7 @@ func (h *PageHandler) Search(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	pages, err := h.service.SearchByKeyword(wsID, query, parseSearchLimit(r))
-	if err != nil {
-		h.RespondInternalError(w, r)
-		return
-	}
-
-	ids := make([]int, len(pages))
-	for i := range pages {
-		ids[i] = pages[i].ID
-	}
-	visible, err := h.pageAuth.ListVisiblePageIDs(user.ID, wsID, ids)
+	pages, err := h.application.Search(user.ID, wsID, query, parseSearchLimit(r))
 	if err != nil {
 		h.RespondInternalError(w, r)
 		return
@@ -237,9 +227,6 @@ func (h *PageHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]dto.PageResponse, 0, len(pages))
 	for i := range pages {
-		if !visible[pages[i].ID] {
-			continue
-		}
 		// Search returns metadata; fetch the body from the page endpoint.
 		pages[i].Content = ""
 		items = append(items, dto.MapPageToResponse(&pages[i], getBaseURL(r)))

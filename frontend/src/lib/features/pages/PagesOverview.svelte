@@ -8,6 +8,7 @@
   import StateDisplay from '../../components/StateDisplay.svelte';
   import { formatRelativeCompact } from '../../utils/dateFormatter.js';
   import { workspaceIconMap } from '../../utils/icons.js';
+  import { safeCssColor } from '../../utils/sanitize';
   import { t } from '../../stores/i18n.svelte.js';
   import { pagesTreeRefresh } from './pagesTreeRefresh.svelte.js';
   import { selectOverviewPages } from './pageState.js';
@@ -88,7 +89,7 @@
                 <PageIcon
                   size={20}
                   class="text-[var(--page-icon-color)]"
-                  style="--page-icon-color: {page.metadata?.color || 'var(--ds-text-subtle)'};"
+                  style="--page-icon-color: {safeCssColor(page.metadata?.color, 'var(--ds-text-subtle)')};"
                   aria-hidden="true"
                 />
               {:else}
