@@ -214,6 +214,13 @@ func projectPublicBoard(source *repository.PublicBoardSource, config *models.Boa
 	statusToColumn := publicBoardStatusColumns(config)
 	byID := make(map[int]models.PublicBoardMilestone)
 	for _, item := range items {
+		if item.StatusID == nil {
+			continue
+		}
+		idx, found := statusToColumn[*item.StatusID]
+		if !found {
+			continue
+		}
 		var milestones []int
 		if source.Swimlanes {
 			for _, m := range item.Milestones {
@@ -224,13 +231,6 @@ func projectPublicBoard(source *repository.PublicBoardSource, config *models.Boa
 				}
 				byID[m.ID] = lane
 			}
-		}
-		if item.StatusID == nil {
-			continue
-		}
-		idx, found := statusToColumn[*item.StatusID]
-		if !found {
-			continue
 		}
 		card := models.PublicBoardCard{
 			Key: item.WorkspaceKey + "-" + strconv.Itoa(item.WorkspaceItemNumber), Title: item.Title,

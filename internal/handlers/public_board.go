@@ -114,15 +114,28 @@ func (h *PublicBoardHandler) GetPublicBoardItem(w http.ResponseWriter, r *http.R
 	respondJSONOK(w, detail)
 }
 
-// publicBoardMarkdown projects markdown for anonymous/public board readers.
-// Internal page links degrade to their visible text and mention tokens lose
-// embedded user ids in both the raw markdown and rendered HTML forms.
-func publicBoardMarkdown(content string) (raw, html string, err error) {
-	raw = markdown.StripMentionIDs(markdown.RewritePageLinksInMarkdown(content, func(int) (string, bool) {
+// publicBoardText projects plain or markdown text for anonymous/public board
+// readers. Internal page links degrade to their visible text and mention
+// tokens lose embedded user ids.
+func publicBoardText(content string) string {
+	return markdown.StripMentionIDs(markdown.RewritePageLinksInMarkdown(content, func(int) (string, bool) {
 		return "", false
 	}))
+}
+
+// publicBoardMarkdown projects markdown for anonymous/public board readers.
+// Both raw markdown and rendered HTML are scrubbed so alternate CommonMark link
+// forms cannot retain an internal page destination.
+func publicBoardMarkdown(content string) (raw, html string, err error) {
+	raw = publicBoardText(content)
 	html, err = markdown.Render(raw)
-	return raw, html, err
+	if err != nil {
+		return raw, "", err
+	}
+	html = markdown.RewritePageLinks(html, func(int) (string, bool) {
+		return "", false
+	})
+	return raw, html, nil
 }
 
 func (h *PublicBoardHandler) GetPublicBoard(w http.ResponseWriter, r *http.Request) {
@@ -135,6 +148,7 @@ func (h *PublicBoardHandler) GetPublicBoard(w http.ResponseWriter, r *http.Reque
 		publicBoardError(w, r, "board", err)
 		return
 	}
+	board.Collection.Description = publicBoardText(board.Collection.Description)
 	respondJSONOK(w, board)
 }
 

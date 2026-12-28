@@ -775,6 +775,9 @@ type Deps struct {
 	// RateLimiter is the per-user request-rate backstop for authenticated v2
 	// routes. Optional: nil leaves v2 unthrottled.
 	RateLimiter requestLimiter
+	// PublicBoardRateLimiter bounds anonymous portal board reads by IP, sharing
+	// the standalone public-board limiter. Optional: nil leaves them unthrottled.
+	PublicBoardRateLimiter requestLimiter
 	// SLA serves the read-only item SLA state and compliance report. Optional:
 	// nil keeps the routes registered but answering not-found.
 	SLA *sla.Engine

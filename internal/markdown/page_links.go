@@ -11,7 +11,7 @@ import (
 // guarantees the href is exactly the page scheme with a numeric ID, and
 // bluemonday escapes attribute values, so the strict shape below is the only
 // shape that can occur.
-var pageLinkPattern = regexp.MustCompile(`(?s)<a\b[^>]*\bhref="page:(\d+)"[^>]*>(.*?)</a>`)
+var pageLinkPattern = regexp.MustCompile(`(?is)<a\b[^>]*\bhref="page:(\d+)"[^>]*>(.*?)</a>`)
 
 // RewritePageLinks rewrites sanitized HTML anchors whose destination is a
 // page link (href="page:<id>") using resolve. Resolvable links get their href
@@ -19,7 +19,7 @@ var pageLinkPattern = regexp.MustCompile(`(?s)<a\b[^>]*\bhref="page:(\d+)"[^>]*>
 // existence-leaking anchor survives. Everything else passes through
 // unchanged. Resolve may be called more than once per link.
 func RewritePageLinks(html string, resolve func(pageID int) (href string, ok bool)) string {
-	if html == "" || resolve == nil || !strings.Contains(html, `href="page:`) {
+	if html == "" || resolve == nil || !strings.Contains(strings.ToLower(html), `href="page:`) {
 		return html
 	}
 	return pageLinkPattern.ReplaceAllStringFunc(html, func(match string) string {
@@ -39,9 +39,24 @@ func RewritePageLinks(html string, resolve func(pageID int) (href string, ok boo
 	})
 }
 
-// markdownPageLinkPattern matches the markdown link form `[text](page:<id>)`
-// as authored through the editor's page-link picker.
-var markdownPageLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\(page:(\d+)\)`)
+// markdownPageLinkPattern matches markdown links with a page destination:
+// optional angle brackets, surrounding whitespace, an optional title, and
+// common entity spellings of the scheme. Link labels may contain escaped
+// characters, newlines, or one nested bracket pair.
+var markdownPageLinkPattern = regexp.MustCompile(`(?is)\[((?:\\.|[^\[\]\\]|\[(?:\\.|[^\[\]\\])*\])*)\]\(\s*(?:<\s*(?:page|&#0*112;age|&#[xX]0*70;age):(\d+)\s*>|(?:page|&#0*112;age|&#[xX]0*70;age):(\d+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`)
+
+// markdownPageDestinationPattern is the fail-closed fallback for links whose
+// label is too deeply nested for the patterned rewrite. It strips only the
+// page destination, never leaving an id in the raw markdown.
+var markdownPageDestinationPattern = regexp.MustCompile(`(?i)\]\(\s*(?:<\s*(?:page|&#0*112;age|&#[xX]0*70;age):\d+\s*>|(?:page|&#0*112;age|&#[xX]0*70;age):\d+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`)
+
+// markdownPageDefinitionPattern matches reference-style link definitions whose
+// destination is an internal page. Removing the definition keeps the id out of
+// the raw markdown; any remaining reference is plain text, not a page link.
+var markdownPageDefinitionPattern = regexp.MustCompile(`(?im)^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<[ \t]*(?:page|&#0*112;age|&#[xX]0*70;age):\d+[ \t]*>|(?:page|&#0*112;age|&#[xX]0*70;age):\d+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*(?:\r?\n|$)`)
+
+// markdownPageAutolinkPattern matches autolinked page destinations.
+var markdownPageAutolinkPattern = regexp.MustCompile(`(?i)<page:\d+>`)
 
 // RewritePageLinksInMarkdown rewrites markdown page links the same way
 // RewritePageLinks rewrites their sanitized HTML form: resolvable links get
@@ -51,15 +66,19 @@ var markdownPageLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\(page:(\d+)\)`)
 // read-only editor need — the readonly pipeline renders markdown structure
 // and treats raw HTML as inert text.
 func RewritePageLinksInMarkdown(md string, resolve func(pageID int) (href string, ok bool)) string {
-	if md == "" || resolve == nil || !strings.Contains(md, "](page:") {
+	if md == "" || resolve == nil {
 		return md
 	}
-	return markdownPageLinkPattern.ReplaceAllStringFunc(md, func(match string) string {
+	md = markdownPageLinkPattern.ReplaceAllStringFunc(md, func(match string) string {
 		parts := markdownPageLinkPattern.FindStringSubmatch(match)
 		if parts == nil {
 			return match
 		}
-		pageID, err := strconv.Atoi(parts[2])
+		rawID := parts[2]
+		if rawID == "" {
+			rawID = parts[3]
+		}
+		pageID, err := strconv.Atoi(rawID)
 		if err != nil {
 			return parts[1]
 		}
@@ -69,4 +88,7 @@ func RewritePageLinksInMarkdown(md string, resolve func(pageID int) (href string
 		}
 		return "[" + parts[1] + "](" + href + ")"
 	})
+	md = markdownPageDestinationPattern.ReplaceAllString(md, "]")
+	md = markdownPageDefinitionPattern.ReplaceAllString(md, "")
+	return markdownPageAutolinkPattern.ReplaceAllString(md, "")
 }

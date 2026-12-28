@@ -2201,6 +2201,7 @@ func (s *Server) initialize() error {
 		CSRF:                         v2CSRF,
 		Concurrency:                  s.userConcurrency,
 		RateLimiter:                  s.v2RateLimiter,
+		PublicBoardRateLimiter:       s.publicBoardLimiter,
 	}
 	if webAuthnHandler != nil {
 		v2Deps.PasskeyLogin = webAuthnHandler

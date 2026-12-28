@@ -44,16 +44,29 @@ func validatePortalExperienceSettings(input PortalExperienceSettings) error {
 	return nil
 }
 
+// experienceSettingsRevision contains only the fields edited by the experience
+// endpoint, so channel credentials never contribute to a returned revision.
+type experienceSettingsRevision struct {
+	Presentation  string
+	Navigation    []string
+	DefaultModule string
+}
+
 func experienceSettings(config string) (PortalExperienceSettings, error) {
 	var value models.ChannelConfig
 	if err := json.Unmarshal([]byte(config), &value); err != nil {
 		return PortalExperienceSettings{}, err
 	}
-	digest := sha256.Sum256([]byte(config))
-	settings := PortalExperienceSettings{Revision: hex.EncodeToString(digest[:]), Presentation: value.PortalPresentation, Navigation: value.PortalNavigation, DefaultModule: value.PortalDefaultModule}
+	settings := PortalExperienceSettings{Presentation: value.PortalPresentation, Navigation: value.PortalNavigation, DefaultModule: value.PortalDefaultModule}
 	if settings.Presentation == "" {
 		settings.Presentation = "classic"
 	}
+	revision, err := json.Marshal(experienceSettingsRevision{settings.Presentation, settings.Navigation, settings.DefaultModule})
+	if err != nil {
+		return PortalExperienceSettings{}, err
+	}
+	digest := sha256.Sum256(revision)
+	settings.Revision = hex.EncodeToString(digest[:])
 	return settings, nil
 }
 
