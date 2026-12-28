@@ -187,7 +187,7 @@ func (tm *TokenManager) validateToken(token string) (*models.User, *models.APITo
 				case !entry.User.IsActive:
 					tm.cache.Delete(cacheKey) //nolint:errcheck // best-effort cache eviction
 				default:
-					go tm.updateLastUsed(entry.APIToken.ID)
+					tm.updateLastUsed(entry.APIToken.ID)
 					user := entry.User
 					apiToken := entry.APIToken
 					apiToken.OAuthClientID = entry.OAuthClientID
@@ -271,7 +271,7 @@ func (tm *TokenManager) validateToken(token string) (*models.User, *models.APITo
 			}
 		}
 
-		go tm.updateLastUsed(apiToken.ID)
+		tm.updateLastUsed(apiToken.ID)
 
 		return &user, &apiToken, nil
 	}
