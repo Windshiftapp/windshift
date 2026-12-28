@@ -382,10 +382,11 @@ func (s *MagicLinkService) GetPortalCustomerByEmail(email string) (customerID in
 	return customerID, firstName, nil
 }
 
-// CleanupExpiredMagicLinks removes expired magic link tokens
+// CleanupExpiredMagicLinks removes magic link tokens that expired or were used more than 24 hours ago.
 func (s *MagicLinkService) CleanupExpiredMagicLinks() error {
-	query := `DELETE FROM portal_customer_magic_links WHERE expires_at < ? OR used_at IS NOT NULL`
-	_, err := s.db.ExecWrite(query, time.Now().Add(-24*time.Hour)) // Keep used/expired links for 24 hours for auditing
+	query := `DELETE FROM portal_customer_magic_links WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)`
+	cutoff := time.Now().Add(-24 * time.Hour)
+	_, err := s.db.ExecWrite(query, cutoff, cutoff)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired magic links: %w", err)
 	}
