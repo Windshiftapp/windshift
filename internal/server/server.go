@@ -1296,6 +1296,7 @@ func (s *Server) initialize() error {
 	// customer-facing "you were added" notice.
 	participantService := services.NewItemParticipantService(s.db)
 	participantService.SetNotifier(emailReplyService)
+	participantService.SetPermissionService(permService)
 
 	// Wire the helpdesk automation nodes (WI-1132/WI-1138). The reply
 	// service doubles as the customer notifier for notify_customer.

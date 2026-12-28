@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"strings"
+	"time"
 
 	"windshift/internal/database"
 	"windshift/internal/models"
@@ -40,6 +41,7 @@ type ParticipantNotifier interface {
 // participants and never reach this service.
 type ItemParticipantService struct {
 	db           database.Database
+	permissions  *PermissionService
 	participants *repository.ItemParticipantRepository
 	customers    *repository.PortalCustomerRepository
 	items        *repository.ItemRepository
@@ -50,6 +52,12 @@ type ItemParticipantService struct {
 // added. Call before serving requests.
 func (s *ItemParticipantService) SetNotifier(notifier ParticipantNotifier) {
 	s.notifier = notifier
+}
+
+// SetPermissionService wires the permission service used to check whether an
+// actor may reference an existing portal customer. Call before serving requests.
+func (s *ItemParticipantService) SetPermissionService(permissions *PermissionService) {
+	s.permissions = permissions
 }
 
 // NewItemParticipantService creates the participant application boundary.
@@ -71,7 +79,7 @@ func (s *ItemParticipantService) List(itemID int) ([]models.ItemParticipant, err
 // item-history entry only when a new participant is actually added. It returns
 // the full participant list and whether a new row was created.
 func (s *ItemParticipantService) Add(ctx context.Context, actorID, itemID int, input ParticipantInput) ([]models.ItemParticipant, bool, error) {
-	customerID, email, err := s.resolveCustomer(ctx, input)
+	customerID, email, err := s.resolveCustomer(ctx, actorID, input)
 	if err != nil {
 		return nil, false, err
 	}
@@ -133,13 +141,26 @@ func (s *ItemParticipantService) Remove(ctx context.Context, actorID, itemID, cu
 
 // resolveCustomer maps the input to a portal customer id. An unknown email
 // creates the customer with agent provenance (WI-1553); existing customers are
-// reused. It also returns the customer email for history.
-func (s *ItemParticipantService) resolveCustomer(ctx context.Context, input ParticipantInput) (customerID int, email string, err error) {
+// reused. A numeric customer id is accepted only when the actor may see the
+// customer directory. It also returns the customer email for history.
+func (s *ItemParticipantService) resolveCustomer(ctx context.Context, actorID int, input ParticipantInput) (customerID int, email string, err error) {
 	if input.PortalCustomerID != nil {
 		if *input.PortalCustomerID <= 0 {
 			return 0, "", ErrParticipantIdentityRequired
 		}
-		_, email, err = s.customers.GetIdentity(ctx, *input.PortalCustomerID)
+		permissions := s.permissions
+		closePermissions := func() {}
+		if permissions == nil {
+			permissions, err = NewPermissionService(s.db, PermissionCacheConfig{
+				TTL: 15 * time.Minute, MaxEntries: 32, BatchSize: 100,
+			})
+			if err != nil {
+				return 0, "", fmt.Errorf("resolve participant customer access: %w", err)
+			}
+			closePermissions = func() { _ = permissions.Close() }
+		}
+		defer closePermissions()
+		email, err = loadVisiblePortalCustomerIdentity(ctx, s.db, permissions, actorID, *input.PortalCustomerID)
 		if err != nil {
 			return 0, "", err
 		}

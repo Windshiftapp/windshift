@@ -37,7 +37,7 @@ var bulkEditableItemFields = map[string]struct{}{
 	"title": {}, "description": {}, "priority_id": {},
 	"due_date": {}, "start_date": {}, "end_date": {},
 	"iteration_id": {}, "project_id": {}, "inherit_project": {}, "time_project_id": {},
-	"assignee_id": {}, "team_id": {}, "creator_id": {}, "parent_id": {}, "related_work_item_id": {},
+	"assignee_id": {}, "team_id": {}, "parent_id": {}, "related_work_item_id": {},
 	"story_points": {}, "estimate_minutes": {}, "custom_field_values": {}, "is_task": {},
 	"milestone_ids": {},
 }
@@ -201,7 +201,8 @@ func (s *ItemUpdateService) BulkPatchItems(ctx context.Context, req BulkPatchIte
 	eventRecords := make([]itemevents.UpdateRecord, 0, len(originals))
 	for _, original := range originals {
 		updated := *original
-		if err := validator.ValidateAndApplyUpdates(&updated, fieldsByID[original.ID], req.UserID); err != nil {
+		fields := fieldsByID[original.ID]
+		if err := validator.ValidateAndApplyUpdates(&updated, fields, req.UserID); err != nil {
 			return nil, fmt.Errorf("item %d validation failed: %w", original.ID, err)
 		}
 		// Milestones live in the item_milestones join, which the scalar item
@@ -209,16 +210,26 @@ func (s *ItemUpdateService) BulkPatchItems(ctx context.Context, req BulkPatchIte
 		// this item's workspace, then persist and record it as its own fact.
 		var milestoneOldIDs, milestoneNewIDs []int
 		milestonesChanged := false
-		if _, milestonesRequested := fieldsByID[original.ID]["milestone_ids"]; milestonesRequested {
+		_, milestonesRequested := fields["milestone_ids"]
+		if milestonesRequested {
 			milestoneOldIDs, err = readItemMilestoneIDsForHistory(tx, original.ID)
 			if err != nil {
 				return nil, fmt.Errorf("read item %d milestones: %w", original.ID, err)
 			}
 			milestoneNewIDs = sortedMilestoneIDs(updated.Milestones)
-			if err := validation.ValidatePlanningAssignments(tx, updated.WorkspaceID, milestoneNewIDs, updated.IterationID); err != nil {
+			milestonesChanged = !slices.Equal(milestoneOldIDs, milestoneNewIDs)
+		}
+		if milestonesRequested || hasAnyItemUpdateField(fields, "iteration_id") {
+			planningMilestoneIDs := milestoneNewIDs
+			if !milestonesRequested {
+				planningMilestoneIDs, err = readItemMilestoneIDsForHistory(tx, original.ID)
+				if err != nil {
+					return nil, fmt.Errorf("read item %d milestones: %w", original.ID, err)
+				}
+			}
+			if err := validation.ValidatePlanningAssignments(tx, updated.WorkspaceID, planningMilestoneIDs, updated.IterationID); err != nil {
 				return nil, fmt.Errorf("item %d validation failed: %w", original.ID, err)
 			}
-			milestonesChanged = !slices.Equal(milestoneOldIDs, milestoneNewIDs)
 		}
 		history := s.compareAndGenerateHistory(original, &updated, req.UserID)
 		if milestonesChanged {

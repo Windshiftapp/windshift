@@ -643,6 +643,11 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create comment: %w", err)
 	}
+	if params.IsPrivate {
+		if err := markCommentAttachmentsInternalTx(tx, params.ItemID, params.Content); err != nil {
+			return nil, err
+		}
+	}
 	if err := repository.NewItemRepository(s.db).TouchActivity(tx, params.ItemID, now); err != nil {
 		return nil, fmt.Errorf("failed to record comment activity: %w", err)
 	}
@@ -1303,6 +1308,11 @@ func (s *CommentService) updateContent(commentID int, content string, mirror boo
 	}
 	if authorEmail.Valid {
 		comment.AuthorEmail = authorEmail.String
+	}
+	if comment.IsPrivate {
+		if err := markCommentAttachmentsInternalTx(tx, comment.ItemID, comment.Content); err != nil {
+			return nil, false, err
+		}
 	}
 	var configID int
 	if mirror && updated > 0 && s.issueSync != nil && !comment.IsPrivate && comment.AuthorID != nil {

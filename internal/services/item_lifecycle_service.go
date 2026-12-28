@@ -571,6 +571,14 @@ func (s *ItemLifecycleService) Split(ctx context.Context, input ItemSplitInput) 
 	if err != nil {
 		return nil, err
 	}
+	if input.PortalCustomerID != nil {
+		if _, err := loadVisiblePortalCustomerIdentity(ctx, s.db, s.perm, input.ActorUserID, *input.PortalCustomerID); err != nil {
+			if isPortalCustomerNotFound(err) {
+				return nil, &validation.ValidationError{Field: "portal_customer_id", Message: "Portal customer not found"}
+			}
+			return nil, err
+		}
+	}
 
 	// The moved counts are reported after commit, so they live outside the
 	// AfterCreate hook. The child goes through the shared creation API; the
@@ -588,6 +596,8 @@ func (s *ItemLifecycleService) Split(ctx context.Context, input ItemSplitInput) 
 		ChannelID:               source.ChannelID,
 		SkipAssigneeTrigger:     true,
 		SkipPublish:             true,
+		ValidatingUserID:        input.ActorUserID,
+		PermService:             s.perm,
 		EventMetadata:           itemEventMetadata(input.ActorUserID, "application", nil),
 		AfterCreate: func(ctx context.Context, tx database.Tx, newChildID int) error {
 			if len(input.CommentIDs) > 0 {

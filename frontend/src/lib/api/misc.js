@@ -113,9 +113,12 @@ export const attachments = {
     );
   },
 
-  uploadToItem: (itemId, file) => {
+  uploadToItem: (itemId, file, options = {}) => {
     const formData = new FormData();
     formData.append('file', file);
+    if (options?.isInternal) {
+      formData.append('is_internal', 'true');
+    }
     return fetchV2Data(`/items/${itemId}/attachments`, { method: 'POST', body: formData });
   },
 

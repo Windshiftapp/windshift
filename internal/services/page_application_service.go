@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -438,7 +439,9 @@ func (s *PageApplicationService) Update(actor AuditActor, workspaceID int, in Pa
 
 // Move reparents/reorders a page after checking edit access on both the page
 // and its destination parent. A nil destinationWorkspaceID preserves the
-// existing same-workspace contract.
+// existing same-workspace contract. The locked-subtree guard re-checks every
+// affected page and requires page.admin whenever the move changes effective
+// grant rows or clears restrictions across workspaces.
 func (s *PageApplicationService) Move(actor AuditActor, workspaceID, pageID int, destinationWorkspaceID, parentID, prevSiblingID, nextSiblingID *int) (*models.Page, error) {
 	if err := s.requirePageOp(actor.UserID, workspaceID, pageID, PageOpEdit); err != nil {
 		return nil, err
@@ -457,20 +460,27 @@ func (s *PageApplicationService) Move(actor AuditActor, workspaceID, pageID int,
 			return nil, ErrPageMutationForbidden
 		}
 	}
-	if parentID != nil {
-		if err := s.requirePageOp(actor.UserID, destinationID, *parentID, PageOpEdit); err != nil {
-			if errors.Is(err, ErrPageNotFound) {
-				return nil, ErrPageParentNotFound
-			}
-			return nil, err
-		}
+	if err := s.requireMoveDestinationParent(actor.UserID, destinationID, parentID); err != nil {
+		return nil, err
 	}
 	var moved *models.Page
 	var err error
 	if crossWorkspace {
-		moved, err = s.pages.MoveAcrossWorkspace(actor.UserID, pageID, destinationID, parentID, prevSiblingID, nextSiblingID)
+		moved, err = s.pages.moveAcrossWorkspaceChecked(actor.UserID, pageID, destinationID, parentID, prevSiblingID, nextSiblingID,
+			func(_ *models.Page, destination pageMoveDestination, subtree []models.Page) error {
+				if err := s.requireMoveDestinationParent(actor.UserID, destinationID, destination.parentID); err != nil {
+					return err
+				}
+				return s.authorizeCrossWorkspaceMoveSubtree(actor.UserID, workspaceID, subtree)
+			})
 	} else {
-		moved, err = s.pages.Move(actor.UserID, pageID, parentID, prevSiblingID, nextSiblingID)
+		moved, err = s.pages.moveChecked(actor.UserID, pageID, parentID, prevSiblingID, nextSiblingID,
+			func(page *models.Page, destination pageMoveDestination, subtree []models.Page) error {
+				if err := s.requireMoveDestinationParent(actor.UserID, workspaceID, destination.parentID); err != nil {
+					return err
+				}
+				return s.authorizeSameWorkspaceMoveSubtree(actor.UserID, workspaceID, page, destination, subtree)
+			})
 	}
 	if err != nil {
 		return nil, err
@@ -481,6 +491,97 @@ func (s *PageApplicationService) Move(actor AuditActor, workspaceID, pageID int,
 	}
 	s.emitAudit(actor, logger.ActionPageMove, moved.ID, moved.Title, details)
 	return moved, nil
+}
+
+func (s *PageApplicationService) requireMoveDestinationParent(userID, workspaceID int, parentID *int) error {
+	if parentID == nil {
+		return nil
+	}
+	if err := s.requirePageOp(userID, workspaceID, *parentID, PageOpEdit); err != nil {
+		if errors.Is(err, ErrPageNotFound) {
+			return ErrPageParentNotFound
+		}
+		return err
+	}
+	return nil
+}
+
+// authorizeSameWorkspaceMoveSubtree requires edit access throughout the locked
+// subtree and page.admin on every page whose effective grant rows change when
+// the subtree is reparented. Reordering siblings leaves access unchanged.
+func (s *PageApplicationService) authorizeSameWorkspaceMoveSubtree(userID, workspaceID int, page *models.Page, destination pageMoveDestination, subtree []models.Page) error {
+	if samePageParent(page.ParentID, destination.parentID) {
+		return s.requirePageOp(userID, workspaceID, page.ID, PageOpEdit)
+	}
+	oldPrefix := page.Path + fmt.Sprintf("%d/", page.ID)
+	newPrefix := destination.path + fmt.Sprintf("%d/", page.ID)
+	for i := range subtree {
+		descendant := &subtree[i]
+		if descendant.ArchivedAt != nil {
+			if err := s.requirePageOp(userID, workspaceID, descendant.ID, PageOpView); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.requirePageOp(userID, workspaceID, descendant.ID, PageOpEdit); err != nil {
+			return err
+		}
+		candidate := *descendant
+		switch {
+		case descendant.ID == page.ID:
+			candidate.Path = destination.path
+		case strings.HasPrefix(descendant.Path, oldPrefix):
+			candidate.Path = newPrefix + strings.TrimPrefix(descendant.Path, oldPrefix)
+		default:
+			return ErrPageNotFound
+		}
+		oldKey, err := s.pageAuth.EffectiveACLKey(descendant)
+		if err != nil {
+			return err
+		}
+		newKey, err := s.pageAuth.EffectiveACLKey(&candidate)
+		if err != nil {
+			return err
+		}
+		if oldKey != newKey {
+			if err := s.requirePageOp(userID, workspaceID, descendant.ID, PageOpAdmin); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// authorizeCrossWorkspaceMoveSubtree requires access to every locked page in
+// the subtree. A cross-workspace move clears explicit ACLs, so restricted
+// pages also require page.admin and archived pages require the admin-only view
+// path.
+func (s *PageApplicationService) authorizeCrossWorkspaceMoveSubtree(userID, workspaceID int, subtree []models.Page) error {
+	for i := range subtree {
+		page := &subtree[i]
+		if page.WorkspaceID != workspaceID {
+			return ErrPageNotFound
+		}
+		if page.ArchivedAt != nil {
+			if err := s.requirePageOp(userID, workspaceID, page.ID, PageOpView); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.requirePageOp(userID, workspaceID, page.ID, PageOpEdit); err != nil {
+			return err
+		}
+		aclKey, err := s.pageAuth.EffectiveACLKey(page)
+		if err != nil {
+			return err
+		}
+		if aclKey != "" {
+			if err := s.requirePageOp(userID, workspaceID, page.ID, PageOpAdmin); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Archive checks root admin, workspace delete, and every live descendant

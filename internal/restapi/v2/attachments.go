@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"windshift/internal/fileserve"
 	"windshift/internal/logger"
@@ -146,6 +148,10 @@ func uploadItemAttachment(attachments attachmentApplication) Handler {
 			return newError(http.StatusBadRequest, "invalid_request", "file is required")
 		}
 		defer func() { _ = file.Close() }()
+		isInternal, err := parseAttachmentInternalFlag(r.FormValue("is_internal"))
+		if err != nil {
+			return err
+		}
 		data, err := io.ReadAll(io.LimitReader(file, policy.MaxFileSize+1))
 		if err != nil {
 			return internalError(err)
@@ -157,12 +163,24 @@ func uploadItemAttachment(attachments attachmentApplication) Handler {
 		// follows instead of charging its transfer time to the budget.
 		ctx, cancel := startDBBudget(r.Context())
 		defer cancel()
-		result, err := attachments.UploadItemAttachment(ctx, services.ItemAttachmentUploadInput{ItemID: itemID, UploaderID: user.ID, OriginalFilename: header.Filename, FileData: data, FileSize: int64(len(data))})
+		result, err := attachments.UploadItemAttachment(ctx, services.ItemAttachmentUploadInput{ItemID: itemID, UploaderID: user.ID, OriginalFilename: header.Filename, FileData: data, FileSize: int64(len(data)), IsInternal: isInternal})
 		if err != nil {
 			return attachmentError(err)
 		}
 		return writeDocument(w, http.StatusCreated, result.Attachment)
 	}
+}
+
+func parseAttachmentInternalFlag(raw string) (bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, nil
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, newError(http.StatusBadRequest, "invalid_request", "is_internal must be a boolean")
+	}
+	return value, nil
 }
 
 // attachmentServeMode selects the response headers for a stored attachment.
