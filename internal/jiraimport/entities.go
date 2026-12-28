@@ -85,6 +85,7 @@ func (s *Service) FindUserByEmail(email string) (UserMapping, error) {
 func (s *Service) UniqueImportedUsername(base string) (string, error) {
 	const maxUsernameLength = 32
 	base = truncateUsername(strings.TrimSpace(strings.ToLower(base)), maxUsernameLength)
+	sanitize.Apply(&base, sanitize.ShortIdentifier)
 	if base == "" {
 		base = "jira-user"
 	}
@@ -123,6 +124,11 @@ func truncateUsername(s string, limit int) string {
 func (s *Service) CreateImportedUser(
 	email, username, firstName, lastName, avatarURL string,
 ) (int, error) {
+	email = strings.TrimSpace(email)
+	username = strings.TrimSpace(username)
+	sanitize.Apply(&username, sanitize.ShortIdentifier)
+	sanitize.Apply(&firstName, sanitize.PlainTextField)
+	sanitize.Apply(&lastName, sanitize.PlainTextField)
 	id, err := s.users.Create(repository.CreateUserParams{
 		Email:                 email,
 		Username:              username,

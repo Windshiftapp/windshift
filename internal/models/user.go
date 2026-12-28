@@ -27,6 +27,8 @@ type User struct {
 	// SCIM fields
 	SCIMExternalID string `json:"scim_external_id,omitempty"` // External ID from identity provider
 	SCIMManaged    bool   `json:"scim_managed"`               // If true, user is managed via SCIM and cannot be edited locally
+	Offboarded     bool   `json:"-"`                          // True once the account has been irreversibly offboarded
+	SCIMDeleted    bool   `json:"-"`                          // True once SCIM DELETE tombstoned the account
 	// Agent flag: non-human user, API-only access, cannot log in interactively
 	IsAgent bool `json:"is_agent"`
 	// Owned-agent binding. NULL for regular users and admin-provisioned service users.

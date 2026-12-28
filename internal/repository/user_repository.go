@@ -627,6 +627,7 @@ type UpdateProfileSnapshot struct {
 	Language    sql.NullString
 	SCIMManaged bool
 	Offboarded  bool
+	SCIMDeleted bool
 }
 
 // GetUpdateProfileSnapshot reads the columns the Update audit + SCIM gate
@@ -653,10 +654,10 @@ func (r *UserRepository) getUpdateProfileSnapshot(id int, suffix string) (*Updat
 	var s UpdateProfileSnapshot
 	err := r.db.QueryRow(`
 		SELECT email, username, first_name, last_name, is_active, avatar_url, timezone, language,
-		       COALESCE(scim_managed, false), offboarded_at IS NOT NULL
+		       COALESCE(scim_managed, false), offboarded_at IS NOT NULL, scim_deleted_at IS NOT NULL
 		FROM users WHERE id = ?
 	`+suffix, id).Scan(&s.Email, &s.Username, &s.FirstName, &s.LastName, &s.IsActive,
-		&s.AvatarURL, &s.Timezone, &s.Language, &s.SCIMManaged, &s.Offboarded)
+		&s.AvatarURL, &s.Timezone, &s.Language, &s.SCIMManaged, &s.Offboarded, &s.SCIMDeleted)
 	if err != nil {
 		return nil, notFoundOrWrap(err, fmt.Sprintf("get user %d update snapshot", id))
 	}
@@ -771,12 +772,15 @@ func (r *UserRepository) SetPassword(id int, passwordHash string, requiresReset 
 }
 
 // ActivationTarget carries username/email/is_active for the activate/deactivate
-// audit + idempotence check, plus the irreversible offboarding state.
+// audit + idempotence check, plus the irreversible offboarding and external
+// ownership states.
 type ActivationTarget struct {
-	Username   string
-	Email      string
-	IsActive   bool
-	Offboarded bool
+	Username    string
+	Email       string
+	IsActive    bool
+	Offboarded  bool
+	SCIMManaged bool
+	SCIMDeleted bool
 }
 
 // GetActivationTarget reads the activate/deactivate audit fields.
@@ -784,9 +788,9 @@ type ActivationTarget struct {
 func (r *UserRepository) GetActivationTarget(id int) (*ActivationTarget, error) {
 	var t ActivationTarget
 	err := r.db.QueryRow(
-		"SELECT username, email, is_active, offboarded_at IS NOT NULL FROM users WHERE id = ?",
+		"SELECT username, email, is_active, offboarded_at IS NOT NULL, COALESCE(scim_managed, false), scim_deleted_at IS NOT NULL FROM users WHERE id = ?",
 		id,
-	).Scan(&t.Username, &t.Email, &t.IsActive, &t.Offboarded)
+	).Scan(&t.Username, &t.Email, &t.IsActive, &t.Offboarded, &t.SCIMManaged, &t.SCIMDeleted)
 	if err != nil {
 		return nil, notFoundOrWrap(err, fmt.Sprintf("get user %d activation target", id))
 	}

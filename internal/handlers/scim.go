@@ -351,14 +351,27 @@ func (h *SCIMHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 
 	email := scimUser.UserName
 	if len(scimUser.Emails) > 0 {
+		fallback := ""
 		for _, e := range scimUser.Emails {
-			if e.Primary || email == scimUser.UserName {
+			if e.Value == "" {
+				continue
+			}
+			if fallback == "" {
+				fallback = e.Value
+			}
+			if e.Primary {
 				email = e.Value
-				if e.Primary {
-					break
-				}
+				fallback = ""
+				break
 			}
 		}
+		if email == scimUser.UserName && fallback != "" {
+			email = fallback
+		}
+	}
+	if email == "" {
+		respondSCIMErrorMsg(w, http.StatusBadRequest, "email is required", "invalidValue")
+		return
 	}
 
 	isActive := true
@@ -368,15 +381,27 @@ func (h *SCIMHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 
 	existingUser, err := h.repo.GetUserByEmail(email)
 	if err == nil {
-		// A tombstoned account stays deleted: re-provisioning the same email
-		// must conflict rather than resurrect it (RFC 7644 §3.6). Un-deleting
-		// is an operator decision, not an IdP-driven one.
-		if h.repo.IsUserSCIMDeleted(existingUser.ID) {
+		refuseReason := ""
+		switch {
+		case h.repo.IsUserSCIMDeleted(existingUser.ID):
+			refuseReason = "email_matches_tombstoned_user"
+		case existingUser.IsAgent:
+			refuseReason = "email_matches_agent"
+		case existingUser.Offboarded:
+			refuseReason = "email_matches_offboarded_user"
+		case existingUser.SCIMDeleted:
+			refuseReason = "email_matches_tombstoned_user"
+		case !existingUser.SCIMManaged && !existingUser.IsActive:
+			refuseReason = "email_matches_inactive_local_user"
+		case h.repo.IsUserLDAPManaged(existingUser.ID):
+			refuseReason = "email_matches_ldap_user"
+		}
+		if refuseReason != "" {
 			h.logSCIMAuditEvent(r, logger.ActionSCIMUserCreate, logger.ResourceUser, &existingUser.ID, email,
 				map[string]any{
 					"username": existingUser.Username,
-					"reason":   "email_matches_tombstoned_user",
-				}, false, "refused: email belongs to a SCIM-deleted user")
+					"reason":   refuseReason,
+				}, false, "refused: existing account is not eligible for SCIM adoption")
 			respondSCIMErrorMsg(w, http.StatusConflict, "User with this email already exists", "uniqueness")
 			return
 		}
@@ -384,6 +409,10 @@ func (h *SCIMHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		username := scimUser.UserName
 		if username == "" {
 			username = existingUser.Username
+		}
+		if username != existingUser.Username && h.repo.UsernameOwnedByOther(username, existingUser.ID) {
+			respondSCIMErrorMsg(w, http.StatusConflict, "User with this username already exists", "uniqueness")
+			return
 		}
 		err = h.repo.AdoptUser(existingUser.ID, username, scimUser.ExternalID, isActive)
 		if err != nil {
@@ -465,9 +494,7 @@ func (h *SCIMHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Mirror the list-query scope: SCIM must not acknowledge agents or
-	// locally managed humans. 404 (not 403) keeps row existence opaque.
-	if user.IsAgent || !user.SCIMManaged {
+	if user.IsAgent || user.Offboarded || user.SCIMDeleted || !user.SCIMManaged {
 		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
 		return
 	}
@@ -490,15 +517,21 @@ func (h *SCIMHandler) ReplaceUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// SCIM PUT must not reach past IdP-provisioned users. Local users get
-	// adopted into SCIM through POST's collision-by-email path, never via
-	// PUT. See DeleteUser for the full rationale.
 	if !existingUser.SCIMManaged {
 		h.logSCIMAuditEvent(r, logger.ActionSCIMUserUpdate, logger.ResourceUser, &id, existingUser.Email,
 			map[string]any{
 				"username": existingUser.Username,
 				"reason":   "target_not_scim_managed",
 			}, false, "refused: user is not SCIM-managed")
+		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
+		return
+	}
+	if existingUser.IsAgent || existingUser.Offboarded || existingUser.SCIMDeleted {
+		h.logSCIMAuditEvent(r, logger.ActionSCIMUserUpdate, logger.ResourceUser, &id, existingUser.Email,
+			map[string]any{
+				"username": existingUser.Username,
+				"reason":   "target_not_scim_visible",
+			}, false, "refused: user is not eligible for SCIM management")
 		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
 		return
 	}
@@ -516,15 +549,35 @@ func (h *SCIMHandler) ReplaceUser(w http.ResponseWriter, r *http.Request) {
 
 	email := existingUser.Email
 	if len(scimUser.Emails) > 0 {
+		fallback := ""
 		for _, e := range scimUser.Emails {
+			if e.Value == "" {
+				continue
+			}
+			if fallback == "" {
+				fallback = e.Value
+			}
 			if e.Primary {
 				email = e.Value
+				fallback = ""
 				break
 			}
 		}
-		if email == existingUser.Email && len(scimUser.Emails) > 0 {
-			email = scimUser.Emails[0].Value
+		if email == existingUser.Email && fallback != "" {
+			email = fallback
 		}
+	}
+	if scimUser.UserName == "" || email == "" {
+		respondSCIMErrorMsg(w, http.StatusBadRequest, "userName and email are required", "invalidValue")
+		return
+	}
+	if existing, lookupErr := h.repo.GetUserByEmail(email); lookupErr == nil && existing.ID != id {
+		respondSCIMErrorMsg(w, http.StatusConflict, "User with this email already exists", "uniqueness")
+		return
+	}
+	if h.repo.UsernameOwnedByOther(scimUser.UserName, id) {
+		respondSCIMErrorMsg(w, http.StatusConflict, "User with this username already exists", "uniqueness")
+		return
 	}
 
 	firstName := scimUser.Name.GivenName
@@ -595,6 +648,15 @@ func (h *SCIMHandler) PatchUser(w http.ResponseWriter, r *http.Request) {
 		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
 		return
 	}
+	if snapshot.IsAgent || snapshot.Offboarded || snapshot.SCIMDeleted {
+		h.logSCIMAuditEvent(r, logger.ActionSCIMUserUpdate, logger.ResourceUser, &id, snapshot.Email,
+			map[string]any{
+				"username": snapshot.Username,
+				"reason":   "target_not_scim_visible",
+			}, false, "refused: user is not eligible for SCIM management")
+		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
+		return
+	}
 
 	var patchReq models.SCIMPatchRequest
 	if err = newJSONDecoder(w, r).Decode(&patchReq); err != nil {
@@ -626,6 +688,10 @@ func (h *SCIMHandler) PatchUser(w http.ResponseWriter, r *http.Request) {
 			respondSCIMErrorMsg(w, http.StatusConflict, "User with this email already exists", "uniqueness")
 			return
 		}
+	}
+	if acc.patch.SetUsername != nil && h.repo.UsernameOwnedByOther(*acc.patch.SetUsername, id) {
+		respondSCIMErrorMsg(w, http.StatusConflict, "User with this username already exists", "uniqueness")
+		return
 	}
 
 	// Everything validated — apply the resolved columns in one transaction.
@@ -679,6 +745,15 @@ func (h *SCIMHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 				"username": user.Username,
 				"reason":   "target_not_scim_managed",
 			}, false, "refused: user is not SCIM-managed")
+		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
+		return
+	}
+	if user.IsAgent || user.Offboarded || user.SCIMDeleted {
+		h.logSCIMAuditEvent(r, logger.ActionSCIMUserDelete, logger.ResourceUser, &id, user.Email,
+			map[string]any{
+				"username": user.Username,
+				"reason":   "target_not_scim_visible",
+			}, false, "refused: user is not eligible for SCIM management")
 		respondSCIMErrorMsg(w, http.StatusNotFound, "User not found", "")
 		return
 	}
@@ -1551,6 +1626,9 @@ func (a *userPatchAccumulator) apply(snapshot *models.User, op models.SCIMPatchO
 		case "username":
 			if strVal, ok := op.Value.(string); ok {
 				sanitize.Apply(&strVal, sanitize.ShortIdentifier)
+				if strVal == "" {
+					return nil, fmt.Errorf("userName cannot be empty")
+				}
 				change := attrChange{Op: opLower, Path: "userName", OldValue: snapshot.Username, NewValue: strVal}
 				a.patch.SetUsername = &strVal
 				snapshot.Username = strVal
@@ -1800,16 +1878,22 @@ func (m groupMemberAudit) actionType() string {
 // patchRequestHasMemberOps reports whether any operation targets members,
 // including the path-less value-object form. Member writes need authorization
 // cache invalidation, so this must catch every shape.
+func scimPathTargetsMembers(path string) bool {
+	return path == "members" || strings.HasPrefix(path, "members[")
+}
+
 func patchRequestHasMemberOps(ops []models.SCIMPatchOp) bool {
 	for _, op := range ops {
 		path := strings.ToLower(strings.TrimSpace(op.Path))
-		if path == "members" || strings.HasPrefix(path, "members[") {
+		if scimPathTargetsMembers(path) {
 			return true
 		}
 		if path == "" {
 			if valueMap, ok := op.Value.(map[string]any); ok {
-				if _, ok := valueMap["members"]; ok {
-					return true
+				for key := range valueMap {
+					if scimPathTargetsMembers(strings.ToLower(strings.TrimSpace(key))) {
+						return true
+					}
 				}
 			}
 		}
@@ -1957,11 +2041,14 @@ func (h *SCIMHandler) visibleGroupMemberIDs(r *http.Request, snapshot *models.Te
 // failure never fails the SCIM response; a missed cache entry self-heals
 // when the validation-cache TTL expires.
 func (h *SCIMHandler) finalizeUserDeprovisioning(r *http.Request, userID int, username, trigger string, scimManaged bool, cascade repository.DeprovisionCascade) {
+	result := toAgentDeactivationResult(cascade)
+
+	if h.invalidateDeprovision != nil {
+		h.invalidateDeprovision(result, userID)
+	}
 	if !cascade.HasImpact() {
 		return
 	}
-
-	result := toAgentDeactivationResult(cascade)
 
 	slog.Warn("scim: offboarding cascaded to agent users and tokens",
 		slog.Int("owner_id", userID),
@@ -1996,10 +2083,6 @@ func (h *SCIMHandler) finalizeUserDeprovisioning(r *http.Request, userID int, us
 				"trigger":  trigger,
 				"table":    "api_tokens",
 			}, true, "")
-	}
-
-	if h.invalidateDeprovision != nil {
-		h.invalidateDeprovision(result, userID)
 	}
 
 	h.notifyAdminsOfSCIMCascade(userID, username, trigger, scimManaged, result)
