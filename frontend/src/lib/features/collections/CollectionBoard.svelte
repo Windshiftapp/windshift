@@ -154,7 +154,7 @@
       cardFields,
       customFieldDefinitions,
     );
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
   // Milestone-swimlane preferences live on the board configuration so they are
   // shared by every viewer and survive reloads. Missing config means the

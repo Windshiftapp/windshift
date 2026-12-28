@@ -630,7 +630,7 @@
       roadmapCardFields,
       customFields,
     );
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Dependency arrows data
@@ -1222,7 +1222,7 @@
           shownCount={collectionStore.loading ? null : treeData.length}
         >
           {#snippet actions()}
-            <div class="relative flex rounded" style="background-color: var(--ctx-surface, var(--ds-background-neutral)); backdrop-filter: var(--ctx-backdrop, none);">
+            <div class="roadmap-settings-surface relative flex rounded">
               <button
                 bind:this={settingsButton}
                 onclick={() => settingsOpen = !settingsOpen}
@@ -1336,8 +1336,8 @@
                         disabled={hierarchyMode === 'off' || hierarchyDatesLoading || Boolean(hierarchyDatesError)}
                       />
                     </div>
-                    <div class="flex items-center justify-between gap-4 pt-3" style="border-top: 1px solid var(--ds-border);">
-                      <div class="text-sm" style="color: var(--ds-text);">{t('collections.roadmapShowMilestones')}</div>
+                    <div class="flex items-center justify-between gap-4 border-t border-ds-border pt-3">
+                      <div class="text-sm text-ds-text">{t('collections.roadmapShowMilestones')}</div>
                       <Toggle
                         checked={showMilestones}
                         onchange={setShowMilestones}
@@ -1480,8 +1480,8 @@
             ></div>
             {#if roadmapMilestones.length > 0}
               <div
-                class="flex items-center px-3 shrink-0 text-xs"
-                style="height: {HEADER_ROW_HEIGHT}px; border-bottom: 1px solid var(--ds-border); color: var(--ds-text-subtle);"
+                class="flex items-center border-b border-ds-border px-3 shrink-0 text-xs text-ds-text-subtle"
+                style="height: {HEADER_ROW_HEIGHT}px;"
               >
                 {t('milestones.title')}
               </div>
@@ -1622,8 +1622,8 @@
                   {#each milestoneLines as left (left)}
                     <div
                       data-testid="roadmap-milestone-line"
-                      class="absolute top-0 bottom-0 pointer-events-none"
-                      style="left: {left}px; width: 1px; background-color: var(--ds-icon-accent); opacity: 0.6; z-index: 4;"
+                      class="roadmap-milestone-line absolute top-0 bottom-0 pointer-events-none"
+                      style="left: {left}px; width: 1px; opacity: 0.6; z-index: 4;"
                     ></div>
                   {/each}
                   <VirtualRows items={treeData} getKey={collectionItemRowKey} sharedModel={roadmapVirtual} pane="timeline">
@@ -1829,6 +1829,15 @@
 
 
 <style>
+  .roadmap-settings-surface {
+    background-color: var(--ctx-surface, var(--ds-background-neutral));
+    backdrop-filter: var(--ctx-backdrop, none);
+  }
+
+  .roadmap-milestone-line {
+    background-color: var(--ds-icon-accent);
+  }
+
   /* Custom scrollbar for timeline */
   .timeline-scroll::-webkit-scrollbar,
   .tree-scroll::-webkit-scrollbar {

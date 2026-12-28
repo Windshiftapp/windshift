@@ -46,7 +46,7 @@
     <span class="min-w-0 truncate" dir="auto">{first.name}</span>
   {/if}
   {#if milestones.length > 1}
-    <span class="shrink-0" style="color: var(--ds-text-subtle);">+{milestones.length - 1}</span>
+    <span class="shrink-0 text-ds-text-subtle">+{milestones.length - 1}</span>
   {/if}
 {/snippet}
 
@@ -56,8 +56,8 @@
       href={milestoneHref(first)}
       data-testid="roadmap-milestone-{first.id}"
       aria-label={hint}
-      class="flex min-w-0 items-center gap-2 text-xs hover:underline"
-      style="max-width: {width}px; color: var(--ds-text);"
+      class="flex min-w-0 items-center gap-2 text-xs text-ds-text hover:underline"
+      style="max-width: {width}px;"
     >
       {@render marker()}
     </Link>
@@ -71,8 +71,8 @@
     triggerLabel={hint}
     triggerTestid="roadmap-milestone-group-{first.id}"
     triggerGap="gap-2"
-    triggerClass="min-w-0 text-xs hover:underline"
-    triggerStyle="max-width: {width}px; color: var(--ds-text);"
+    triggerClass="min-w-0 text-xs text-ds-text hover:underline"
+    triggerStyle="max-width: {width}px;"
   >
     {@render marker()}
   </DropdownMenu>

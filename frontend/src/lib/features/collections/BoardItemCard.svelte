@@ -163,7 +163,14 @@
     }
 
     if (item.assignee_id) {
-      addUser(users.find((user) => user.id === item.assignee_id));
+      const assignee = users.find((user) => user.id === item.assignee_id);
+      addUser(
+        assignee ?? {
+          id: item.assignee_id,
+          name: item.assignee_name,
+          avatar_url: item.assignee_avatar,
+        },
+      );
     }
     for (const field of avatarCardFields) {
       const definition = customFieldDefinitionFor(field);
@@ -348,7 +355,7 @@
         <span class="flex-1"></span>
         {#if cardUsers.length > 0}
           <span
-            class="inline-flex shrink-0 items-center gap-1"
+            class="inline-flex h-5 shrink-0 items-center gap-1 overflow-hidden"
             data-testid={`board-card-avatars-${item.id}`}
           >
             {#each visibleCardUsers as user (user.id ?? user.name)}

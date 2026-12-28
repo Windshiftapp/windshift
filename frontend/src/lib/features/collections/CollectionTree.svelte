@@ -144,7 +144,7 @@
   // Resolve only the assignees the tree references.
   $effect(() => {
     const ids = allItems.map((item) => item.assignee_id).filter(Boolean);
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Linking fields live in item_links; hydrate them in one batch when a
