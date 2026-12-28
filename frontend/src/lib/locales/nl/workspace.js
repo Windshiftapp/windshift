@@ -887,6 +887,7 @@ export default {
     roadmapHierarchyTruncated: 'Deze hiërarchie is te groot om veilig aan te passen.',
     roadmapHierarchyNotReady: 'Hiërarchiedatums worden nog geladen. Probeer de bewerking opnieuw.',
     roadmapDateUpdateError: 'Roadmapdatums konden niet worden bijgewerkt. Probeer het opnieuw.',
+    roadmapShowMilestones: 'Mijlpalen tonen',
     roadmapItems: 'Items ({count})',
     roadmapScheduleItem: '{title} plannen',
 

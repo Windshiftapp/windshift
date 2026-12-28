@@ -887,6 +887,7 @@ export default {
     roadmapHierarchyTruncated: 'This hierarchy is too large to adjust safely.',
     roadmapHierarchyNotReady: 'Hierarchy dates are still loading. Try the edit again.',
     roadmapDateUpdateError: 'Could not update roadmap dates. Try again.',
+    roadmapShowMilestones: 'Show milestones',
     roadmapItems: 'Items ({count})',
     roadmapScheduleItem: 'Schedule {title}',
 

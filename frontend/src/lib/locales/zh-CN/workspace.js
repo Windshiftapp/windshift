@@ -548,6 +548,7 @@ export default {
     roadmapHierarchyTruncated: '此层级过大，无法安全调整。',
     roadmapHierarchyNotReady: '层级日期仍在加载，请重新编辑。',
     roadmapDateUpdateError: '无法更新路线图日期，请重试。',
+    roadmapShowMilestones: '显示里程碑',
     noItemsInBacklog: '待办列表中没有事项',
     noItemsInBacklogDesc: '所有工作项都已完成或尚无事项。',
     showingItemsFromBacklog: '显示待办列表中的 {count} 项',

@@ -905,6 +905,7 @@ export default {
     roadmapHierarchyTruncated: 'Ta hierarchia jest zbyt duża, aby bezpiecznie ją dostosować.',
     roadmapHierarchyNotReady: 'Daty hierarchii wciąż się ładują. Spróbuj edycji ponownie.',
     roadmapDateUpdateError: 'Nie udało się zaktualizować dat mapy drogowej. Spróbuj ponownie.',
+    roadmapShowMilestones: 'Pokaż kamienie milowe',
     roadmapItems: 'Elementy ({count})',
     roadmapScheduleItem: 'Zaplanuj {title}',
 

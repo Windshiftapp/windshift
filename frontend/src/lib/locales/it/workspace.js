@@ -868,6 +868,7 @@ export default {
     roadmapHierarchyTruncated: 'Questa gerarchia è troppo grande per essere adeguata in sicurezza.',
     roadmapHierarchyNotReady: 'Le date della gerarchia sono ancora in caricamento. Riprova la modifica.',
     roadmapDateUpdateError: 'Impossibile aggiornare le date della roadmap. Riprova.',
+    roadmapShowMilestones: 'Mostra milestone',
     roadmapItems: 'Elementi ({count})',
     roadmapScheduleItem: 'Pianifica {title}',
 

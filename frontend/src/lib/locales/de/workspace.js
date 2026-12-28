@@ -635,6 +635,7 @@ export default {
     roadmapHierarchyTruncated: 'Diese Hierarchie ist zu groß, um sie sicher anzupassen.',
     roadmapHierarchyNotReady: 'Hierarchiedaten werden noch geladen. Wiederhole die Änderung.',
     roadmapDateUpdateError: 'Roadmap-Daten konnten nicht aktualisiert werden. Versuche es erneut.',
+    roadmapShowMilestones: 'Meilensteine anzeigen',
     dragItemsHere: 'Vorgänge hierher ziehen, um sie diesem Sprint hinzuzufügen',
     epicAssignedIteration: 'Zugeordnet zu {iteration}',
     epicGroupStoryPoints: '{count} SP',
