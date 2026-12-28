@@ -834,6 +834,7 @@ export default {
     "roadmapHierarchyTruncated": "این سلسله مراتب برای تنظیم ایمن بیش از حد بزرگ است.",
     "roadmapHierarchyNotReady": "تاریخ های سلسله مراتب هنوز در حال بارگیری هستند. دوباره ویرایش را امتحان کنید.",
     "roadmapDateUpdateError": "نمی‌توان تاریخ‌های نقشه راه را به‌روزرسانی کرد. دوباره امتحان کنید.",
+    "roadmapShowMilestones": "نمایش نقاط عطف",
     "roadmapItems": "موارد ({count})",
     "roadmapScheduleItem": "برنامه زمانی {title}",
     "noItemsInBacklog": "هیچ موردی در بک لاگ وجود ندارد",

@@ -861,6 +861,7 @@ export default {
     roadmapHierarchyTruncated: 'Bu hiyerarşi güvenle ayarlanamayacak kadar büyük.',
     roadmapHierarchyNotReady: 'Hiyerarşi tarihleri hâlâ yükleniyor. Düzenlemeyi yeniden deneyin.',
     roadmapDateUpdateError: 'Yol haritası tarihleri güncellenemedi. Yeniden deneyin.',
+    roadmapShowMilestones: 'Hedefleri göster',
     roadmapItems: 'İşler ({count})',
     roadmapScheduleItem: 'Zamanla: {title}',
 

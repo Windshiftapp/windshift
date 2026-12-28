@@ -501,6 +501,7 @@ export default {
     roadmapHierarchyTruncated: 'Esta jerarquía es demasiado grande para ajustarla de forma segura.',
     roadmapHierarchyNotReady: 'Las fechas jerárquicas aún se están cargando. Repite la edición.',
     roadmapDateUpdateError: 'No se pudieron actualizar las fechas de la hoja de ruta. Inténtalo de nuevo.',
+    roadmapShowMilestones: 'Mostrar hitos',
     noItemsInBacklog: 'No hay elementos en el backlog',
     noItemsInBacklogDesc: 'Todos los elementos de trabajo están completados o no existen elementos aún.',
     showingItemsFromBacklog: 'Mostrando {count} elementos del backlog',

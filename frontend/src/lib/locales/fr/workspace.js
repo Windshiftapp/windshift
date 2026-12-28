@@ -699,6 +699,7 @@ export default {
     roadmapHierarchyTruncated: 'Cette hiérarchie est trop grande pour être ajustée en toute sécurité.',
     roadmapHierarchyNotReady: 'Les dates de hiérarchie sont toujours en cours de chargement. Réessayez la modification.',
     roadmapDateUpdateError: 'Impossible de mettre à jour les dates de la feuille de route. Réessayez.',
+    roadmapShowMilestones: 'Afficher les jalons',
     roadmapItems: 'Éléments ({count})',
     roadmapScheduleItem: 'Planifier {title}',
 

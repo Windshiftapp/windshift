@@ -905,6 +905,7 @@ export default {
     roadmapHierarchyTruncated: 'Ця ієрархія завелика для безпечного коригування.',
     roadmapHierarchyNotReady: 'Дати ієрархії ще завантажуються. Спробуйте змінити ще раз.',
     roadmapDateUpdateError: 'Не вдалося оновити дати дорожньої карти. Спробуйте ще раз.',
+    roadmapShowMilestones: 'Показати віхи',
     roadmapItems: 'Елементи ({count})',
     roadmapScheduleItem: 'Запланувати «{title}»',
 
