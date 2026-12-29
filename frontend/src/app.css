@@ -11,6 +11,10 @@
     [data-ds-color-mode="dark"] *
   )
 );
+/* Hover-only actions stay visible on every device without hover. Some laptops
+   report no hover together with a fine pointer, so a coarse pointer alone is
+   not enough. */
+@custom-variant pointer-coarse (@media (pointer: coarse) or (hover: none));
 
 @theme {
   /* text-* font sizes and their line-height companions are pinned unlayered in
