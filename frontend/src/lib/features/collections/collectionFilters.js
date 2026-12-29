@@ -8,12 +8,19 @@ export function collectionSubFilterQL(subFilterQL = '', { hideCompleted = true }
   return subFilterQL ? `(${subFilterQL}) AND status_completed = false` : 'status_completed = false';
 }
 
+export const MIN_COLLECTION_SEARCH_LENGTH = 3;
+
+export function normalizeCollectionSearchTerm(value = '') {
+  const term = String(value ?? '').trim();
+  return term.length >= MIN_COLLECTION_SEARCH_LENGTH ? term : '';
+}
+
 function escapeQlString(value) {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 export function collectionTreeSearchQL(search = '') {
-  const term = String(search ?? '').trim();
+  const term = normalizeCollectionSearchTerm(search);
   if (!term) return '';
   const quoted = `"${escapeQlString(term)}"`;
   return `title ~ ${quoted} OR key = ${quoted}`;

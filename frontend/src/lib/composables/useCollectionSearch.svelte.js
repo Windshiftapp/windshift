@@ -1,4 +1,5 @@
 import { onDestroy } from 'svelte';
+import { normalizeCollectionSearchTerm } from '../features/collections/collectionFilters.js';
 import { collectionStore } from '../stores/collectionContext.svelte.js';
 
 const DEBOUNCE_MS = 250;
@@ -34,7 +35,7 @@ export function useCollectionSearch(
   let debouncing = $state(false);
   let effectId = 0;
 
-  const active = $derived(Boolean(query.trim()));
+  const active = $derived(Boolean(normalizeCollectionSearchTerm(query)));
   const items = $derived(active ? collectionStore.searchItems : source.items());
   const hasMore = $derived(active ? collectionStore.searchHasMore : source.hasMore());
   const loadingMore = $derived(active ? collectionStore.searchLoadingMore : source.loadingMore());
@@ -43,7 +44,7 @@ export function useCollectionSearch(
   );
 
   $effect(() => {
-    const normalized = query.trim();
+    const normalized = normalizeCollectionSearchTerm(query);
     const scope = getScopeKey();
     const fetchRows = loadRows();
     const id = ++effectId;
@@ -57,7 +58,11 @@ export function useCollectionSearch(
     debouncing = true;
     const timer = setTimeout(async () => {
       if (fetchRows) await collectionStore.runSearch(normalized);
-      if (id === effectId && normalized === query.trim() && scope === getScopeKey()) {
+      if (
+        id === effectId &&
+        normalized === normalizeCollectionSearchTerm(query) &&
+        scope === getScopeKey()
+      ) {
         debouncing = false;
       }
     }, DEBOUNCE_MS);
