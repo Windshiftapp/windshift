@@ -391,6 +391,7 @@ export function useCollectionHierarchy({
 
   function persistExpanded() {
     if (
+      matchPathsPending ||
       collectionStore.treeSearchSuppressesExpansion ||
       (filteredTree && collectionStore.subFilterQL)
     ) {
@@ -485,7 +486,10 @@ export function useCollectionHierarchy({
     untrack(() => syncBase(signature, generation, scope));
   });
 
-  async function loadMatchPaths(scopeChanged, generationChanged) {
+  let matchPathRestoreToken = 0;
+  let matchPathsPending = false;
+
+  async function loadMatchPaths(scopeChanged, generationChanged, token) {
     const signal = controller.signal;
     const missing = findOrphansByMissingParent(baseItems);
     if (scopeChanged) ancestorsByParent = {};
@@ -524,6 +528,7 @@ export function useCollectionHierarchy({
         surfaceError(error, { context: 'loadMatchPaths' });
       }
     }
+    if (token !== matchPathRestoreToken) return;
     ancestorsByParent = paths;
     const stored = readStoredExpanded();
     const parents = hierarchyIndex.childrenByParent;
@@ -538,6 +543,7 @@ export function useCollectionHierarchy({
     }
     previousParents = new Set(parents.keys());
     expanded = next;
+    matchPathsPending = false;
   }
 
   let previousParents = new Set();
@@ -554,9 +560,13 @@ export function useCollectionHierarchy({
       loadedRoots = new Set();
       previousBaseIds = null;
       baseSignature = signature;
-      void loadMatchPaths(scopeChanged, generationChanged);
+      const token = ++matchPathRestoreToken;
+      matchPathsPending = true;
+      void loadMatchPaths(scopeChanged, generationChanged, token);
       return;
     }
+    matchPathRestoreToken += 1;
+    matchPathsPending = false;
     if (scopeChanged) ancestorsByParent = {};
     if (!scopeChanged && signature === baseSignature) {
       if (generationChanged) {
