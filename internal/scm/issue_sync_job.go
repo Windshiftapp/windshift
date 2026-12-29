@@ -299,7 +299,11 @@ func (j *syncJob) feedPage(ctx context.Context) (bool, error) {
 
 func (j *syncJob) issuePage(ctx context.Context, since *time.Time) (PageInfo, error) {
 	cfg := j.config
-	opts := ListIssueOptions{State: "all", Since: since, PerPage: 100, Page: cfg.Progress.NextPage, Labels: j.labels}
+	labels := j.labels
+	if len(labels) > 1 {
+		labels = nil
+	}
+	opts := ListIssueOptions{State: "all", Since: since, PerPage: 100, Page: cfg.Progress.NextPage, Labels: labels}
 	var issues []Issue
 	var info PageInfo
 	var err error
@@ -313,12 +317,18 @@ func (j *syncJob) issuePage(ctx context.Context, since *time.Time) (PageInfo, er
 		return info, err
 	}
 	issues = latestInPage(issues, func(i Issue) (int, time.Time) { return i.Number, i.UpdatedAt })
-	if j.eligible != nil {
+	if len(j.labels) > 0 {
+		matched := make([]Issue, 0, len(issues))
 		for i := range issues {
-			if issueMatchesFilter(cfg, &issues[i]) {
-				j.eligible[issues[i].Number] = true
+			matches := issueMatchesFilter(cfg, &issues[i])
+			if j.eligible != nil {
+				j.eligible[issues[i].Number] = matches
+			}
+			if matches {
+				matched = append(matched, issues[i])
 			}
 		}
+		issues = matched
 	}
 	errs := j.service.syncIssuePage(ctx, j.provider, cfg, j.owner, j.repo, issues, j.comments != nil, sinceCutoff(cfg.LastFullSyncAt))
 	return info, errors.Join(errs...)

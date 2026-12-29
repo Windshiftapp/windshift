@@ -30,5 +30,6 @@ export async function loadIssueSyncPageData(referenceStore, workspaceId) {
     priorities: Array.isArray(referenceStore.priorities) ? referenceStore.priorities : [],
     users: Array.isArray(referenceStore.users) ? referenceStore.users : [],
     milestones: Array.isArray(referenceStore.milestones) ? referenceStore.milestones : [],
+    labels: Array.isArray(referenceStore.labels) ? referenceStore.labels : [],
   };
 }

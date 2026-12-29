@@ -1533,6 +1533,11 @@ export default {
     labelModeMirrorDescription: 'Automatycznie twórz etykiety Windshift odpowiadające etykietom GitHub.',
     labelModeMapped: 'Zmapowane',
     labelModeMappedDescription: 'Ręcznie mapuj etykiety GitHub na istniejące etykiety Windshift.',
+    labelMapping: 'Mapowanie etykiet',
+    labelMappingDescription: 'Mapuj etykiety repozytorium na istniejące etykiety Windshift.',
+    selectRemoteLabel: 'Wybierz etykietę repozytorium',
+    selectWindshiftLabel: 'Wybierz etykietę Windshift',
+    labelMappingLoadFailed: 'Nie udało się wczytać etykiet repozytorium',
     filterLabels: 'Etykiety filtra',
     filterLabelsDescription:
       'Synchronizuj tylko zgłoszenia mające jedną z tych etykiet GitHub. Pozostaw puste, aby synchronizować wszystkie.',

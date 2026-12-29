@@ -89,6 +89,13 @@
     sync_comments: false,
   });
 
+  let catalogLabels = $state([]);
+  let remoteLabels = $state([]);
+  let loadingRemoteLabels = $state(false);
+  let remoteLabelsError = $state('');
+  let remoteLabelsRequest = 0;
+  let newLabelGH = $state('');
+  let newLabelWS = $state('');
   let filterLabelInput = $state('');
   let capabilities = $state(null);
   let accessError = $state('');
@@ -117,6 +124,19 @@
   let newAssigneeGH = $state('');
   let newAssigneeWS = $state(null);
 
+  const mappedRemoteLabelOptions = $derived.by(() => {
+    const names = new Set(remoteLabels.map((label) => label.name));
+    for (const mapping of formData.label_mappings) names.add(mapping.github_label);
+    return [...names]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ value: name, label: name }));
+  });
+  const labelOptions = $derived(
+    catalogLabels.map((label) => ({ value: String(label.id), label: label.name }))
+  );
+  const labelNames = $derived(new Map(catalogLabels.map((label) => [label.id, label.name])));
+
   onMount(async () => {
     await loadData();
   });
@@ -131,6 +151,7 @@
       priorities = data.priorities;
       users = data.users;
       milestones = data.milestones;
+      catalogLabels = data.labels || [];
 
       if (config) {
         populateForm(config);
@@ -299,6 +320,63 @@
 
   function removeFilterLabel(label) {
     formData.filter_labels = formData.filter_labels.filter(l => l !== label);
+  }
+
+  function loadRemoteLabels() {
+    const request = ++remoteLabelsRequest;
+    if (formData.label_sync_mode !== 'mapped' || !repositoryId) {
+      remoteLabels = [];
+      remoteLabelsError = '';
+      loadingRemoteLabels = false;
+      return;
+    }
+    loadingRemoteLabels = true;
+    remoteLabelsError = '';
+    issueSync.getGitHubLabels(workspaceId, repositoryId).then((labels) => {
+      if (request !== remoteLabelsRequest) return;
+      remoteLabels = Array.isArray(labels) ? labels : [];
+    }).catch((error) => {
+      if (request !== remoteLabelsRequest) return;
+      remoteLabelsError = error.message || String(error);
+    }).finally(() => {
+      if (request === remoteLabelsRequest) loadingRemoteLabels = false;
+    });
+  }
+
+  $effect(() => {
+    const mode = formData.label_sync_mode;
+    const repository = repositoryId;
+    if (mode !== 'mapped' || !repository) {
+      remoteLabels = [];
+      remoteLabelsError = '';
+      loadingRemoteLabels = false;
+      remoteLabelsRequest++;
+      return;
+    }
+    loadRemoteLabels();
+    return () => { remoteLabelsRequest++; };
+  });
+
+  function addLabelMapping() {
+    if (!newLabelGH || !newLabelWS) return;
+    const labelID = Number(newLabelWS);
+    if (!Number.isInteger(labelID) || labelID <= 0) return;
+    formData.label_mappings = [
+      ...formData.label_mappings.filter((mapping) => mapping.github_label !== newLabelGH),
+      { github_label: newLabelGH, windshift_label_id: labelID },
+    ];
+    newLabelGH = '';
+    newLabelWS = '';
+  }
+
+  function removeLabelMapping(ghLabel) {
+    formData.label_mappings = formData.label_mappings.filter(
+      (mapping) => mapping.github_label !== ghLabel
+    );
+  }
+
+  function labelName(labelID) {
+    return labelNames.get(labelID) || String(labelID);
   }
 
   function addAssigneeMapping() {
@@ -578,6 +656,68 @@
       </div>
     </Card>
 
+    {#if formData.label_sync_mode === 'mapped'}
+      <Card rounded="lg" padding="spacious">
+        <Label>{t('issueSync.labelMapping')}</Label>
+        <p class="text-xs mb-3 text-ds-text-subtle">{t('issueSync.labelMappingDescription')}</p>
+        {#each formData.label_mappings as mapping}
+          <div data-testid="issue-sync-label-mapping" class="flex items-center gap-2 mb-2">
+            <span class="text-sm px-2 py-1 rounded bg-ds-surface-sunken text-ds-text">{mapping.github_label}</span>
+            <span class="text-xs text-ds-text-subtle">→</span>
+            <span class="text-sm text-ds-text">{labelName(mapping.windshift_label_id)}</span>
+            <button
+              type="button"
+              data-testid={`issue-sync-label-remove-${mapping.github_label}`}
+              onclick={() => removeLabelMapping(mapping.github_label)}
+              class="ml-auto hover:opacity-70 text-ds-text-subtle"
+              title={t('common.remove')}
+            >
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+        {/each}
+        {#if loadingRemoteLabels}
+          <StateDisplay type="loading" inline message={t('common.loading')} class="py-2" />
+        {:else}
+          {#if remoteLabelsError}
+            <div data-testid="issue-sync-label-error" class="mb-3 flex items-center gap-2">
+              <AlertBox class="flex-1" message={`${t('issueSync.labelMappingLoadFailed')}: ${remoteLabelsError}`} />
+              <Button size="sm" variant="secondary" onclick={loadRemoteLabels}>{t('common.retry')}</Button>
+            </div>
+          {/if}
+          <div class="flex items-center gap-2 mt-2">
+            <NativeSelect
+              dataTestid="issue-sync-label-remote"
+              value={newLabelGH}
+              onchange={(value) => newLabelGH = value}
+              placeholder={t('issueSync.selectRemoteLabel')}
+              options={mappedRemoteLabelOptions}
+              class="flex-1"
+            />
+            <span class="text-xs text-ds-text-subtle">→</span>
+            <NativeSelect
+              dataTestid="issue-sync-label-windshift"
+              value={newLabelWS}
+              onchange={(value) => newLabelWS = value}
+              placeholder={t('issueSync.selectWindshiftLabel')}
+              options={labelOptions}
+              class="flex-1"
+            />
+            <!-- shortcut-guard-exempt: Contextual mapping-row action; a global Add shortcut would conflict with filter labels. -->
+            <Button
+              dataTestid="issue-sync-label-add"
+              size="sm"
+              title={`${t('common.add')}: ${t('issueSync.labelMapping')}`}
+              onclick={addLabelMapping}
+              disabled={!newLabelGH || !newLabelWS}
+            >
+              <Plus class="w-4 h-4" />
+            </Button>
+          </div>
+        {/if}
+      </Card>
+    {/if}
+
     <!-- Filter Labels -->
     <Card rounded="lg" padding="spacious">
       <Label>{t('issueSync.filterLabels')}</Label>
@@ -614,7 +754,7 @@
       {#each Object.entries(formData.assignee_mappings) as [ghUser, wsUserId]}
         <div class="flex items-center gap-2 mb-2">
           <span class="text-sm px-2 py-1 rounded" style="background: var(--ds-surface-sunken); color: var(--ds-text);">{ghUser}</span>
-          <span class="text-xs" style="color: var(--ds-text-subtle);">→</span>
+          <span class="text-xs text-ds-text-subtle">→</span>
           <span class="text-sm" style="color: var(--ds-text);">{users.find(u => u.id === wsUserId)?.display_name || users.find(u => u.id === wsUserId)?.username || wsUserId}</span>
           <button onclick={() => removeAssigneeMapping(ghUser)} class="ml-auto hover:opacity-70" style="color: var(--ds-text-subtle);">
             <X class="w-4 h-4" />
@@ -629,7 +769,7 @@
           class="w-40 px-2 py-1.5 rounded-md border text-sm"
           style="background: var(--ds-surface); color: var(--ds-text); border-color: var(--ds-border);"
         />
-        <span class="text-xs" style="color: var(--ds-text-subtle);">→</span>
+        <span class="text-xs text-ds-text-subtle">→</span>
         <UserPicker
           bind:value={newAssigneeWS}
           placeholder={t('issueSync.windshiftUser')}

@@ -1494,6 +1494,11 @@ export default {
     labelModeMirrorDescription: 'Auto-create Windshift labels to match remote labels.',
     labelModeMapped: 'Mapped',
     labelModeMappedDescription: 'Manually map remote labels to existing Windshift labels.',
+    labelMapping: 'Label Mapping',
+    labelMappingDescription: 'Map remote labels to existing Windshift labels.',
+    selectRemoteLabel: 'Select a remote label',
+    selectWindshiftLabel: 'Select a Windshift label',
+    labelMappingLoadFailed: 'Could not load repository labels',
     filterLabels: 'Filter Labels',
     filterLabelsDescription:
       'Only sync issues that have one of these remote labels. Leave empty to sync all.',

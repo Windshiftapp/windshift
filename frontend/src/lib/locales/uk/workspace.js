@@ -1526,6 +1526,11 @@ export default {
     labelModeMirrorDescription: 'Автоматично створювати мітки Windshift відповідно до віддалених міток.',
     labelModeMapped: 'Зіставлення',
     labelModeMappedDescription: 'Вручну зіставляти віддалені мітки з наявними мітками Windshift.',
+    labelMapping: 'Зіставлення міток',
+    labelMappingDescription: 'Зіставте мітки репозиторію з наявними мітками Windshift.',
+    selectRemoteLabel: 'Виберіть мітку репозиторію',
+    selectWindshiftLabel: 'Виберіть мітку Windshift',
+    labelMappingLoadFailed: 'Не вдалося завантажити мітки репозиторію',
     filterLabels: 'Фільтр міток',
     filterLabelsDescription:
       'Синхронізувати лише задачі з однією з цих віддалених міток. Залиште порожнім, щоб синхронізувати всі.',

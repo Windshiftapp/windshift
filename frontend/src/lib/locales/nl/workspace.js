@@ -1501,6 +1501,11 @@ export default {
     labelModeMirrorDescription: 'Maak automatisch Windshift-labels aan die overeenkomen met GitHub-labels.',
     labelModeMapped: 'Toegewezen',
     labelModeMappedDescription: 'Koppel GitHub-labels handmatig aan bestaande Windshift-labels.',
+    labelMapping: 'Labeltoewijzing',
+    labelMappingDescription: 'Koppel repository-labels aan bestaande Windshift-labels.',
+    selectRemoteLabel: 'Repository-label selecteren',
+    selectWindshiftLabel: 'Windshift-label selecteren',
+    labelMappingLoadFailed: 'Repository-labels konden niet worden geladen',
     filterLabels: 'Filterlabels',
     filterLabelsDescription:
       'Synchroniseer alleen issues met een van deze GitHub-labels. Laat leeg om alles te synchroniseren.',

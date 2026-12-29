@@ -247,10 +247,8 @@ func (s *IssueSyncService) loadConfigForRepository(ctx context.Context, workspac
 	return config, repoName, connectionID, nil
 }
 
-// issueMatchesFilter mirrors the provider's repository-list filter for targeted
-// reads. GitHub and Forgejo both require every requested label, so a partial
-// match must stay excluded here as well. An unfiltered config accepts every
-// issue.
+// issueMatchesFilter accepts an issue when at least one configured label is
+// present, ignoring case. An unfiltered config accepts every issue.
 func issueMatchesFilter(config *models.IssueSyncConfig, issue *Issue) bool {
 	if config.FilterLabels == "" || config.FilterLabels == "[]" {
 		return true
@@ -261,14 +259,14 @@ func issueMatchesFilter(config *models.IssueSyncConfig, issue *Issue) bool {
 	}
 	present := make(map[string]struct{}, len(issue.Labels))
 	for _, label := range issue.Labels {
-		present[label.Name] = struct{}{}
+		present[strings.ToLower(strings.TrimSpace(label.Name))] = struct{}{}
 	}
 	for _, label := range labels {
-		if _, ok := present[label]; !ok {
-			return false
+		if _, ok := present[strings.ToLower(strings.TrimSpace(label))]; ok {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // All rows in a page share a tracking snapshot. Reconcile each identity once,
@@ -1237,6 +1235,7 @@ func (s *IssueSyncService) UpdateSyncConfig(ctx context.Context, config *models.
 	err = requireSyncWrite(s.db.ExecWriteContext(ctx, `
 		UPDATE issue_sync_configs SET
 			sync_progress = CASE WHEN filter_labels = ? AND sync_comments = ? THEN sync_progress ELSE '{}' END,
+			last_full_sync_at = CASE WHEN filter_labels = ? THEN last_full_sync_at ELSE NULL END,
 			sync_enabled = ?, status_mapping = ?, reverse_status_mapping = ?,
 			label_sync_mode = ?, label_mappings = ?, filter_labels = ?,
 			assignee_mappings = ?, milestone_mappings = ?,
@@ -1244,7 +1243,7 @@ func (s *IssueSyncService) UpdateSyncConfig(ctx context.Context, config *models.
 			sync_comments = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ? AND workspace_repository_id = ?
 	`,
-		req.FilterLabels, req.SyncComments, req.SyncEnabled, req.StatusMapping, req.ReverseStatusMapping,
+		req.FilterLabels, req.SyncComments, req.FilterLabels, req.SyncEnabled, req.StatusMapping, req.ReverseStatusMapping,
 		req.LabelSyncMode, req.LabelMappings, req.FilterLabels,
 		req.AssigneeMappings, req.MilestoneMappings,
 		req.DefaultItemTypeID, req.DefaultPriorityID,
@@ -1516,25 +1515,38 @@ func (s *IssueSyncService) syncLabels(ctx context.Context, tx database.Tx, confi
 	case "", models.IssueSyncLabelNone:
 		return nil
 	case models.IssueSyncLabelMapped:
-		// Use explicit mappings
 		var mappings []models.LabelMapping
 		if err := json.Unmarshal([]byte(config.LabelMappings), &mappings); err != nil {
 			return fmt.Errorf("parse label mappings: %w", err)
 		}
-
-		// Build lookup: remote label name → Windshift label ID
-		ghToWS := make(map[string]int)
-		for _, m := range mappings {
-			ghToWS[m.GitHubLabel] = m.WindshiftLabelID
+		if len(mappings) == 0 {
+			return nil
 		}
 
-		labelIDs := make([]int, 0, len(issue.Labels))
+		ghToWS := make(map[string]int, len(mappings))
+		managed := make(map[int]bool, len(mappings))
+		for _, m := range mappings {
+			ghToWS[strings.ToLower(strings.TrimSpace(m.GitHubLabel))] = m.WindshiftLabelID
+			managed[m.WindshiftLabelID] = true
+		}
+
+		labelRepo := repository.NewLabelRepository(s.db)
+		existing, err := labelRepo.ListForItemTx(tx, itemID)
+		if err != nil {
+			return fmt.Errorf("list labels for mapped sync: %w", err)
+		}
+		labelIDs := make([]int, 0, len(existing)+len(issue.Labels))
+		for _, label := range existing {
+			if !managed[label.ID] {
+				labelIDs = append(labelIDs, label.ID)
+			}
+		}
 		for _, l := range issue.Labels {
-			if wsLabelID, ok := ghToWS[l.Name]; ok {
+			if wsLabelID, ok := ghToWS[strings.ToLower(strings.TrimSpace(l.Name))]; ok {
 				labelIDs = append(labelIDs, wsLabelID)
 			}
 		}
-		if err := repository.NewLabelRepository(s.db).ReplaceItemLabelsTx(ctx, tx, itemID, labelIDs); err != nil {
+		if err := labelRepo.ReplaceItemLabelsTx(ctx, tx, itemID, labelIDs); err != nil {
 			return fmt.Errorf("replace mapped labels: %w", err)
 		}
 	case models.IssueSyncLabelMirror:

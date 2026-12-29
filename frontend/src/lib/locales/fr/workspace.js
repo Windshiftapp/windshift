@@ -1048,6 +1048,11 @@ export default {
     labelModeMirrorDescription: 'Créer automatiquement des étiquettes Windshift correspondant aux étiquettes GitHub.',
     labelModeMapped: 'Mappée',
     labelModeMappedDescription: 'Associer manuellement les étiquettes GitHub aux étiquettes Windshift existantes.',
+    labelMapping: 'Correspondance des étiquettes',
+    labelMappingDescription: 'Associez les étiquettes du dépôt aux étiquettes Windshift existantes.',
+    selectRemoteLabel: 'Sélectionner une étiquette du dépôt',
+    selectWindshiftLabel: 'Sélectionner une étiquette Windshift',
+    labelMappingLoadFailed: 'Impossible de charger les étiquettes du dépôt',
     filterLabels: 'Filtrer les étiquettes',
     filterLabelsDescription:
       'Synchroniser uniquement les demandes qui possèdent l’une de ces étiquettes GitHub. Laissez vide pour tout synchroniser.',

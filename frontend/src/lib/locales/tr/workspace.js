@@ -1448,6 +1448,11 @@ export default {
     labelModeMirrorDescription: 'Uzak etiketlere karşılık gelen Windshift etiketleri otomatik oluşturulur.',
     labelModeMapped: 'Eşlemeli',
     labelModeMappedDescription: 'Uzak etiketler mevcut Windshift etiketleriyle elle eşlenir.',
+    labelMapping: 'Etiket eşlemesi',
+    labelMappingDescription: 'Depo etiketlerini mevcut Windshift etiketleriyle eşleyin.',
+    selectRemoteLabel: 'Bir depo etiketi seçin',
+    selectWindshiftLabel: 'Bir Windshift etiketi seçin',
+    labelMappingLoadFailed: 'Depo etiketleri yüklenemedi',
     filterLabels: 'Etiket filtresi',
     filterLabelsDescription:
       'Yalnızca bu uzak etiketlerden birini taşıyan işleri eşitleyin. Tümünü eşitlemek için boş bırakın.',
