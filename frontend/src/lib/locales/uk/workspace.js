@@ -1531,6 +1531,13 @@ export default {
     selectRemoteLabel: 'Виберіть мітку репозиторію',
     selectWindshiftLabel: 'Виберіть мітку Windshift',
     labelMappingLoadFailed: 'Не вдалося завантажити мітки репозиторію',
+    itemTypeRules: 'Правила типів елементів',
+    itemTypeRulesDescription: 'Призначайте тип елемента імпортованим завданням за міткою репозиторію. Спрацьовує перше відповідне правило; якщо збігів немає, використовується тип елемента за замовчуванням.',
+    remoteLabelPlaceholder: 'Назва мітки репозиторію',
+    selectRemoteMilestone: 'Виберіть етап репозиторію',
+    selectWindshiftMilestone: 'Виберіть етап Windshift',
+    milestoneMappingLoadFailed: 'Не вдалося завантажити етапи репозиторію',
+    lastSyncWarning: 'Попередження останньої синхронізації',
     filterLabels: 'Фільтр міток',
     filterLabelsDescription:
       'Синхронізувати лише задачі з однією з цих віддалених міток. Залиште порожнім, щоб синхронізувати всі.',

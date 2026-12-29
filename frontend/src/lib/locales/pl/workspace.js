@@ -1538,6 +1538,13 @@ export default {
     selectRemoteLabel: 'Wybierz etykietę repozytorium',
     selectWindshiftLabel: 'Wybierz etykietę Windshift',
     labelMappingLoadFailed: 'Nie udało się wczytać etykiet repozytorium',
+    itemTypeRules: 'Reguły typu elementu',
+    itemTypeRulesDescription: 'Przypisuj typ elementu importowanym zgłoszeniom na podstawie etykiety repozytorium. Wygrywa pierwsza pasująca reguła; w razie braku dopasowania używany jest domyślny typ elementu.',
+    remoteLabelPlaceholder: 'Nazwa etykiety repozytorium',
+    selectRemoteMilestone: 'Wybierz kamień milowy repozytorium',
+    selectWindshiftMilestone: 'Wybierz kamień milowy Windshift',
+    milestoneMappingLoadFailed: 'Nie udało się wczytać kamieni milowych repozytorium',
+    lastSyncWarning: 'Ostrzeżenie ostatniej synchronizacji',
     filterLabels: 'Etykiety filtra',
     filterLabelsDescription:
       'Synchronizuj tylko zgłoszenia mające jedną z tych etykiet GitHub. Pozostaw puste, aby synchronizować wszystkie.',

@@ -51,6 +51,7 @@ func newSyncJob(s *IssueSyncService, provider IssueProvider, cfg *models.IssueSy
 	p := &cfg.Progress
 	if p.Phase == "" || p.Phase == "complete" {
 		now := time.Now().UTC()
+		s.clearSyncWarning(cfg.ID)
 		*p = models.IssueSyncProgress{StartedAt: now, Phase: "issues", NextPage: 1, LastSweep: p.LastSweep}
 		if cfg.LastFullSyncAt == nil {
 			p.LastSweep = &now

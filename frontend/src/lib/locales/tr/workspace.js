@@ -1453,6 +1453,13 @@ export default {
     selectRemoteLabel: 'Bir depo etiketi seçin',
     selectWindshiftLabel: 'Bir Windshift etiketi seçin',
     labelMappingLoadFailed: 'Depo etiketleri yüklenemedi',
+    itemTypeRules: 'İş türü kuralları',
+    itemTypeRulesDescription: 'İçe aktarılan işlere depo etiketine göre iş türü atayın. Eşleşen ilk kural uygulanır; eşleşme yoksa varsayılan iş türü kullanılır.',
+    remoteLabelPlaceholder: 'Depo etiketi adı',
+    selectRemoteMilestone: 'Bir depo hedefi seçin',
+    selectWindshiftMilestone: 'Bir Windshift hedefi seçin',
+    milestoneMappingLoadFailed: 'Depo hedefleri yüklenemedi',
+    lastSyncWarning: 'Son eşitleme uyarısı',
     filterLabels: 'Etiket filtresi',
     filterLabelsDescription:
       'Yalnızca bu uzak etiketlerden birini taşıyan işleri eşitleyin. Tümünü eşitlemek için boş bırakın.',

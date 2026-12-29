@@ -1053,6 +1053,13 @@ export default {
     selectRemoteLabel: 'Sélectionner une étiquette du dépôt',
     selectWindshiftLabel: 'Sélectionner une étiquette Windshift',
     labelMappingLoadFailed: 'Impossible de charger les étiquettes du dépôt',
+    itemTypeRules: 'Règles de type d’élément',
+    itemTypeRulesDescription: 'Attribuez un type d’élément aux demandes importées selon une étiquette du dépôt. La première règle correspondante l’emporte ; sinon le type par défaut est utilisé.',
+    remoteLabelPlaceholder: 'Nom de l’étiquette du dépôt',
+    selectRemoteMilestone: 'Sélectionner un jalon du dépôt',
+    selectWindshiftMilestone: 'Sélectionner un jalon Windshift',
+    milestoneMappingLoadFailed: 'Impossible de charger les jalons du dépôt',
+    lastSyncWarning: 'Avertissement de dernière synchronisation',
     filterLabels: 'Filtrer les étiquettes',
     filterLabelsDescription:
       'Synchroniser uniquement les demandes qui possèdent l’une de ces étiquettes GitHub. Laissez vide pour tout synchroniser.',

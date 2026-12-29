@@ -163,6 +163,7 @@ func (s *IssueSyncService) SyncIssueByNumber(ctx context.Context, workspaceRepos
 	if err := s.validateSyncRun(ctx, config); err != nil {
 		return s.recordSyncError(config.ID, err)
 	}
+	s.clearSyncWarning(config.ID)
 
 	parts := strings.SplitN(repoName, "/", 2)
 	if len(parts) != 2 {
@@ -202,15 +203,17 @@ func (s *IssueSyncService) loadConfigForRepository(ctx context.Context, workspac
 	config = &models.IssueSyncConfig{}
 	var lastSync sql.NullTime
 	var lastError sql.NullString
+	var lastWarning sql.NullString
 	var defaultItemType, defaultPriority sql.NullInt64
 
 	err = s.db.QueryRowContext(ctx, `
 		SELECT isc.id, isc.workspace_repository_id, isc.sync_enabled,
 			   isc.status_mapping, isc.reverse_status_mapping,
 			   isc.label_sync_mode, isc.label_mappings, isc.filter_labels,
+			   isc.item_type_rules, isc.item_type_status_mappings,
 			   isc.assignee_mappings, isc.milestone_mappings,
 			   isc.default_item_type_id, isc.default_priority_id, isc.sync_comments,
-			   isc.last_full_sync_at, isc.last_sync_error,
+			   isc.last_full_sync_at, isc.last_sync_error, isc.last_sync_warning,
 			   wr.repository_name, wr.workspace_scm_connection_id,
 			   wsc.workspace_id
 		FROM issue_sync_configs isc
@@ -222,9 +225,10 @@ func (s *IssueSyncService) loadConfigForRepository(ctx context.Context, workspac
 		&config.ID, &config.WorkspaceRepositoryID, &config.SyncEnabled,
 		&config.StatusMapping, &config.ReverseStatusMapping,
 		&config.LabelSyncMode, &config.LabelMappings, &config.FilterLabels,
+		&config.ItemTypeRules, &config.ItemTypeStatusMappings,
 		&config.AssigneeMappings, &config.MilestoneMappings,
 		&defaultItemType, &defaultPriority, &config.SyncComments,
-		&lastSync, &lastError,
+		&lastSync, &lastError, &lastWarning,
 		&repoName, &connectionID, &config.WorkspaceID,
 	)
 	if err != nil {
@@ -235,6 +239,9 @@ func (s *IssueSyncService) loadConfigForRepository(ctx context.Context, workspac
 	}
 	if lastError.Valid {
 		config.LastSyncError = lastError.String
+	}
+	if lastWarning.Valid {
+		config.LastSyncWarning = lastWarning.String
 	}
 	if defaultItemType.Valid {
 		v := int(defaultItemType.Int64)
@@ -421,7 +428,8 @@ func (s *IssueSyncService) lockIssue(configID, issueNumber int) func() {
 // issue. backfillPending records that the full comment thread still has to be
 // read, so a failed thread fetch survives the run that created the mapping.
 func (s *IssueSyncService) createItemFromIssueWithBackfill(ctx context.Context, config *models.IssueSyncConfig, issue *Issue, backfillPending bool) error {
-	statusID, err := resolveStatusID(config, issue.State)
+	itemTypeID := resolveIssueItemType(config, issue)
+	statusID, err := s.resolveIssueStatusID(config, itemTypeID, issue.State)
 	if err != nil {
 		return err
 	}
@@ -432,7 +440,7 @@ func (s *IssueSyncService) createItemFromIssueWithBackfill(ctx context.Context, 
 
 	input := services.ItemCreateInput{
 		WorkspaceID: config.WorkspaceID,
-		ItemTypeID:  config.DefaultItemTypeID,
+		ItemTypeID:  itemTypeID,
 		Title:       issue.Title,
 		Description: issue.Body,
 		StatusID:    &statusID,
@@ -482,14 +490,36 @@ func (s *IssueSyncService) createItemFromIssueWithBackfill(ctx context.Context, 
 
 // updateItemFromIssue updates an existing Windshift item from a changed remote issue.
 func (s *IssueSyncService) updateItemFromIssue(ctx context.Context, config *models.IssueSyncConfig, issue *Issue, itemID, syncItemID int) error {
-	statusMapping, err := resolveStatusMapping(config, issue.State)
+	var currentItemType sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, "SELECT item_type_id FROM items WHERE id = ?", itemID).Scan(&currentItemType); err != nil {
+		return fmt.Errorf("load item type: %w", err)
+	}
+	var itemTypeID *int
+	if currentItemType.Valid {
+		id := int(currentItemType.Int64)
+		itemTypeID = &id
+	}
+	statusMapping, reverseMapping, found, err := s.syncMappingsForItemType(config, itemTypeID)
 	if err != nil {
-		return err
+		return invalidSyncField("status_mapping", err.Error())
 	}
 	updateData := map[string]any{
 		"title":       issue.Title,
 		"description": issue.Body,
-		"status_id":   statusMapping[issue.State],
+	}
+	var mappedStatusID *int
+	if found {
+		if statusID := statusMapping[issue.State]; statusID > 0 && validIssueState(issue.State) {
+			mappedStatusID = &statusID
+			updateData["status_id"] = statusID
+		} else if isDefaultIssueItemType(config, itemTypeID) {
+			return invalidSyncField("status_mapping", "missing or invalid mapping for remote issue state")
+		} else {
+			found = false
+		}
+	}
+	if !found {
+		s.recordSyncWarning(config.ID, fmt.Sprintf("Skipped status update for item %d: no open/closed status mapping for its item type", itemID))
 	}
 	if hasMappingEntries(config.AssigneeMappings) {
 		updateData["assignee_id"] = nil
@@ -504,13 +534,10 @@ func (s *IssueSyncService) updateItemFromIssue(ctx context.Context, config *mode
 		}
 		updateData["milestone_ids"] = milestoneIDs
 	}
-	_, err = services.NewExternalItemReconciliationService(s.db).Update(ctx, services.ExternalItemUpdateRequest{
+	updateReq := services.ExternalItemUpdateRequest{
 		Policy:     services.GitHubIssueSyncReconciliationPolicy(),
 		ItemID:     itemID,
 		UpdateData: updateData,
-		KeepStatus: func(ctx context.Context, tx database.Tx, current *models.Item) (bool, error) {
-			return s.statusRepresentsIssueState(ctx, tx, config, statusMapping, current.StatusID, issue.State)
-		},
 		AfterUpdate: func(ctx context.Context, tx database.Tx, _, _ *models.Item) error {
 			now := time.Now()
 			result, err := tx.ExecContext(ctx,
@@ -531,7 +558,13 @@ func (s *IssueSyncService) updateItemFromIssue(ctx context.Context, config *mode
 			}
 			return nil
 		},
-	})
+	}
+	if mappedStatusID != nil {
+		updateReq.KeepStatus = func(ctx context.Context, tx database.Tx, current *models.Item) (bool, error) {
+			return s.statusRepresentsIssueState(ctx, tx, statusMapping, reverseMapping, current.StatusID, issue.State)
+		}
+	}
+	_, err = services.NewExternalItemReconciliationService(s.db).Update(ctx, updateReq)
 	if err != nil {
 		return fmt.Errorf("update item from issue: %w", err)
 	}
@@ -549,19 +582,27 @@ func (s *IssueSyncService) PushStatusToGitHub(ctx context.Context, itemID, newSt
 	var issueNumber int
 	var repoName string
 	var connectionID int
+	var workspaceID int
 	var reverseMapping string
+	var statusMapping string
+	var itemTypeStatusMappings string
+	var defaultItemTypeID sql.NullInt64
+	var itemTypeID sql.NullInt64
 
 	err := s.db.QueryRowContext(ctx, `
 		SELECT isi.id, isi.issue_sync_config_id, isi.github_issue_number,
-			   wr.repository_name, wr.workspace_scm_connection_id,
-			   isc.reverse_status_mapping
+			   wr.repository_name, wr.workspace_scm_connection_id, wsc.workspace_id,
+			   isc.status_mapping, isc.reverse_status_mapping,
+			   isc.default_item_type_id, isc.item_type_status_mappings,
+			   i.item_type_id
 		FROM issue_sync_items isi
 		JOIN issue_sync_configs isc ON isc.id = isi.issue_sync_config_id
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN items i ON i.id = isi.item_id AND i.workspace_id = wsc.workspace_id
 		WHERE isi.item_id = ? AND isc.sync_enabled = ?
-	`, itemID, true).Scan(&syncItemID, &configID, &issueNumber, &repoName, &connectionID, &reverseMapping)
+	`, itemID, true).Scan(&syncItemID, &configID, &issueNumber, &repoName, &connectionID, &workspaceID,
+		&statusMapping, &reverseMapping, &defaultItemTypeID, &itemTypeStatusMappings, &itemTypeID)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			slog.Error("lookup sync item for pushback", "item_id", itemID, "error", err)
@@ -569,9 +610,27 @@ func (s *IssueSyncService) PushStatusToGitHub(ctx context.Context, itemID, newSt
 		return
 	}
 
-	var statusMap map[string]string
-	if err := json.Unmarshal([]byte(reverseMapping), &statusMap); err != nil {
-		slog.Error("parse reverse status mapping", "config_id", configID, "error", err)
+	config := &models.IssueSyncConfig{
+		ID:                     configID,
+		WorkspaceID:            workspaceID,
+		StatusMapping:          statusMapping,
+		ReverseStatusMapping:   reverseMapping,
+		ItemTypeStatusMappings: itemTypeStatusMappings,
+	}
+	if defaultItemTypeID.Valid {
+		id := int(defaultItemTypeID.Int64)
+		config.DefaultItemTypeID = &id
+	}
+	var currentTypeID *int
+	if itemTypeID.Valid {
+		id := int(itemTypeID.Int64)
+		currentTypeID = &id
+	}
+	_, statusMap, found, err := s.syncMappingsForItemType(config, currentTypeID)
+	if err != nil || !found {
+		if err != nil {
+			slog.Error("resolve reverse status mapping", "config_id", configID, "error", err)
+		}
 		return
 	}
 
@@ -1079,6 +1138,7 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 	var progress string
 	var lastSync sql.NullTime
 	var lastError sql.NullString
+	var lastWarning sql.NullString
 	var defaultItemType, defaultPriority sql.NullInt64
 	var createdBy sql.NullInt64
 
@@ -1086,9 +1146,10 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 		SELECT isc.id, isc.workspace_repository_id, isc.sync_enabled,
 			   isc.status_mapping, isc.reverse_status_mapping,
 			   isc.label_sync_mode, isc.label_mappings, isc.filter_labels,
+			   isc.item_type_rules, isc.item_type_status_mappings,
 			   isc.assignee_mappings, isc.milestone_mappings,
 			   isc.default_item_type_id, isc.default_priority_id, isc.sync_comments,
-			   isc.last_full_sync_at, isc.last_sync_error, isc.sync_progress,
+			   isc.last_full_sync_at, isc.last_sync_error, isc.last_sync_warning, isc.sync_progress,
 			   isc.created_by, isc.created_at, isc.updated_at,
 			   wr.repository_name
 		FROM issue_sync_configs isc
@@ -1100,9 +1161,10 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 		&config.ID, &config.WorkspaceRepositoryID, &config.SyncEnabled,
 		&config.StatusMapping, &config.ReverseStatusMapping,
 		&config.LabelSyncMode, &config.LabelMappings, &config.FilterLabels,
+		&config.ItemTypeRules, &config.ItemTypeStatusMappings,
 		&config.AssigneeMappings, &config.MilestoneMappings,
 		&defaultItemType, &defaultPriority, &config.SyncComments,
-		&lastSync, &lastError, &progress,
+		&lastSync, &lastError, &lastWarning, &progress,
 		&createdBy, &config.CreatedAt, &config.UpdatedAt,
 		&config.RepositoryName,
 	)
@@ -1118,6 +1180,9 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 	}
 	if lastError.Valid {
 		config.LastSyncError = lastError.String
+	}
+	if lastWarning.Valid {
+		config.LastSyncWarning = lastWarning.String
 	}
 	if err := json.Unmarshal([]byte(progress), &config.Progress); err != nil {
 		return nil, fmt.Errorf("read sync progress: %w", err)
@@ -1204,14 +1269,16 @@ func (s *IssueSyncService) CreateSyncConfig(ctx context.Context, workspaceID, cr
 			workspace_repository_id, sync_enabled,
 			status_mapping, reverse_status_mapping,
 			label_sync_mode, label_mappings, filter_labels,
+			item_type_rules, item_type_status_mappings,
 			assignee_mappings, milestone_mappings,
 			default_item_type_id, default_priority_id,
 			sync_comments, created_by
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		req.WorkspaceRepositoryID, req.SyncEnabled,
 		req.StatusMapping, req.ReverseStatusMapping,
 		req.LabelSyncMode, req.LabelMappings, req.FilterLabels,
+		req.ItemTypeRules, req.ItemTypeStatusMappings,
 		req.AssigneeMappings, req.MilestoneMappings,
 		req.DefaultItemTypeID, req.DefaultPriorityID,
 		req.SyncComments, createdByUserID,
@@ -1238,6 +1305,7 @@ func (s *IssueSyncService) UpdateSyncConfig(ctx context.Context, config *models.
 			last_full_sync_at = CASE WHEN filter_labels = ? THEN last_full_sync_at ELSE NULL END,
 			sync_enabled = ?, status_mapping = ?, reverse_status_mapping = ?,
 			label_sync_mode = ?, label_mappings = ?, filter_labels = ?,
+			item_type_rules = ?, item_type_status_mappings = ?,
 			assignee_mappings = ?, milestone_mappings = ?,
 			default_item_type_id = ?, default_priority_id = ?,
 			sync_comments = ?, updated_at = CURRENT_TIMESTAMP
@@ -1245,6 +1313,7 @@ func (s *IssueSyncService) UpdateSyncConfig(ctx context.Context, config *models.
 	`,
 		req.FilterLabels, req.SyncComments, req.FilterLabels, req.SyncEnabled, req.StatusMapping, req.ReverseStatusMapping,
 		req.LabelSyncMode, req.LabelMappings, req.FilterLabels,
+		req.ItemTypeRules, req.ItemTypeStatusMappings,
 		req.AssigneeMappings, req.MilestoneMappings,
 		req.DefaultItemTypeID, req.DefaultPriorityID,
 		req.SyncComments, config.ID, config.WorkspaceRepositoryID,
@@ -1340,14 +1409,16 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 	var progress string
 	var config models.IssueSyncConfig
 	var lastSync sql.NullTime
+	var lastWarning sql.NullString
 	var defaultItemType, defaultPriority sql.NullInt64
 
 	err := s.db.QueryRowContext(ctx, `
 		SELECT isc.id, isc.workspace_repository_id, isc.status_mapping, isc.reverse_status_mapping,
 			   isc.label_sync_mode, isc.label_mappings, isc.filter_labels,
+			   isc.item_type_rules, isc.item_type_status_mappings,
 			   isc.assignee_mappings, isc.milestone_mappings,
 			   isc.default_item_type_id, isc.default_priority_id, isc.sync_comments,
-			   isc.last_full_sync_at, isc.sync_progress,
+			   isc.last_full_sync_at, isc.last_sync_warning, isc.sync_progress,
 			   wr.repository_name, wr.repository_external_id, wr.workspace_scm_connection_id,
 			   wsc.workspace_id
 		FROM issue_sync_configs isc
@@ -1358,9 +1429,10 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 		&config.ID, &config.WorkspaceRepositoryID,
 		&config.StatusMapping, &config.ReverseStatusMapping,
 		&config.LabelSyncMode, &config.LabelMappings, &config.FilterLabels,
+		&config.ItemTypeRules, &config.ItemTypeStatusMappings,
 		&config.AssigneeMappings, &config.MilestoneMappings,
 		&defaultItemType, &defaultPriority, &config.SyncComments,
-		&lastSync, &progress,
+		&lastSync, &lastWarning, &progress,
 		&target.name, &target.externalID, &target.connectionID, &config.WorkspaceID,
 	)
 	if err != nil {
@@ -1368,6 +1440,9 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 	}
 	if lastSync.Valid {
 		config.LastFullSyncAt = &lastSync.Time
+	}
+	if lastWarning.Valid {
+		config.LastSyncWarning = lastWarning.String
 	}
 	if defaultItemType.Valid {
 		v := int(defaultItemType.Int64)
@@ -1433,38 +1508,20 @@ func (s *IssueSyncService) issueProvider(ctx context.Context, connectionID int) 
 
 // Helper methods
 
-func resolveStatusID(config *models.IssueSyncConfig, ghState string) (int, error) {
-	mapping, err := resolveStatusMapping(config, ghState)
-	return mapping[ghState], err
-}
-
-// resolveStatusMapping returns the forward mapping once it covers ghState.
-func resolveStatusMapping(config *models.IssueSyncConfig, ghState string) (map[string]int, error) {
-	var mapping map[string]int
-	if err := json.Unmarshal([]byte(config.StatusMapping), &mapping); err != nil || mapping[ghState] <= 0 || !validIssueState(ghState) {
-		return nil, invalidSyncField("status_mapping", "missing or invalid mapping for remote issue state")
-	}
-	return mapping, nil
-}
-
 // statusRepresentsIssueState reports whether an item status already stands for
 // the remote state. Remote issues only know open and closed, so a status such as
 // "In Progress" must survive edits that leave the state alone. The forward
 // mapping decides first, then the reverse mapping, then whether the status
 // belongs to a completed category.
-func (s *IssueSyncService) statusRepresentsIssueState(ctx context.Context, tx database.Tx, config *models.IssueSyncConfig, mapping map[string]int, statusID *int, ghState string) (bool, error) {
+func (s *IssueSyncService) statusRepresentsIssueState(ctx context.Context, tx database.Tx, mapping map[string]int, reverse map[string]string, statusID *int, ghState string) (bool, error) {
 	if statusID == nil {
 		return false, nil
 	}
 	if *statusID == mapping["open"] || *statusID == mapping["closed"] {
 		return *statusID == mapping[ghState], nil
 	}
-
-	var reverse map[string]string
-	if err := json.Unmarshal([]byte(config.ReverseStatusMapping), &reverse); err == nil {
-		if state := reverse[strconv.Itoa(*statusID)]; validIssueState(state) {
-			return state == ghState, nil
-		}
+	if state := reverse[strconv.Itoa(*statusID)]; validIssueState(state) {
+		return state == ghState, nil
 	}
 	completed, err := repository.NewStatusRepository(s.db).IsCompletedInTx(ctx, tx, *statusID)
 	if err != nil {

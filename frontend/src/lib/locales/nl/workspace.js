@@ -1506,6 +1506,13 @@ export default {
     selectRemoteLabel: 'Repository-label selecteren',
     selectWindshiftLabel: 'Windshift-label selecteren',
     labelMappingLoadFailed: 'Repository-labels konden niet worden geladen',
+    itemTypeRules: 'Itemtype-regels',
+    itemTypeRulesDescription: 'Wijs geïmporteerde issues een itemtype toe op basis van een repository-label. De eerste overeenkomende regel wint; zonder match wordt het standaard itemtype gebruikt.',
+    remoteLabelPlaceholder: 'Naam repository-label',
+    selectRemoteMilestone: 'Repository-mijlpaal selecteren',
+    selectWindshiftMilestone: 'Windshift-mijlpaal selecteren',
+    milestoneMappingLoadFailed: 'Repository-mijlpalen konden niet worden geladen',
+    lastSyncWarning: 'Waarschuwing bij laatste synchronisatie',
     filterLabels: 'Filterlabels',
     filterLabelsDescription:
       'Synchroniseer alleen issues met een van deze GitHub-labels. Laat leeg om alles te synchroniseren.',

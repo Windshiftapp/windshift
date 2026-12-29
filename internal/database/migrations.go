@@ -5041,6 +5041,22 @@ END $$;
 				ON email_reply_outbox(relay_message_id);
 		`,
 	},
+	{
+		Version:       "20261230_issue_sync_item_type_rules",
+		Name:          "Add item type rules, per-type status mappings, and sync warnings to issue sync configs",
+		CheckSQLite:   sqliteColumnCheck("issue_sync_configs", "item_type_rules"),
+		CheckPostgres: pgColumnCheck("issue_sync_configs", "item_type_rules"),
+		SQLite: `
+			ALTER TABLE issue_sync_configs ADD COLUMN item_type_rules TEXT NOT NULL DEFAULT '[]';
+			ALTER TABLE issue_sync_configs ADD COLUMN item_type_status_mappings TEXT NOT NULL DEFAULT '{}';
+			ALTER TABLE issue_sync_configs ADD COLUMN last_sync_warning TEXT;
+		`,
+		Postgres: `
+			ALTER TABLE issue_sync_configs ADD COLUMN IF NOT EXISTS item_type_rules TEXT NOT NULL DEFAULT '[]';
+			ALTER TABLE issue_sync_configs ADD COLUMN IF NOT EXISTS item_type_status_mappings TEXT NOT NULL DEFAULT '{}';
+			ALTER TABLE issue_sync_configs ADD COLUMN IF NOT EXISTS last_sync_warning TEXT;
+		`,
+	},
 }
 
 const runnerAdminIssuers = `

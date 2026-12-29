@@ -1499,6 +1499,13 @@ export default {
     selectRemoteLabel: 'Select a remote label',
     selectWindshiftLabel: 'Select a Windshift label',
     labelMappingLoadFailed: 'Could not load repository labels',
+    itemTypeRules: 'Item Type Rules',
+    itemTypeRulesDescription: 'Assign item types to imported issues by remote label. The first matching rule wins; unmatched issues use the default item type.',
+    remoteLabelPlaceholder: 'Remote label name',
+    selectRemoteMilestone: 'Select a remote milestone',
+    selectWindshiftMilestone: 'Select a Windshift milestone',
+    milestoneMappingLoadFailed: 'Could not load repository milestones',
+    lastSyncWarning: 'Last sync warning',
     filterLabels: 'Filter Labels',
     filterLabelsDescription:
       'Only sync issues that have one of these remote labels. Leave empty to sync all.',

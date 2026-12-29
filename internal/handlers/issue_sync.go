@@ -71,7 +71,7 @@ func decodeSyncConfig(w http.ResponseWriter, r *http.Request, req *models.IssueS
 		respondValidationError(w, r, "workspace_repository_id must be positive")
 		return false
 	}
-	for _, field := range []string{"status_mapping", "reverse_status_mapping", "label_mappings", "filter_labels", "assignee_mappings", "milestone_mappings"} {
+	for _, field := range []string{"status_mapping", "reverse_status_mapping", "label_mappings", "filter_labels", "item_type_rules", "item_type_status_mappings", "assignee_mappings", "milestone_mappings"} {
 		if string(fields[field]) == "null" {
 			respondValidationError(w, r, field+": expected a JSON string")
 			return false
@@ -398,6 +398,7 @@ func (h *IssueSyncHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 		"sync_enabled":             config.SyncEnabled,
 		"last_sync_at":             config.LastFullSyncAt,
 		"last_sync_error":          config.LastSyncError,
+		"last_sync_warning":        config.LastSyncWarning,
 		"synced_item_count":        config.SyncedItemCount,
 		"polling_interval_seconds": int(scm.IssueSyncPollInterval.Seconds()),
 		"sync_mode":                "polling",

@@ -466,6 +466,7 @@ func (s *Service) statusIsReferenced(id int) (bool, error) {
 		"SELECT backlog_status_ids FROM board_configurations WHERE backlog_status_ids IS NOT NULL",
 		"SELECT status_mapping FROM issue_sync_configs WHERE status_mapping IS NOT NULL",
 		"SELECT reverse_status_mapping FROM issue_sync_configs WHERE reverse_status_mapping IS NOT NULL",
+		"SELECT item_type_status_mappings FROM issue_sync_configs WHERE item_type_status_mappings IS NOT NULL",
 	})
 }
 
@@ -484,6 +485,8 @@ func (s *Service) itemTypeIsReferenced(id int) (bool, error) {
 	}
 	return s.anyJSONReference(id, []string{
 		"SELECT requirement_item_type_ids FROM test_coverage_configurations WHERE requirement_item_type_ids IS NOT NULL",
+		"SELECT item_type_rules FROM issue_sync_configs WHERE item_type_rules IS NOT NULL",
+		"SELECT item_type_status_mappings FROM issue_sync_configs WHERE item_type_status_mappings IS NOT NULL",
 	})
 }
 
