@@ -316,6 +316,8 @@ func fieldSemanticsFor(entityType EntityType, fieldName string) fieldSemantics {
 			return fieldSemantics{workspaceReference: true}
 		case "workspacekey":
 			return fieldSemantics{caseInsensitive: true, bareIdentifierValue: true}
+		case "key":
+			return fieldSemantics{caseInsensitive: true}
 		case "itemtypename", "type":
 			return fieldSemantics{caseInsensitive: true, bareIdentifierValue: true}
 		case "project", "project_id", "projectid":

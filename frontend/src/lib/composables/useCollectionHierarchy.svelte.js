@@ -390,7 +390,12 @@ export function useCollectionHierarchy({
   }
 
   function persistExpanded() {
-    if (filteredTree && (collectionStore.subFilterQL || collectionStore.treeSearchActive)) return;
+    if (
+      collectionStore.treeSearchSuppressesExpansion ||
+      (filteredTree && collectionStore.subFilterQL)
+    ) {
+      return;
+    }
     const view = getView();
     if (!view) return;
     const workspaceId = getWorkspaceId();
