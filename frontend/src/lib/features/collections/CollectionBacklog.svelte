@@ -102,7 +102,7 @@
   const selection = useItemBulkSelection({
     items: () => backlogItems,
     anchorScope: () => [
-      workspaceId, collectionId, collectionStore.effectiveBacklogSubFilterQL, search.query,
+      workspaceId, collectionId, collectionStore.effectiveBacklogSubFilterQL, search.term,
     ],
     rangeItems: () => virtualBacklogRows.flatMap((row) => {
       if (row.kind === 'item') return [row.item];
@@ -719,7 +719,7 @@
   function updateIterationStatus(iteration, status) {
     allIterations = sortIterations(allIterations.map(i => i.id === iteration.id ? { ...i, status } : i));
     reloadCollection();
-    if (search.active) void collectionStore.runSearch(search.query);
+    if (search.active) void collectionStore.runSearch(search.term);
   }
 
   async function startIteration(iteration) {
@@ -1276,7 +1276,7 @@
           <VirtualRows items={virtualBacklogRows} getKey={(row) => row.key}
             listElement={backlogListElement}
             estimateSize={(row) => row.kind === 'item' ? 56 : row.kind === 'group' ? 60 : row.kind === 'divider' ? 17 : 64}
-            identity={`backlog:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveBacklogSubFilterQL}:${search.query}`}
+            identity={`backlog:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveBacklogSubFilterQL}:${search.term}`}
             layoutRevision={`${visibleFields.join('|')}:${grouping?.typeId ?? ''}`}
             dragSources dragRevision={backlogDragRevision}
           >

@@ -303,7 +303,7 @@
         // cross-tab frame). insertCreatedItem deduplicates by id and routes an
         // item without a status to the backlog.
         collectionStore.insertCreatedItem(newItem, { backlog: !newItem.status_id });
-        if (fromBoard && searchActive) await collectionStore.runSearch(search.query);
+        if (fromBoard && searchActive) await collectionStore.runSearch(search.term);
       } else if (membership === 'unknown') {
         scheduleCollectionReconciliation();
       }
@@ -1173,7 +1173,7 @@
 
   // Filtered/grouped boards count loaded cards rather than the deferred server total.
   let deferredBoardPartition = $derived(
-    !boardGroupingActive && !search.query.trim() && !iterationFilterId
+    !boardGroupingActive && !searchActive && !iterationFilterId
       ? collectionStore.boardDeferred ?? null
       : null
   );
@@ -1323,7 +1323,7 @@
   const selection = useItemBulkSelection({
     items: () => items,
     anchorScope: () => [
-      workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.query, iterationFilterId,
+      workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.term, iterationFilterId,
     ],
     rangeItems: (itemId) => {
       const location = locateFocusedCard(itemId);

@@ -9,6 +9,7 @@ import { normalizeCompletedLimit } from '../features/collections/boardConfigPayl
 import {
   collectionSubFilterQL,
   collectionTreeSearchQL,
+  normalizeCollectionSearchTerm,
 } from '../features/collections/collectionFilters.js';
 import {
   fetchCollectionBacklog,
@@ -1207,7 +1208,7 @@ class CollectionStore {
 
   async runSearch(query) {
     this.clearSearch();
-    const normalized = query.trim();
+    const normalized = normalizeCollectionSearchTerm(query);
     if (!normalized) {
       this.clearSearch();
       return;
@@ -1590,7 +1591,7 @@ class CollectionStore {
   setTreeSearch(value) {
     this.treeSearch = String(value ?? '');
     this.#clearTreeSearchTimer();
-    const normalized = this.treeSearch.trim();
+    const normalized = normalizeCollectionSearchTerm(this.treeSearch);
     if (!normalized) {
       this.#applyTreeSearch('');
       return;
