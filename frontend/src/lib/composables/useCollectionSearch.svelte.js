@@ -35,7 +35,8 @@ export function useCollectionSearch(
   let debouncing = $state(false);
   let effectId = 0;
 
-  const active = $derived(Boolean(normalizeCollectionSearchTerm(query)));
+  const term = $derived(normalizeCollectionSearchTerm(query));
+  const active = $derived(Boolean(term));
   const items = $derived(active ? collectionStore.searchItems : source.items());
   const hasMore = $derived(active ? collectionStore.searchHasMore : source.hasMore());
   const loadingMore = $derived(active ? collectionStore.searchLoadingMore : source.loadingMore());
@@ -44,7 +45,7 @@ export function useCollectionSearch(
   );
 
   $effect(() => {
-    const normalized = normalizeCollectionSearchTerm(query);
+    const normalized = term;
     const scope = getScopeKey();
     const fetchRows = loadRows();
     const id = ++effectId;
@@ -58,11 +59,7 @@ export function useCollectionSearch(
     debouncing = true;
     const timer = setTimeout(async () => {
       if (fetchRows) await collectionStore.runSearch(normalized);
-      if (
-        id === effectId &&
-        normalized === normalizeCollectionSearchTerm(query) &&
-        scope === getScopeKey()
-      ) {
+      if (id === effectId && normalized === term && scope === getScopeKey()) {
         debouncing = false;
       }
     }, DEBOUNCE_MS);
@@ -81,6 +78,9 @@ export function useCollectionSearch(
     },
     get active() {
       return active;
+    },
+    get term() {
+      return term;
     },
     get items() {
       return items;

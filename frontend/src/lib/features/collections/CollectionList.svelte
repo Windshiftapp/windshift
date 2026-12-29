@@ -194,7 +194,7 @@
       return {
         ...(collectionId ? { collection_id: collectionId } : { workspace_id: workspaceId }),
         sub_ql: collectionStore.effectiveSubFilterQL || undefined,
-        search: search.query.trim() || undefined,
+        search: search.term || undefined,
         group_by: serializeListGroupField(groupField) || undefined,
         sum: sumColumns.map((entry) => entry.fieldIdentifier).join(',') || undefined,
         order_by: groupField ? sortKey : undefined,
@@ -318,7 +318,7 @@
       workspaceId,
       collectionId,
       collectionStore.effectiveSubFilterQL,
-      search.query,
+      search.term,
       groupBy,
       report.page,
       [...collapsedGroups].sort().join('|'),
@@ -628,7 +628,7 @@
             <VirtualRows items={listRows} getKey={(row) => row.key} {listElement}
               dragSources
               layoutRevision={gridTemplateColumns}
-              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${groupField ? report.page : currentPage}:${groupBy}`}
+              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.term}:${sortKey}:${sortDirection}:${groupField ? report.page : currentPage}:${groupBy}`}
             >
             {#snippet row(rowEntry, virtual)}
               {#if rowEntry.kind === 'group'}

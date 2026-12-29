@@ -12,7 +12,7 @@ export const MIN_COLLECTION_SEARCH_LENGTH = 3;
 
 export function normalizeCollectionSearchTerm(value = '') {
   const term = String(value ?? '').trim();
-  return term.length >= MIN_COLLECTION_SEARCH_LENGTH ? term : '';
+  return [...term].length >= MIN_COLLECTION_SEARCH_LENGTH ? term : '';
 }
 
 function escapeQlString(value) {
