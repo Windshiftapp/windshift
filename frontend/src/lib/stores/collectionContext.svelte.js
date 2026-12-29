@@ -204,7 +204,6 @@ class CollectionStore {
   subFilterRows = $state([]);
   treeSearch = $state('');
   #treeSearchQuery = $state('');
-  #treeSearchSettling = $state(false);
   #treeSearchTimer = null;
   showCompleted = $state(false);
 
@@ -221,13 +220,6 @@ class CollectionStore {
 
   get treeSearchActive() {
     return TREE_VIEWS.has(this.#currentView) && Boolean(this.#treeSearchQuery);
-  }
-
-  get treeSearchSuppressesExpansion() {
-    return (
-      TREE_VIEWS.has(this.#currentView) &&
-      Boolean(this.#treeSearchQuery || this.#treeSearchSettling)
-    );
   }
 
   get filteredTree() {
@@ -502,7 +494,6 @@ class CollectionStore {
     this.subFilterRows = [];
     this.treeSearch = '';
     this.#treeSearchQuery = '';
-    this.#treeSearchSettling = false;
     this.showCompleted = false;
     this.#sortBy = null;
     this.#sortDirection = null;
@@ -675,7 +666,6 @@ class CollectionStore {
   #finishLoad(loadId) {
     if (loadId !== this.#loadId) return;
     this.loading = false;
-    this.#treeSearchSettling = false;
     this.settled = true;
     this.#replayPending();
   }
@@ -1616,10 +1606,7 @@ class CollectionStore {
     if (query === this.#treeSearchQuery) return;
     this.#treeSearchQuery = query;
     if (this.#wsId || this.#colId) {
-      this.#treeSearchSettling = true;
       this.load(this.#wsId, this.#colId, this.#currentView);
-    } else {
-      this.#treeSearchSettling = false;
     }
   }
 
