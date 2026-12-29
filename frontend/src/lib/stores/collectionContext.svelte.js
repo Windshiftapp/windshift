@@ -6,7 +6,10 @@ import {
   buildBacklogPartitionQueries,
 } from '../features/collections/backlogPartitions.js';
 import { normalizeCompletedLimit } from '../features/collections/boardConfigPayload.js';
-import { collectionSubFilterQL } from '../features/collections/collectionFilters.js';
+import {
+  collectionSubFilterQL,
+  collectionTreeSearchQL,
+} from '../features/collections/collectionFilters.js';
 import {
   fetchCollectionBacklog,
   fetchCollectionItemChanges,
@@ -60,6 +63,7 @@ const SEARCH_PAGE_SIZE = 100;
 // Local refresh-work-items bursts coalesce into one authoritative delta
 // reconciliation instead of one visibility query per item.
 const LOCAL_RECONCILE_DEBOUNCE_MS = 200;
+const TREE_SEARCH_DEBOUNCE_MS = 250;
 
 function delay(ms, signal) {
   signal.throwIfAborted();
@@ -198,10 +202,24 @@ class CollectionStore {
   // Raw filter rows backing the QL — kept so the SubFilterBar UI can hydrate
   // its builder when remounted on a different view of the same collection.
   subFilterRows = $state([]);
+  treeSearch = $state('');
+  #treeSearchQuery = $state('');
+  #treeSearchTimer = null;
   showCompleted = $state(false);
 
   get effectiveSubFilterQL() {
-    return collectionSubFilterQL(this.subFilterQL, { hideCompleted: !this.showCompleted });
+    const treeSearchQL = TREE_VIEWS.has(this.#currentView)
+      ? collectionTreeSearchQL(this.#treeSearchQuery)
+      : '';
+    const filterQL =
+      this.subFilterQL && treeSearchQL
+        ? `(${this.subFilterQL}) AND (${treeSearchQL})`
+        : this.subFilterQL || treeSearchQL;
+    return collectionSubFilterQL(filterQL, { hideCompleted: !this.showCompleted });
+  }
+
+  get treeSearchActive() {
+    return TREE_VIEWS.has(this.#currentView) && Boolean(this.#treeSearchQuery);
   }
 
   get filteredTree() {
@@ -210,7 +228,8 @@ class CollectionStore {
 
   #isFilteredTree(collection) {
     return (
-      TREE_VIEWS.has(this.#currentView) && Boolean(this.subFilterQL || collection?.ql_query?.trim())
+      TREE_VIEWS.has(this.#currentView) &&
+      Boolean(this.subFilterQL || this.treeSearchActive || collection?.ql_query?.trim())
     );
   }
 
@@ -434,10 +453,17 @@ class CollectionStore {
   #backlogIterationTotal = null;
   #backlogRemainderLoadedCount = 0;
 
+  #clearTreeSearchTimer() {
+    if (this.#treeSearchTimer === null) return;
+    clearTimeout(this.#treeSearchTimer);
+    this.#treeSearchTimer = null;
+  }
+
   reset() {
     this.#generation += 1;
     this.#loadId += 1;
     this.#controller.abort();
+    this.#clearTreeSearchTimer();
     this.#controller = new AbortController();
     this.#clearScheduledReconciliation();
     this.#reconcileInFlight = null;
@@ -466,6 +492,8 @@ class CollectionStore {
     this.#backlogRemainderLoadedCount = 0;
     this.subFilterQL = '';
     this.subFilterRows = [];
+    this.treeSearch = '';
+    this.#treeSearchQuery = '';
     this.showCompleted = false;
     this.#sortBy = null;
     this.#sortDirection = null;
@@ -1554,6 +1582,29 @@ class CollectionStore {
   clearSubFilter() {
     this.subFilterQL = '';
     this.subFilterRows = [];
+    if (this.#wsId || this.#colId) {
+      this.load(this.#wsId, this.#colId, this.#currentView);
+    }
+  }
+
+  setTreeSearch(value) {
+    this.treeSearch = String(value ?? '');
+    this.#clearTreeSearchTimer();
+    const normalized = this.treeSearch.trim();
+    if (!normalized) {
+      this.#applyTreeSearch('');
+      return;
+    }
+    if (normalized === this.#treeSearchQuery) return;
+    this.#treeSearchTimer = setTimeout(() => {
+      this.#treeSearchTimer = null;
+      this.#applyTreeSearch(normalized);
+    }, TREE_SEARCH_DEBOUNCE_MS);
+  }
+
+  #applyTreeSearch(query) {
+    if (query === this.#treeSearchQuery) return;
+    this.#treeSearchQuery = query;
     if (this.#wsId || this.#colId) {
       this.load(this.#wsId, this.#colId, this.#currentView);
     }

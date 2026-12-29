@@ -390,7 +390,7 @@ export function useCollectionHierarchy({
   }
 
   function persistExpanded() {
-    if (filteredTree && collectionStore.subFilterQL) return;
+    if (filteredTree && (collectionStore.subFilterQL || collectionStore.treeSearchActive)) return;
     const view = getView();
     if (!view) return;
     const workspaceId = getWorkspaceId();
@@ -525,7 +525,7 @@ export function useCollectionHierarchy({
     const roots = new Set(hierarchyIndex.roots.map((item) => item.id));
     const next = new Set();
     for (const id of parents.keys()) {
-      if (collectionStore.subFilterQL) {
+      if (collectionStore.subFilterQL || collectionStore.treeSearchActive) {
         if (scopeChanged || !previousParents.has(id) || expanded.has(id)) next.add(id);
       } else if (stored?.has(id) ?? (roots.has(id) || !baseItemIds.has(id))) {
         next.add(id);

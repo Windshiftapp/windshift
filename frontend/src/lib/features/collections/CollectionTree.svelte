@@ -15,6 +15,7 @@
   import ViewHeader from '../../layout/ViewHeader.svelte';
   import StaticViewBackground from '../../layout/StaticViewBackground.svelte';
   import SubFilterBar from './SubFilterBar.svelte';
+  import SearchInput from '../../components/SearchInput.svelte';
   import LinkComponent from '../../components/Link.svelte';
   import TestCaseViewModal from '../../dialogs/TestCaseViewModal.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
@@ -483,6 +484,12 @@
       <!-- Controls Bar -->
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center gap-4">
+          <SearchInput
+            value={collectionStore.treeSearch}
+            placeholder={t('common.search')}
+            dataTestid="tree-search-input"
+            on_input={(event) => collectionStore.setTreeSearch(event.currentTarget.value)}
+          />
           <SubFilterBar {workspaceId} {collectionId} />
           <CollectionLevelFilter {workspaceId} {collectionId} />
         </div>
