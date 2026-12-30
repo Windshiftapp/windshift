@@ -110,6 +110,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: 'Açıklama değişti',
+    descriptionConflict: 'Siz kaydetmeden hemen önce başka biri açıklamayı değiştirdi. Metniniz hâlâ düzenleyicide: o sürümün yerine geçmek için yeniden kaydedin veya görmek için vazgeçin.',
     requesterOpenTickets: 'Aynı kişinin diğer açık talepleri',
     requesterOpenTicketsHelp:
       'Aynı kişinin diğer açık talepleri — bu yazışma bunlardan birine ait olabilir. Tek bir yazışma dizisi kalması için birleştirin.',

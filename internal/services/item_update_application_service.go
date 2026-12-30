@@ -130,7 +130,16 @@ func (s *ItemUpdateApplicationService) updateJSONFields(actorUserID int, actorUs
 	if err != nil {
 		return nil, err
 	}
-	return s.updateItem(actorUserID, actorUsername, itemID, updateData, actionContext)
+	var expectedDescription *string
+	if raw, ok := fields["expected_description"]; ok && string(raw) != "null" {
+		var value string
+		if err := decodeItemUpdateField(raw, "expected_description", &value); err != nil {
+			return nil, err
+		}
+		expectedDescription = &value
+	}
+	return s.updateItemWithMetadata(actorUserID, actorUsername, itemID, updateData, actionContext,
+		itemEventMetadata(actorUserID, "application", actionContext), expectedDescription)
 }
 
 func itemUpdateData(fields map[string]json.RawMessage) (map[string]any, error) {
@@ -298,7 +307,7 @@ func (s *ItemUpdateApplicationService) updateItem(
 	actionContext *ActionContext,
 ) (*UpdateItemResult, error) {
 	return s.updateItemWithMetadata(actorUserID, actorUsername, itemID, updateData, actionContext,
-		itemEventMetadata(actorUserID, "application", actionContext))
+		itemEventMetadata(actorUserID, "application", actionContext), nil)
 }
 
 // UpdateWithMetadata runs the user-facing update pipeline with explicit event
@@ -312,7 +321,7 @@ func (s *ItemUpdateApplicationService) UpdateWithMetadata(
 	metadata itemevents.Metadata,
 	expected ...time.Time,
 ) (*UpdateItemResult, error) {
-	return s.updateItemWithMetadata(actorUserID, actorUsername, itemID, updateData, nil, metadata, expected...)
+	return s.updateItemWithMetadata(actorUserID, actorUsername, itemID, updateData, nil, metadata, nil, expected...)
 }
 
 func (s *ItemUpdateApplicationService) updateItemWithMetadata(
@@ -322,6 +331,7 @@ func (s *ItemUpdateApplicationService) updateItemWithMetadata(
 	updateData map[string]any,
 	actionContext *ActionContext,
 	metadata itemevents.Metadata,
+	expectedDescription *string,
 	expected ...time.Time,
 ) (*UpdateItemResult, error) {
 	if s.activityTracker != nil {
@@ -331,10 +341,11 @@ func (s *ItemUpdateApplicationService) updateItemWithMetadata(
 	}
 
 	request := UpdateItemRequest{
-		ItemID:        itemID,
-		UpdateData:    updateData,
-		UserID:        actorUserID,
-		EventMetadata: metadata,
+		ItemID:              itemID,
+		UpdateData:          updateData,
+		UserID:              actorUserID,
+		EventMetadata:       metadata,
+		ExpectedDescription: expectedDescription,
 	}
 	if actionContext != nil {
 		request.ExpectedWorkspaceID = actionContext.ScriptWorkspaceID

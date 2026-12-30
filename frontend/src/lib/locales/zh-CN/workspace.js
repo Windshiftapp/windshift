@@ -87,6 +87,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: '描述已更改',
+    descriptionConflict: '在您保存之前，其他人刚刚更改了描述。您的文本仍在编辑器中：再次保存将覆盖对方的版本，点击“取消”可查看该版本。',
     title: '事项',
     subtitle: '查看和管理工作项',
     item: '事项',

@@ -88,6 +88,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: 'Description modifiée',
+    descriptionConflict: "Quelqu'un d'autre a modifié la description juste avant votre enregistrement. Votre texte est toujours dans l'éditeur : enregistrez à nouveau pour remplacer sa version, ou annulez pour la voir.",
     title: 'Éléments',
     subtitle: 'Afficher et gérer les éléments de travail',
     item: 'Élément',

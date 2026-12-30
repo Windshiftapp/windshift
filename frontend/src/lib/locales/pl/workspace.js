@@ -114,6 +114,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: 'Opis został zmieniony',
+    descriptionConflict: 'Ktoś inny zmienił opis tuż przed Twoim zapisem. Twój tekst nadal jest w edytorze: zapisz ponownie, aby zastąpić tamtą wersję, lub anuluj, aby ją zobaczyć.',
     requesterOpenTickets: 'Inne otwarte zgłoszenia tego zgłaszającego',
     requesterOpenTicketsHelp:
       'Inne otwarte zgłoszenia tego samego zgłaszającego — ta rozmowa może należeć do jednego z nich. Scal, aby zachować jeden wątek.',

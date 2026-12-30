@@ -92,6 +92,9 @@ type itemPatchRequest struct {
 	EndDate           Optional[time.Time]      `json:"end_date"`
 	IsTask            Optional[bool]           `json:"is_task"`
 	CustomFieldValues Optional[map[string]any] `json:"custom_field_values"`
+	// ExpectedDescription is the description the edit was based on; the patch
+	// fails with 409 description_conflict when the stored text differs.
+	ExpectedDescription Optional[string] `json:"expected_description"`
 }
 
 type itemWatchRequest struct {
@@ -1021,6 +1024,7 @@ func itemPatchFields(input itemPatchRequest) map[string]json.RawMessage {
 	fields := make(map[string]json.RawMessage)
 	putOptional(fields, "title", input.Title)
 	putOptional(fields, "description", input.Description)
+	putOptional(fields, "expected_description", input.ExpectedDescription)
 	putOptional(fields, "priority_id", input.PriorityID)
 	putOptional(fields, "assignee_id", input.AssigneeID)
 	putOptional(fields, "team_id", input.TeamID)
@@ -1145,6 +1149,9 @@ func itemError(err error) error {
 	}
 	if errors.Is(err, services.ErrQLQuery) || errors.Is(err, repository.ErrInvalidItemListCursor) {
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
+	}
+	if errors.Is(err, services.ErrItemDescriptionConflict) {
+		return newError(http.StatusConflict, "description_conflict", "The description was changed by someone else; reload and reapply your edit")
 	}
 	if errors.Is(err, services.ErrItemConflict) {
 		return newError(http.StatusConflict, "conflict", "Item order changed; refresh and try again")

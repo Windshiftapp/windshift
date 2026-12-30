@@ -362,6 +362,8 @@ func applyFieldDescription(field reflect.StructField, name string, schema map[st
 		schema["description"] = "Group by this eligible item type ID. Zero disables grouping. On write, null clears the override and omission preserves it."
 	case "backlog_grouping_inherited":
 		schema["description"] = "This collection uses the default backlog grouping."
+	case "expected_description":
+		schema["description"] = "The description this edit is based on. When set and the stored description differs, the patch is rejected with 409 description_conflict and nothing is written."
 	case "is_task":
 		schema["description"] = "Whether the item is a personal task. True is valid only in the authenticated caller's personal workspace and only with the Open or Done system status."
 	case "ids":
