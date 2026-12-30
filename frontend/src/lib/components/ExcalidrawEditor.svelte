@@ -8,7 +8,7 @@
     prepareExcalidrawInitialData,
   } from './excalidrawSetup.js';
 
-  let { initialData = null, onChange = () => {}, theme = 'light', readOnly = false } = $props();
+  let { initialData = null, onChange = () => {}, onReady = () => {}, theme = 'light', readOnly = false } = $props();
 
   let container;
   let excalidrawRef;
@@ -33,6 +33,7 @@
         viewModeEnabled: readOnly || undefined,
         excalidrawAPI: (api) => {
           excalidrawRef = api;
+          onReady();
         },
         initialData: editorInitialData,
         onChange: (elements, appState, files) => {
