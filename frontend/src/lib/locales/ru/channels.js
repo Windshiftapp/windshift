@@ -420,6 +420,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Поиск по базе знаний',
+      noMatchingArticles: 'Подходящих статей нет',
+      openKnowledgeBase: 'Открыть базу знаний',
+      noArticles: 'Нет доступных статей',
+      newRequest: 'Новый запрос',
+      backToApp: 'Назад в приложение',
+      signInToViewBoard: 'Войдите, чтобы просмотреть эту доску.',
+      noContent: 'Нет доступного содержимого',
+      noContentDescription: 'В этом портале нет доступных модулей.',
+      contentUnavailable: 'Содержимое недоступно',
+      moduleDisabled: 'Этот модуль не включён для этого портала.',
+      portalModule: 'Модуль портала',
+      formUnavailable: 'Эта форма запроса недоступна.',
+    },
     title: 'Портал',
     subtitle: 'Настройки портала заказчиков',
     portalTitle: 'Название портала',

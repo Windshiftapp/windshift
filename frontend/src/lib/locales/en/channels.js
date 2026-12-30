@@ -433,6 +433,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Search the knowledge base',
+      noMatchingArticles: 'No matching articles',
+      openKnowledgeBase: 'Open knowledge base',
+      noArticles: 'No articles available',
+      newRequest: 'New request',
+      backToApp: 'Back to app',
+      signInToViewBoard: 'Sign in to view this board.',
+      noContent: 'No content available',
+      noContentDescription: 'There are no accessible modules in this portal.',
+      contentUnavailable: 'Content unavailable',
+      moduleDisabled: 'This module is not enabled for this portal.',
+      portalModule: 'Portal module',
+      formUnavailable: 'This request form is unavailable.',
+    },
     title: 'Portal',
     subtitle: 'Customer portal settings',
     portalTitle: 'Portal Title',

@@ -399,6 +399,21 @@ export default {
     }
   },
   "portal": {
+    "customer": {
+      "searchKnowledgeBase": "جستجو در پایگاه دانش",
+      "noMatchingArticles": "مقاله‌ای مطابق یافت نشد",
+      "openKnowledgeBase": "باز کردن پایگاه دانش",
+      "noArticles": "مقاله‌ای در دسترس نیست",
+      "newRequest": "درخواست جدید",
+      "backToApp": "بازگشت به برنامه",
+      "signInToViewBoard": "برای مشاهده این برد وارد شوید.",
+      "noContent": "محتوایی در دسترس نیست",
+      "noContentDescription": "در این پورتال هیچ ماژول قابل دسترسی وجود ندارد.",
+      "contentUnavailable": "محتوا در دسترس نیست",
+      "moduleDisabled": "این ماژول برای این پورتال فعال نیست.",
+      "portalModule": "ماژول پورتال",
+      "formUnavailable": "این فرم درخواست در دسترس نیست.",
+    },
     "title": "پورتال",
     "subtitle": "تنظیمات پورتال مشتری",
     "portalTitle": "عنوان پورتال",

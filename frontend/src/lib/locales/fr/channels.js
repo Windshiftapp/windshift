@@ -348,6 +348,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Rechercher dans la base de connaissances',
+      noMatchingArticles: 'Aucun article correspondant',
+      openKnowledgeBase: 'Ouvrir la base de connaissances',
+      noArticles: 'Aucun article disponible',
+      newRequest: 'Nouvelle demande',
+      backToApp: "Retour à l'application",
+      signInToViewBoard: 'Connectez-vous pour voir ce tableau.',
+      noContent: 'Aucun contenu disponible',
+      noContentDescription: 'Ce portail ne contient aucun module accessible.',
+      contentUnavailable: 'Contenu indisponible',
+      moduleDisabled: "Ce module n'est pas activé pour ce portail.",
+      portalModule: 'Module du portail',
+      formUnavailable: 'Ce formulaire de demande est indisponible.',
+    },
     title: 'Portail',
     subtitle: 'Paramètres du portail client',
     portalTitle: 'Titre du portail',

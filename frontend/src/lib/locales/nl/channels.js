@@ -433,6 +433,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Zoeken in de kennisbank',
+      noMatchingArticles: 'Geen overeenkomende artikelen',
+      openKnowledgeBase: 'Kennisbank openen',
+      noArticles: 'Geen artikelen beschikbaar',
+      newRequest: 'Nieuwe aanvraag',
+      backToApp: 'Terug naar de app',
+      signInToViewBoard: 'Log in om dit bord te bekijken.',
+      noContent: 'Geen inhoud beschikbaar',
+      noContentDescription: 'Er zijn geen toegankelijke modules in deze portal.',
+      contentUnavailable: 'Inhoud niet beschikbaar',
+      moduleDisabled: 'Deze module is niet ingeschakeld voor deze portal.',
+      portalModule: 'Portalmodule',
+      formUnavailable: 'Dit aanvraagformulier is niet beschikbaar.',
+    },
     title: 'Portaal',
     subtitle: 'Klantportaalinstellingen',
     portalTitle: 'Portaaltitel',

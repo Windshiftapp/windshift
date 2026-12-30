@@ -437,6 +437,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Przeszukaj bazę wiedzy',
+      noMatchingArticles: 'Brak pasujących artykułów',
+      openKnowledgeBase: 'Otwórz bazę wiedzy',
+      noArticles: 'Brak dostępnych artykułów',
+      newRequest: 'Nowe zgłoszenie',
+      backToApp: 'Powrót do aplikacji',
+      signInToViewBoard: 'Zaloguj się, aby wyświetlić tę tablicę.',
+      noContent: 'Brak dostępnych treści',
+      noContentDescription: 'W tym portalu nie ma dostępnych modułów.',
+      contentUnavailable: 'Treść niedostępna',
+      moduleDisabled: 'Ten moduł nie jest włączony w tym portalu.',
+      portalModule: 'Moduł portalu',
+      formUnavailable: 'Ten formularz zgłoszenia jest niedostępny.',
+    },
     title: 'Portal',
     subtitle: 'Ustawienia portalu klienta',
     portalTitle: 'Tytuł portalu',

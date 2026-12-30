@@ -7,6 +7,7 @@
   import AlertBox from '../components/AlertBox.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import PortalKBBrowse from '../portal/PortalKBBrowse.svelte';
+  import { t } from '../stores/i18n.svelte.js';
 
   const external = $derived(portalStore.parseDocmostShareLink(portalStore.knowledgeBaseShareLink));
   function href(result) {
@@ -20,7 +21,7 @@
   <SearchInput
     bind:value={portalSearchStore.query}
     dataTestid="compact-kb-search"
-    placeholder="Search the knowledge base"
+    placeholder={t('portal.customer.searchKnowledgeBase')}
     on_input={() => portalSearchStore.searchDebounced()}
     on_keydown={event => { if (event.key === 'Enter') portalSearchStore.search(); }}
   />
@@ -34,12 +35,12 @@
             <h3>{result.title}</h3>
             <p class="text-sm text-ds-text-subtle">{(result.highlight || result.excerpt || '').replace(/<[^>]*>/g, '')}</p>
           </Link>
-        {:else}<EmptyState title="No matching articles" />{/each}
+        {:else}<EmptyState title={t('portal.customer.noMatchingArticles')} />{/each}
       </div>
     {/if}
   {:else if portalStore.knowledgeBasePageSources.length}
     <PortalKBBrowse />
   {:else if external.shareID}
-    <Link href={portalStore.knowledgeBaseShareLink} target="_blank" rel="noopener">Open knowledge base</Link>
-  {:else}<EmptyState title="No articles available" />{/if}
+    <Link href={portalStore.knowledgeBaseShareLink} target="_blank" rel="noopener">{t('portal.customer.openKnowledgeBase')}</Link>
+  {:else}<EmptyState title={t('portal.customer.noArticles')} />{/if}
 </div>

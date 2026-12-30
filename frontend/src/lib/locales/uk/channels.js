@@ -437,6 +437,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Пошук у базі знань',
+      noMatchingArticles: 'Відповідних статей немає',
+      openKnowledgeBase: 'Відкрити базу знань',
+      noArticles: 'Немає доступних статей',
+      newRequest: 'Новий запит',
+      backToApp: 'Назад до застосунку',
+      signInToViewBoard: 'Увійдіть, щоб переглянути цю дошку.',
+      noContent: 'Немає доступного вмісту',
+      noContentDescription: 'У цьому порталі немає доступних модулів.',
+      contentUnavailable: 'Вміст недоступний',
+      moduleDisabled: 'Цей модуль не ввімкнено для цього порталу.',
+      portalModule: 'Модуль порталу',
+      formUnavailable: 'Ця форма запиту недоступна.',
+    },
     title: 'Портал',
     subtitle: 'Налаштування клієнтського порталу',
     portalTitle: 'Заголовок порталу',

@@ -300,6 +300,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: '搜索知识库',
+      noMatchingArticles: '没有匹配的文章',
+      openKnowledgeBase: '打开知识库',
+      noArticles: '没有可用的文章',
+      newRequest: '新建请求',
+      backToApp: '返回应用',
+      signInToViewBoard: '登录以查看此看板。',
+      noContent: '没有可用的内容',
+      noContentDescription: '此门户中没有可访问的模块。',
+      contentUnavailable: '内容不可用',
+      moduleDisabled: '此门户未启用该模块。',
+      portalModule: '门户模块',
+      formUnavailable: '此请求表单不可用。',
+    },
     title: '门户',
     subtitle: '客户门户设置',
     portalTitle: '门户标题',

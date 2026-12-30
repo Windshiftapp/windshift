@@ -423,6 +423,21 @@ export default {
   },
 
   portal: {
+    customer: {
+      searchKnowledgeBase: 'Bilgi bankasında ara',
+      noMatchingArticles: 'Eşleşen makale yok',
+      openKnowledgeBase: 'Bilgi bankasını aç',
+      noArticles: 'Kullanılabilir makale yok',
+      newRequest: 'Yeni talep',
+      backToApp: 'Uygulamaya dön',
+      signInToViewBoard: 'Bu panoyu görüntülemek için oturum açın.',
+      noContent: 'Kullanılabilir içerik yok',
+      noContentDescription: 'Bu portalda erişilebilir modül yok.',
+      contentUnavailable: 'İçerik kullanılamıyor',
+      moduleDisabled: 'Bu modül bu portal için etkin değil.',
+      portalModule: 'Portal modülü',
+      formUnavailable: 'Bu talep formu kullanılamıyor.',
+    },
     title: 'Portal',
     subtitle: 'Müşteri portalı ayarları',
     portalTitle: 'Portal başlığı',

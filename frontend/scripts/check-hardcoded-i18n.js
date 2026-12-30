@@ -8,6 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // This list is an incremental ratchet: once a user-facing screen has been
 // migrated, literal English UI copy must not return to it.
 const guardedFiles = [
+  'src/lib/customer/CompactKnowledge.svelte',
+  'src/lib/customer/CompactPortal.svelte',
+  'src/lib/customer/CompactPortalModule.svelte',
   'src/lib/dialogs/PomodoroSettingsModal.svelte',
   'src/lib/layout/DashboardCustomizationSidebar.svelte',
   'src/lib/pages/Homepage.svelte',
