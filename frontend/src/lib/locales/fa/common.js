@@ -1,5 +1,7 @@
 export default {
   "common": {
+    "signIn": "ورود",
+    "signOut": "خروج",
     "poweredBy": "قدرت‌گرفته از {name}",
     "save": "ذخیره کنید",
     "saveChanges": "ذخیره تغییرات",

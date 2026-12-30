@@ -1,5 +1,7 @@
 export default {
   common: {
+    signIn: '登录',
+    signOut: '退出登录',
     poweredBy: '由 {name} 提供支持',
     save: '保存',
     saveChanges: '保存更改',

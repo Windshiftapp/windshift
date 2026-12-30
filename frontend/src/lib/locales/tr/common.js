@@ -1,5 +1,7 @@
 export default {
   common: {
+    signIn: 'Oturum aç',
+    signOut: 'Oturumu kapat',
     poweredBy: '{name} tarafından desteklenmektedir',
     save: 'Kaydet',
     saveChanges: 'Değişiklikleri kaydet',

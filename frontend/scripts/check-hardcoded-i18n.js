@@ -11,6 +11,8 @@ const guardedFiles = [
   'src/lib/dialogs/PomodoroSettingsModal.svelte',
   'src/lib/layout/DashboardCustomizationSidebar.svelte',
   'src/lib/pages/Homepage.svelte',
+  'src/lib/pages/PublicBoard.svelte',
+  'src/lib/pages/PublicBoardItemDetail.svelte',
   'src/lib/features/collections/PublicBoardSharingDialog.svelte',
   'src/lib/features/forms/FormRenderer.svelte',
   'src/lib/features/forms/PublicFormPage.svelte',

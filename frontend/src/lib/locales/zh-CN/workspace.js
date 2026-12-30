@@ -449,6 +449,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: '正在加载看板...',
+      notFound: '未找到看板',
+      notFoundDescription: '此看板不存在或已不再公开。',
+      denied: '拒绝访问',
+      deniedDescription: '您的账户无权访问此看板。',
+      signInTitle: '登录以查看此看板',
+      signInDescription: '请使用您的客户账户继续。',
+      loadFailed: '无法加载看板，请稍后重试。',
+      truncated: '显示 {total} 个匹配项中最新的 {loaded} 个。由于此公开看板最多显示 {limit} 张卡片，列计数不完整。',
+      wipLimit: 'WIP 限制：{limit}',
+      itemNotFound: '未找到条目',
+      itemNotFoundDescription: '此条目不存在或不属于此看板。',
+      itemLoadFailed: '无法加载条目',
+      points: '点数',
+    },
     itemTypeLaneHint: '{type}泳道',
     itemTypeLaneUnassignedHint: '没有{type}父项的事项',
     itemTypeLaneUnassignedVisibleHint: '没有可见{type}父项的事项',

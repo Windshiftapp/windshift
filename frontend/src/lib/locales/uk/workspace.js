@@ -691,6 +691,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Завантаження дошки...',
+      notFound: 'Дошку не знайдено',
+      notFoundDescription: 'Ця дошка не існує або більше не є публічною.',
+      denied: 'Доступ заборонено',
+      deniedDescription: 'Ваш обліковий запис не має доступу до цієї дошки.',
+      signInTitle: 'Увійдіть, щоб переглянути цю дошку',
+      signInDescription: 'Щоб продовжити, скористайтеся обліковим записом клієнта.',
+      loadFailed: 'Не вдалося завантажити дошку. Спробуйте пізніше.',
+      truncated: 'Показано {loaded} найновіших елементів із {total}. Лічильники стовпців неповні, оскільки ця публічна дошка обмежена {limit} картками.',
+      wipLimit: 'Ліміт WIP: {limit}',
+      itemNotFound: 'Елемент не знайдено',
+      itemNotFoundDescription: 'Цей елемент не існує або не належить до цієї дошки.',
+      itemLoadFailed: 'Не вдалося завантажити елемент',
+      points: 'Бали',
+    },
     // Page titles and headers
     title: 'Колекції',
     subtitle: 'Збережені запити й фільтри',

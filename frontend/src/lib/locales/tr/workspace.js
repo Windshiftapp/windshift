@@ -659,6 +659,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Pano yükleniyor...',
+      notFound: 'Pano bulunamadı',
+      notFoundDescription: 'Bu pano mevcut değil veya artık herkese açık değil.',
+      denied: 'Erişim reddedildi',
+      deniedDescription: 'Hesabınızın bu panoya erişimi yok.',
+      signInTitle: 'Bu panoyu görüntülemek için oturum açın',
+      signInDescription: 'Devam etmek için müşteri hesabınızı kullanın.',
+      loadFailed: 'Pano yüklenemedi. Lütfen daha sonra tekrar deneyin.',
+      truncated: 'Eşleşen {total} öğeden en yeni {loaded} tanesi gösteriliyor. Bu herkese açık pano {limit} kartla sınırlı olduğu için sütun sayıları eksik.',
+      wipLimit: 'WIP sınırı: {limit}',
+      itemNotFound: 'Öğe bulunamadı',
+      itemNotFoundDescription: 'Bu öğe mevcut değil veya bu panoya ait değil.',
+      itemLoadFailed: 'Öğe yüklenemedi',
+      points: 'Puan',
+    },
     title: 'Koleksiyonlar',
     subtitle: 'Kayıtlı sorgular ve filtreler',
     allGlobal: 'Tüm genel koleksiyonlar',
