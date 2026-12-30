@@ -431,9 +431,17 @@ func (h *AuthHandler) RefreshSession(w http.ResponseWriter, r *http.Request) {
 		respondUnauthorized(w, r)
 		return
 	}
-	if _, err := h.sessionManager.ValidateSessionContext(r.Context(), token, h.getClientIP(r)); err != nil {
+	session, err := h.sessionManager.ValidateSessionContext(r.Context(), token, h.getClientIP(r))
+	if err != nil {
 		h.sessionManager.ClearSessionCookie(w, r)
 		respondUnauthorized(w, r)
+		return
+	}
+	if session.EnrollmentRequired || session.AuthPendingType != "" {
+		respondJSON(w, http.StatusForbidden, map[string]any{
+			"error": "Passkey enrollment or verification required",
+			"code":  "AUTHENTICATION_PENDING",
+		})
 		return
 	}
 

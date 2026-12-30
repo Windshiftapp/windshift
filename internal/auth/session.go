@@ -315,7 +315,10 @@ func (sm *SessionManager) RefreshSession(token string, rememberMe bool) error {
 
 	now := time.Now()
 	newExpiresAt := now.Add(duration)
-	query := `UPDATE user_sessions SET expires_at = ? WHERE session_token = ? AND is_active = true AND expires_at > ?`
+	query := `UPDATE user_sessions SET expires_at = ?
+		WHERE session_token = ? AND is_active = true AND expires_at > ?
+		  AND COALESCE(enrollment_required, false) = false
+		  AND COALESCE(auth_pending_type, '') = ''`
 	result, err := sm.db.ExecWrite(query, newExpiresAt, hashSessionToken(token), now)
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %w", err)

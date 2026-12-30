@@ -160,7 +160,7 @@ func (h *PortalHandler) getPortalCustomerID(ctx context.Context, r *http.Request
 	}
 
 	session, err := h.sessionManager.ValidateSessionContext(r.Context(), sessionToken, clientIP)
-	if err != nil || session == nil {
+	if err != nil || session == nil || session.EnrollmentRequired || session.AuthPendingType != "" {
 		return nil, fmt.Errorf("invalid or expired session")
 	}
 
@@ -213,7 +213,7 @@ func (h *PortalHandler) getInternalUserGroupIDs(ctx context.Context, r *http.Req
 }
 
 func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Session {
-	if session, ok := r.Context().Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil {
+	if session, ok := r.Context().Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil && !session.EnrollmentRequired && session.AuthPendingType == "" {
 		return session
 	}
 	if h.sessionManager == nil {
@@ -224,7 +224,7 @@ func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Sessio
 		return nil
 	}
 	session, err := h.sessionManager.ValidateSessionContext(r.Context(), sessionToken, h.getClientIP(r))
-	if err != nil {
+	if err != nil || session.EnrollmentRequired || session.AuthPendingType != "" {
 		return nil
 	}
 	return session

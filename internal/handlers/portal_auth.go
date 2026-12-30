@@ -431,7 +431,7 @@ func (h *PortalAuthHandler) GetCurrentCustomer(w http.ResponseWriter, r *http.Re
 		if err == nil {
 			clientIP := h.getClientIP(r)
 			session, err := h.sessionManager.ValidateSessionContext(r.Context(), internalToken, clientIP)
-			if err == nil && session.User != nil {
+			if err == nil && session.User != nil && !session.EnrollmentRequired && session.AuthPendingType == "" {
 				// Internal user authenticated
 				respondJSONOK(w, map[string]any{
 					"authenticated": true,
