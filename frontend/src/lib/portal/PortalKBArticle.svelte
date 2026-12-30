@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { t } from '../stores/i18n.svelte.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import { portal } from '../api/portal.js';
@@ -43,7 +44,7 @@
     } catch (err) {
       if (seq !== requestSeq) return;
       page = null;
-      error = err?.message || 'Failed to load this article.';
+      error = err?.message || t('portal.activity.articleLoadFailed');
       if (err?.status === 403 || err?.status === 404) onunavailable?.();
     } finally {
       if (seq === requestSeq) loading = false;
@@ -77,13 +78,13 @@
     onclick={goBack}
   >
     <ArrowLeft class="kb-article__back-icon" />
-    Knowledge base
+    {t('portal.activity.knowledgeBase')}
   </button>
 
   {#if loading}
-    <StateDisplay type="loading" size="lg" message="Loading article..." />
+    <StateDisplay type="loading" size="lg" message={t('portal.activity.loadingArticle')} />
   {:else if error}
-    <StateDisplay type="error" title="Article unavailable" message={error} />
+    <StateDisplay type="error" title={t('portal.activity.articleUnavailable')} message={error} />
   {:else if page}
     <article class="kb-article__card">
       <header class="kb-article__header">
@@ -92,12 +93,13 @@
       </header>
       {#if page.updated_at}
         <p class="kb-article__updated">
-          Last updated
-          {formatDateWithOptions(page.updated_at, {
-            timeZone: portalTimezone($portalAuthStore),
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
+          {t('portal.activity.lastUpdated', {
+            date: formatDateWithOptions(page.updated_at, {
+              timeZone: portalTimezone($portalAuthStore),
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            }),
           })}
         </p>
       {/if}
