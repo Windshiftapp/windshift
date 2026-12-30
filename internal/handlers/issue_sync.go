@@ -498,7 +498,7 @@ func (h *IssueSyncHandler) GetGitHubLabels(w http.ResponseWriter, r *http.Reques
 			respondNotFound(w, r, "repository")
 			return
 		}
-		respondInternalError(w, r, err)
+		respondSyncConfigError(w, r, err)
 		return
 	}
 
@@ -523,7 +523,7 @@ func (h *IssueSyncHandler) GetGitHubMilestones(w http.ResponseWriter, r *http.Re
 			respondNotFound(w, r, "repository")
 			return
 		}
-		respondInternalError(w, r, err)
+		respondSyncConfigError(w, r, err)
 		return
 	}
 

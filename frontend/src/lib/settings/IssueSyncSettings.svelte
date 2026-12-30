@@ -47,6 +47,9 @@
   const activeRepository = $derived(linkedRepos.find(repo => repo.id === repositoryId));
   const unsupported = $derived(activeRepository?.provider_type &&
     !['github', 'gitea'].includes(activeRepository.provider_type));
+  const canLoadRemoteMetadata = $derived(
+    !!repositoryId && !unsupported && activeRepository?.credentials_configured === true
+  );
   let statuses = $state([]);
   let itemTypes = $state([]);
   let priorities = $state([]);
@@ -399,7 +402,7 @@
 
   function loadRemoteLabels() {
     const request = ++remoteLabelsRequest;
-    if (formData.label_sync_mode !== 'mapped' || !repositoryId) {
+    if (formData.label_sync_mode !== 'mapped' || !canLoadRemoteMetadata) {
       remoteLabels = [];
       remoteLabelsError = '';
       loadingRemoteLabels = false;
@@ -421,8 +424,8 @@
 
   $effect(() => {
     const mode = formData.label_sync_mode;
-    const repository = repositoryId;
-    if (mode !== 'mapped' || !repository) {
+    const ready = canLoadRemoteMetadata;
+    if (mode !== 'mapped' || !ready) {
       remoteLabels = [];
       remoteLabelsError = '';
       loadingRemoteLabels = false;
@@ -471,7 +474,7 @@
 
   function loadRemoteMilestones() {
     const request = ++remoteMilestonesRequest;
-    if (!repositoryId || unsupported) {
+    if (!canLoadRemoteMetadata) {
       remoteMilestones = [];
       remoteMilestonesError = '';
       loadingRemoteMilestones = false;
@@ -492,9 +495,8 @@
   }
 
   $effect(() => {
-    const repository = repositoryId;
-    const unavailable = unsupported;
-    if (!repository || unavailable) {
+    const ready = canLoadRemoteMetadata;
+    if (!ready) {
       remoteMilestones = [];
       remoteMilestonesError = '';
       loadingRemoteMilestones = false;
