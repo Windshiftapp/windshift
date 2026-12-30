@@ -74,25 +74,25 @@
       {#if portalStore.isEditing}
         <div class="mt-4 space-y-3">
           <div>
-            <label for="search-box-placeholder" class="text-xs text-white/60 block mb-1">Search Box Placeholder:</label>
+            <label for="search-box-placeholder" class="text-xs text-white/60 block mb-1">{t('portal.shell.searchPlaceholderLabel')}</label>
             <Input
               id="search-box-placeholder"
               type="text"
               value={portalStore.editableSearchPlaceholder}
               oninput={(e) => portalStore.editableSearchPlaceholder = /** @type {HTMLInputElement} */ (e.target).value}
               class="text-sm text-white bg-transparent text-center focus:outline-none w-full"
-              placeholder="Search placeholder text"
+              placeholder={t('portal.shell.searchPlaceholderInput')}
             />
           </div>
           <div>
-            <label for="search-hint-text" class="text-xs text-white/60 block mb-1">Search Hint Text:</label>
+            <label for="search-hint-text" class="text-xs text-white/60 block mb-1">{t('portal.shell.searchHintLabel')}</label>
             <Input
               id="search-hint-text"
               type="text"
               value={portalStore.editableSearchHint}
               oninput={(e) => portalStore.editableSearchHint = /** @type {HTMLInputElement} */ (e.target).value}
               class="text-sm text-white bg-transparent text-center focus:outline-none w-full"
-              placeholder="Search hint text"
+              placeholder={t('portal.shell.searchHintInput')}
             />
           </div>
         </div>
@@ -112,15 +112,15 @@
           <div class="flex-1 overflow-y-auto p-6 text-left">
             {#if portalSearchStore.loading}
               <!-- Loading State -->
-              <StateDisplay type="loading" size="lg" message="Searching knowledge base..." />
+              <StateDisplay type="loading" size="lg" message={t('portal.shell.searching')} />
             {:else if portalSearchStore.error}
               <!-- Error State -->
-              <StateDisplay type="error" title="Search Failed" message={portalSearchStore.error} />
+              <StateDisplay type="error" title={t('portal.shell.searchFailed')} message={portalSearchStore.error} />
             {:else if portalSearchStore.results && portalSearchStore.results.data && portalSearchStore.results.data.length > 0}
               <!-- Results List -->
               <div class="space-y-3">
                 <div class="text-sm mb-4" style="color: var(--ds-text-subtle);">
-                  Found {portalSearchStore.results.data.length} result{portalSearchStore.results.data.length !== 1 ? 's' : ''} for "{portalSearchStore.query}"
+                  {t('portal.shell.searchResults', { count: portalSearchStore.results.data.length, query: portalSearchStore.query })}
                 </div>
                 {#each portalSearchStore.results.data as result}
                   {@const isWorkspacePage = result.source === 'workspace_page'}
@@ -198,8 +198,8 @@
               <!-- Empty State -->
               <EmptyState
                 icon={Search}
-                title="No Results Found"
-                message={`We couldn't find any articles matching "${portalSearchStore.query}"`}
+                title={t('portal.shell.noResults')}
+                message={t('portal.shell.noResultsDescription', { query: portalSearchStore.query })}
               />
             {/if}
           </div>
