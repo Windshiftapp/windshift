@@ -43,7 +43,7 @@
   let linkedRepos = $state({}); // connId -> repos array
   const loadingRepos = new SvelteSet();
   let authStatuses = $state({}); // connId -> auth status object
-  let webhookConfigs = $state({}); // repoId -> manual GitLab webhook config
+  let webhookConfigs = $state({});
   const loadingWebhooks = new SvelteSet();
 
   // Modal state
@@ -297,7 +297,7 @@
     }
   }
 
-  async function loadWebhookConfig(repoId) {
+  async function loadWebhookConfig(repoId, providerType) {
     if (webhookConfigs[repoId]) {
       webhookConfigs = { ...webhookConfigs, [repoId]: null };
       return;
@@ -308,13 +308,13 @@
       webhookConfigs = { ...webhookConfigs, [repoId]: config };
     } catch (error) {
       console.error('Failed to load repository webhook config:', error);
-      errorToast(t('scmSettings.webhookLoadFailed'));
+      errorToast(t('scmSettings.webhookLoadFailed', { provider: webhookProviderName(providerType) }));
     } finally {
       loadingWebhooks.delete(repoId);
     }
   }
 
-  async function rotateWebhookSecret(repoId) {
+  async function rotateWebhookSecret(repoId, providerType) {
     loadingWebhooks.add(repoId);
     try {
       const config = await workspaceSCM.rotateWebhookSecret(repoId);
@@ -322,11 +322,11 @@
       if (config?.pending_cleanup) {
         errorToast(t('scmSettings.webhookCleanupPending'));
       } else {
-        successToast(t('scmSettings.webhookSecretRotated'));
+        successToast(t('scmSettings.webhookSecretRotated', { provider: webhookProviderName(providerType) }));
       }
     } catch (error) {
       console.error('Failed to update repository webhook:', error);
-      errorToast(t('scmSettings.webhookRotateFailed'));
+      errorToast(t('scmSettings.webhookRotateFailed', { provider: webhookProviderName(providerType) }));
     } finally {
       loadingWebhooks.delete(repoId);
     }
@@ -351,6 +351,12 @@
   }
 
   // Forgejo shares the Gitea REST adapter, so the UI labels both the same way.
+  function webhookProviderName(providerType) {
+    if (providerType === 'github') return 'GitHub';
+    if (providerType === 'gitea') return 'Forgejo / Gitea';
+    return 'GitLab';
+  }
+
   function webhookLabel(providerType) {
     if (providerType === 'github') return t('scmSettings.githubWebhook');
     if (providerType === 'gitea') return t('scmSettings.giteaWebhook');
@@ -423,6 +429,7 @@
               onkeydown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && toggleExpanded(conn.id)}
               role="button"
               tabindex="0"
+              data-testid={`scm-connection-toggle-${conn.id}`}
             >
               <div class="flex items-center gap-3">
                 {#if expandedConnections.has(conn.id)}
@@ -509,7 +516,8 @@
                                 class="p-1 rounded hover:bg-opacity-50"
                                 style="color: var(--ds-text-subtle);"
                                 title={webhookLabel(conn.provider_type)}
-                                onclick={() => loadWebhookConfig(repo.id)}
+                                data-testid={`scm-webhook-${repo.id}`}
+                                onclick={() => loadWebhookConfig(repo.id, conn.provider_type)}
                               >
                                 {#if loadingWebhooks.has(repo.id)}
                                   <Spinner size="sm" />
@@ -597,7 +605,7 @@
                         {/if}
                         {#if ['gitlab', 'github', 'gitea'].includes(conn.provider_type) && webhookConfigs[repo.id]}
                           {@const webhookConfig = webhookConfigs[repo.id]}
-                          <div class="px-3 py-3 border-t space-y-3" style="border-color: var(--ds-border);">
+                          <div class="px-3 py-3 border-t space-y-3" style="border-color: var(--ds-border);" data-testid={`scm-webhook-config-${repo.id}`}>
                             <div>
                               <p class="text-sm" style="color: var(--ds-text);">{webhookLabel(conn.provider_type)}</p>
                               <p class="text-xs" style="color: var(--ds-text-subtle);">{webhookHelpText(conn.provider_type)}</p>
@@ -623,7 +631,7 @@
                                 {/if}
                               </div>
                             {/if}
-                            <Button size="sm" variant="secondary" icon={RotateCw} onclick={() => rotateWebhookSecret(repo.id)} disabled={loadingWebhooks.has(repo.id)}>
+                            <Button size="sm" variant="secondary" icon={RotateCw} onclick={() => rotateWebhookSecret(repo.id, conn.provider_type)} disabled={loadingWebhooks.has(repo.id)}>
                               {webhookConfig.configured ? (webhookConfig.managed ? t('scmSettings.reRegisterWebhook') : t('scmSettings.rotateWebhookSecret')) : (webhookConfig.managed ? t('scmSettings.enableWebhook') : t('scmSettings.configureWebhook'))}
                             </Button>
                           </div>

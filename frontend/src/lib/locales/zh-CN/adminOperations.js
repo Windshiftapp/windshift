@@ -270,9 +270,9 @@ export default withEnglishAdminOperations({
     configureWebhook: '生成 Webhook 详情',
     rotateWebhookSecret: '替换密钥',
     webhookSecretOnce: '请立即复制此密钥，之后将不再显示。',
-    webhookSecretRotated: '已生成 GitLab Webhook 密钥',
-    webhookLoadFailed: '无法加载 GitLab Webhook 设置',
-    webhookRotateFailed: '无法生成 GitLab Webhook 密钥',
+    webhookSecretRotated: '已生成 {provider} Webhook 密钥',
+    webhookLoadFailed: '无法加载 {provider} Webhook 设置',
+    webhookRotateFailed: '无法生成 {provider} Webhook 密钥',
   },
   workspaceTemplates: {
     title: '工作项模板',

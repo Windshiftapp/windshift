@@ -539,10 +539,10 @@ export default {
     configureWebhook: 'Создать параметры webhook',
     rotateWebhookSecret: 'Сменить секрет',
     webhookSecretOnce: 'Скопируйте секрет сейчас — повторно он показан не будет.',
-    webhookSecretRotated: 'Секрет webhook GitLab создан',
+    webhookSecretRotated: 'Секрет webhook {provider} создан',
     webhookCleanupPending: 'Вебхук обновлён, но удалить предыдущий хук у провайдера не удалось. Нажмите ту же кнопку ещё раз, чтобы завершить очистку.',
-    webhookLoadFailed: 'Не удалось загрузить настройки webhook GitLab',
-    webhookRotateFailed: 'Не удалось создать секрет webhook GitLab',
+    webhookLoadFailed: 'Не удалось загрузить настройки webhook {provider}',
+    webhookRotateFailed: 'Не удалось создать секрет webhook {provider}',
   },
   workspaceTemplates: {
     title: 'Шаблоны рабочих элементов',

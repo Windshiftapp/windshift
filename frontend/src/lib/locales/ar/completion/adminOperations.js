@@ -260,9 +260,9 @@ export default {
     configureWebhook: 'إنشاء تفاصيل خطاف الويب',
     rotateWebhookSecret: 'استبدال القيمة السرية',
     webhookSecretOnce: 'انسخ هذه القيمة السرية الآن. لن تُعرض مرة أخرى.',
-    webhookSecretRotated: 'تم إنشاء القيمة السرية لخطاف ويب GitLab',
-    webhookLoadFailed: 'تعذّر تحميل إعدادات خطاف ويب GitLab',
-    webhookRotateFailed: 'تعذّر إنشاء القيمة السرية لخطاف ويب GitLab',
+    webhookSecretRotated: 'تم إنشاء القيمة السرية لخطاف ويب {provider}',
+    webhookLoadFailed: 'تعذّر تحميل إعدادات خطاف ويب {provider}',
+    webhookRotateFailed: 'تعذّر إنشاء القيمة السرية لخطاف ويب {provider}',
   },
 
   workspaceTemplates: {

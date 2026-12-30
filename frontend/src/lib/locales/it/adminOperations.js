@@ -500,9 +500,9 @@ export default withEnglishAdminOperations({
     configureWebhook: 'Genera dettagli del webhook',
     rotateWebhookSecret: 'Ruota segreto',
     webhookSecretOnce: 'Copia subito questo segreto. Non verrà più mostrato.',
-    webhookSecretRotated: 'Segreto del webhook GitLab generato',
-    webhookLoadFailed: 'Impossibile caricare le impostazioni del webhook GitLab',
-    webhookRotateFailed: 'Impossibile generare il segreto del webhook GitLab',
+    webhookSecretRotated: 'Segreto del webhook {provider} generato',
+    webhookLoadFailed: 'Impossibile caricare le impostazioni del webhook {provider}',
+    webhookRotateFailed: 'Impossibile generare il segreto del webhook {provider}',
   },
   workspaceTemplates: {
     title: 'Modelli di elementi di lavoro',

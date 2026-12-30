@@ -369,9 +369,9 @@ export default withEnglishAdminOperations({
     configureWebhook: 'Webhook-Details generieren',
     rotateWebhookSecret: 'Geheimnis erneuern',
     webhookSecretOnce: 'Kopieren Sie dieses Geheimnis jetzt. Es wird nicht erneut angezeigt.',
-    webhookSecretRotated: 'GitLab-Webhook-Geheimnis generiert',
-    webhookLoadFailed: 'GitLab-Webhook-Einstellungen konnten nicht geladen werden',
-    webhookRotateFailed: 'GitLab-Webhook-Geheimnis konnte nicht generiert werden',
+    webhookSecretRotated: '{provider}-Webhook-Geheimnis generiert',
+    webhookLoadFailed: '{provider}-Webhook-Einstellungen konnten nicht geladen werden',
+    webhookRotateFailed: '{provider}-Webhook-Geheimnis konnte nicht generiert werden',
   },
   workspaceTemplates: {
     title: 'Vorgangsvorlagen',

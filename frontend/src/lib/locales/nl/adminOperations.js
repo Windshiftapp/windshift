@@ -531,10 +531,10 @@ export default {
     configureWebhook: 'Webhookgegevens genereren',
     rotateWebhookSecret: 'Geheim roteren',
     webhookSecretOnce: 'Kopieer dit geheim nu. Het wordt niet meer getoond.',
-    webhookSecretRotated: 'GitLab-webhookgeheim gegenereerd',
+    webhookSecretRotated: '{provider}-webhookgeheim gegenereerd',
     webhookCleanupPending: 'De webhook is bijgewerkt, maar de vorige hook kon niet bij de provider worden verwijderd. Gebruik dezelfde knop opnieuw om het opruimen te voltooien.',
-    webhookLoadFailed: 'GitLab-webhookinstellingen konden niet worden geladen',
-    webhookRotateFailed: 'GitLab-webhookgeheim kon niet worden gegenereerd',
+    webhookLoadFailed: '{provider}-webhookinstellingen konden niet worden geladen',
+    webhookRotateFailed: '{provider}-webhookgeheim kon niet worden gegenereerd',
   },
   workspaceTemplates: {
     title: 'Werkitemsjablonen',

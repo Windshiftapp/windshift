@@ -531,10 +531,10 @@ export default {
     configureWebhook: 'Webhook bilgilerini oluştur',
     rotateWebhookSecret: 'Gizli anahtarı yenile',
     webhookSecretOnce: 'Bu gizli anahtarı şimdi kopyalayın. Bir daha gösterilmeyecek.',
-    webhookSecretRotated: 'GitLab webhook gizli anahtarı oluşturuldu',
+    webhookSecretRotated: '{provider} webhook gizli anahtarı oluşturuldu',
     webhookCleanupPending: 'Webhook güncellendi ancak önceki webhook sağlayıcıdan kaldırılamadı. Temizliği tamamlamak için aynı düğmeyi yeniden kullanın.',
-    webhookLoadFailed: 'GitLab webhook ayarları yüklenemedi',
-    webhookRotateFailed: 'GitLab webhook gizli anahtarı oluşturulamadı',
+    webhookLoadFailed: '{provider} webhook ayarları yüklenemedi',
+    webhookRotateFailed: '{provider} webhook gizli anahtarı oluşturulamadı',
   },
   workspaceTemplates: {
     title: 'İş şablonları',

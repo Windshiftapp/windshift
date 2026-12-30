@@ -541,10 +541,10 @@ export default {
     configureWebhook: 'Згенерувати дані вебхука',
     rotateWebhookSecret: 'Замінити секрет',
     webhookSecretOnce: 'Скопіюйте цей секрет зараз. Його більше не буде показано.',
-    webhookSecretRotated: 'Секрет вебхука GitLab згенеровано',
+    webhookSecretRotated: 'Секрет вебхука {provider} згенеровано',
     webhookCleanupPending: 'Вебхук оновлено, але попередній хук не вдалося видалити в постачальника. Натисніть ту саму кнопку ще раз, щоб завершити очищення.',
-    webhookLoadFailed: 'Не вдалося завантажити налаштування вебхука GitLab',
-    webhookRotateFailed: 'Не вдалося згенерувати секрет вебхука GitLab',
+    webhookLoadFailed: 'Не вдалося завантажити налаштування вебхука {provider}',
+    webhookRotateFailed: 'Не вдалося згенерувати секрет вебхука {provider}',
   },
   workspaceTemplates: {
     title: 'Шаблони робочих елементів',
