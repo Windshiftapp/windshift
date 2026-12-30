@@ -21,6 +21,20 @@ var (
 	extensionID   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 )
 
+// adminTabSections mirrors the stable group IDs in the admin navigation
+// registry plus the Plugins fallback group.
+var adminTabSections = map[string]struct{}{
+	"general":           {},
+	"content-structure": {},
+	"workflow-process":  {},
+	"integration-links": {},
+	"users-access":      {},
+	"communication":     {},
+	"asset-management":  {},
+	"system":            {},
+	"plugins":           {},
+}
+
 var locations = map[string]location{
 	"admin.tab":                   itemLocation,
 	"admin.sso.tab":               itemLocation,
@@ -104,10 +118,16 @@ func normalizeFragments(extensions []Extension, assets []Asset) error {
 		if _, ok := locations[e.Point]; !ok {
 			continue
 		}
-		if e.Section != "" && e.Point != "admin.tab" && e.Section != "plugins" {
-			s := byKey[e.Section]
-			if s == nil || s.Kind != "section" || s.Point != e.Point {
-				return fmt.Errorf("%s:%s at %s: invalid section %q", e.PluginName, e.ID, e.Point, e.Section)
+		if e.Section != "" {
+			if e.Point == "admin.tab" {
+				if _, ok := adminTabSections[e.Section]; !ok {
+					return fmt.Errorf("%s:%s at %s: invalid section %q", e.PluginName, e.ID, e.Point, e.Section)
+				}
+			} else {
+				s := byKey[e.Section]
+				if s == nil || s.Kind != "section" || s.Point != e.Point {
+					return fmt.Errorf("%s:%s at %s: invalid section %q", e.PluginName, e.ID, e.Point, e.Section)
+				}
 			}
 		}
 		if e.Target != nil {

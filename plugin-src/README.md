@@ -61,7 +61,8 @@ empty section disappear. Opening the menu alone loads no plugin code.
 - Use `when.workspaceIds`, `when.itemTypeIds` (arrays of positive integers)
   and `when.canEdit: true` to narrow visibility. Conditions combine with AND.
   Missing facts hide the entry. For bulk actions every selected item must
-  match. Admin and Markdown providers use their own access and scope rules.
+  match. `when` is not supported on `admin.*` points or `editor.markdown`; those
+  use their own access and scope rules.
 - Invalid declarations or references reject registration. Unknown legacy
   points without `kind` are logged and ignored. Discovery includes enabled
   plugins subject to the installation's license policy.
@@ -129,7 +130,8 @@ to signal readiness within 15 seconds shows a local error. See the
 Workspace links use `/workspaces/{id}/extensions/{key}`. Settings and testing
 insert `settings/` or `tests/` before `extensions/`. Collection links use
 `/collections/{id}/extensions/{key}` with the workspace prefix when nested.
-Global links use `/extensions/{key}`. Each saved widget instance references
+Global links use `/extensions/{key}`. Delegated management links use
+`/manage/{key}`. Each saved widget instance references
 `type: "plugin-widget"` and `config.key`; the host resolves the component
 from the current registry at its original point.
 
