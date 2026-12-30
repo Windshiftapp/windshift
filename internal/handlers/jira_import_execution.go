@@ -771,10 +771,21 @@ func (h *JiraImportHandler) setupJiraProject(
 	return im, true
 }
 
+// Issues are fetched in batches of jiraIssueBatchSize. A batch that cannot be
+// fetched is halved down to jiraMinIssueBatchSize before its issues count as
+// failed.
+const (
+	jiraIssueBatchSize    = 100
+	jiraMinIssueBatchSize = 10
+)
+
 // importJiraIssueBatches fetches the project's issues in Rank order and
 // imports them batch by batch: subresource completion, user collection and
-// matching, then per-issue import. skip=true means the project's issue keys
-// could not be listed; abort=true means a mapping failure ended the import.
+// matching, then per-issue import. Jira can need longer than the request
+// timeout to send a batch of large issues, so a failed batch is fetched again
+// in smaller parts, and the project continues with the smaller size.
+// skip=true means the project's issue keys could not be listed; abort=true
+// means a mapping failure ended the import.
 func (h *JiraImportHandler) importJiraIssueBatches(
 	ctx context.Context,
 	im *jiraImportContext,
@@ -815,8 +826,8 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 		}
 	}
 
-	batchSize := 100
-	for j := 0; j < len(issueKeys); j += batchSize {
+	batchSize := jiraIssueBatchSize
+	for len(issueKeys) > 0 {
 		// A configured time limit (or a lost lease) stops the import before the
 		// next batch. Checking here keeps unprocessed issues out of the failure
 		// counts; the caller reports the limit as a partial stop.
@@ -832,11 +843,7 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 				slog.Any("error", err))
 			return false, true
 		}
-		end := j + batchSize
-		if end > len(issueKeys) {
-			end = len(issueKeys)
-		}
-		batch := issueKeys[j:end]
+		batch := issueKeys[:min(batchSize, len(issueKeys))]
 
 		// Bulk fetch issues
 		fetchResult, err := im.client.BulkFetchIssues(ctx, jira.BulkFetchRequest{
@@ -844,6 +851,16 @@ func (h *JiraImportHandler) importJiraIssueBatches(
 			Fields:         []string{"*all"},
 			Expand:         []string{"renderedFields"},
 		})
+		if err != nil && len(batch) > jiraMinIssueBatchSize {
+			batchSize = max(len(batch)/2, jiraMinIssueBatchSize)
+			slog.Warn("Failed to fetch issues batch; retrying with a smaller batch",
+				slog.String("component", "jira"),
+				slog.String("project", projectKey),
+				slog.Int("batch_size", batchSize),
+				slog.Any("error", err))
+			continue
+		}
+		issueKeys = issueKeys[len(batch):]
 		if err != nil {
 			slog.Error("Failed to fetch issues batch", slog.String("component", "jira"), slog.Any("error", err))
 			for _, issueKey := range batch {
