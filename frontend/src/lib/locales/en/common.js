@@ -5,6 +5,7 @@
 export default {
   // Common UI elements
   common: {
+    poweredBy: 'Powered by {name}',
     save: 'Save',
     saveChanges: 'Save Changes',
     cancel: 'Cancel',

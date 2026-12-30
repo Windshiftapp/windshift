@@ -1,5 +1,6 @@
 export default {
   "common": {
+    "poweredBy": "قدرت‌گرفته از {name}",
     "save": "ذخیره کنید",
     "saveChanges": "ذخیره تغییرات",
     "cancel": "لغو کنید",

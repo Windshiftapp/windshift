@@ -11,6 +11,8 @@
   import BackButton from '../../components/BackButton.svelte';
   import FormRenderer from './FormRenderer.svelte';
   import { loadPublicFormBootstrap } from './publicFormData.js';
+  import { t } from '../../stores/i18n.svelte.js';
+  import { APP_NAME } from '../../constants.js';
 
   let slug = $derived($currentRoute.params?.slug || '');
   let requestedFormId = $derived(parseRequestedFormId($currentRoute.params?.formId));
@@ -46,7 +48,7 @@
   let routeError = $derived.by(() => {
     if (bootstrap?.slug !== slug || loading) return null;
     if (requestedFormId === null) return null;
-    if (!Number.isSafeInteger(requestedFormId) || !selectedForm) return 'Form not found';
+    if (!Number.isSafeInteger(requestedFormId) || !selectedForm) return t('forms.public.notFound');
     return null;
   });
   let error = $derived(routeError || loadError);
@@ -112,7 +114,7 @@
       loadState = {
         slug: routeSlug,
         loading: false,
-        error: err.message || 'Form not found',
+        error: err.message || t('forms.public.notFound'),
       };
     } finally {
       if (version === routeLoadVersion) {
@@ -149,7 +151,7 @@
         {/if}
         <div class="min-w-0">
           <h1 class="truncate text-sm font-medium sm:text-base" style="color: var(--ds-text);">
-            {channel?.name || 'Forms'}
+            {channel?.name || t('forms.title')}
           </h1>
         </div>
       </div>
@@ -159,11 +161,11 @@
   <main class="flex-1" style="background-color: var(--ds-surface);">
     <div class="{embed ? 'p-3' : 'mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12'}">
       {#if loading}
-        <StateDisplay type="loading" message="Loading form…" />
+        <StateDisplay type="loading" message={t('forms.public.loading')} />
       {:else if error}
         <StateDisplay
           type="error"
-          title="Form unavailable"
+          title={t('forms.public.unavailable')}
           message={error}
         />
       {:else if selectedFormId && selectedForm}
@@ -172,7 +174,7 @@
             <BackButton
               onclick={backToList}
               testid="public-form-back"
-              label="Back to forms"
+              label={t('forms.public.backToForms')}
               class="mb-6"
             />
           {/if}
@@ -187,7 +189,7 @@
                 {selectedForm.name}
               </h2>
               <p class="mt-1 text-sm leading-5" style="color: var(--ds-text-subtle);">
-                {selectedForm.description || 'Complete the fields below to send your request.'}
+                {selectedForm.description || t('forms.public.defaultDescription')}
               </p>
             </div>
           {/if}
@@ -221,15 +223,15 @@
         >
           <EmptyState
             icon={FileText}
-            title="No forms available"
-            description="This channel has not published any forms yet."
+            title={t('forms.public.noForms')}
+            description={t('forms.public.noFormsDescription')}
           />
         </div>
       {:else}
         <section>
-          <h2 class="mb-1 text-xl font-medium" style="color: var(--ds-text);">How can we help?</h2>
+          <h2 class="mb-1 text-xl font-medium" style="color: var(--ds-text);">{t('forms.public.heading')}</h2>
           <p class="text-sm" style="color: var(--ds-text-subtle);">
-            Select the form that best matches your request.
+            {t('forms.public.subheading')}
           </p>
 
           <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -255,7 +257,7 @@
                           class="rounded px-1.5 py-0.5 text-[10px]"
                           style="background-color: var(--ds-background-neutral); color: var(--ds-text-subtle);"
                         >
-                          SIGN-IN
+                          {t('forms.public.signInBadge')}
                         </span>
                     {/if}
                     </div>
@@ -281,7 +283,7 @@
       style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);"
     >
       <div class="mx-auto max-w-6xl px-4 py-4 text-center sm:px-6">
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Powered by Windshift</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('common.poweredBy', { name: APP_NAME })}</p>
       </div>
     </footer>
   {/if}

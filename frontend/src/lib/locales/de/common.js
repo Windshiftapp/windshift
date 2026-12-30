@@ -4,6 +4,7 @@
  */
 export default {
   common: {
+    poweredBy: 'Bereitgestellt von {name}',
     save: 'Speichern',
     saveChanges: 'Änderungen speichern',
     cancel: 'Abbrechen',

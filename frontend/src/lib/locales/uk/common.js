@@ -5,6 +5,7 @@
 export default {
   // Common UI elements
   common: {
+    poweredBy: 'Працює на {name}',
     save: 'Зберегти',
     saveChanges: 'Зберегти зміни',
     cancel: 'Скасувати',

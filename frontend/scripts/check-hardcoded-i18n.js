@@ -12,6 +12,8 @@ const guardedFiles = [
   'src/lib/layout/DashboardCustomizationSidebar.svelte',
   'src/lib/pages/Homepage.svelte',
   'src/lib/features/collections/PublicBoardSharingDialog.svelte',
+  'src/lib/features/forms/FormRenderer.svelte',
+  'src/lib/features/forms/PublicFormPage.svelte',
   'src/lib/features/workflows/WorkflowBuilder.svelte',
   'src/lib/jira-import/JiraImportWizard.svelte',
   'src/lib/pages/Screens.svelte',

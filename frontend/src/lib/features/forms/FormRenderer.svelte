@@ -9,6 +9,7 @@
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { forms } from '../../api/forms.js';
   import { t } from '../../stores/i18n.svelte.js';
+  import { APP_NAME } from '../../constants.js';
   import { authStore } from '../../stores/auth.svelte.js';
   import Label from '../../components/Label.svelte';
   import FileInput from '../../components/FileInput.svelte';
@@ -47,7 +48,7 @@
     onSubmitted = () => {},
   } = $props();
 
-  let submitButtonText = $derived(formConfig?.submit_button_text || 'Submit');
+  let submitButtonText = $derived(formConfig?.submit_button_text || t('common.submit'));
   let fields = $state([]);
   let customFieldDefinitions = $state([]);
   let activeDetail = $state(null);
@@ -225,7 +226,7 @@
     } catch (err) {
       if (sequence !== loadSequence) return;
       console.error('Failed to load form fields:', err);
-      error = err.message || 'Failed to load form fields';
+      error = err.message || t('forms.public.loadFieldsFailed');
     } finally {
       if (sequence === loadSequence) loading = false;
     }
@@ -294,12 +295,12 @@
       if (attachmentConfig?.enabled) {
         const maxFiles = attachmentConfig.max_files || 5;
         if (attachments.length > maxFiles) {
-          error = `You can attach at most ${maxFiles} files.`;
+          error = t('forms.public.tooManyFiles', { count: maxFiles });
           return;
         }
         const oversized = attachments.find((file) => file.size > attachmentConfig.max_file_size);
         if (oversized) {
-          error = `${oversized.name} exceeds the attachment size limit.`;
+          error = t('forms.public.fileTooLarge', { name: oversized.name });
           return;
         }
       }
@@ -321,7 +322,7 @@
         clearPublicFormDraft(draftStorage, formSlug, formId, draftUserId);
       }
       success = true;
-      successMessage = result.success_message || 'Thank you for your submission!';
+      successMessage = result.success_message || t('forms.public.thankYou');
       redirectUrl = result.redirect_url || '';
       onSubmitted(result);
 
@@ -333,7 +334,7 @@
     } catch (err) {
       console.error('Failed to submit form:', err);
       submissionRequiresAuth = err.status === 403;
-      error = err.message || 'Failed to submit form';
+      error = err.message || t('forms.public.submitFailed');
     } finally {
       submitting = false;
     }
@@ -350,7 +351,7 @@
     <div data-testid="public-form-success">
       <AlertBox variant="success">
         <div>
-          <p style="color: var(--ds-text);">Response received</p>
+          <p style="color: var(--ds-text);">{t('forms.public.responseReceived')}</p>
           <p class="mt-0.5" style="color: var(--ds-text-subtle);">{successMessage}</p>
         </div>
       </AlertBox>
@@ -362,7 +363,7 @@
           dataTestid="public-form-submit-another"
           onclick={submitAnother}
         >
-          Submit another response
+          {t('forms.public.submitAnother')}
         </Button>
         {#if redirectUrl}
           <Button
@@ -374,12 +375,12 @@
               window.location.href = toExternal(redirectUrl);
             }}
           >
-            Continue
+            {t('common.continue')}
           </Button>
         {/if}
       </div>
       {#if redirectUrl}
-        <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">Redirecting shortly…</p>
+        <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">{t('forms.public.redirecting')}</p>
       {/if}
     </div>
   {:else if needsAuthentication}
@@ -388,8 +389,8 @@
         <AlertBox
           variant="warning"
           message={embed
-            ? 'This form requires a Windshift sign-in and cannot be completed inside an embed.'
-            : 'Sign in to continue. Your saved progress will be restored when you return.'}
+            ? t('forms.public.embedSignIn', { name: APP_NAME })
+            : t('forms.public.signInToContinue')}
         />
         <Button
           href={embed ? toExternal(hostedFormPath) : signInUrl}
@@ -399,14 +400,14 @@
           dataTestid="public-form-auth-action"
           class="mt-4"
         >
-          {embed ? 'Open hosted form' : 'Sign in and return'}
+          {embed ? t('forms.public.openHostedForm') : t('forms.public.signInAndReturn')}
         </Button>
       </div>
     </div>
   {:else}
     {#if preview}
       <div class="mb-4">
-        <AlertBox variant="info" message="Preview mode — submissions are disabled." />
+        <AlertBox variant="info" message={t('forms.public.previewMode')} />
       </div>
     {:else if resumedDraft}
       <div
@@ -414,7 +415,7 @@
         class="mb-4 flex items-center justify-between gap-3 rounded-lg border p-3"
         style="border-color: var(--ds-border); background: var(--ds-background-neutral);"
       >
-        <p class="text-sm" style="color: var(--ds-text-subtle);">Your saved progress was restored.</p>
+        <p class="text-sm" style="color: var(--ds-text-subtle);">{t('forms.public.progressRestored')}</p>
         <button
           type="button"
           data-testid="public-form-draft-start-fresh"
@@ -422,7 +423,7 @@
           style="color: var(--ds-text-link);"
           onclick={startFresh}
         >
-          Start fresh
+          {t('portal.draftStartFresh')}
         </button>
       </div>
     {/if}
@@ -435,7 +436,7 @@
       {#if totalSteps > 1}
         <div class="mb-6">
           <div class="mb-2 flex items-center justify-between text-xs" style="color: var(--ds-text-subtle);">
-            <span>Step {steps.indexOf(currentStep) + 1} of {totalSteps}</span>
+            <span>{t('forms.public.stepOf', { current: steps.indexOf(currentStep) + 1, total: totalSteps })}</span>
             <span>{Math.round(((steps.indexOf(currentStep) + 1) / totalSteps) * 100)}%</span>
           </div>
           <Progress value={steps.indexOf(currentStep) + 1} max={totalSteps} size="sm" />
@@ -454,7 +455,7 @@
 
       {#if isLastStep && attachmentConfig?.enabled}
         <div class="mt-4">
-          <Label for="form-attachments" class="mb-1.5" color="default">Attachments</Label>
+          <Label for="form-attachments" class="mb-1.5" color="default">{t('common.attachments')}</Label>
           <FileInput
             id="form-attachments"
             bind:inputRef={attachmentInput}
@@ -472,16 +473,16 @@
               icon={Paperclip}
               onclick={() => attachmentInput?.click()}
             >
-              Choose files
+              {t('forms.public.chooseFiles')}
             </Button>
             <span class="text-xs" style="color: var(--ds-text-subtle);">
               {attachments.length === 0
-                ? 'No files selected'
-                : `${attachments.length} ${attachments.length === 1 ? 'file' : 'files'} selected`}
+                ? t('forms.public.noFilesSelected')
+                : t('forms.public.filesSelected', { count: attachments.length })}
             </span>
           </div>
           <p class="mt-1 text-xs" style="color: var(--ds-text-subtle);">
-            Up to {attachmentConfig.max_files || 5} files, {Math.floor(attachmentConfig.max_file_size / 1048576)} MB each.
+            {t('forms.public.uploadLimits', { count: attachmentConfig.max_files || 5, size: Math.floor(attachmentConfig.max_file_size / 1048576) })}
           </p>
           {#if attachments.length > 0}
             <ul
@@ -509,12 +510,12 @@
               dataTestid="public-form-back-step"
               onclick={goToPrevStep}
             >
-              Back
+              {t('common.back')}
             </Button>
           {/if}
           {#if !preview && draftStatus}
             <span class="text-xs" data-testid="public-form-draft-status" style="color: var(--ds-text-subtle);">
-              {draftStatus === 'saving' ? 'Saving draft…' : 'Draft saved'}
+              {draftStatus === 'saving' ? t('portal.draftSaving') : t('portal.draftSaved')}
             </span>
           {/if}
         </div>
@@ -526,7 +527,7 @@
           disabled={submitting || (preview && isLastStep)}
           loading={submitting}
         >
-          {isLastStep ? (preview ? 'Preview only' : submitButtonText) : 'Next'}
+          {isLastStep ? (preview ? t('forms.public.previewOnly') : submitButtonText) : t('common.next')}
         </Button>
       </div>
     </form>

@@ -5,6 +5,7 @@
 export default {
   // Wspólne elementy interfejsu
   common: {
+    poweredBy: 'Obsługiwane przez {name}',
     save: 'Zapisz',
     saveChanges: 'Zapisz zmiany',
     cancel: 'Anuluj',

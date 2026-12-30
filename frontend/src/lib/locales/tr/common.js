@@ -1,5 +1,6 @@
 export default {
   common: {
+    poweredBy: '{name} tarafından desteklenmektedir',
     save: 'Kaydet',
     saveChanges: 'Değişiklikleri kaydet',
     cancel: 'Vazgeç',

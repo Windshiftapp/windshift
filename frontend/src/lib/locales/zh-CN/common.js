@@ -1,5 +1,6 @@
 export default {
   common: {
+    poweredBy: '由 {name} 提供支持',
     save: '保存',
     saveChanges: '保存更改',
     cancel: '取消',

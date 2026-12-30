@@ -4,6 +4,7 @@
 
 export default {
   common: {
+    poweredBy: 'Работает на {name}',
     save: 'Сохранить',
     saveChanges: 'Сохранить изменения',
     cancel: 'Отмена',

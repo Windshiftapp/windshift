@@ -5,6 +5,7 @@
 export default {
   // Common UI elements
   common: {
+    poweredBy: 'Mogelijk gemaakt door {name}',
     save: 'Opslaan',
     saveChanges: 'Wijzigingen opslaan',
     cancel: 'Annuleren',
