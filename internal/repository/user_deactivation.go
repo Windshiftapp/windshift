@@ -24,13 +24,13 @@ func (c DeprovisionCascade) HasImpact() bool {
 	return len(c.DeactivatedAgentIDs) > 0 || len(c.RevokedAPITokenIDs) > 0
 }
 
-// DeactivateOwnedAgentsAndTokensTx deactivates every agent owned by the user
-// and deletes all API tokens belonging to the owner or their agents, on the
-// caller's transaction. Deprovisioning writes (SCIM DELETE/PATCH/PUT and the
-// standalone deactivation service) share this helper so the security cascade
-// commits atomically with the resource write it belongs to. Repeated calls
-// are safe: already-inactive agents are collected but not re-flipped, and
-// deleting already-deleted tokens is a no-op.
+// DeactivateOwnedAgentsAndTokensTx deactivates every agent owned by the user,
+// deletes all API tokens belonging to the owner or their agents, and revokes
+// pending invitations on the caller's transaction. Deprovisioning writes (SCIM
+// DELETE/PATCH/PUT and the standalone deactivation service) share this helper
+// so the security cascade commits atomically with the resource write it
+// belongs to. Repeated calls are safe: already-inactive agents are collected
+// but not re-flipped, and deleting already-deleted tokens is a no-op.
 func DeactivateOwnedAgentsAndTokensTx(tx database.Tx, ownerID int) (DeprovisionCascade, error) {
 	var cascade DeprovisionCascade
 
@@ -70,6 +70,12 @@ func DeactivateOwnedAgentsAndTokensTx(tx database.Tx, ownerID int) (DeprovisionC
 	userIDs := append([]int{ownerID}, cascade.OwnedAgentIDs...)
 	if err := RevokeUserSessionsTx(tx, userIDs...); err != nil {
 		return cascade, err
+	}
+	if _, err := tx.Exec(
+		scopedInQuery(`UPDATE user_invitations SET used_at = CURRENT_TIMESTAMP WHERE used_at IS NULL AND user_id IN (`, len(userIDs)),
+		scopedInArgs(userIDs)...,
+	); err != nil {
+		return cascade, fmt.Errorf("failed to revoke pending invitations: %w", err)
 	}
 	tokenRows, err := tx.Query(scopedInQuery(`SELECT id FROM api_tokens WHERE user_id IN (`, len(userIDs)), scopedInArgs(userIDs)...)
 	if err != nil {
