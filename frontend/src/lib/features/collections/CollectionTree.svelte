@@ -67,10 +67,16 @@
     getCollectionId: () => collectionId ?? null,
     getView: () => 'tree',
     getMaxDepth: () => 0,
-    getSubFilterQL: () => collectionStore.effectiveSubFilterQL,
+    getSubFilterQL: () => collectionStore.loadedSubFilterQL ?? collectionStore.effectiveSubFilterQL,
   });
   let allItems = $derived(hierarchy.allItems);
   let loadedItemIds = $derived(new Set(allItems.map((item) => item.id)));
+  const treeIdentityBase = $derived(
+    `tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.loadedSubFilterQL ?? collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`
+  );
+  const treeScrollResetKey = $derived(
+    `tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.loadedBaseSubFilterQL ?? collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`
+  );
 
   let loading = $state(true);
   let treeListElement = $state(null);
@@ -559,7 +565,9 @@
           <div bind:this={treeListElement} data-testid="tree-rows" data-row-count={treeData.length} style="--divide-color: var(--ds-border); overflow-anchor: none;">
             <VirtualRows items={treeData} getKey={collectionTreeRowKey}
               listElement={treeListElement}
-              identity={`tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`}
+              identity={treeIdentityBase}
+              scrollResetKey={treeScrollResetKey}
+              preserveViewport={collectionStore.treeSearchActive}
               layoutRevision={gridTemplateColumns}
             >
             {#snippet row(item, virtual)}

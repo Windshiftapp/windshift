@@ -95,6 +95,9 @@
     showCompletedIterations || !isClosedItemIteration(item) ||
     (showOpenFromCompleted && !item.completed_at)
   ));
+  const backlogIdentityBase = $derived(
+    `backlog:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveBacklogSubFilterQL}`
+  );
   let backlogItemsById = $derived(new Map(backlogItems.map((item) => [item.id, item])));
 
   // Multi-select mirrors the board and list: the same composable owns the
@@ -1244,17 +1247,14 @@
           dataTestid="backlog-search-input"
         />
         <SubFilterBar {workspaceId} {collectionId} showCompletionToggle={false} />
+        <span class="text-sm whitespace-nowrap text-[var(--ctx-text-subtle,var(--ds-text-subtle))]" aria-live="polite">
+          {#if search.active && (search.debouncing || collectionStore.searchLoading)}
+            <span data-testid="backlog-search-status">{t('common.searching')}</span>
+          {:else if search.active && collectionStore.searchError}
+            <span class="text-ds-text-danger" data-testid="backlog-search-error">{t('common.error')}</span>
+          {/if}
+        </span>
       </div>
-
-      {#if search.active && (search.debouncing || collectionStore.searchLoading)}
-        <p class="-mt-2 mb-4 text-sm text-[var(--ctx-text-subtle,var(--ds-text-subtle))]" data-testid="backlog-search-status">
-          {t('common.searching')}
-        </p>
-      {:else if search.active && collectionStore.searchError}
-        <p class="-mt-2 mb-4 text-sm text-ds-text-danger" data-testid="backlog-search-error">
-          {t('common.error')}
-        </p>
-      {/if}
 
       {#if search.active && backlogItems.length === 0}
         {#if !search.debouncing && !collectionStore.searchLoading && !collectionStore.searchError}
@@ -1276,7 +1276,9 @@
           <VirtualRows items={virtualBacklogRows} getKey={(row) => row.key}
             listElement={backlogListElement}
             estimateSize={(row) => row.kind === 'item' ? 56 : row.kind === 'group' ? 60 : row.kind === 'divider' ? 17 : 64}
-            identity={`backlog:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveBacklogSubFilterQL}:${search.term}`}
+            identity={`${backlogIdentityBase}:${search.resultTerm}`}
+            scrollResetKey={backlogIdentityBase}
+            preserveViewport={search.active}
             layoutRevision={`${visibleFields.join('|')}:${grouping?.typeId ?? ''}`}
             dragSources dragRevision={backlogDragRevision}
           >

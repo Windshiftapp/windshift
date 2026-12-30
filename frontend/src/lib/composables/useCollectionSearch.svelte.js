@@ -34,14 +34,23 @@ export function useCollectionSearch(
   let query = $state('');
   let debouncing = $state(false);
   let effectId = 0;
+  let lastScope = null;
 
   const term = $derived(normalizeCollectionSearchTerm(query));
   const active = $derived(Boolean(term));
-  const items = $derived(active ? collectionStore.searchItems : source.items());
-  const hasMore = $derived(active ? collectionStore.searchHasMore : source.hasMore());
-  const loadingMore = $derived(active ? collectionStore.searchLoadingMore : source.loadingMore());
+  const resultTerm = $derived(active ? collectionStore.searchResultTerm : '');
+  const items = $derived(
+    active ? (resultTerm ? collectionStore.searchItems : source.items()) : source.items()
+  );
+  const settled = $derived(active && resultTerm === term && !debouncing);
+  const hasMore = $derived(
+    active ? (settled ? collectionStore.searchHasMore : false) : source.hasMore()
+  );
+  const loadingMore = $derived(
+    active ? (settled ? collectionStore.searchLoadingMore : false) : source.loadingMore()
+  );
   const remainingCount = $derived(
-    active ? collectionStore.searchRemainingCount : source.remainingCount()
+    active ? (settled ? collectionStore.searchRemainingCount : 0) : source.remainingCount()
   );
 
   $effect(() => {
@@ -49,12 +58,16 @@ export function useCollectionSearch(
     const scope = getScopeKey();
     const fetchRows = loadRows();
     const id = ++effectId;
-    collectionStore.clearSearch();
+    const scopeChanged = lastScope !== null && lastScope !== scope;
+    lastScope = scope;
 
     if (!normalized) {
+      collectionStore.clearSearch();
       debouncing = false;
       return;
     }
+    if (scopeChanged) collectionStore.clearSearch();
+    else collectionStore.cancelSearch();
 
     debouncing = true;
     const timer = setTimeout(async () => {
@@ -81,6 +94,9 @@ export function useCollectionSearch(
     },
     get term() {
       return term;
+    },
+    get resultTerm() {
+      return resultTerm;
     },
     get items() {
       return items;

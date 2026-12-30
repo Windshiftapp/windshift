@@ -1958,6 +1958,13 @@
             dataTestid="board-search-input"
           />
           <SubFilterBar {workspaceId} {collectionId} showCompletionToggle={false} />
+          <span class="text-sm whitespace-nowrap" style="color: var(--ds-text-subtle);" aria-live="polite">
+            {#if searchActive && (searchDebouncing || collectionStore.searchLoading)}
+              <span data-testid="board-search-status">{t('common.searching')}</span>
+            {:else if searchActive && collectionStore.searchError}
+              <span style="color: var(--ds-text-danger);" data-testid="board-search-error">{t('common.error')}</span>
+            {/if}
+          </span>
         </div>
       </div>
 
@@ -1984,15 +1991,7 @@
         <StateDisplay type="loading" inline size="sm" class="mb-4" dataTestid="board-background-loading" />
       {/if}
 
-      {#if searchActive && (searchDebouncing || collectionStore.searchLoading)}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-subtle);" data-testid="board-search-status">
-          {t('common.searching')}
-        </p>
-      {:else if searchActive && collectionStore.searchError}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-danger);" data-testid="board-search-error">
-          {t('common.error')}
-        </p>
-      {/if}
+
 
       <div class="sr-only" aria-live="polite">{boardAnnouncement}</div>
 

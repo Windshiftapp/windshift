@@ -47,6 +47,7 @@ export function useListReport(getQuery, getRevision) {
   let pending = $state.raw(new Set());
   let page = $state(1);
   let retry = $state(0);
+  let settledSearch = $state('');
   let session = null;
   const query = $derived(getQuery());
   const identity = $derived(JSON.stringify(query));
@@ -65,7 +66,21 @@ export function useListReport(getQuery, getRevision) {
     }
     const samePage = !reset && nextPage === session?.page;
     const depths = samePage ? session.depths : new Map();
-    if (!samePage) result = null;
+    const sameScope =
+      !reset ||
+      !session?.filters ||
+      Boolean(
+        filters &&
+          session.filters.collection_id === filters.collection_id &&
+          session.filters.workspace_id === filters.workspace_id &&
+          session.filters.sub_ql === filters.sub_ql &&
+          session.filters.group_by === filters.group_by &&
+          session.filters.sum === filters.sum
+      );
+    if (!samePage && !sameScope && filters) {
+      result = null;
+      settledSearch = '';
+    }
     pending = new Set();
     error = false;
     loading = Boolean(filters);
@@ -97,10 +112,14 @@ export function useListReport(getQuery, getRevision) {
         return;
       }
       if (request.depths.size) await restoreContinuations(request, response.groups);
-      if (!signal.aborted) result = response;
+      if (!signal.aborted) {
+        result = response;
+        settledSearch = request.filters.search ?? '';
+      }
     } catch (cause) {
       if (signal.aborted) return;
       result = null;
+      settledSearch = '';
       error = true;
       surfaceError(cause, { context: 'List totals', silent: true });
     } finally {
@@ -149,6 +168,9 @@ export function useListReport(getQuery, getRevision) {
     },
     get page() {
       return page;
+    },
+    get settledSearch() {
+      return settledSearch;
     },
     pageSize: PAGE_SIZE,
     setPage(value) {
