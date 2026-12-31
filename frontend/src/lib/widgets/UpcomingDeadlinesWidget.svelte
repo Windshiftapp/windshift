@@ -8,6 +8,7 @@
   import { iterations, milestones } from '../api/planning.js';
   import DueMark from './dashboard/DueMark.svelte';
   import WidgetState from './WidgetState.svelte';
+  import { dueDayOffset, profileToday } from '../utils/dateFormatter.js';
   import { t } from '../stores/i18n.svelte.js';
 
   let { workspaceId = null, collectionFilter = null } = $props();
@@ -22,15 +23,9 @@
   let currentCollectionFilter = $state(null);
   let activeFetchId = $state(0);
 
-  function normalizeDate(dateString) {
-    if (!dateString) return null;
-    const date = new Date(dateString);
-    return Number.isNaN(date.getTime()) ? null : date;
-  }
-
-  function isWithinWindow(dateString, now, cutoff) {
-    const d = normalizeDate(dateString);
-    return d && d.getTime() >= now && d.getTime() <= cutoff;
+  function isWithinWindow(dateString) {
+    const offset = dueDayOffset(dateString);
+    return offset !== null && offset >= 0 && offset <= DAYS_AHEAD;
   }
 
   async function loadUpcomingEntries() {
@@ -50,7 +45,7 @@
         parts.push(`(${trimmedFilter})`);
       }
       parts.push(`workspace_id = ${workspaceId}`);
-      parts.push('due_date >= now()');
+      parts.push(`due_date >= "${profileToday()}"`);
       parts.push('status_completed = false');
       const vql = parts.join(' AND ');
 
@@ -64,12 +59,10 @@
       const milestonesArr = Array.isArray(allMilestones) ? allMilestones : [];
       const iterationsArr = Array.isArray(allIterations) ? allIterations : [];
 
-      const now = Date.now();
-      const cutoff = now + DAYS_AHEAD * 24 * 60 * 60 * 1000;
       const excludedStatuses = ['completed', 'cancelled'];
 
       const normalizedItems = items
-        .filter(item => isWithinWindow(item.due_date, now, cutoff))
+        .filter(item => isWithinWindow(item.due_date))
         .map(item => ({
           id: item.id,
           title: item.title,
@@ -83,7 +76,7 @@
         }));
 
       const normalizedMilestones = milestonesArr
-        .filter(m => !excludedStatuses.includes(m.status?.toLowerCase()) && isWithinWindow(m.target_date, now, cutoff))
+        .filter(m => !excludedStatuses.includes(m.status?.toLowerCase()) && isWithinWindow(m.target_date))
         .map(m => ({
           id: m.id,
           title: m.name,
@@ -95,7 +88,7 @@
         }));
 
       const normalizedIterations = iterationsArr
-        .filter(it => !excludedStatuses.includes(it.status?.toLowerCase()) && isWithinWindow(it.end_date, now, cutoff))
+        .filter(it => !excludedStatuses.includes(it.status?.toLowerCase()) && isWithinWindow(it.end_date))
         .map(it => ({
           id: it.id,
           title: it.name,

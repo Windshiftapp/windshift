@@ -3,8 +3,7 @@
   import AlertCircle from '@lucide/svelte/icons/alert-circle';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { items as itemsApi } from '../api/items.js';
-  import { dateOnlyKey, formatDate, formatDueDate, getDaysOverdue } from '../utils/dateFormatter.js';
-  import { serverNow } from '../utils/serverClock.js';
+  import { dateOnlyKey, formatDueDate, getDaysOverdue, profileToday } from '../utils/dateFormatter.js';
   import WidgetState from './WidgetState.svelte';
   import ItemKey from '../components/ItemKey.svelte';
   import { t } from '../stores/i18n.svelte.js';
@@ -36,8 +35,9 @@
       if (trimmedFilter) {
         parts.push(`(${trimmedFilter})`);
       }
+      const today = profileToday();
       parts.push(`workspace_id = ${workspaceId}`);
-      parts.push('due_date < now()');
+      parts.push(`due_date < "${today}"`);
       parts.push('status_completed = false');
       const vql = parts.join(' AND ');
       const response = await itemsApi.getAll({
@@ -56,7 +56,7 @@
         }))
         .filter(item => {
           const dueDate = dateOnlyKey(item.due_date);
-          return dueDate && dueDate < formatDate(serverNow());
+          return dueDate && dueDate < profileToday();
         })
         .sort((a, b) => {
           const dateA = new Date(a.due_date);

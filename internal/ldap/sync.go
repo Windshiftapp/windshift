@@ -339,7 +339,7 @@ func (s *SyncService) updateUser(userID int, ldapUser LDAPUser) error {
 	}
 
 	_, err = s.db.ExecWrite(`
-		UPDATE users SET first_name = ?, last_name = ?, email = ?, updated_at = CURRENT_TIMESTAMP
+		UPDATE users SET first_name = ?, last_name = ?, email = ?, is_active = true, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ? AND COALESCE(is_agent, false) = false
 		  AND COALESCE(scim_managed, false) = false AND offboarded_at IS NULL AND scim_deleted_at IS NULL
 	`, firstName, lastName, strings.ToLower(ldapUser.Email), userID)
