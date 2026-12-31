@@ -18,6 +18,7 @@
   import { clickedAttachmentImage } from '../../utils/attachmentImage.js';
   import { isExternalRequest } from '../../utils/requestOrigin.js';
   import { onClickOutside } from 'runed';
+  import { itemDrafts } from '../../stores/itemDrafts.js';
 
   let {
     item,
@@ -61,6 +62,10 @@
     // (main-column custom fields), keeping the actions as the section footer.
     afterContent = undefined,
   } = $props();
+
+  $effect(() => {
+    if (!editingDescription) itemDrafts.set('description', item.id, null);
+  });
 
   let milkdownEditor = $state(null);
   let attachmentList = $state(null);

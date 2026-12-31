@@ -4,12 +4,15 @@
   import Button from '../../components/Button.svelte';
   import PluginEditorHost from '../../editors/PluginEditorHost.svelte';
   import { t } from '../../stores/i18n.svelte.js';
+  import { itemDrafts } from '../../stores/itemDrafts.js';
   import { getDisplayString, getShortcut, matchesShortcut } from '../../utils/keyboardShortcuts.js';
 
   let { item, initialValue, descriptionHint, saving, onImageInsert, onsave, oncancel } = $props();
 
-  const original = untrack(() => initialValue ?? '');
-  let draft = $state(original);
+  const itemId = untrack(() => item.id);
+  const savedDraft = itemDrafts.get('description', itemId);
+  const original = savedDraft?.original ?? untrack(() => initialValue ?? '');
+  let draft = $state(savedDraft?.value ?? original);
   let editor = $state(null);
   const saveShortcut = getShortcut('description', 'save');
   const cancelShortcut = getShortcut('description', 'cancel');
@@ -17,6 +20,11 @@
   onMount(() => {
     editor?.focusEnd();
   });
+
+  function saveDraft(value) {
+    itemDrafts.set('description', itemId, value !== original ? { original, value } : null);
+  }
+  $effect(() => saveDraft(draft));
 
   export function insertImage(...args) {
     editor?.insertImage(...args);
@@ -45,7 +53,12 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="space-y-3" onkeydown={handleKeydown} data-testid="item-description-editor">
+<div
+  class="space-y-3"
+  onkeydown={handleKeydown}
+  onfocusout={() => saveDraft(editor?.getMarkdown({ preserveUnchanged: true }) ?? draft)}
+  data-testid="item-description-editor"
+>
   <PluginEditorHost
     bind:this={editor}
     bind:content={draft}
