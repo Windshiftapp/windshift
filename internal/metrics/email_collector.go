@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sync"
 	"time"
 
@@ -106,23 +107,29 @@ func (c *emailCollector) refresh() error {
 	ctx, cancel := context.WithTimeout(context.Background(), collectionTimeout)
 	defer cancel()
 
-	var oldest sql.NullTime
 	err := c.db.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*),
-			MIN(created_at),
 			COALESCE(SUM(CASE WHEN attempt_count >= 6 THEN 1 ELSE 0 END), 0)
 		FROM email_reply_outbox
 		WHERE delivered_at IS NULL AND discarded_at IS NULL
-	`).Scan(&c.pending, &oldest, &c.failed)
+	`).Scan(&c.pending, &c.failed)
 	if err != nil {
 		return err
 	}
-	if oldest.Valid {
-		c.oldestSec = c.now().UTC().Sub(oldest.Time).Seconds()
-		if c.oldestSec < 0 {
-			c.oldestSec = 0
-		}
+	var oldest time.Time
+	err = c.db.QueryRowContext(ctx, `
+		SELECT created_at FROM email_reply_outbox
+		WHERE delivered_at IS NULL AND discarded_at IS NULL
+		ORDER BY created_at LIMIT 1
+	`).Scan(&oldest)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		c.oldestSec = 0
+	case err != nil:
+		return err
+	default:
+		c.oldestSec = max(c.now().UTC().Sub(oldest).Seconds(), 0)
 	}
 
 	var limited, pollFail float64
