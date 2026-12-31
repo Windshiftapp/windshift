@@ -61,49 +61,9 @@ type bucket struct {
 	lastSeen atomic.Int64
 }
 
-// Option configures a Limiter.
-type Option func(*Limiter)
-
-// WithIdleTTL sets how long an unused bucket survives before the sweeper drops
-// it.
-func WithIdleTTL(d time.Duration) Option {
-	return func(l *Limiter) {
-		if d > 0 {
-			l.idleTTL = d
-		}
-	}
-}
-
-// WithMaxEntries bounds the total number of buckets across all shards.
-func WithMaxEntries(n int) Option {
-	return func(l *Limiter) {
-		if n > 0 {
-			l.perShard = max(1, n/len(l.shards))
-		}
-	}
-}
-
-// WithShards sets the number of shards. Rounded up to a power of two.
-func WithShards(n int) Option {
-	return func(l *Limiter) {
-		if n <= 0 {
-			return
-		}
-		shards := 1
-		for shards < n {
-			shards <<= 1
-		}
-		l.shards = make([]shard, shards)
-		for i := range l.shards {
-			l.shards[i].buckets = make(map[Key]*bucket)
-		}
-		l.mask = uint64(shards - 1) //nolint:gosec // G115: shards is a small power of two
-	}
-}
-
 // New builds a limiter with the given steady rate (per second), burst, and key
 // function. A nil key function makes every request unlimited.
-func New(rps float64, burst int, key KeyFunc, opts ...Option) *Limiter {
+func New(rps float64, burst int, key KeyFunc) *Limiter {
 	if burst < 1 {
 		burst = 1
 	}
@@ -119,9 +79,6 @@ func New(rps float64, burst int, key KeyFunc, opts ...Option) *Limiter {
 	}
 	for i := range l.shards {
 		l.shards[i].buckets = make(map[Key]*bucket)
-	}
-	for _, opt := range opts {
-		opt(l)
 	}
 	if l.sweepEvery < minSweepInterval {
 		l.sweepEvery = minSweepInterval

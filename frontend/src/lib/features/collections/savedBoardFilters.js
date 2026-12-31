@@ -97,5 +97,3 @@ export function togglePinnedSavedFilter(filters, id) {
 export function orderedSavedFilters(filters) {
   return filters.slice().sort((a, b) => Number(b.pinned) - Number(a.pinned));
 }
-
-export const SAVED_FILTER_MAX_NAME_LENGTH = MAX_NAME_LENGTH;

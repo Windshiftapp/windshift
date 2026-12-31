@@ -484,10 +484,6 @@ export function getSystemFieldI18nKey(identifier) {
   return getBuiltinField(identifier)?.i18nKey || identifier;
 }
 
-export function getSystemFieldCategory(identifier) {
-  return getBuiltinField(identifier)?.category || 'workflow';
-}
-
 // The operation-specific wire name for a field, or '' when the field does not
 // support that operation. `operation` matches the capability key.
 export function getFieldWireName(identifier, operation) {
@@ -498,8 +494,4 @@ export function getFieldWireName(identifier, operation) {
 
 export function fieldsWithCapability(operation) {
   return BUILTIN_FIELDS.filter((field) => Boolean(field.capabilities?.[operation]));
-}
-
-export function hasFieldCapability(identifier, operation) {
-  return Boolean(getBuiltinField(identifier)?.capabilities?.[operation]);
 }

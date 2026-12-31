@@ -7,22 +7,6 @@
  * otherwise be re-declared per view and drift apart.
  */
 
-/** Document / processing-job status → `Lozenge` color name. */
-export function getDocumentStatusColor(status) {
-  switch (status) {
-    case 'pending':
-      return 'grey';
-    case 'processing':
-      return 'blue';
-    case 'ready':
-      return 'green';
-    case 'error':
-      return 'red';
-    default:
-      return 'grey';
-  }
-}
-
 /** Action log run status → CSS custom-property color. */
 export function getActionLogStatusColor(status) {
   switch (status) {

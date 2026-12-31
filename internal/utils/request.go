@@ -244,19 +244,6 @@ func allZero(b []byte) bool {
 	return true
 }
 
-// IsTrustedProxy checks if an IP is a trusted proxy (private IP in legacy mode,
-// loopback, or in the additional list).
-// It is a legacy-mode wrapper around TrustPolicy.IsTrusted.
-// Parameters:
-//   - ip: the IP address to check
-//   - useProxy: whether proxy mode is enabled (if false, always returns false)
-//   - additionalProxies: list of additional trusted proxy IPs beyond private ranges
-//
-// Deprecated: prefer TrustPolicy.IsTrusted so strict trust mode is honored.
-func IsTrustedProxy(ip net.IP, useProxy bool, additionalProxies []net.IP) bool {
-	return TrustPolicy{UseProxy: useProxy, Additional: additionalProxies}.IsTrusted(ip)
-}
-
 // GetClientIP extracts the client IP address from request context.
 //
 // Prefer the proxy-validated client IP stored by auth middleware. When called

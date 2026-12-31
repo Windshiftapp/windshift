@@ -251,12 +251,3 @@ export function clampWidgetWidth(type, width) {
     : getDefaultWidth(type);
   return Math.min(maxWidth, Math.max(minWidth, resolvedWidth));
 }
-
-/**
- * Check if a widget type exists
- * @param {string} type - Widget type
- * @returns {boolean} True if widget exists
- */
-export function isValidWidgetType(type) {
-  return widgetRegistry.some((widget) => widget.type === type);
-}

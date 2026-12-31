@@ -152,10 +152,6 @@ func NewManager(pluginDir string, opts ...Option) *Manager {
 		opt(&options)
 	}
 
-	if options.MaxHTTPFetchResponseBytes <= 0 {
-		options.MaxHTTPFetchResponseBytes = defaultMaxHTTPFetchResponseBytes
-	}
-
 	// Build list of plugin directories: primary dir + any additional dirs
 	pluginDirs := make([]string, 0, 1+len(options.AdditionalPluginDirs))
 	pluginDirs = append(pluginDirs, pluginDir)
@@ -172,7 +168,7 @@ func NewManager(pluginDir string, opts ...Option) *Manager {
 		logger:            options.Logger,
 		pluginTimeout:     options.PluginTimeout,
 		memoryLimit:       options.MemoryLimit,
-		maxFetchBytes:     options.MaxHTTPFetchResponseBytes,
+		maxFetchBytes:     defaultMaxHTTPFetchResponseBytes,
 		licenseVerifier:   options.LicenseVerifier,
 		allowPublicRoutes: options.AllowPublicRoutes,
 		db:                options.Database,

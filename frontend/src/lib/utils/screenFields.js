@@ -26,10 +26,6 @@ export const CREATE_AUTO_MANAGED_SYSTEM_FIELDS = new Set(
 // keep them present and locked in screen configuration.
 export const ALWAYS_VISIBLE_SYSTEM_FIELDS = identifiersWithScreenCapability('alwaysVisible');
 
-export const SYSTEM_FIELD_ALIASES = Object.fromEntries(
-  BUILTIN_FIELDS.map((field) => [field.identifier, [field.identifier, ...(field.aliases || [])]])
-);
-
 export { normalizeSystemFieldIdentifier, systemFieldIdentifiers };
 
 export function isSystemFieldConfigured(configuredFields, fieldName) {

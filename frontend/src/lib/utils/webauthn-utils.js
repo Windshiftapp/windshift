@@ -61,26 +61,6 @@ export function isWebAuthnSupported() {
 }
 
 /**
- * Check if platform authenticator (passkey) is available
- * @returns {Promise<boolean>} - True if platform authenticator is available
- */
-export async function isPlatformAuthenticatorAvailable() {
-  if (
-    !isWebAuthnSupported() ||
-    !window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable
-  ) {
-    return false;
-  }
-
-  try {
-    return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch (err) {
-    console.error('Error checking platform authenticator:', err);
-    return false;
-  }
-}
-
-/**
  * Check if conditional mediation (autofill) is available
  * @returns {Promise<boolean>} - True if conditional mediation is available
  */
@@ -204,40 +184,6 @@ export function processCredentialRequestResponse(credential) {
 }
 
 /**
- * Register a new WebAuthn credential
- * @param {object} creationOptions - Options from server
- * @returns {Promise<object>} - Processed credential response
- */
-export async function registerCredential(creationOptions) {
-  if (!isWebAuthnSupported()) {
-    throw new Error('WebAuthn is not supported by this browser');
-  }
-
-  try {
-    // Prepare options
-    const options = prepareCredentialCreationOptions(creationOptions);
-
-    // Create credential
-    const credential = await navigator.credentials.create(options);
-
-    if (!credential) {
-      throw new Error('Failed to create credential');
-    }
-
-    // Process response
-    return processCredentialCreationResponse(/** @type {any} */ (credential));
-  } catch (error) {
-    if (error.name === 'NotAllowedError') {
-      throw new Error('Registration was cancelled or timed out');
-    }
-    if (error.name === 'InvalidStateError') {
-      throw new Error('An authenticator is already registered');
-    }
-    throw error;
-  }
-}
-
-/**
  * Authenticate with WebAuthn credential
  * @param {object} requestOptions - Options from server
  * @param {boolean} conditional - Whether to use conditional UI (autofill)
@@ -307,14 +253,4 @@ export function getWebAuthnErrorMessage(error) {
     return error.message;
   }
   return 'An unexpected error occurred. Please try again.';
-}
-
-/**
- * Abort a WebAuthn operation
- * @param {AbortController} controller - The abort controller for the operation
- */
-export function abortWebAuthnOperation(controller) {
-  if (controller) {
-    controller.abort();
-  }
 }

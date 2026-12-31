@@ -44,7 +44,6 @@ export const homepage = {
 // Diagram API functions
 export const getDiagrams = (itemId, requestOptions = {}) =>
   fetchV2Data(`/items/${itemId}/diagrams`, requestOptions);
-export const getDiagram = (diagramId) => fetchV2Data(`/item-diagrams/${diagramId}`);
 export const createDiagram = (itemId, name, diagramData) =>
   fetchV2Data(`/items/${itemId}/diagrams`, {
     method: 'POST',

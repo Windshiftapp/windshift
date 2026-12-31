@@ -84,12 +84,6 @@ export function supportsMainColumnPlacement(fieldType) {
   return fieldType === 'text' || fieldType === 'textarea' || fieldType === 'richtext';
 }
 
-// Money values are objects ({ amount, currency }) rather than bare numbers, so
-// the currency travels with the value on items, assets, and customer records.
-export function isMoneyCustomFieldType(fieldType) {
-  return fieldType === 'money';
-}
-
 // Format a stored money value, falling back to the given currency when the
 // value omits one (pinned fields or legacy data). Returns '' for an empty value.
 export function moneyFieldAmount(value) {

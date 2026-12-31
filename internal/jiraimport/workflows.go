@@ -188,16 +188,6 @@ func lockWorkflowTransitionForReview(store mappingStore, conditionSetID, transit
 	return applyWorkflowGuards(store, conditionSetID, transitionID, []WorkflowGuard{{Kind: "unknown"}})
 }
 
-// ApplyWorkflowGuards recreates the mappable guards as Windshift conditions and,
-// when any guard is unmappable, adds a never-passing validator so the transition
-// stays locked for review instead of being silently broadened. Ignored guards
-// are skipped.
-func (s *Service) ApplyWorkflowGuards(conditionSetID, transitionID int, guards []WorkflowGuard) error {
-	return database.WithTx(s.db, func(tx database.Tx) error {
-		return applyWorkflowGuards(tx, conditionSetID, transitionID, guards)
-	})
-}
-
 func applyWorkflowGuards(store mappingStore, conditionSetID, transitionID int, guards []WorkflowGuard) error {
 	var linkID int
 	if err := store.QueryRowWrite(`

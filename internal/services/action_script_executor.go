@@ -711,19 +711,3 @@ func isScriptIdentifier(name string) bool {
 	}
 	return true
 }
-
-// ValidateScriptSourceSyntax compiles a function-body script without running
-// it. Save-time validation uses this so a stored definition never contains
-// code that cannot be compiled.
-func ValidateScriptSourceSyntax(source string) error {
-	if strings.TrimSpace(source) == "" {
-		return errors.New("source is required")
-	}
-	if len(source) > maxScriptLength {
-		return fmt.Errorf("source exceeds %d bytes", maxScriptLength)
-	}
-	if _, err := sobek.Compile("action_script", "(function() {\n"+source+"\n})()", false); err != nil {
-		return err
-	}
-	return nil
-}

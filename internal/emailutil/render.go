@@ -53,13 +53,8 @@ func renderMarkdown(source string) htmltemplate.HTML {
 	return htmltemplate.HTML(rendered) //nolint:gosec // markdown.Render sanitizes
 }
 
-// RenderTemplates parses and executes an HTML and a plain-text Go template
-// with the given data using the default locale.
-func RenderTemplates(htmlTemplateSrc, textTemplateSrc string, data any) (html, text string, err error) {
-	return RenderTemplatesLocale(i18n.Default, htmlTemplateSrc, textTemplateSrc, data)
-}
-
-// RenderTemplatesLocale is RenderTemplates with the `t` helper bound to locale.
+// RenderTemplatesLocale parses and executes an HTML and a plain-text Go
+// template with the given data and the `t` helper bound to locale.
 func RenderTemplatesLocale(locale, htmlTemplateSrc, textTemplateSrc string, data any) (html, text string, err error) {
 	funcs := templateFuncs(locale)
 

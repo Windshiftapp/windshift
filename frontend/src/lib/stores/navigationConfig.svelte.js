@@ -9,8 +9,3 @@ export function shouldNavigateAfterCreate(viewName) {
   // Preserve the legacy navigate-by-default behavior.
   return viewNavigationConfig[viewName] ?? true;
 }
-
-/** Return a copy of the navigation configuration. */
-export function getNavigationConfig() {
-  return { ...viewNavigationConfig };
-}

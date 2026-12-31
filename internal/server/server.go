@@ -3163,7 +3163,7 @@ func (s *Server) runSCMOAuthStateCleanup() {
 			}
 			res, err := s.db.ExecWriteContext(ctx, `DELETE FROM scm_oauth_state WHERE expires_at < CURRENT_TIMESTAMP`)
 			if err == nil {
-				if _, stateErr := s.db.ExecWriteContext(ctx, `DELETE FROM scm_github_app_setup_states WHERE expires_at < CURRENT_TIMESTAMP`); stateErr != nil {
+				if _, stateErr := repository.NewSCMGitHubAppStateRepository(s.db).DeleteExpired(ctx); stateErr != nil {
 					slog.Error("scm_github_app_setup_states cleanup failed", slog.Any("error", stateErr))
 				}
 			}

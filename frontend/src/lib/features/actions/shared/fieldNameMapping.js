@@ -13,25 +13,9 @@ import { t } from '../../../stores/i18n.svelte.js';
 // example milestone_ids vs milestone_id).
 const OPERATIONS = ['write', 'condition', 'updateTrigger', 'itemSource'];
 
-function fieldEntriesWithCapability(operation) {
-  return BUILTIN_FIELDS.filter((field) => Boolean(field.capabilities?.[operation]));
-}
-
 function namesForField(field) {
   return [field.identifier, ...(field.aliases || [])];
 }
-
-function buildOperationMap(operation) {
-  const map = {};
-  for (const field of fieldEntriesWithCapability(operation)) {
-    const wireName = field.capabilities[operation].fieldName;
-    for (const name of namesForField(field)) map[name] = wireName;
-  }
-  return map;
-}
-
-// Mapping from picker identities to the backend column written by set_field.
-export const fieldIdToBackendName = buildOperationMap('write');
 
 // Every persisted spelling (any operation, plus legacy trigger event keys)
 // resolves back to the catalog entry that owns it.
@@ -67,11 +51,6 @@ function translatedFieldName(field, translate) {
   if (typeof translated === 'object' && translated) return translated.name || field.name;
   if (typeof translated === 'string' && translated && translated !== key) return translated;
   return field.name;
-}
-
-export function friendlyStandardFieldName(fieldId, translate = t) {
-  const field = resolveBuiltinField(fieldId);
-  return field ? translatedFieldName(field, translate) : fieldId;
 }
 
 // Convert a stored config (field_name / custom_field_id) into the object shape

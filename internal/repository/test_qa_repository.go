@@ -208,10 +208,6 @@ func (r *TestQARepository) FillCriterionCasesBatch(workspaceID int, items []*Tes
 	return rows.Err()
 }
 
-func (r *TestQARepository) FillCriterionCases(workspaceID int, item *TestCriterionCoverage) error {
-	return r.FillCriterionCasesBatch(workspaceID, []*TestCriterionCoverage{item})
-}
-
 type TestEffectivenessFilter struct {
 	WorkspaceID int
 	MilestoneID *int
