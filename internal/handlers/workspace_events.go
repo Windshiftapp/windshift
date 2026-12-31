@@ -125,6 +125,8 @@ func (h *ItemHandler) streamWorkspaceEvents(w http.ResponseWriter, r *http.Reque
 			flusher.Flush()
 		case <-ctx.Done():
 			return
+		case <-h.sseHub.Done():
+			return
 		}
 	}
 }
