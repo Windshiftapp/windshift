@@ -171,6 +171,7 @@ type Server struct {
 	emailTrackingRetention       *scheduler.EmailTrackingRetentionSweeper
 	portalAuthRetention          *scheduler.PortalAuthRetentionSweeper
 	kbEventsRetention            *scheduler.KBEventsRetentionSweeper
+	operationalRetention         *scheduler.OperationalRetentionSweeper
 	briefingScheduler            *scheduler.BriefingScheduler
 	pluginScheduleScheduler      *scheduler.PluginScheduleScheduler
 	activityTracker              *services.ActivityTracker
@@ -1181,6 +1182,9 @@ func (s *Server) initialize() error {
 	s.portalAuthRetention.Start()
 	s.kbEventsRetention = scheduler.NewKBEventsRetentionSweeper(s.db)
 	s.kbEventsRetention.Start()
+
+	s.operationalRetention = scheduler.NewOperationalRetentionSweeper(s.db)
+	s.operationalRetention.Start()
 
 	integrationProviderHandler := handlers.NewIntegrationProviderHandler(repository.NewIntegrationProviderRepository(s.db), scmProviderHandler.GetEncryption(), logger.NewAuditor(s.db))
 	integrationOAuthHandler := handlers.NewIntegrationOAuthHandler(s.db, scmProviderHandler.GetEncryption(), baseURL, docmostService)
@@ -2737,6 +2741,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.kbEventsRetention != nil {
 		slog.Info("stopping kb events retention sweeper")
 		s.kbEventsRetention.Stop()
+	}
+
+	if s.operationalRetention != nil {
+		slog.Info("stopping operational retention sweeper")
+		s.operationalRetention.Stop()
 	}
 
 	if s.briefingScheduler != nil {
