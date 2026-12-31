@@ -38,6 +38,7 @@
   let externalError = $state(null);
   let opened = $state(false);
   let externalLoadToken = 0;
+  let assetLoadToken = 0;
 
   // Ignore results from a row that disappeared because of scrolling,
   // pagination, a column change, or navigation while its request was active.
@@ -50,8 +51,9 @@
     if (!assetSetId) return [];
     const filters = { cql: cqlQuery || undefined };
     if (searchQuery) filters.search = searchQuery;
+    const token = ++assetLoadToken;
     const result = await assetsApi.getAll(assetSetId, filters);
-	totalCount = result?.pagination?.total_items ?? 0;
+	if (token === assetLoadToken) totalCount = result?.pagination?.total_items ?? 0;
 	return result?.data || [];
   });
 
@@ -60,7 +62,7 @@
     if (assetSetId) {
       const _ = [assetSetId, cqlQuery, searchQuery];
       if (!optionLoader) {
-        untrack(() => assets.load());
+        untrack(() => assets.reload());
       } else if (opened) {
         untrack(() => loadExternalOptions());
       }
