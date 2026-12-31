@@ -125,15 +125,24 @@ func listItemIncidentHistory(deps Deps) readOperation[[]models.Incident] {
 		if err != nil {
 			return nil, internalError(err)
 		}
-		if !visible {
-			responder := item.TeamID != nil && userCanAccessTeam(deps, user.ID, *item.TeamID)
-			if !responder {
-				return nil, newError(http.StatusForbidden, "insufficient_permission", "Incident history is not visible")
-			}
-		}
 		incidents, err := deps.OnCall.ListItemIncidentHistory(itemID)
 		if err != nil {
 			return nil, internalError(err)
+		}
+		if !visible {
+			visibleIncidents := make([]models.Incident, 0, len(incidents))
+			for _, incident := range incidents {
+				if incident.TeamID != nil && userCanAccessTeam(deps, user.ID, *incident.TeamID) {
+					visibleIncidents = append(visibleIncidents, incident)
+				}
+			}
+			if len(visibleIncidents) == 0 {
+				emptyItemTeamVisible := len(incidents) == 0 && item.TeamID != nil && userCanAccessTeam(deps, user.ID, *item.TeamID)
+				if !emptyItemTeamVisible {
+					return nil, newError(http.StatusForbidden, "insufficient_permission", "Incident history is not visible")
+				}
+			}
+			incidents = visibleIncidents
 		}
 		for i := range incidents {
 			incidents[i].CanRespond = incidentCanRespond(deps, user.ID, &incidents[i])
@@ -578,7 +587,8 @@ func incidentError(err error) error {
 		return newError(http.StatusConflict, "conflict", "item already has an open incident")
 	case errors.Is(err, services.ErrIncidentItemTeamRequired),
 		errors.Is(err, services.ErrIncidentPolicyUnknown),
-		errors.Is(err, services.ErrIncidentPolicyInactive):
+		errors.Is(err, services.ErrIncidentPolicyInactive),
+		errors.Is(err, services.ErrIncidentSnoozePast):
 		return newError(http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, services.ErrIncidentAlreadyOpen),
 		errors.Is(err, services.ErrIncidentResolved),

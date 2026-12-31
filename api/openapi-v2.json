@@ -122358,7 +122358,34 @@
       "get": {
         "description": "List active or historical incidents visible to the caller's teams.",
         "operationId": "getIncidents",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Restricts incidents by lifecycle state; defaults to active (triggered or acknowledged).",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "all",
+                "triggered",
+                "acknowledged",
+                "resolved"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Restricts incidents to one escalation policy.",
+            "in": "query",
+            "name": "policy_id",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -191,7 +191,19 @@ func (s *NotificationAuthorizationSnapshot) incidentResponderVisible(notificatio
 	`, teamID.Int64, s.userID, teamID.Int64, s.userID, teamID.Int64, s.userID).Scan(&member); err != nil {
 		return false, err
 	}
-	return member > 0, nil
+	if member > 0 {
+		return true, nil
+	}
+	members, err := repository.NewTeamRepository(a.db).GetResolvedMembers(int(teamID.Int64))
+	if err != nil {
+		return false, err
+	}
+	for _, candidate := range members {
+		if candidate.IsOnLeave && candidate.SubstituteID != nil && *candidate.SubstituteID == s.userID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (s *NotificationAuthorizationSnapshot) assetVisible(notification models.Notification) (bool, error) {

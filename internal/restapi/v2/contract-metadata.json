@@ -5959,7 +5959,34 @@
     "/incidents": {
       "get": {
         "description": "List active or historical incidents visible to the caller's teams.",
-        "parameters": [],
+        "parameters": [
+          {
+            "Name": "status",
+            "In": "query",
+            "Description": "Restricts incidents by lifecycle state; defaults to active (triggered or acknowledged).",
+            "Required": false,
+            "Schema": {
+              "enum": [
+                "active",
+                "all",
+                "triggered",
+                "acknowledged",
+                "resolved"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "Name": "policy_id",
+            "In": "query",
+            "Description": "Restricts incidents to one escalation policy.",
+            "Required": false,
+            "Schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "401": {},
           "403": {},

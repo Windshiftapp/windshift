@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"windshift/internal/database"
@@ -42,6 +43,29 @@ func (s *IncidentService) SetEmailSender(sender IncidentEmailSender) {
 // escalation steps configured with the webhook notification type.
 func (s *IncidentService) SetWebhookDispatcher(dispatcher WebhookDispatcher) {
 	s.webhooks = dispatcher
+}
+
+var (
+	incidentLifecycleMu      sync.RWMutex
+	incidentLifecycleDefault WebhookDispatcher
+)
+
+// SetIncidentLifecycleDispatcher installs the process-wide fallback used when
+// no IncidentService is in hand, such as auto-resolving an incident from a
+// workflow transition.
+func SetIncidentLifecycleDispatcher(dispatcher WebhookDispatcher) {
+	incidentLifecycleMu.Lock()
+	incidentLifecycleDefault = dispatcher
+	incidentLifecycleMu.Unlock()
+}
+
+func incidentLifecycleDispatcher(local WebhookDispatcher) WebhookDispatcher {
+	if local != nil {
+		return local
+	}
+	incidentLifecycleMu.RLock()
+	defer incidentLifecycleMu.RUnlock()
+	return incidentLifecycleDefault
 }
 
 // NewIncidentService wires the incident lifecycle to the on-call repository.
@@ -86,6 +110,8 @@ var (
 	ErrIncidentConflict = errors.New("incident changed state concurrently")
 	// ErrIncidentPolicyInactive is returned when an explicit policy is inactive.
 	ErrIncidentPolicyInactive = errors.New("escalation policy is not active")
+	// ErrIncidentSnoozePast is returned when a snooze timestamp is not in the future.
+	ErrIncidentSnoozePast = errors.New("snooze time must be in the future")
 )
 
 // Trigger creates a triggered incident for the item and points the item at it.
@@ -416,21 +442,29 @@ func (s *IncidentService) dispatchIncidentWebhook(incident *models.Incident) err
 }
 
 func (s *IncidentService) dispatchIncidentLifecycleWebhook(event string, incident *models.Incident) error {
-	if s.webhooks == nil {
+	dispatcher := incidentLifecycleDispatcher(s.webhooks)
+	if dispatcher == nil {
 		return nil
 	}
 	item, err := s.items.FindByIDWithDetails(incident.ItemID)
 	if err != nil {
 		return err
 	}
-	if dispatcher, ok := s.webhooks.(interface {
+	dispatchIncidentLifecycleWebhookTo(dispatcher, event, item, incident)
+	return nil
+}
+
+func dispatchIncidentLifecycleWebhookTo(dispatcher WebhookDispatcher, event string, item *models.Item, incident *models.Incident) {
+	if dispatcher == nil || item == nil || incident == nil {
+		return
+	}
+	if typed, ok := dispatcher.(interface {
 		DispatchIncidentEvent(string, *models.Item, *models.Incident)
 	}); ok {
-		dispatcher.DispatchIncidentEvent(event, item, incident)
-		return nil
+		typed.DispatchIncidentEvent(event, item, incident)
+		return
 	}
-	s.webhooks.DispatchEvent(event, item)
-	return nil
+	dispatcher.DispatchEvent(event, item)
 }
 
 // DispatchDueNotification delivers a scheduled notification whose deadline has
@@ -529,8 +563,7 @@ func (s *IncidentService) resolveTargets(incident *models.Incident, rule models.
 		if s.teamService == nil {
 			return nil, nil
 		}
-		members, _ := s.teamService.GetResolvedMembersForAssignment(rule.TargetID, true, true)
-		return members, nil
+		return s.teamService.ResolveTeamPagingTarget(rule.TargetID)
 	default:
 		return nil, nil
 	}
@@ -716,7 +749,7 @@ func (s *IncidentService) Resolve(incidentID, userID int) error {
 // Snooze pauses paging for an incident until the supplied time.
 func (s *IncidentService) Snooze(incidentID int, until time.Time) error {
 	if !until.After(time.Now()) {
-		return fmt.Errorf("snooze time must be in the future")
+		return ErrIncidentSnoozePast
 	}
 	affected, err := s.incidents.SnoozeIncident(incidentID, until, time.Now())
 	if err != nil {
@@ -769,6 +802,11 @@ func AutoResolveIncidentForCompletedItem(db database.Database, itemID, actorID i
 			OldValue: incident.Status, NewValue: "resolved", ChangedAt: time.Now(),
 		})
 	})
+	if resolved, err := repo.GetIncidentByID(incident.ID); err == nil {
+		if item, itemErr := repository.NewItemRepository(db).FindByIDWithDetails(itemID); itemErr == nil {
+			dispatchIncidentLifecycleWebhookTo(incidentLifecycleDispatcher(nil), "incident.resolved", item, resolved)
+		}
+	}
 	PublishItemChange(itemID)
 	return incident.ID, nil
 }

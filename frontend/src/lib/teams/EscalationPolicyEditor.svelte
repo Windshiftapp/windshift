@@ -140,30 +140,39 @@
         is_active: formData.is_active,
       };
       let policyId = policy?.id;
+      let createdPolicyId = null;
       if (policyId) {
         await escalationPolicies.update(policyId, payload);
       } else {
         const created = await escalationPolicies.createForTeam(team.id, payload);
         policyId = created.id;
+        createdPolicyId = policyId;
       }
-      await escalationPolicies.setRules(
-        policyId,
-        rules.map((rule, index) => ({
-          step_order: index,
-          escalation_delay_minutes: Number(rule.escalation_delay_minutes) || 0,
-          target_type: rule.target_type,
-          target_id: Number(rule.target_id) || 0,
-          notification_rules: (rule.notification_rules || []).map((nr) => ({
-            notification_type: nr.notification_type,
-            delay_minutes: Number(nr.delay_minutes) || 0,
-            repeat_count: Number(nr.repeat_count) || 1,
-            repeat_interval_minutes:
-              nr.repeat_interval_minutes === null || nr.repeat_interval_minutes === ''
-                ? null
-                : Number(nr.repeat_interval_minutes) || 0,
-          })),
-        }))
-      );
+      try {
+        await escalationPolicies.setRules(
+          policyId,
+          rules.map((rule, index) => ({
+            step_order: index,
+            escalation_delay_minutes: Number(rule.escalation_delay_minutes) || 0,
+            target_type: rule.target_type,
+            target_id: Number(rule.target_id) || 0,
+            notification_rules: (rule.notification_rules || []).map((nr) => ({
+              notification_type: nr.notification_type,
+              delay_minutes: Number(nr.delay_minutes) || 0,
+              repeat_count: Number(nr.repeat_count) || 1,
+              repeat_interval_minutes:
+                nr.repeat_interval_minutes === null || nr.repeat_interval_minutes === ''
+                  ? null
+                  : Number(nr.repeat_interval_minutes) || 0,
+            })),
+          }))
+        );
+      } catch (rulesErr) {
+        if (createdPolicyId) {
+          await escalationPolicies.delete(createdPolicyId).catch(() => {});
+        }
+        throw rulesErr;
+      }
       successToast(policyId === policy?.id ? t('teams.oncall.policyUpdated') : t('teams.oncall.policyCreated'));
       onSaved?.();
     } catch (err) {

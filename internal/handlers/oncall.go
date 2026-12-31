@@ -1420,25 +1420,41 @@ func (h *OnCallHandler) ListItemIncidents(w http.ResponseWriter, r *http.Request
 		respondInternalError(w, r, err)
 		return
 	}
-	if !allowed {
-		if item.TeamID == nil {
-			respondForbidden(w, r)
-			return
-		}
-		responder, err := h.hasTeamOnCallViewAccess(user.ID, *item.TeamID)
-		if err != nil {
-			respondInternalError(w, r, err)
-			return
-		}
-		if !responder {
-			respondForbidden(w, r)
-			return
-		}
-	}
 	incidents, err := h.onCallRepo.ListItemIncidentHistory(itemID)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
+	}
+	if !allowed {
+		visibleIncidents := make([]models.Incident, 0, len(incidents))
+		for _, incident := range incidents {
+			if incident.TeamID == nil {
+				continue
+			}
+			responder, err := h.hasTeamOnCallViewAccess(user.ID, *incident.TeamID)
+			if err != nil {
+				respondInternalError(w, r, err)
+				return
+			}
+			if responder {
+				visibleIncidents = append(visibleIncidents, incident)
+			}
+		}
+		if len(visibleIncidents) == 0 {
+			responder := item.TeamID != nil && len(incidents) == 0
+			if responder {
+				responder, err = h.hasTeamOnCallViewAccess(user.ID, *item.TeamID)
+				if err != nil {
+					respondInternalError(w, r, err)
+					return
+				}
+			}
+			if !responder {
+				respondForbidden(w, r)
+				return
+			}
+		}
+		incidents = visibleIncidents
 	}
 	for i := range incidents {
 		canRespond, err := h.canRespondToIncident(user.ID, &incidents[i])

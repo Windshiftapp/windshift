@@ -2103,6 +2103,16 @@ func (as *ActionService) executeManageIncident(node *models.ActionNode, ctx *mod
 			return fmt.Errorf("manage_incident %s: %w", config.Action, err)
 		}
 		actorID := ctx.EffectiveActorID
+		if incident.TeamID == nil {
+			return fmt.Errorf("manage_incident %s: incident has no owning team", config.Action)
+		}
+		responder, err := as.isIncidentTeamResponder(actorID, *incident.TeamID)
+		if err != nil {
+			return fmt.Errorf("manage_incident %s: %w", config.Action, err)
+		}
+		if !responder {
+			return fmt.Errorf("manage_incident %s: user is not a responder for this incident", config.Action)
+		}
 		switch config.Action {
 		case "acknowledge":
 			err = as.incidentService.Acknowledge(incident.ID, actorID)
@@ -2126,6 +2136,22 @@ func (as *ActionService) executeManageIncident(node *models.ActionNode, ctx *mod
 	}
 	stepResult.Output = map[string]any{"incident": result}
 	return nil
+}
+
+func (as *ActionService) isIncidentTeamResponder(userID, teamID int) (bool, error) {
+	if as.permissionService != nil {
+		hasGlobal, err := as.permissionService.HasGlobalPermission(userID, models.PermissionTeamsManage)
+		if err != nil {
+			return false, err
+		}
+		if hasGlobal {
+			return true, nil
+		}
+	}
+	if as.teamService == nil {
+		return false, nil
+	}
+	return as.teamService.IsTeamResponder(teamID, userID)
 }
 
 // requireExecutionContextItemEdit enforces the actor's item.edit permission

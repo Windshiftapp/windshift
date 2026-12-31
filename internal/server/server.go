@@ -1213,6 +1213,7 @@ func (s *Server) initialize() error {
 	eventCoordinator.SetActivityTracker(s.activityTracker)
 	eventCoordinator.SetWebhookDispatcher(webhookSender)
 	incidentService.SetWebhookDispatcher(webhookSender)
+	services.SetIncidentLifecycleDispatcher(webhookSender)
 	s.actionService.SetIncidentService(incidentService)
 	eventCoordinator.SetActionService(s.actionService)
 	eventCoordinator.SetMagicLinkService(magicLinkService)

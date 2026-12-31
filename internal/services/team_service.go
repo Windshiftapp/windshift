@@ -26,13 +26,25 @@ func NewTeamService(db database.Database, teamRepo *repository.TeamRepository, l
 // GetResolvedMembersForAssignment returns sorted unique user IDs eligible for assignment,
 // optionally skipping users on leave and substituting them with their designated substitutes.
 func (s *TeamService) GetResolvedMembersForAssignment(teamID int, skipOnLeave, useSubstitutes bool) ([]int, error) {
-	members, err := s.teamRepo.GetResolvedMembers(teamID)
+	result, err := s.resolveEligibleMembers(teamID, skipOnLeave, useSubstitutes)
 	if err != nil {
 		return nil, err
 	}
-
-	if len(members) == 0 {
+	if len(result) == 0 {
 		return nil, fmt.Errorf("team has no active members")
+	}
+	return result, nil
+}
+
+// ResolveTeamPagingTarget returns current eligible team members for incident paging.
+func (s *TeamService) ResolveTeamPagingTarget(teamID int) ([]int, error) {
+	return s.resolveEligibleMembers(teamID, true, true)
+}
+
+func (s *TeamService) resolveEligibleMembers(teamID int, skipOnLeave, useSubstitutes bool) ([]int, error) {
+	members, err := s.teamRepo.GetResolvedMembers(teamID)
+	if err != nil {
+		return nil, err
 	}
 
 	// Sort members by user_id for deterministic ordering
@@ -73,6 +85,22 @@ func (s *TeamService) GetResolvedMembersForAssignment(teamID int, skipOnLeave, u
 	return uniqueSortedInts(result), nil
 }
 
+// IsTeamResponder reports whether the user is a current member or admin of the team.
+func (s *TeamService) IsTeamResponder(teamID, userID int) (bool, error) {
+	member, err := s.teamRepo.IsTeamMember(teamID, userID)
+	if err != nil {
+		return false, err
+	}
+	if member {
+		return true, nil
+	}
+	admin, err := s.teamRepo.IsTeamAdmin(teamID, userID)
+	if err != nil {
+		return false, err
+	}
+	return admin, nil
+}
+
 // ResolvePagingTarget resolves an explicit user escalation target against
 // current team membership and leave. A user on leave pages their substitute
 // when the substitute is not also on leave; departed members resolve to nobody.
@@ -107,16 +135,24 @@ func (s *TeamService) ResolvePagingTarget(teamID, userID int) ([]int, error) {
 		if candidate.SubstituteID == nil || s.leaveRepo == nil {
 			return nil, nil
 		}
-		substituteOnLeave, _, err := s.leaveRepo.IsUserOnLeave(*candidate.SubstituteID)
+		substituteID := *candidate.SubstituteID
+		substituteActive, err := s.teamRepo.IsActiveUser(substituteID)
+		if err != nil {
+			return nil, err
+		}
+		if !substituteActive {
+			return nil, nil
+		}
+		substituteOnLeave, _, err := s.leaveRepo.IsUserOnLeave(substituteID)
 		if err != nil {
 			return nil, err
 		}
 		if substituteOnLeave {
 			return nil, nil
 		}
-		return []int{*candidate.SubstituteID}, nil
+		return []int{substituteID}, nil
 	}
-	return []int{userID}, nil
+	return nil, nil
 }
 
 // GetNextRoundRobinAssignee determines the next user to assign to based on round-robin
