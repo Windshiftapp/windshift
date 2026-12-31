@@ -539,10 +539,10 @@ export default {
     "configureWebhook": "جزئیات webhook را پیکربندی کنید",
     "rotateWebhookSecret": "راز را بچرخانید",
     "webhookSecretOnce": "اکنون این راز را کپی کنید. دیگر نمایش داده نخواهد شد.",
-    "webhookSecretRotated": "راز webhook گیت‌لب چرخانده شد",
+    "webhookSecretRotated": "راز webhook {provider} چرخانده شد",
     "webhookCleanupPending": "webhook به‌روزرسانی شد، اما حذف hook قبلی از ارائه‌دهنده ممکن نشد. برای تکمیل پاک‌سازی دوباره از همین دکمه استفاده کنید.",
-    "webhookLoadFailed": "تنظیمات webhook گیت‌لب بارگیری نشد",
-    "webhookRotateFailed": "چرخش راز webhook گیت‌لب ناموفق بود"
+    "webhookLoadFailed": "تنظیمات webhook {provider} بارگیری نشد",
+    "webhookRotateFailed": "چرخش راز webhook {provider} ناموفق بود"
   },
   "workspaceTemplates": {
     "title": "الگوهای اقلام کاری",

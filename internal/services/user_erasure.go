@@ -62,12 +62,19 @@ func EraseUser(db database.Database, userID int, actor AuditActor, input UserEra
 		requestedAt = time.Now()
 	}
 
-	var erasedAt sql.NullTime
-	if err := db.QueryRow(`SELECT erased_at FROM users WHERE id = ?`, userID).Scan(&erasedAt); err != nil {
+	var erasedAt, offboardedAt sql.NullTime
+	var scimManaged bool
+	if err := db.QueryRow(`
+		SELECT erased_at, offboarded_at, COALESCE(scim_managed, false)
+		FROM users WHERE id = ?
+	`, userID).Scan(&erasedAt, &offboardedAt, &scimManaged); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return evidence, offboard, NewServiceError(404, "User not found")
 		}
 		return evidence, offboard, fmt.Errorf("load user erasure state: %w", err)
+	}
+	if scimManaged {
+		return evidence, offboard, ErrUserManagedExternally
 	}
 	if erasedAt.Valid {
 		return evidence, offboard, ErrUserAlreadyErased
@@ -84,11 +91,7 @@ func EraseUser(db database.Database, userID int, actor AuditActor, input UserEra
 
 	// Deactivation precedes erasure. The offboarded_at lifecycle state blocks
 	// every reactivation path; erasure additionally records the DSAR decision.
-	var offboardedAt sql.NullTime
 	var err error
-	if err = db.QueryRow(`SELECT offboarded_at FROM users WHERE id = ?`, userID).Scan(&offboardedAt); err != nil {
-		return evidence, offboard, fmt.Errorf("load user offboarding state: %w", err)
-	}
 	if !offboardedAt.Valid {
 		offboard, err = OffboardUser(db, userID, notificationDeleter, invalidators...)
 		if err != nil {

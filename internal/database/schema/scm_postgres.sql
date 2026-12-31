@@ -388,6 +388,8 @@ CREATE TABLE IF NOT EXISTS issue_sync_configs (
 	label_sync_mode TEXT DEFAULT 'none',             -- 'mirror', 'mapped', 'none'
 	label_mappings TEXT DEFAULT '[]',                -- JSON: [{"github_label": "bug", "windshift_label_id": 1}, ...]
 	filter_labels TEXT DEFAULT '[]',                 -- JSON: ["bug", "enhancement"] - only sync issues with these labels
+	item_type_rules TEXT NOT NULL DEFAULT '[]',      -- JSON: [{"github_label": "bug", "item_type_id": 2}, ...]
+	item_type_status_mappings TEXT NOT NULL DEFAULT '{}', -- JSON: {<item_type_id>: {"status_mapping": {...}, "reverse_status_mapping": {...}}}
 	-- User/milestone mapping
 	assignee_mappings TEXT DEFAULT '{}',             -- JSON: {"github_username": windshift_user_id, ...}
 	milestone_mappings TEXT DEFAULT '{}',            -- JSON: {"github_milestone_number": windshift_milestone_id, ...}
@@ -400,6 +402,7 @@ CREATE TABLE IF NOT EXISTS issue_sync_configs (
 	last_full_sync_at TIMESTAMPTZ,
 	sync_progress TEXT NOT NULL DEFAULT '{}',
 	last_sync_error TEXT,
+	last_sync_warning TEXT,
 	-- Audit
 	created_by INTEGER,
 	created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,

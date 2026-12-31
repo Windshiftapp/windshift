@@ -43,18 +43,6 @@ export function buildWorkItemColumns({ itemUrl, lastColumn }) {
   ];
 }
 
-/** Default Created column for Collections. */
-export function createdAtColumn() {
-  return {
-    key: 'created_at',
-    label: 'Created',
-    width: 'w-28',
-    html: true,
-    render: (item) =>
-      `<span class="whitespace-nowrap">${formatAuthenticatedInstant(item.created_at, { year: 'numeric', month: '2-digit', day: '2-digit' }) || '—'}</span>`,
-  };
-}
-
 /** Updated column with a caller-supplied label for SearchPage. */
 export function updatedAtColumn(label) {
   return {

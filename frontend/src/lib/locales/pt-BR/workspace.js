@@ -566,6 +566,7 @@ export default {
     roadmapHierarchyTruncated: 'Esta hierarquia é grande demais para ser ajustada com segurança.',
     roadmapHierarchyNotReady: 'As datas da hierarquia ainda estão carregando. Repita a edição.',
     roadmapDateUpdateError: 'Não foi possível atualizar as datas do roadmap. Tente novamente.',
+    roadmapShowMilestones: 'Mostrar marcos',
     dragItemsHere: 'Arraste itens aqui para adicionar a este sprint',
     allItems: 'Todos os itens',
   },

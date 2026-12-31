@@ -650,10 +650,10 @@ export default {
     "oauthFailedCallback": "Échec de la connexion au gestionnaire de code source",
     "rotateWebhookSecret": "Renouveler le secret",
     "webhookHelp": "Ajoutez l'URL de rappel et le secret au webhook du projet GitLab. Les événements push, tag, demande de fusion, note et release sont acceptés.",
-    "webhookLoadFailed": "Échec du chargement des paramètres du webhook GitLab",
-    "webhookRotateFailed": "Échec de la génération du secret du webhook GitLab",
+    "webhookLoadFailed": "Échec du chargement des paramètres du webhook {provider}",
+    "webhookRotateFailed": "Échec de la génération du secret du webhook {provider}",
     "webhookSecretOnce": "Copiez ce secret maintenant. Il ne sera plus affiché.",
-    "webhookSecretRotated": "Secret du webhook GitLab généré",
+    "webhookSecretRotated": "Secret du webhook {provider} généré",
     "webhookCleanupPending": "Le webhook a été mis à jour, mais l'ancien hook n'a pas pu être supprimé du fournisseur. Utilisez à nouveau le même bouton pour terminer le nettoyage.",
   },
   "settings": {

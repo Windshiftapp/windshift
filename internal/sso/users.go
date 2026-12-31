@@ -11,6 +11,7 @@ import (
 
 	"windshift/internal/database"
 	"windshift/internal/models"
+	"windshift/internal/sanitize"
 )
 
 var (
@@ -96,7 +97,7 @@ func (s *UserStore) FindExternalAccount(providerID int, externalID string) (*Ext
 // and the column is NULL for users created without one.
 const userSelectColumns = `id, email, username, first_name, last_name, is_active, avatar_url,
 	requires_password_reset, timezone, language, email_verified, COALESCE(is_agent, false),
-	created_at, updated_at`
+	offboarded_at IS NOT NULL, scim_deleted_at IS NOT NULL, created_at, updated_at`
 
 const (
 	findUserByEmailQuery = `SELECT ` + userSelectColumns + ` FROM users WHERE LOWER(email) = LOWER(?)`
@@ -122,6 +123,8 @@ func (s *UserStore) getUserByQuery(query string, arg any) (*models.User, error) 
 		&language,
 		&user.EmailVerified,
 		&user.IsAgent,
+		&user.Offboarded,
+		&user.SCIMDeleted,
 		&user.CreatedAt,
 		&user.UpdatedAt,
 	)
@@ -188,6 +191,8 @@ func (s *UserStore) CreateUser(claims *OIDCClaims, emailVerified bool) (*models.
 	// Resolve first/last name from the explicit claims, falling back to the
 	// display name (which some IdPs format as "Last, First").
 	firstName, lastName := resolveNames(claims)
+	sanitize.Apply(&firstName, sanitize.PlainTextField)
+	sanitize.Apply(&lastName, sanitize.PlainTextField)
 
 	// Avatar URL from claims
 	avatarURL := claims.Picture
@@ -255,7 +260,7 @@ func (s *UserStore) FindOrCreateUser(provider *SSOProvider, claims *OIDCClaims) 
 		if user.IsAgent {
 			return nil, ErrAgentAccountNotAllowed
 		}
-		if !user.IsActive {
+		if !user.IsActive || user.Offboarded || user.SCIMDeleted {
 			return nil, ErrAccountDisabled
 		}
 		// Update last login time
@@ -278,9 +283,7 @@ func (s *UserStore) FindOrCreateUser(provider *SSOProvider, claims *OIDCClaims) 
 			if !provider.TrustProviderEmail && !claimVerifiesEmail {
 				return nil, fmt.Errorf("%w: cannot automatically link to existing account '%s' without verified email from identity provider", ErrAccountLinkingRequiresVerification, claims.Email)
 			}
-			// Do not link a disabled account: the failed attempt would leave an
-			// external identity behind.
-			if !existingUser.IsActive {
+			if !existingUser.IsActive || existingUser.Offboarded || existingUser.SCIMDeleted {
 				return nil, ErrAccountDisabled
 			}
 			// Link the external account to existing user
@@ -446,6 +449,9 @@ func splitCommaDisplayName(name string) (firstName, lastName string, ok bool) {
 // syncNamesFromProvider updates a user's name from the IdP claims, best-effort:
 // a name-sync failure must not block authentication.
 func (s *UserStore) syncNamesFromProvider(user *models.User, claims *OIDCClaims, provider *SSOProvider) {
+	if user.SCIMManaged {
+		return
+	}
 	if err := s.syncNames(user, claims); err != nil {
 		slog.Warn("failed to sync SSO user name",
 			slog.String("component", "sso"),
@@ -465,6 +471,8 @@ func (s *UserStore) syncNames(user *models.User, claims *OIDCClaims) error {
 	}
 
 	firstName, lastName := resolveNames(claims)
+	sanitize.Apply(&firstName, sanitize.PlainTextField)
+	sanitize.Apply(&lastName, sanitize.PlainTextField)
 	if firstName == "" {
 		firstName = user.FirstName
 	}

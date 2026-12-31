@@ -160,7 +160,7 @@ func (h *PortalHandler) getPortalCustomerID(ctx context.Context, r *http.Request
 	}
 
 	session, err := h.sessionManager.ValidateSessionContext(r.Context(), sessionToken, clientIP)
-	if err != nil || session == nil {
+	if err != nil || session == nil || session.EnrollmentRequired || session.AuthPendingType != "" {
 		return nil, fmt.Errorf("invalid or expired session")
 	}
 
@@ -213,7 +213,7 @@ func (h *PortalHandler) getInternalUserGroupIDs(ctx context.Context, r *http.Req
 }
 
 func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Session {
-	if session, ok := r.Context().Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil {
+	if session, ok := r.Context().Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil && !session.EnrollmentRequired && session.AuthPendingType == "" {
 		return session
 	}
 	if h.sessionManager == nil {
@@ -224,7 +224,7 @@ func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Sessio
 		return nil
 	}
 	session, err := h.sessionManager.ValidateSessionContext(r.Context(), sessionToken, h.getClientIP(r))
-	if err != nil {
+	if err != nil || session.EnrollmentRequired || session.AuthPendingType != "" {
 		return nil
 	}
 	return session
@@ -1131,11 +1131,11 @@ func (h *PortalHandler) appendWorkspacePageHits(config models.ChannelConfig, que
 			"source":       "workspace_page",
 			"page_id":      hit.PageID,
 			"workspace_id": hit.WorkspaceID,
-			"title":        hit.Title,
-			"highlight":    hit.Snippet,
+			"title":        markdown.StripMentionIDs(hit.Title),
+			"highlight":    h.portalRawMarkdown(hit.Snippet, config),
 		}
 		if hit.HeadingPath != "" {
-			item["heading_path"] = hit.HeadingPath
+			item["heading_path"] = h.portalRawMarkdown(hit.HeadingPath, config)
 		}
 		*data = append(*data, item)
 	}
@@ -1208,8 +1208,8 @@ func (h *PortalHandler) GetKnowledgeBasePage(w http.ResponseWriter, r *http.Requ
 		"source":       "workspace_page",
 		"page_id":      page.ID,
 		"workspace_id": page.WorkspaceID,
-		"title":        page.Title,
-		"content":      page.Content,
+		"title":        markdown.StripMentionIDs(page.Title),
+		"content":      h.portalRawMarkdown(page.Content, config),
 		"updated_at":   page.UpdatedAt,
 	})
 }

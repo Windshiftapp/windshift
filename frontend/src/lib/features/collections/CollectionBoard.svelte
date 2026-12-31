@@ -154,7 +154,7 @@
       cardFields,
       customFieldDefinitions,
     );
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
   // Milestone-swimlane preferences live on the board configuration so they are
   // shared by every viewer and survive reloads. Missing config means the
@@ -303,7 +303,7 @@
         // cross-tab frame). insertCreatedItem deduplicates by id and routes an
         // item without a status to the backlog.
         collectionStore.insertCreatedItem(newItem, { backlog: !newItem.status_id });
-        if (fromBoard && searchActive) await collectionStore.runSearch(search.query);
+        if (fromBoard && searchActive) await collectionStore.runSearch(search.term);
       } else if (membership === 'unknown') {
         scheduleCollectionReconciliation();
       }
@@ -1173,7 +1173,7 @@
 
   // Filtered/grouped boards count loaded cards rather than the deferred server total.
   let deferredBoardPartition = $derived(
-    !boardGroupingActive && !search.query.trim() && !iterationFilterId
+    !boardGroupingActive && !searchActive && !iterationFilterId
       ? collectionStore.boardDeferred ?? null
       : null
   );
@@ -1323,7 +1323,7 @@
   const selection = useItemBulkSelection({
     items: () => items,
     anchorScope: () => [
-      workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.query, iterationFilterId,
+      workspaceId, collectionId, collectionStore.effectiveSubFilterQL, search.term, iterationFilterId,
     ],
     rangeItems: (itemId) => {
       const location = locateFocusedCard(itemId);
@@ -1958,6 +1958,13 @@
             dataTestid="board-search-input"
           />
           <SubFilterBar {workspaceId} {collectionId} showCompletionToggle={false} />
+          <span class="text-sm whitespace-nowrap" style="color: var(--ds-text-subtle);" aria-live="polite">
+            {#if searchActive && (searchDebouncing || collectionStore.searchLoading)}
+              <span data-testid="board-search-status">{t('common.searching')}</span>
+            {:else if searchActive && collectionStore.searchError}
+              <span style="color: var(--ds-text-danger);" data-testid="board-search-error">{t('common.error')}</span>
+            {/if}
+          </span>
         </div>
       </div>
 
@@ -1984,15 +1991,7 @@
         <StateDisplay type="loading" inline size="sm" class="mb-4" dataTestid="board-background-loading" />
       {/if}
 
-      {#if searchActive && (searchDebouncing || collectionStore.searchLoading)}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-subtle);" data-testid="board-search-status">
-          {t('common.searching')}
-        </p>
-      {:else if searchActive && collectionStore.searchError}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-danger);" data-testid="board-search-error">
-          {t('common.error')}
-        </p>
-      {/if}
+
 
       <div class="sr-only" aria-live="polite">{boardAnnouncement}</div>
 

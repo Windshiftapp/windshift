@@ -1015,12 +1015,52 @@ func (r *OnCallRepository) GetSwapRequestByID(id int) (*models.OnCallSwapRequest
 	return &sr, nil
 }
 
-func (r *OnCallRepository) UpdateSwapRequestStatus(id int, status string) error {
-	now := time.Now()
-	_, err := r.db.ExecWrite(`
-		UPDATE on_call_swap_requests SET status = ?, responded_at = ? WHERE id = ?
-	`, status, now, id)
-	return err
+// RespondSwapRequest records the one-time response to a pending swap request.
+// Approval also creates the schedule override in the same transaction, so a
+// retry or concurrent response can neither duplicate the override nor leave
+// the request approved without coverage.
+func (r *OnCallRepository) RespondSwapRequest(id int, status string, now time.Time) error {
+	return database.WithTx(r.db, func(tx database.Tx) error {
+		var current string
+		err := tx.QueryRow(`SELECT status FROM on_call_swap_requests WHERE id = ?`, id).Scan(&current)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("load swap request status: %w", err)
+		}
+		if current != "pending" {
+			return ErrSwapRequestNotPending
+		}
+
+		result, err := tx.Exec(`
+			UPDATE on_call_swap_requests SET status = ?, responded_at = ?
+			WHERE id = ? AND status = 'pending'
+		`, status, now, id)
+		if err != nil {
+			return fmt.Errorf("update swap request status: %w", err)
+		}
+		if err := requireAffected(result); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				return ErrSwapRequestNotPending
+			}
+			return err
+		}
+
+		if status != "approved" {
+			return nil
+		}
+		_, err = tx.Exec(`
+			INSERT INTO on_call_schedule_overrides
+				(schedule_id, user_id, override_user_id, start_time, end_time, reason, created_by, created_at)
+			SELECT schedule_id, requester_user_id, target_user_id, swap_start, swap_end, ?, target_user_id, ?
+			FROM on_call_swap_requests WHERE id = ? AND status = 'approved'
+		`, fmt.Sprintf("Swap request #%d", id), now, id)
+		if err != nil {
+			return fmt.Errorf("create swap override: %w", err)
+		}
+		return nil
+	})
 }
 
 // Incidents

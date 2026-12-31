@@ -190,41 +190,6 @@ export function getStatusColor(status, statuses, statusCategories) {
 // ============================================
 
 /**
- * Get test status button styles (for Pass/Fail/Blocked/Skip buttons)
- */
-export function getStatusButtonStyle(status, isSelected) {
-  const colors = {
-    passed: {
-      active: 'var(--ds-status-success-solid)',
-      border: 'var(--ds-status-success-border)',
-      text: 'var(--ds-status-success-text)',
-    },
-    failed: {
-      active: 'var(--ds-status-danger-solid)',
-      border: 'var(--ds-status-danger-border)',
-      text: 'var(--ds-status-danger-text)',
-    },
-    blocked: {
-      active: 'var(--ds-status-warning-solid)',
-      border: 'var(--ds-status-warning-border)',
-      text: 'var(--ds-status-warning-text)',
-    },
-    skipped: {
-      active: 'var(--ds-status-neutral-solid)',
-      border: 'var(--ds-status-neutral-border)',
-      text: 'var(--ds-status-neutral-text)',
-    },
-  };
-
-  const color = colors[status] || colors.skipped;
-
-  if (isSelected) {
-    return `background-color: ${color.active}; color: var(--ds-status-solid-text); border: 1px solid ${color.active};`;
-  }
-  return `background-color: transparent; color: ${color.text}; border: 1px solid ${color.border};`;
-}
-
-/**
  * Get human-readable test status label
  */
 export function getStatusLabel(status) {

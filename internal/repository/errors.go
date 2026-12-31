@@ -32,6 +32,10 @@ var (
 	// ErrChannelSlugConflict is returned when a concurrent portal/form write
 	// claims the same normalized public slug.
 	ErrChannelSlugConflict = errors.New("channel public slug is already in use")
+
+	// ErrSwapRequestNotPending is returned when a swap response loses the
+	// race to another response or targets a request that already has a status.
+	ErrSwapRequestNotPending = errors.New("swap request is not pending")
 )
 
 // IsNotFound recognizes missing entities, including queries that return a raw row error.

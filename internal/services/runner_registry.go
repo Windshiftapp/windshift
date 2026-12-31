@@ -140,22 +140,19 @@ func (s *RunnerRegistryService) Register(ctx context.Context, registrationToken,
 		return "", nil, ErrRunnerPoolUnavailable
 	}
 
-	consumed, err := s.repo.ConsumeRegistrationToken(ctx, tok.ID, s.now())
-	if err != nil {
-		return "", nil, fmt.Errorf("register runner: consume token: %w", err)
-	}
-	if !consumed {
-		return "", nil, ErrInvalidRegistrationToken
-	}
-
 	cred, credHash, _, err := generateRunnerToken(runnerCredentialPrefix)
 	if err != nil {
 		return "", nil, err
 	}
 	now := s.now()
-	id, err := s.repo.InsertInstance(ctx, tok.PoolCapabilityID, tok.WorkspaceID, name, credHash, now)
+	id, consumed, err := s.repo.ConsumeRegistrationTokenAndInsertInstance(
+		ctx, tok.ID, tok.PoolCapabilityID, tok.WorkspaceID, name, credHash, now,
+	)
 	if err != nil {
-		return "", nil, fmt.Errorf("register runner: insert instance: %w", err)
+		return "", nil, fmt.Errorf("register runner: %w", err)
+	}
+	if !consumed {
+		return "", nil, ErrInvalidRegistrationToken
 	}
 	return cred, &models.RunnerInstance{
 		ID:               id,

@@ -471,9 +471,9 @@ export default {
     "configureWebhook": "웹훅 정보 생성",
     "rotateWebhookSecret": "비밀 값 교체",
     "webhookSecretOnce": "지금 비밀 값을 복사하세요. 다시 표시되지 않습니다.",
-    "webhookSecretRotated": "GitLab 웹훅 비밀 값을 생성했습니다",
-    "webhookLoadFailed": "GitLab 웹훅 설정을 불러오지 못했습니다",
-    "webhookRotateFailed": "GitLab 웹훅 비밀 값을 생성하지 못했습니다"
+    "webhookSecretRotated": "{provider} 웹훅 비밀 값을 생성했습니다",
+    "webhookLoadFailed": "{provider} 웹훅 설정을 불러오지 못했습니다",
+    "webhookRotateFailed": "{provider} 웹훅 비밀 값을 생성하지 못했습니다"
   },
   "workspaceTemplates": {
     "title": "작업 템플릿",

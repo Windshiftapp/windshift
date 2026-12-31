@@ -245,15 +245,3 @@ func SQLiteStatements(nodeTable, edgeTable string) Statements {
 			VALUES (?, ?, ?, ?, ?, ?, ?)`,
 	}
 }
-
-// PostgresStatements returns Statements for a PostgreSQL-backed table pair.
-func PostgresStatements(nodeTable, edgeTable string) Statements {
-	return Statements{
-		DeleteEdges: `DELETE FROM ` + edgeTable + ` WHERE action_id = $1`,
-		DeleteNodes: `DELETE FROM ` + nodeTable + ` WHERE action_id = $1`,
-		InsertNode: `INSERT INTO ` + nodeTable + ` (action_id, node_type, node_config, position_x, position_y, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		InsertEdge: `INSERT INTO ` + edgeTable + ` (action_id, source_node_id, target_node_id, edge_type, source_handle, target_handle, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-	}
-}

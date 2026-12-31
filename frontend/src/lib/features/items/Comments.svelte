@@ -59,6 +59,9 @@
 	let editingContent = $state('');
 	let isSavingEdit = $state(false);
 	let editEditorRef = $state(null);
+	const editingCommentIsPrivate = $derived(
+		comments.find((comment) => comment.id === editingCommentId)?.is_private ?? false
+	);
 
 	// comment.edit_others holders may moderate foreign comments (mirrors
 	// requireCommentEdit in the v2 API).
@@ -604,6 +607,7 @@
 								{itemId}
 								{workspaceId}
 								{isPersonalWorkspace}
+								uploadInternal={editingCommentIsPrivate}
 								onkeydown={handleEditKeydown}
 								oncancel={cancelEdit}
 								onsave={saveEdit}
@@ -653,6 +657,7 @@
 			{itemId}
 			{workspaceId}
 			{isPersonalWorkspace}
+			uploadInternal={isInternalComment}
 			enablePageLinks={true}
 			composerTestId="comment-composer"
 			editorTestId="comment-editor"

@@ -19,12 +19,14 @@ import (
 )
 
 type issueSyncMappings struct {
-	statuses   map[string]int
-	reverse    map[string]string
-	assignees  map[string]int
-	milestones map[string]int
-	labels     []models.LabelMapping
-	filters    []string
+	statuses               map[string]int
+	reverse                map[string]string
+	assignees              map[string]int
+	milestones             map[string]int
+	labels                 []models.LabelMapping
+	filters                []string
+	itemTypeRules          []models.IssueSyncItemTypeRule
+	itemTypeStatusMappings map[int]models.IssueSyncItemTypeStatusMapping
 }
 
 func invalidSyncField(field, message string) error {
@@ -54,6 +56,8 @@ func (m *issueSyncMappings) decode(req models.IssueSyncConfigRequest) error {
 		{"milestone_mappings", req.MilestoneMappings, &m.milestones},
 		{"label_mappings", req.LabelMappings, &m.labels},
 		{"filter_labels", req.FilterLabels, &m.filters},
+		{"item_type_rules", req.ItemTypeRules, &m.itemTypeRules},
+		{"item_type_status_mappings", req.ItemTypeStatusMappings, &m.itemTypeStatusMappings},
 	} {
 		if len(field.raw) > sanitize.LongTextMaxBytes {
 			return invalidSyncField(field.name, "exceeds the maximum size")
@@ -76,6 +80,8 @@ func syncConfigDefaults(req models.IssueSyncConfigRequest, cfg *models.IssueSync
 	req.LabelSyncMode = cmp.Or(req.LabelSyncMode, cfg.LabelSyncMode, models.IssueSyncLabelNone)
 	req.LabelMappings = cmp.Or(req.LabelMappings, cfg.LabelMappings, "[]")
 	req.FilterLabels = cmp.Or(req.FilterLabels, cfg.FilterLabels, "[]")
+	req.ItemTypeRules = cmp.Or(req.ItemTypeRules, cfg.ItemTypeRules, "[]")
+	req.ItemTypeStatusMappings = cmp.Or(req.ItemTypeStatusMappings, cfg.ItemTypeStatusMappings, "{}")
 	return req
 }
 
@@ -152,8 +158,13 @@ func (s *IssueSyncService) validateSyncMappings(ctx context.Context, workspaceID
 }
 
 func (s *IssueSyncService) validateSyncStatuses(workspaceID int, req models.IssueSyncConfigRequest, mappings issueSyncMappings) error {
+	for id := range mappings.itemTypeStatusMappings {
+		if id <= 0 {
+			return invalidSyncField("item_type_status_mappings", "expected positive item type IDs")
+		}
+	}
 	if req.DefaultItemTypeID == nil {
-		if req.SyncEnabled || len(mappings.statuses) > 0 || len(mappings.reverse) > 0 {
+		if req.SyncEnabled || len(mappings.statuses) > 0 || len(mappings.reverse) > 0 || len(mappings.itemTypeRules) > 0 {
 			return invalidSyncField("default_item_type_id", "select an item type before mapping statuses or enabling sync")
 		}
 		return nil
@@ -161,6 +172,10 @@ func (s *IssueSyncService) validateSyncStatuses(workspaceID int, req models.Issu
 	types, err := repository.NewItemTypeRepository(s.db).ListForWorkspace(workspaceID)
 	if err != nil {
 		return err
+	}
+	typeByID := make(map[int]models.ItemType, len(types))
+	for _, itemType := range types {
+		typeByID[itemType.ID] = itemType
 	}
 	if !slices.ContainsFunc(types, func(t models.ItemType) bool {
 		return t.ID == *req.DefaultItemTypeID && t.HierarchyLevel != models.HierarchyLevelGenericSubtask
@@ -185,14 +200,71 @@ func (s *IssueSyncService) validateSyncStatuses(workspaceID int, req models.Issu
 	for _, status := range statuses {
 		allowed[status.ID] = true
 	}
-	for state, id := range mappings.statuses {
-		if !validIssueState(state) || !allowed[id] {
-			return invalidSyncField("status_mapping", "map open or closed to a status in the selected workflow")
+	if err := validateStatusMappingValues(mappings.statuses, mappings.reverse, allowed, "status_mapping", "reverse_status_mapping"); err != nil {
+		return err
+	}
+	if len(mappings.itemTypeRules) == 0 {
+		return nil
+	}
+
+	tempConfig := &models.IssueSyncConfig{
+		WorkspaceID:            workspaceID,
+		StatusMapping:          req.StatusMapping,
+		ReverseStatusMapping:   req.ReverseStatusMapping,
+		DefaultItemTypeID:      req.DefaultItemTypeID,
+		ItemTypeStatusMappings: req.ItemTypeStatusMappings,
+	}
+	allowedByType := map[int]map[int]bool{*req.DefaultItemTypeID: allowed}
+	for _, rule := range mappings.itemTypeRules {
+		if strings.TrimSpace(rule.GitHubLabel) == "" || rule.ItemTypeID <= 0 {
+			return invalidSyncField("item_type_rules", "expected nonempty remote labels and positive item type IDs")
+		}
+		itemType, ok := typeByID[rule.ItemTypeID]
+		if !ok || itemType.HierarchyLevel == models.HierarchyLevelGenericSubtask {
+			return invalidSyncField("item_type_rules", fmt.Sprintf("item type %d is unavailable for imported issues in this workspace", rule.ItemTypeID))
+		}
+		typeAllowed, ok := allowedByType[rule.ItemTypeID]
+		if !ok {
+			ruleWorkflow, err := services.NewWorkflowService(s.db).GetWorkflowIDForItem(workspaceID, &rule.ItemTypeID)
+			if err != nil {
+				return err
+			}
+			if ruleWorkflow == nil {
+				return invalidSyncField("item_type_rules", fmt.Sprintf("item type %d has no workflow", rule.ItemTypeID))
+			}
+			ruleStatuses, err := repository.NewStatusRepository(s.db).ListForWorkflow(*ruleWorkflow)
+			if err != nil {
+				return err
+			}
+			typeAllowed = make(map[int]bool, len(ruleStatuses))
+			for _, status := range ruleStatuses {
+				typeAllowed[status.ID] = true
+			}
+			allowedByType[rule.ItemTypeID] = typeAllowed
+		}
+		forward, reverse, found, err := s.syncMappingsForItemType(tempConfig, &rule.ItemTypeID)
+		if err != nil {
+			return invalidSyncField("item_type_status_mappings", err.Error())
+		}
+		if !found || forward["open"] <= 0 || forward["closed"] <= 0 {
+			return invalidSyncField("item_type_status_mappings", fmt.Sprintf("map open and closed statuses for item type %d before using it in a rule", rule.ItemTypeID))
+		}
+		if err := validateStatusMappingValues(forward, reverse, typeAllowed, "item_type_status_mappings", "item_type_status_mappings"); err != nil {
+			return err
 		}
 	}
-	for key, state := range mappings.reverse {
+	return nil
+}
+
+func validateStatusMappingValues(statuses map[string]int, reverse map[string]string, allowed map[int]bool, statusField, reverseField string) error {
+	for state, id := range statuses {
+		if !validIssueState(state) || !allowed[id] {
+			return invalidSyncField(statusField, "map open or closed to a status in the selected workflow")
+		}
+	}
+	for key, state := range reverse {
 		if !validIssueState(state) || !allowed[mappingKeyID(key)] {
-			return invalidSyncField("reverse_status_mapping", "map a status ID in the selected workflow to open or closed")
+			return invalidSyncField(reverseField, "map a status ID in the selected workflow to open or closed")
 		}
 	}
 	return nil

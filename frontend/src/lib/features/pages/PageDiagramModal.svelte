@@ -45,11 +45,10 @@
       hasChanges = false;
       loadError = '';
       diagramName = '';
-      editorBaselineFingerprint = null;
       editorReady = false;
+      editorBaselineFingerprint = null;
       return;
     }
-    editorReady = false;
     diagramName = initialName || t('editors.diagramUntitled');
     if (mode === 'edit' && initialAttachmentId && initialAttachmentId !== lastLoadedId) {
       lastLoadedId = initialAttachmentId;
@@ -62,6 +61,7 @@
 
   async function loadAttachment(id) {
     loadingSeed = true;
+    editorReady = false;
     loadError = '';
     editorBaselineFingerprint = null;
     try {
@@ -214,7 +214,7 @@
             bind:this={editorComponent}
             initialData={initialData}
             onChange={handleEditorChange}
-            onready={() => { editorReady = true; }}
+            onReady={() => { editorReady = true; }}
             theme={themeStore.resolvedTheme}
           />
         {/if}

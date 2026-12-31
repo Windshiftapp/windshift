@@ -15,6 +15,7 @@
   import ViewHeader from '../../layout/ViewHeader.svelte';
   import StaticViewBackground from '../../layout/StaticViewBackground.svelte';
   import SubFilterBar from './SubFilterBar.svelte';
+  import SearchInput from '../../components/SearchInput.svelte';
   import LinkComponent from '../../components/Link.svelte';
   import TestCaseViewModal from '../../dialogs/TestCaseViewModal.svelte';
   import EmptyState from '../../components/EmptyState.svelte';
@@ -66,10 +67,16 @@
     getCollectionId: () => collectionId ?? null,
     getView: () => 'tree',
     getMaxDepth: () => 0,
-    getSubFilterQL: () => collectionStore.effectiveSubFilterQL,
+    getSubFilterQL: () => collectionStore.loadedSubFilterQL ?? collectionStore.effectiveSubFilterQL,
   });
   let allItems = $derived(hierarchy.allItems);
   let loadedItemIds = $derived(new Set(allItems.map((item) => item.id)));
+  const treeIdentityBase = $derived(
+    `tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.loadedSubFilterQL ?? collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`
+  );
+  const treeScrollResetKey = $derived(
+    `tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.loadedBaseSubFilterQL ?? collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`
+  );
 
   let loading = $state(true);
   let treeListElement = $state(null);
@@ -144,7 +151,7 @@
   // Resolve only the assignees the tree references.
   $effect(() => {
     const ids = allItems.map((item) => item.assignee_id).filter(Boolean);
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Linking fields live in item_links; hydrate them in one batch when a
@@ -483,6 +490,12 @@
       <!-- Controls Bar -->
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center gap-4">
+          <SearchInput
+            value={collectionStore.treeSearch}
+            placeholder={t('common.search')}
+            dataTestid="tree-search-input"
+            on_input={(event) => collectionStore.setTreeSearch(event.currentTarget.value)}
+          />
           <SubFilterBar {workspaceId} {collectionId} />
           <CollectionLevelFilter {workspaceId} {collectionId} />
         </div>
@@ -552,7 +565,9 @@
           <div bind:this={treeListElement} data-testid="tree-rows" data-row-count={treeData.length} style="--divide-color: var(--ds-border); overflow-anchor: none;">
             <VirtualRows items={treeData} getKey={collectionTreeRowKey}
               listElement={treeListElement}
-              identity={`tree:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${collectionStore.hierarchyLevel ?? ''}:${collectionStore.treeLabelSort ?? ''}`}
+              identity={treeIdentityBase}
+              scrollResetKey={treeScrollResetKey}
+              preserveViewport={collectionStore.treeSearchActive}
               layoutRevision={gridTemplateColumns}
             >
             {#snippet row(item, virtual)}

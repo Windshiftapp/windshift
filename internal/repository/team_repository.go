@@ -27,6 +27,16 @@ func (r *TeamRepository) UserExists(userID int) (bool, error) {
 	return exists, err
 }
 
+// IsActiveUser reports whether a user exists and is active.
+func (r *TeamRepository) IsActiveUser(userID int) (bool, error) {
+	var active bool
+	err := r.db.QueryRow("SELECT EXISTS(SELECT 1 FROM users WHERE id = ? AND is_active = true)", userID).Scan(&active)
+	if err != nil {
+		return false, fmt.Errorf("failed to check active user: %w", err)
+	}
+	return active, nil
+}
+
 // GroupExists reports whether a group exists.
 func (r *TeamRepository) GroupExists(groupID int) (bool, error) {
 	var exists bool

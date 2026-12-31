@@ -217,12 +217,3 @@ export const backgroundPresets = [
 export function getPresetsByCategory(categoryId) {
   return backgroundPresets.filter((preset) => preset.category === categoryId);
 }
-
-/**
- * Get a preset by ID
- * @param {string} presetId - The preset ID to find
- * @returns {Object|undefined} The preset object or undefined if not found
- */
-export function getPresetById(presetId) {
-  return backgroundPresets.find((preset) => preset.id === presetId);
-}

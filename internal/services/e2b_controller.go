@@ -169,12 +169,6 @@ func (c *E2BController) Stop(ctx context.Context) {
 	}
 }
 
-// LeaderHeld reports whether this process currently owns the lease.
-func (c *E2BController) LeaderHeld(ctx context.Context) bool {
-	ok, err := c.store.LeaseHeld(ctx, c.owner, c.now())
-	return err == nil && ok
-}
-
 func (c *E2BController) loop() {
 	defer c.wg.Done()
 	ticker := time.NewTicker(e2bRenewEvery)

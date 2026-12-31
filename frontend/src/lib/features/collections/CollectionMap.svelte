@@ -184,7 +184,7 @@
       .flat()
       .map((item) => item.assignee_id)
       .filter(Boolean);
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Centralized gradient styling

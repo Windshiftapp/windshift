@@ -1,6 +1,6 @@
 <script>
   import { tick, untrack } from 'svelte';
-  import { t } from '../../stores/i18n.svelte.js';
+  import { i18n, t } from '../../stores/i18n.svelte.js';
   import { items as itemsApi } from '../../api/items.js';
   import { collections } from '../../api/collections.js';
   import { linkTypes as linkTypesApi, screens } from '../../api/configuration.js';
@@ -18,6 +18,7 @@
   import { workspaceDataStore } from '../../stores/workspaceDataStore.svelte.js';
   import { itemModalStore } from '../../stores/itemModalStore.svelte.js';
   import { workspacePermissions } from '../../stores/workspacePermissions.svelte.js';
+  import { collectionPreferences } from '../../stores/collectionPreferences.svelte.js';
   import { canConfigureBoard } from './boardPermissions.js';
   import ViewHeader from '../../layout/ViewHeader.svelte';
   import StaticViewBackground from '../../layout/StaticViewBackground.svelte';
@@ -26,8 +27,10 @@
   import Tooltip from '../../components/Tooltip.svelte';
   import Toggle from '../../components/Toggle.svelte';
   import RoadmapItemPreview from './RoadmapItemPreview.svelte';
+  import RoadmapMilestoneMarker from './RoadmapMilestoneMarker.svelte';
   import CollectionHierarchyLoadMore from './CollectionHierarchyLoadMore.svelte';
   import { buildHierarchyDatePatches, projectHierarchyDates } from './roadmapHierarchyDates.js';
+  import { datedMilestones, groupMilestoneMarkers } from './roadmapMilestones.js';
   import { boardColumnsForSave } from '../../utils/workItemListColumns.js';
   import Settings from '@lucide/svelte/icons/settings';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -85,6 +88,21 @@
   });
   let allItemsSorted = $derived(hierarchy.allItems);
   let hierarchyIndex = $derived(hierarchy.hierarchyIndex);
+
+  let showMilestones = $derived(
+    collectionPreferences.viewStateValue(workspaceId, collectionId, 'roadmap', 'show_milestones') !== false
+  );
+  let roadmapMilestones = $derived.by(() => {
+    if (!showMilestones) return [];
+    const source = workspaceId
+      ? workspaceDataStore.milestones
+      : allItemsSorted.flatMap((item) => item.milestones ?? []);
+    return datedMilestones(source, collectionStore.showCompleted);
+  });
+
+  function setShowMilestones(checked) {
+    collectionPreferences.patchViewState(workspaceId, collectionId, 'roadmap', { show_milestones: checked });
+  }
 
   // Settings panel toggle
   let settingsOpen = $state(false);
@@ -612,7 +630,7 @@
       roadmapCardFields,
       customFields,
     );
-    if (ids.length > 0) void workspaceDataStore.hydrateUsers(ids);
+    if (ids.length > 0) untrack(() => workspaceDataStore.hydrateUsers(ids));
   });
 
   // Dependency arrows data
@@ -680,6 +698,8 @@
 
   // Row height
   const ROW_HEIGHT = 40;
+  const HEADER_ROW_HEIGHT = 29;
+  const headerHeight = $derived(HEADER_ROW_HEIGHT * (roadmapMilestones.length > 0 ? 3 : 2));
   const DEFAULT_SCHEDULE_DAYS = 7;
 
   // Sync collection name and load links when items change
@@ -985,6 +1005,26 @@
       bounds.right >= timelineScrollLeft && bounds.left <= timelineScrollLeft + containerWidth)
   ));
 
+  function milestoneLeft(milestone) {
+    const date = parseRoadmapDate(milestone.target_date);
+    const nextDay = new Date(date);
+    nextDay.setDate(nextDay.getDate() + 1);
+    return ((dateToColPos(date) + dateToColPos(nextDay)) / 2 + gridOffset) * colWidth;
+  }
+
+  const milestonesInRange = $derived(roadmapMilestones.filter((milestone) => {
+    const left = milestoneLeft(milestone);
+    return left >= 0 && left <= totalWidth;
+  }));
+  const milestoneMarkers = $derived(groupMilestoneMarkers(milestonesInRange, milestoneLeft));
+  const timelineViewportLeft = $derived(
+    i18n.direction === 'rtl' ? totalWidth - containerWidth + timelineScrollLeft : timelineScrollLeft
+  );
+  const visibleMilestoneMarkers = $derived(milestoneMarkers.filter(({ left, width }) =>
+    left + width >= timelineViewportLeft && left <= timelineViewportLeft + containerWidth
+  ));
+  const milestoneLines = $derived([...new Set(milestonesInRange.map(milestoneLeft))]);
+
   // --- Panel resize handlers ---
   function onPanelResizeStart(e) {
     if (e.button !== 0) return;
@@ -1182,7 +1222,7 @@
           shownCount={collectionStore.loading ? null : treeData.length}
         >
           {#snippet actions()}
-            <div class="relative flex rounded" style="background-color: var(--ctx-surface, var(--ds-background-neutral)); backdrop-filter: var(--ctx-backdrop, none);">
+            <div class="roadmap-settings-surface relative flex rounded">
               <button
                 bind:this={settingsButton}
                 onclick={() => settingsOpen = !settingsOpen}
@@ -1294,6 +1334,17 @@
                         id="roadmap-adjust-related-dates"
                         dataTestid="roadmap-adjust-related-dates"
                         disabled={hierarchyMode === 'off' || hierarchyDatesLoading || Boolean(hierarchyDatesError)}
+                      />
+                    </div>
+                    <div class="flex items-center justify-between gap-4 border-t border-ds-border pt-3">
+                      <div class="text-sm text-ds-text">{t('collections.roadmapShowMilestones')}</div>
+                      <Toggle
+                        checked={showMilestones}
+                        onchange={setShowMilestones}
+                        size="small"
+                        id="roadmap-show-milestones"
+                        ariaLabel={t('collections.roadmapShowMilestones')}
+                        dataTestid="roadmap-show-milestones"
                       />
                     </div>
                   </div>
@@ -1427,6 +1478,14 @@
               class="shrink-0"
               style="height: 29px; border-bottom: 1px solid var(--ds-border);"
             ></div>
+            {#if roadmapMilestones.length > 0}
+              <div
+                class="flex items-center border-b border-ds-border px-3 shrink-0 text-xs text-ds-text-subtle"
+                style="height: {HEADER_ROW_HEIGHT}px;"
+              >
+                {t('milestones.title')}
+              </div>
+            {/if}
             <!-- Tree body (scrollable, synced) -->
             <div
               class="flex-1 overflow-y-auto overflow-x-hidden tree-scroll"
@@ -1506,7 +1565,7 @@
 
           <!-- Right: Timeline -->
           <div class="flex-1 flex flex-col min-w-0">
-            <div class="shrink-0 overflow-hidden" style="height: 58px;">
+            <div class="shrink-0 overflow-clip" style="height: {headerHeight}px;">
               <div style={`width: ${totalWidth}px; transform: translateX(${-timelineScrollLeft}px);`}>
                 <!-- Header row: month/quarter groups -->
                 <div class="relative sticky top-0 z-30" style="height: 29px; border-bottom: 1px solid var(--ctx-border, var(--ds-border)); background-color: var(--ctx-surface-strong, var(--ds-surface));">
@@ -1537,6 +1596,20 @@
                   {/each}
                 </div>
 
+                {#if roadmapMilestones.length > 0}
+                  <div
+                    class="relative"
+                    style="height: {HEADER_ROW_HEIGHT}px; border-bottom: 1px solid var(--ctx-border, var(--ds-border));"
+                    data-testid="roadmap-milestones"
+                  >
+                    {#each visibleMilestoneMarkers as marker (marker.key)}
+                      <div class="absolute inset-y-0 flex items-center" style="left: {marker.left - 5}px;" dir="ltr">
+                        <RoadmapMilestoneMarker milestones={marker.milestones} {workspaceId} width={marker.width} />
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+
                 <!-- Body: rows aligned 1:1 with treeData -->
               </div>
             </div>
@@ -1546,6 +1619,13 @@
             >
               <div data-testid="roadmap-timeline-content" style="min-width: {totalWidth}px;">
                 <div class="relative" bind:this={timelineListElement}>
+                  {#each milestoneLines as left (left)}
+                    <div
+                      data-testid="roadmap-milestone-line"
+                      class="roadmap-milestone-line absolute top-0 bottom-0 pointer-events-none"
+                      style="left: {left}px; width: 1px; opacity: 0.6; z-index: 4;"
+                    ></div>
+                  {/each}
                   <VirtualRows items={treeData} getKey={collectionItemRowKey} sharedModel={roadmapVirtual} pane="timeline">
                   {#snippet row(item, virtual)}
                     {@const roadmapItem = roadmapItemMap.get(item.id)}
@@ -1749,6 +1829,15 @@
 
 
 <style>
+  .roadmap-settings-surface {
+    background-color: var(--ctx-surface, var(--ds-background-neutral));
+    backdrop-filter: var(--ctx-backdrop, none);
+  }
+
+  .roadmap-milestone-line {
+    background-color: var(--ds-icon-accent);
+  }
+
   /* Custom scrollbar for timeline */
   .timeline-scroll::-webkit-scrollbar,
   .tree-scroll::-webkit-scrollbar {

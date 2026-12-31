@@ -47,22 +47,3 @@ export const notificationSettings = {
   ...createCrudClient('/notification-settings'),
   getAvailableEvents: () => fetchAPI('/notification-settings/available-events'),
 };
-
-export const configurationSetNotifications = {
-  getForConfigurationSet: (configSetId) =>
-    fetchAPI(`/configuration-sets/${configSetId}/notification-settings`),
-
-  assign: (configSetId, data) =>
-    fetchAPI(`/configuration-sets/${configSetId}/notification-settings`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  unassign: (configSetId, assignmentId) =>
-    fetchAPI(`/configuration-sets/${configSetId}/notification-settings/${assignmentId}`, {
-      method: 'DELETE',
-    }),
-
-  getAvailable: (configSetId) =>
-    fetchAPI(`/configuration-sets/${configSetId}/available-notification-settings`),
-};

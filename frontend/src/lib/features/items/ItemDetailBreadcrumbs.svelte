@@ -296,8 +296,7 @@
       </ItemDetailBreadcrumbLevel>
       <span class="flex-shrink-0">/</span>
     {/each}
-  {:else if !item.parent_id && !(workspace?.is_personal && item.related_work_item_id)}
-    <!-- Show placeholder for "no parent" scenario (not shown for personal tasks with linked work items) -->
+  {:else if !item.parent_id && currentItemHierarchyLevel !== 0 && !(workspace?.is_personal && item.related_work_item_id)}
     {#if canEditParent}
       <button
         onclick={openParentSelector}

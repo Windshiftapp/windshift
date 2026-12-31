@@ -9,6 +9,7 @@ import (
 	"windshift/internal/objecttranslation"
 	"windshift/internal/repository"
 	"windshift/internal/services"
+	"windshift/internal/utils"
 )
 
 type ConfigurationSetHandler struct {
@@ -64,6 +65,13 @@ func (h *ConfigurationSetHandler) GetAll(w http.ResponseWriter, r *http.Request)
 		respondInternalError(w, r, err)
 		return
 	}
+	sets := make([]*models.ConfigurationSet, len(configSets))
+	for i := range configSets {
+		sets[i] = &configSets[i]
+	}
+	if !h.filterWorkspaceAssignments(w, r, sets...) {
+		return
+	}
 
 	// Create paginated response
 	response := models.PaginatedConfigurationSetsResponse{
@@ -98,11 +106,46 @@ func (h *ConfigurationSetHandler) Get(w http.ResponseWriter, r *http.Request) {
 		respondInternalError(w, r, err)
 		return
 	}
+	if !h.filterWorkspaceAssignments(w, r, cs) {
+		return
+	}
 	if !localizeObjectResponse(w, r, h.translations, "configuration_set", cs) {
 		return
 	}
 
 	respondJSONOK(w, cs)
+}
+
+// filterWorkspaceAssignments hides workspace IDs and names the caller cannot
+// access while keeping the global configuration-set definition readable.
+func (h *ConfigurationSetHandler) filterWorkspaceAssignments(w http.ResponseWriter, r *http.Request, sets ...*models.ConfigurationSet) bool {
+	if h.permissionService == nil || len(sets) == 0 {
+		return true
+	}
+	user := utils.GetCurrentUser(r)
+	if user == nil {
+		respondUnauthorized(w, r)
+		return false
+	}
+	admin, err := h.permissionService.IsSystemAdmin(user.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return false
+	}
+	if admin {
+		return true
+	}
+	workspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(user.ID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return false
+	}
+	allowed := make(map[int]bool, len(workspaceIDs))
+	for _, workspaceID := range workspaceIDs {
+		allowed[workspaceID] = true
+	}
+	services.FilterConfigurationSetWorkspaces(sets, allowed)
+	return true
 }
 
 func (h *ConfigurationSetHandler) Create(w http.ResponseWriter, r *http.Request) {

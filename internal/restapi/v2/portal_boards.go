@@ -15,13 +15,17 @@ type portalBoardHTTP interface {
 
 func registerPortalBoardRoutes(b *routeBuilder, deps Deps) {
 	wrap := func(operation func(portalBoardHTTP, http.ResponseWriter, *http.Request)) Handler {
-		return func(w http.ResponseWriter, r *http.Request) error {
+		handler := Handler(func(w http.ResponseWriter, r *http.Request) error {
 			h, ok := deps.CustomerAccess.(portalBoardHTTP)
 			if !ok {
 				return newError(http.StatusNotFound, "not_found", "Board was not found")
 			}
 			return adaptCustomerContent(w, r, func(writer http.ResponseWriter, request *http.Request) { operation(h, writer, request) })
+		})
+		if deps.PublicBoardRateLimiter != nil {
+			handler = limitRequests(deps.PublicBoardRateLimiter)(handler)
 		}
+		return handler
 	}
 	b.sessionOnly(func() {
 		b.RawResponse[models.CustomerExperience](http.MethodGet, "/portal/{slug}/experience", http.StatusOK, "application/json", AuthPublic, nil,

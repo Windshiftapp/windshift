@@ -595,6 +595,10 @@ func (h *OnCallHandler) CreateOverride(w http.ResponseWriter, r *http.Request) {
 		respondValidationError(w, r, "end_time must be a valid RFC3339 timestamp")
 		return
 	}
+	if !endTime.After(startTime) {
+		respondValidationError(w, r, "end_time must be after start_time")
+		return
+	}
 
 	id, err := h.onCallRepo.CreateOverride(schedule.ID, req.UserID, req.OverrideUserID, startTime, endTime, req.Reason, user.ID)
 	if err != nil {
@@ -712,22 +716,14 @@ func (h *OnCallHandler) CreateSwapRequest(w http.ResponseWriter, r *http.Request
 		sanitize.Pair{Target: &req.SwapEnd, Policy: sanitize.ShortIdentifier},
 	)
 
-	targetIsMember, err := h.teamRepo.IsTeamMember(schedule.TeamID, req.TargetUserID)
+	targetValid, err := h.teamOnCallUsersValid(schedule.TeamID, []int{req.TargetUserID})
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
-	if !targetIsMember {
-		// Team admins may not have an explicit membership row.
-		targetIsAdmin, adminErr := h.teamRepo.IsTeamAdmin(schedule.TeamID, req.TargetUserID)
-		if adminErr != nil {
-			respondInternalError(w, r, adminErr)
-			return
-		}
-		if !targetIsAdmin {
-			respondValidationError(w, r, "target user is not a member of this team")
-			return
-		}
+	if !targetValid {
+		respondValidationError(w, r, "target user is not a member of this team")
+		return
 	}
 
 	swapStart, err := time.Parse(time.RFC3339, req.SwapStart)
@@ -738,6 +734,10 @@ func (h *OnCallHandler) CreateSwapRequest(w http.ResponseWriter, r *http.Request
 	swapEnd, err := time.Parse(time.RFC3339, req.SwapEnd)
 	if err != nil {
 		respondValidationError(w, r, "swap_end must be a valid RFC3339 timestamp")
+		return
+	}
+	if !swapEnd.After(swapStart) {
+		respondValidationError(w, r, "swap_end must be after swap_start")
 		return
 	}
 
@@ -788,16 +788,17 @@ func (h *OnCallHandler) RespondSwapRequest(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := h.onCallRepo.UpdateSwapRequestStatus(id, status); err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-
-	if status == "approved" {
-		if err := h.onCallService.CreateSwapOverride(id); err != nil {
-			respondInternalError(w, r, err)
+	if err := h.onCallRepo.RespondSwapRequest(id, status, time.Now()); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			respondNotFound(w, r, "Swap request")
 			return
 		}
+		if errors.Is(err, repository.ErrSwapRequestNotPending) {
+			respondConflict(w, r, "swap request has already been responded to")
+			return
+		}
+		respondInternalError(w, r, err)
+		return
 	}
 
 	respondJSONOK(w, map[string]string{"status": status})
@@ -907,6 +908,13 @@ func (h *OnCallHandler) GetPolicy(w http.ResponseWriter, r *http.Request) {
 func (h *OnCallHandler) teamOnCallUsersValid(teamID int, userIDs []int) (bool, error) {
 	for _, userID := range userIDs {
 		if userID <= 0 {
+			return false, nil
+		}
+		active, err := h.teamRepo.IsActiveUser(userID)
+		if err != nil {
+			return false, err
+		}
+		if !active {
 			return false, nil
 		}
 		member, err := h.teamRepo.IsTeamMember(teamID, userID)

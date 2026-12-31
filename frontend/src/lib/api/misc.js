@@ -44,7 +44,6 @@ export const homepage = {
 // Diagram API functions
 export const getDiagrams = (itemId, requestOptions = {}) =>
   fetchV2Data(`/items/${itemId}/diagrams`, requestOptions);
-export const getDiagram = (diagramId) => fetchV2Data(`/item-diagrams/${diagramId}`);
 export const createDiagram = (itemId, name, diagramData) =>
   fetchV2Data(`/items/${itemId}/diagrams`, {
     method: 'POST',
@@ -113,9 +112,12 @@ export const attachments = {
     );
   },
 
-  uploadToItem: (itemId, file) => {
+  uploadToItem: (itemId, file, options = {}) => {
     const formData = new FormData();
     formData.append('file', file);
+    if (options?.isInternal) {
+      formData.append('is_internal', 'true');
+    }
     return fetchV2Data(`/items/${itemId}/attachments`, { method: 'POST', body: formData });
   },
 

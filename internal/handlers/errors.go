@@ -34,6 +34,11 @@ func respondAdminRequired(w http.ResponseWriter, r *http.Request) {
 	restapi.RespondError(w, r, restapi.ErrAdminRequired)
 }
 
+// respondUserManagedExternally denies local mutation of a SCIM-managed user.
+func respondUserManagedExternally(w http.ResponseWriter, r *http.Request) {
+	restapi.RespondError(w, r, restapi.NewAPIError(http.StatusForbidden, restapi.ErrCodeForbidden, "User is managed externally"))
+}
+
 // respondNotFound writes a 404 Not Found JSON response with the resource type
 func respondNotFound(w http.ResponseWriter, r *http.Request, resourceType string) {
 	var err *restapi.APIError

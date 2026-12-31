@@ -55,11 +55,6 @@ type ManagerOptions struct {
 	Logger               *slog.Logger
 	Database             database.Database
 	AdditionalPluginDirs []string
-	// MaxHTTPFetchResponseBytes bounds the response body http_fetch will read
-	// from a plugin-controlled URL. The WASM memory limit does not bound the
-	// Go-side read, so this is the ceiling that protects the process from a
-	// hostile or buggy upstream. Zero falls back to the default.
-	MaxHTTPFetchResponseBytes int64
 	// LicenseVerifier, when set, enables license enforcement: a plugin only
 	// contributes capabilities when its stored license verifies. Nil keeps the
 	// legacy behavior where every loaded plugin's capabilities count, so it is
@@ -114,13 +109,5 @@ func WithLicenseVerifier(verifier LicenseVerifier) Option {
 func WithAllowPublicRoutes(allow bool) Option {
 	return func(o *ManagerOptions) {
 		o.AllowPublicRoutes = allow
-	}
-}
-
-// WithMaxHTTPFetchResponseBytes bounds the http_fetch response body. Zero or a
-// negative value keeps the default.
-func WithMaxHTTPFetchResponseBytes(limit int64) Option {
-	return func(o *ManagerOptions) {
-		o.MaxHTTPFetchResponseBytes = limit
 	}
 }

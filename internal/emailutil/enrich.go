@@ -6,16 +6,11 @@ import (
 	"windshift/internal/i18n"
 )
 
-// EnrichWithSubject returns a value where the rendered Subject is accessible
-// alongside the original fields, so HTML/text body templates can reference
-// `{{.Subject}}` (e.g. for the <title> tag) without each call site having to
-// remember to include it in the data struct. Uses the default locale.
-func EnrichWithSubject(data any, subject string) any {
-	return EnrichWithSubjectLocale(data, subject, i18n.Default)
-}
-
-// EnrichWithSubjectLocale is EnrichWithSubject and also exposes `{{.Locale}}`
-// and `{{.Dir}}` so the shared shell can set lang/dir on <html>.
+// EnrichWithSubjectLocale returns a value where the rendered Subject is
+// accessible alongside the original fields, so HTML/text body templates can
+// reference `{{.Subject}}` (e.g. for the <title> tag) without each call site
+// having to remember to include it in the data struct. It also exposes
+// `{{.Locale}}` and `{{.Dir}}` so the shared shell can set lang/dir on <html>.
 //
 // For struct (and pointer-to-struct) inputs, exported fields are copied into
 // a map[string]any preserving their original types — important so

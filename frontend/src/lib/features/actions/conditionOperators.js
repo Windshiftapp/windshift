@@ -50,9 +50,3 @@ export function workspaceConditionOperators(t, field, current) {
     label: conditionOperatorLabel(value, t),
   }));
 }
-
-// Text-bearing triggers (documents) additionally support regex matching.
-export const conditionOperatorsWithRegex = [
-  ...conditionOperators,
-  { value: 'matches', label: 'Matches (Regex)' },
-];

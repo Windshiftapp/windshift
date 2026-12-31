@@ -505,11 +505,26 @@ func (h *AIHandler) DecomposeItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Get existing children titles
-	existingChildren, err := repository.NewItemRepository(h.db).ListChildTitles(itemID)
+	visibility, err := h.permService.WorkspaceVisibility(utils.GetCurrentUser(r).ID)
+	if err != nil {
+		respondInternalError(w, r, fmt.Errorf("failed to check permissions: %w", err))
+		return
+	}
+	childRows, err := repository.NewItemRepository(h.db).ListChildTitles(itemID)
+	existingChildren := make([]string, 0, len(childRows))
 	if err != nil {
 		slog.Warn("error loading child titles", slog.String("component", "ai"), slog.Any("error", err))
-		existingChildren = nil
+	} else {
+		for _, child := range childRows {
+			visible, checkErr := visibility.CanView(child.WorkspaceID)
+			if checkErr != nil {
+				slog.Warn("error checking child workspace visibility", slog.String("component", "ai"), slog.Any("error", checkErr))
+				continue
+			}
+			if visible {
+				existingChildren = append(existingChildren, child.Title)
+			}
+		}
 	}
 
 	desc := item.Description

@@ -194,7 +194,7 @@
       return {
         ...(collectionId ? { collection_id: collectionId } : { workspace_id: workspaceId }),
         sub_ql: collectionStore.effectiveSubFilterQL || undefined,
-        search: search.query.trim() || undefined,
+        search: search.term || undefined,
         group_by: serializeListGroupField(groupField) || undefined,
         sum: sumColumns.map((entry) => entry.fieldIdentifier).join(',') || undefined,
         order_by: groupField ? sortKey : undefined,
@@ -207,6 +207,10 @@
   const filteredItems = $derived(
     groupField ? reportGroups.flatMap((group) => group.items) : search.items
   );
+  const listIdentityBase = $derived(
+    `list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${sortKey}:${sortDirection}:${groupField ? report.page : currentPage}:${groupBy}`
+  );
+  const searchIdentity = $derived(groupField ? report.settledSearch : search.resultTerm);
   provideCollectionReferenceDisplay({
     get usersById() {
       return workspaceDataStore.usersById;
@@ -318,7 +322,7 @@
       workspaceId,
       collectionId,
       collectionStore.effectiveSubFilterQL,
-      search.query,
+      search.term,
       groupBy,
       report.page,
       [...collapsedGroups].sort().join('|'),
@@ -487,6 +491,13 @@
             dataTestid="list-search-input"
           />
           <SubFilterBar {workspaceId} {collectionId} />
+          <span class="text-sm whitespace-nowrap" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" aria-live="polite">
+            {#if search.active && (search.debouncing || collectionStore.searchLoading || (groupField && report.loading))}
+              <span data-testid="list-search-status">{t('common.searching')}</span>
+            {:else if search.active && collectionStore.searchError}
+              <span style="color: var(--ds-text-danger);" data-testid="list-search-error">{t('common.error')}</span>
+            {/if}
+          </span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -510,16 +521,6 @@
           />
         </div>
       </div>
-
-      {#if search.active && (search.debouncing || collectionStore.searchLoading)}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));" data-testid="list-search-status">
-          {t('common.searching')}
-        </p>
-      {:else if search.active && collectionStore.searchError}
-        <p class="-mt-2 mb-4 text-sm" style="color: var(--ds-text-danger);" data-testid="list-search-error">
-          {t('common.error')}
-        </p>
-      {/if}
 
       <!-- Work Items Table -->
       {#if groupField && !report.result}
@@ -628,26 +629,30 @@
             <VirtualRows items={listRows} getKey={(row) => row.key} {listElement}
               dragSources
               layoutRevision={gridTemplateColumns}
-              identity={`list:${workspaceId ?? ''}:${collectionId ?? ''}:${collectionStore.effectiveSubFilterQL}:${search.query}:${sortKey}:${sortDirection}:${groupField ? report.page : currentPage}:${groupBy}`}
+              identity={`${listIdentityBase}:${searchIdentity}`}
+              scrollResetKey={listIdentityBase}
+              preserveViewport={search.active}
             >
             {#snippet row(rowEntry, virtual)}
               {#if rowEntry.kind === 'group'}
-                {@const display = listGroupDisplay(rowEntry.group, groupField, groupContext)}
-                <ListGroupRow
-                  label={display.label}
-                  count={rowEntry.group.count}
-                  color={display.color}
-                  noValue={display.noValue}
-                  collapsed={collapsedGroups.has(rowEntry.groupKey)}
-                  ontoggle={() => toggleGroup(rowEntry.groupKey)}
-                  aggregateCells={aggregateCells(rowEntry.group.sums)}
-                  columns={listColumns}
-                  {gridTemplateColumns}
-                  {gridMinWidth}
-                  selectionMode={selection.selectionMode}
-                  virtualRow={virtual}
-                  testId={`list-group-${rowEntry.groupKey}`}
-                />
+                {#if groupField}
+                  {@const display = listGroupDisplay(rowEntry.group, groupField, groupContext)}
+                  <ListGroupRow
+                    label={display.label}
+                    count={rowEntry.group.count}
+                    color={display.color}
+                    noValue={display.noValue}
+                    collapsed={collapsedGroups.has(rowEntry.groupKey)}
+                    ontoggle={() => toggleGroup(rowEntry.groupKey)}
+                    aggregateCells={aggregateCells(rowEntry.group.sums)}
+                    columns={listColumns}
+                    {gridTemplateColumns}
+                    {gridMinWidth}
+                    selectionMode={selection.selectionMode}
+                    virtualRow={virtual}
+                    testId={`list-group-${rowEntry.groupKey}`}
+                  />
+                {/if}
               {:else if rowEntry.kind === 'more'}
                 <div use:attachMore={virtual} class="px-4 py-2">
                   <Button

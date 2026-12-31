@@ -501,6 +501,7 @@ export default {
     roadmapHierarchyTruncated: 'هذا التسلسل الهرمي كبير جدًا ولا يمكن ضبطه بأمان.',
     roadmapHierarchyNotReady: 'لا تزال تواريخ التسلسل الهرمي قيد التحميل. أعد التعديل.',
     roadmapDateUpdateError: 'تعذر تحديث تواريخ خارطة الطريق. حاول مرة أخرى.',
+    roadmapShowMilestones: 'إظهار المعالم',
     noItemsInBacklog: 'لا توجد عناصر في قائمة المهام المعلقة',
     noItemsInBacklogDesc: 'جميع عناصر العمل إما مكتملة أو لا توجد عناصر بعد.',
     showingItemsFromBacklog: 'عرض {count} عناصر من قائمة المهام المعلقة',

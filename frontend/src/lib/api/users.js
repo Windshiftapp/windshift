@@ -15,7 +15,6 @@ export const getUserDisplayBatch = (ids, requestOptions = {}) =>
     method: 'POST',
     body: JSON.stringify({ ids }),
   });
-export const getAgentOwner = (id) => fetchAPI(`/users/${id}/agent-owner`);
 export const createUser = (data) =>
   fetchAPI('/users', {
     method: 'POST',
@@ -129,12 +128,10 @@ export const createApiToken = (data) =>
     method: 'POST',
     body: JSON.stringify(data),
   });
-export const getApiToken = (tokenId) => fetchAPI(`/api-tokens/${tokenId}`);
 export const revokeApiToken = (tokenId) =>
   fetchAPI(`/api-tokens/${tokenId}`, {
     method: 'DELETE',
   });
-export const validateApiToken = () => fetchAPI('/api-tokens/validate');
 // The authoritative list of grantable scopes, with the label/description/
 // grouping each picker renders. Sourced from auth.ScopeCatalog server-side so
 // the pickers can't drift from what the server actually accepts.

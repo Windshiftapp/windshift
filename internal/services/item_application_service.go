@@ -1545,7 +1545,7 @@ func (s *ItemApplicationService) BulkTransition(ctx context.Context, actor Audit
 			return ItemBulkTransitionResult{}, err
 		}
 	}
-	blocked, err := s.screenBlockedItems(ids, toStatusID)
+	blocked, err := s.screenBlockedItems(actor.UserID, ids, toStatusID)
 	if err != nil {
 		return ItemBulkTransitionResult{}, err
 	}
@@ -1554,8 +1554,25 @@ func (s *ItemApplicationService) BulkTransition(ctx context.Context, actor Audit
 	}
 	result := ItemBulkTransitionResult{RequestedCount: len(ids), Failures: []ItemBulkTransitionFailure{}}
 	for _, id := range ids {
+		exists, viewable, viewErr := s.itemWorkspaceVisibility(actor.UserID, id)
+		if viewErr != nil {
+			return ItemBulkTransitionResult{}, viewErr
+		}
+		if exists && !viewable {
+			result.Failures = append(result.Failures, ItemBulkTransitionFailure{ItemID: id, Code: "not_found", Message: "item not found"})
+			continue
+		}
 		transition, err := s.transitionItem(ctx, actor, id, toStatusID, nil)
 		if err != nil {
+			if errors.Is(err, ErrItemForbidden) {
+				exists, viewable, viewErr := s.itemWorkspaceVisibility(actor.UserID, id)
+				if viewErr != nil {
+					return ItemBulkTransitionResult{}, viewErr
+				}
+				if exists && !viewable {
+					err = repository.ErrNotFound
+				}
+			}
 			failure, expected := bulkTransitionFailure(id, err)
 			if !expected {
 				return ItemBulkTransitionResult{}, err
@@ -1585,7 +1602,7 @@ func (s *ItemApplicationService) BulkTransition(ctx context.Context, actor Audit
 // it. A screen blocks only when a required field is unsatisfied by the item's
 // stored state, matching per-item enforcement exactly: optional fields and
 // already-satisfied required fields never block a bulk move.
-func (s *ItemApplicationService) screenBlockedItems(itemIDs []int, toStatusID int) ([]BulkScreenBlockedItem, error) {
+func (s *ItemApplicationService) screenBlockedItems(actorUserID int, itemIDs []int, toStatusID int) ([]BulkScreenBlockedItem, error) {
 	workflow := NewWorkflowService(s.db)
 	transitions := repository.NewTransitionRepository(s.db)
 	var blocked []BulkScreenBlockedItem
@@ -1594,6 +1611,12 @@ func (s *ItemApplicationService) screenBlockedItems(itemIDs []int, toStatusID in
 		if err != nil {
 			// Missing items are reported per item by the apply loop.
 			if errors.Is(err, repository.ErrNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		if err := s.require(actorUserID, item.WorkspaceID, models.PermissionItemEdit); err != nil {
+			if errors.Is(err, ErrItemForbidden) {
 				continue
 			}
 			return nil, err
@@ -1629,6 +1652,28 @@ func (s *ItemApplicationService) screenBlockedItems(itemIDs []int, toStatusID in
 		blocked = append(blocked, BulkScreenBlockedItem{ItemID: id, Key: key})
 	}
 	return blocked, nil
+}
+
+// itemWorkspaceVisibility reports whether an item exists and whether the actor
+// can view its workspace. Bulk operations use it to collapse inaccessible and
+// missing items into the same not_found failure, preserving the single-item
+// existence-masking contract.
+func (s *ItemApplicationService) itemWorkspaceVisibility(userID, itemID int) (exists, viewable bool, err error) {
+	workspaceID, err := s.items.GetWorkspaceID(itemID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	if s.perm == nil {
+		return true, false, nil
+	}
+	allowed, err := s.perm.HasWorkspacePermission(userID, workspaceID, models.PermissionItemView)
+	if err != nil {
+		return true, false, err
+	}
+	return true, allowed, nil
 }
 
 func bulkTransitionFailure(itemID int, err error) (ItemBulkTransitionFailure, bool) {
@@ -1677,6 +1722,14 @@ func (s *ItemApplicationService) BulkDelete(actor AuditActor, itemIDs []int) (It
 	}
 	result := ItemBulkDeleteResult{RequestedCount: len(ids), Failures: []ItemBulkDeleteFailure{}}
 	for _, id := range ids {
+		exists, viewable, viewErr := s.itemWorkspaceVisibility(actor.UserID, id)
+		if viewErr != nil {
+			return ItemBulkDeleteResult{}, viewErr
+		}
+		if exists && !viewable {
+			result.Failures = append(result.Failures, ItemBulkDeleteFailure{ItemID: id, Code: "not_found", Message: "item not found"})
+			continue
+		}
 		if err := s.Delete(actor, id); err != nil {
 			failure, expected := bulkDeleteFailure(id, err)
 			if !expected {
@@ -2620,6 +2673,9 @@ func (s *ItemApplicationService) historyUserName(res *historyResolution, id int)
 }
 
 func (s *ItemApplicationService) historyMilestoneName(res *historyResolution, id int) string {
+	if !s.milestoneVisible(res.userID, id) {
+		return ""
+	}
 	if res.milestoneNames != nil {
 		return res.milestoneNames[id]
 	}
@@ -2690,6 +2746,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "creator_portal_customer_id":
 		return s.resolver.ResolvePortalCustomerName(id)
 	case "workspace_id":
+		if !s.workspaceVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveWorkspaceName(id)
 	case "team_id":
 		return s.resolver.ResolveTeamName(id)
@@ -2698,6 +2757,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "status_id":
 		return s.resolver.ResolveStatusName(id)
 	case "parent_id", "merged_into_item_id", "merged_item_id", "split_item_id":
+		if !s.relatedItemVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveItemKey(id)
 	case "related_work_item_id":
 		if !s.relatedItemVisible(res.userID, id) {
@@ -2716,6 +2778,9 @@ func (s *ItemApplicationService) resolveHistoryValueUncached(field, value string
 	case "item_type_id":
 		return s.resolver.ResolveItemTypeName(id)
 	case "iteration_id":
+		if !s.iterationVisible(res.userID, id) {
+			return ""
+		}
 		return s.resolver.ResolveIterationName(id)
 	default:
 		return ""

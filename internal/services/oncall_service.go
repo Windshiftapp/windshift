@@ -242,31 +242,3 @@ func (s *OnCallService) scheduledResponders(schedule *models.OnCallSchedule, now
 
 	return resp, now.In(location).Format(time.DateOnly)
 }
-
-// CreateSwapOverride converts an approved swap request into a schedule override,
-// replacing the requester with the target user for the swap window.
-func (s *OnCallService) CreateSwapOverride(swapRequestID int) error {
-	swap, err := s.onCallRepo.GetSwapRequestByID(swapRequestID)
-	if err != nil {
-		return fmt.Errorf("failed to get swap request: %w", err)
-	}
-
-	if swap.Status != "approved" {
-		return fmt.Errorf("swap request is not approved (status: %s)", swap.Status)
-	}
-
-	_, err = s.onCallRepo.CreateOverride(
-		swap.ScheduleID,
-		swap.RequesterUserID,
-		swap.TargetUserID,
-		swap.SwapStart,
-		swap.SwapEnd,
-		fmt.Sprintf("Swap request #%d", swap.ID),
-		swap.TargetUserID,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to create override from swap: %w", err)
-	}
-
-	return nil
-}

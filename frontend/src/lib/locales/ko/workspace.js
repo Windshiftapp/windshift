@@ -593,6 +593,7 @@ export default {
     "roadmapHierarchyTruncated": "안전하게 조정하기에는 계층이 너무 큽니다.",
     "roadmapHierarchyNotReady": "계층별 날짜를 불러오는 중입니다. 다시 편집해 주세요.",
     "roadmapDateUpdateError": "로드맵 날짜를 수정하지 못했습니다. 다시 시도하세요.",
+    "roadmapShowMilestones": "마일스톤 표시",
     "roadmapItems": "작업({count}개)",
     "roadmapScheduleItem": "{title} 일정 지정",
     "noItemsInBacklog": "백로그에 작업이 없습니다",

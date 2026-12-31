@@ -224,6 +224,8 @@ func parseDisplayName(displayName string) (firstName, lastName string) {
 	if len(parts) >= 2 {
 		lastName = parts[1]
 	}
+	sanitize.Apply(&firstName, sanitize.PlainTextField)
+	sanitize.Apply(&lastName, sanitize.PlainTextField)
 	if firstName == "" {
 		firstName = "Imported"
 	}

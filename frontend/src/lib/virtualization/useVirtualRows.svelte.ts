@@ -5,6 +5,8 @@ import { VirtualRowsController } from './virtualRowsController';
 export function useVirtualRows<T>(options: {
   getRows: () => readonly VirtualRow<T>[];
   getIdentity: () => string;
+  getScrollResetKey?: () => string;
+  getPreserveViewport?: () => boolean;
   getScrollElement: () => ScrollRoot | null;
   getListElement: () => HTMLElement | null;
   getEnabled?: () => boolean;
@@ -22,6 +24,8 @@ export function useVirtualRows<T>(options: {
     const configuration = {
       rows: options.getRows(),
       identity: options.getIdentity(),
+      resetKey: options.getScrollResetKey?.() ?? options.getIdentity(),
+      preserveViewport: options.getPreserveViewport?.() ?? false,
       enabled: options.getEnabled?.() ?? true,
       layout: options.getLayoutRevision?.() ?? '',
       fixedSize: options.getFixedSize?.(),

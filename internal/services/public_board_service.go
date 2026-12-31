@@ -78,6 +78,16 @@ func (s *PublicBoardService) requireItem(ctx context.Context, req PublicBoardReq
 	if len(items) == 0 {
 		return repository.ErrNotFound
 	}
+	config, err := s.configuration(ctx, source.ID)
+	if err != nil {
+		return err
+	}
+	if items[0].StatusID == nil {
+		return repository.ErrNotFound
+	}
+	if _, visible := publicBoardStatusColumns(config)[*items[0].StatusID]; !visible {
+		return repository.ErrNotFound
+	}
 	if req.StaffUserID != nil && (s.itemAccess == nil || s.itemAccess.RequireViewItem(ctx, *req.StaffUserID, itemID) != nil) {
 		return repository.ErrNotFound
 	}
@@ -198,18 +208,19 @@ func projectPublicBoard(source *repository.PublicBoardSource, config *models.Boa
 			resp.CardFields = append(resp.CardFields, field)
 		}
 	}
-	statusToColumn := make(map[int]int)
 	for i, col := range config.Columns {
 		resp.Columns[i] = models.PublicBoardColumn{Name: col.Name, Color: col.Color, WIPLimit: col.WIPLimit, Items: []models.PublicBoardCard{}}
-		for _, id := range col.StatusIDs {
-			statusToColumn[id] = i
-		}
 	}
-	for _, id := range config.BacklogStatusIDs {
-		delete(statusToColumn, id)
-	}
+	statusToColumn := publicBoardStatusColumns(config)
 	byID := make(map[int]models.PublicBoardMilestone)
 	for _, item := range items {
+		if item.StatusID == nil {
+			continue
+		}
+		idx, found := statusToColumn[*item.StatusID]
+		if !found {
+			continue
+		}
 		var milestones []int
 		if source.Swimlanes {
 			for _, m := range item.Milestones {
@@ -220,13 +231,6 @@ func projectPublicBoard(source *repository.PublicBoardSource, config *models.Boa
 				}
 				byID[m.ID] = lane
 			}
-		}
-		if item.StatusID == nil {
-			continue
-		}
-		idx, found := statusToColumn[*item.StatusID]
-		if !found {
-			continue
 		}
 		card := models.PublicBoardCard{
 			Key: item.WorkspaceKey + "-" + strconv.Itoa(item.WorkspaceItemNumber), Title: item.Title,
@@ -257,6 +261,22 @@ func projectPublicBoard(source *repository.PublicBoardSource, config *models.Boa
 		return a.ID < b.ID
 	})
 	return resp
+}
+
+// publicBoardStatusColumns maps each status shown on the public board to its
+// column index. Backlog statuses are excluded even when a column lists them, so
+// the board projection and direct item reads share one visibility rule.
+func publicBoardStatusColumns(config *models.BoardConfiguration) map[int]int {
+	statusToColumn := make(map[int]int)
+	for i, col := range config.Columns {
+		for _, id := range col.StatusIDs {
+			statusToColumn[id] = i
+		}
+	}
+	for _, id := range config.BacklogStatusIDs {
+		delete(statusToColumn, id)
+	}
+	return statusToColumn
 }
 
 func publicBoardLabels(labels []models.Label) []models.PublicBoardLabel {

@@ -561,6 +561,10 @@ func (h *UserHandler) Erase(w http.ResponseWriter, r *http.Request) {
 			respondConflict(w, r, "User has already been erased")
 			return
 		}
+		if errors.Is(err, services.ErrUserManagedExternally) {
+			respondUserManagedExternally(w, r)
+			return
+		}
 		if errors.Is(err, services.ErrUserOffboardingHasProtectedIntegrationLinks) {
 			respondConflict(w, r, "Cannot erase user while their personal workspace contains protected integration links")
 			return
@@ -639,6 +643,10 @@ func (h *UserHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	target, err := h.userSvc.ResetUserPassword(id, string(hashedBytes), requiresReset)
 	if errors.Is(err, repository.ErrNotFound) {
 		respondNotFound(w, r, "user")
+		return
+	}
+	if errors.Is(err, services.ErrUserManagedExternally) {
+		respondUserManagedExternally(w, r)
 		return
 	}
 	if errors.Is(err, services.ErrUserOffboarded) {
@@ -726,6 +734,10 @@ func (h *UserHandler) ActivateUser(w http.ResponseWriter, r *http.Request) {
 		respondNotFound(w, r, "user")
 		return
 	}
+	if errors.Is(err, services.ErrUserManagedExternally) {
+		respondUserManagedExternally(w, r)
+		return
+	}
 	if errors.Is(err, services.ErrUserAlreadyActive) {
 		respondValidationError(w, r, "User is already active")
 		return
@@ -780,6 +792,14 @@ func (h *UserHandler) DeactivateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if target.SCIMManaged {
+		respondUserManagedExternally(w, r)
+		return
+	}
+	if target.SCIMDeleted {
+		respondConflict(w, r, "User was deleted by SCIM and cannot be reactivated")
+		return
+	}
 	if !target.IsActive {
 		respondValidationError(w, r, "User is already inactive")
 		return

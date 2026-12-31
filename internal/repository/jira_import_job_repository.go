@@ -75,11 +75,6 @@ func (r *JiraImportJobRepository) WithLockedConnection(
 	})
 }
 
-// ListCandidates returns non-deleted work-item imports for a connection.
-func (r *JiraImportJobRepository) ListCandidates(connectionID string) ([]JiraImportJobRecord, error) {
-	return listJiraImportJobCandidates(r.db, connectionID)
-}
-
 type jiraImportJobTxStore struct {
 	tx database.Tx
 }

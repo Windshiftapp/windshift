@@ -150,6 +150,15 @@ export function safeRelativeRedirectPath(uri: string | null | undefined): string
   return trimmed;
 }
 
+const safeCssColorPattern =
+  /^(?:#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|grey)$/i;
+
+export function safeCssColor(value: unknown, fallback = ''): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return safeCssColorPattern.test(trimmed) ? trimmed : fallback;
+}
+
 /**
  * Returns a value safe to interpolate into a CSS `url(...)` literal in an
  * inline `style` attribute, or `null` if the input is not a plain http(s) /

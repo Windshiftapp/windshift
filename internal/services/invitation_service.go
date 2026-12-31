@@ -53,10 +53,13 @@ func NewInvitationService(db database.Database, smtpSender TransactionalEmailSen
 // outstanding (unused) tokens for the same user are invalidated so that only
 // the most recently issued token can be redeemed.
 func (s *InvitationService) GenerateInvitation(userID int) (string, error) {
-	// Offboarded accounts are irreversibly retired; a new invitation must
-	// never become a reactivation path.
-	var offboardedAt sql.NullTime
-	if err := s.db.QueryRow(`SELECT offboarded_at FROM users WHERE id = ?`, userID).Scan(&offboardedAt); err != nil {
+	var offboardedAt, scimDeletedAt sql.NullTime
+	var isAgent, scimManaged, ldapManaged bool
+	if err := s.db.QueryRow(`
+		SELECT offboarded_at, COALESCE(is_agent, false), COALESCE(scim_managed, false),
+		       scim_deleted_at, EXISTS(SELECT 1 FROM ldap_user_mappings WHERE user_id = users.id)
+		FROM users WHERE id = ?
+	`, userID).Scan(&offboardedAt, &isAgent, &scimManaged, &scimDeletedAt, &ldapManaged); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", ErrInvitationInvalid
 		}
@@ -64,6 +67,9 @@ func (s *InvitationService) GenerateInvitation(userID int) (string, error) {
 	}
 	if offboardedAt.Valid {
 		return "", ErrUserOffboarded
+	}
+	if isAgent || scimManaged || scimDeletedAt.Valid || ldapManaged {
+		return "", ErrInvitationInvalid
 	}
 
 	// Generate a cryptographically secure random token
@@ -131,7 +137,10 @@ func (s *InvitationService) VerifyInvitation(token string) (*models.User, error)
 		       u.email, u.username, u.first_name, u.last_name, u.is_active
 		FROM user_invitations i
 		JOIN users u ON i.user_id = u.id
-		WHERE i.token = ? AND u.offboarded_at IS NULL
+		WHERE i.token = ? AND u.offboarded_at IS NULL AND u.scim_deleted_at IS NULL
+		  AND COALESCE(u.is_agent, false) = false
+		  AND COALESCE(u.scim_managed, false) = false
+		  AND NOT EXISTS (SELECT 1 FROM ldap_user_mappings m WHERE m.user_id = u.id)
 	`
 
 	var invitationID int
@@ -190,34 +199,77 @@ func (s *InvitationService) AcceptInvitation(token, password string) error {
 		return fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	// 3. Update user and invitation in a transaction
+	tokenHash := hashTokenAtRest(token)
+	now := time.Now()
 	if err := database.WithTx(s.db, func(tx database.Tx) error {
-		// Update user: set password, activate, mark as verified, and clear requires_password_reset.
-		// The offboarded_at predicate makes concurrent offboarding win: the
-		// update matches nothing and the whole acceptance rolls back.
-		userQuery := `
+		res, err := tx.Exec(`
+			UPDATE user_invitations SET used_at = ?
+			WHERE token = ? AND used_at IS NULL AND expires_at > ?
+		`, now, tokenHash, now)
+		if err != nil {
+			return fmt.Errorf("failed to mark invitation as used: %w", err)
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			var usedAt sql.NullTime
+			var expiresAt time.Time
+			err := tx.QueryRow(`SELECT used_at, expires_at FROM user_invitations WHERE token = ?`, tokenHash).Scan(&usedAt, &expiresAt)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrInvitationInvalid
+			}
+			if err != nil {
+				return fmt.Errorf("failed to classify invitation: %w", err)
+			}
+			if usedAt.Valid {
+				return ErrInvitationAlreadyUsed
+			}
+			if now.After(expiresAt) {
+				return ErrInvitationExpired
+			}
+			return ErrInvitationAlreadyUsed
+		}
+
+		var isActive, isAgent, scimManaged, ldapManaged bool
+		var offboardedAt, scimDeletedAt sql.NullTime
+		if err := tx.QueryRow(`
+			SELECT COALESCE(is_active, false), COALESCE(is_agent, false),
+			       COALESCE(scim_managed, false), offboarded_at, scim_deleted_at,
+			       EXISTS(SELECT 1 FROM ldap_user_mappings WHERE user_id = users.id)
+			FROM users WHERE id = ?
+		`, user.ID).Scan(&isActive, &isAgent, &scimManaged, &offboardedAt, &scimDeletedAt, &ldapManaged); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrInvitationInvalid
+			}
+			return fmt.Errorf("failed to recheck user state: %w", err)
+		}
+		if offboardedAt.Valid || scimDeletedAt.Valid || isAgent || scimManaged || ldapManaged {
+			return ErrInvitationInvalid
+		}
+		if isActive {
+			return ErrInvitationAlreadyUsed
+		}
+
+		res, err = tx.Exec(`
 			UPDATE users
 			SET password_hash = ?, requires_password_reset = false, email_verified = true, is_active = true, updated_at = ?
-			WHERE id = ? AND offboarded_at IS NULL
-		`
-		res, err := tx.Exec(userQuery, string(hashedPassword), time.Now(), user.ID)
+			WHERE id = ? AND is_active = false AND offboarded_at IS NULL AND scim_deleted_at IS NULL
+			  AND COALESCE(is_agent, false) = false
+			  AND COALESCE(scim_managed, false) = false
+			  AND NOT EXISTS (SELECT 1 FROM ldap_user_mappings m WHERE m.user_id = users.id)
+		`, string(hashedPassword), now, user.ID)
 		if err != nil {
 			return fmt.Errorf("failed to update user password: %w", err)
 		}
-		if affected, err := res.RowsAffected(); err == nil && affected == 0 {
-			return ErrUserOffboarded
-		}
-
-		// Mark invitation as used
-		inviteQuery := `UPDATE user_invitations SET used_at = ? WHERE token = ?`
-		if _, err := tx.Exec(inviteQuery, time.Now(), hashTokenAtRest(token)); err != nil {
-			return fmt.Errorf("failed to mark invitation as used: %w", err)
+		if affected, err := res.RowsAffected(); err != nil {
+			return err
+		} else if affected != 1 {
+			return ErrInvitationAlreadyUsed
 		}
 		return nil
 	}); err != nil {
-		if errors.Is(err, ErrUserOffboarded) {
-			return ErrInvitationInvalid
-		}
 		return err
 	}
 

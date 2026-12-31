@@ -85,6 +85,7 @@
     customUploadFn = null, downloadUrlBase = '/api/attachments', deferImageUploads = false,
     onDeferredImageUpload = null,
     allowImageUpload = true,
+    uploadInternal = false,
     enableDiagrams = false,
     workspaceId = null,
     enablePageLinks = false,
@@ -726,7 +727,9 @@
 
         let result;
         if (!customUploadFn && effectiveEntityType === 'item' && effectiveEntityId) {
-          const attachment = await attachmentsApi.uploadToItem(effectiveEntityId, image);
+          const attachment = await attachmentsApi.uploadToItem(effectiveEntityId, image, {
+            isInternal: uploadInternal,
+          });
           result = { success: true, attachment };
         } else {
           const formData = new FormData();
@@ -734,6 +737,9 @@
           if (effectiveEntityId && effectiveEntityType) {
             formData.append('entity_id', effectiveEntityId.toString());
             formData.append('entity_type', effectiveEntityType);
+          }
+          if (uploadInternal) {
+            formData.append('is_internal', 'true');
           }
           result = customUploadFn
             ? await customUploadFn(formData)

@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"strings"
 
 	"windshift/internal/logger"
 	"windshift/internal/models"
@@ -61,8 +62,11 @@ func (s *PageLabelService) Create(workspaceID int, name, color string, actors ..
 	if name == "" {
 		return nil, ErrPageLabelNameRequired
 	}
+	color = strings.TrimSpace(color)
 	if color == "" {
 		color = defaultPageLabelColor
+	} else if _, err := labelWriteColor(color); err != nil {
+		return nil, err
 	}
 
 	exists, err := s.labels.NameExistsInWorkspace(workspaceID, name, 0)
@@ -100,9 +104,11 @@ func (s *PageLabelService) Update(workspaceID, labelID int, update PageLabelUpda
 	}
 	color := existing.Color
 	if update.Color != nil {
-		color = *update.Color
+		color = strings.TrimSpace(*update.Color)
 		if color == "" {
 			color = defaultPageLabelColor
+		} else if _, err := labelWriteColor(color); err != nil {
+			return nil, err
 		}
 	}
 

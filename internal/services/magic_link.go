@@ -221,12 +221,13 @@ func (s *MagicLinkService) customerLocale(email string) string {
 func (s *MagicLinkService) ValidateMagicLink(token string, expectedChannelID int) (*MagicLinkResult, error) {
 	query := `
 		SELECT ml.id, ml.portal_customer_id, ml.channel_id, ml.expires_at, ml.used_at,
-		       pc.email, pc.name
+		       pc.email, pc.name, pc.deactivated_at
 		FROM portal_customer_magic_links ml
 		JOIN portal_customers pc ON ml.portal_customer_id = pc.id
 		WHERE ml.token = ?
 	`
 
+	var deactivatedAt sql.NullTime
 	var linkID int
 	var portalCustomerID int
 	var channelID sql.NullInt64
@@ -236,7 +237,7 @@ func (s *MagicLinkService) ValidateMagicLink(token string, expectedChannelID int
 
 	err := s.db.QueryRow(query, hashTokenAtRest(token)).Scan(
 		&linkID, &portalCustomerID, &channelID, &expiresAt, &usedAt,
-		&email, &name,
+		&email, &name, &deactivatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -271,6 +272,15 @@ func (s *MagicLinkService) ValidateMagicLink(token string, expectedChannelID int
 		return hint, ErrMagicLinkChannelMismatch
 	}
 
+	if !deactivatedAt.Valid {
+		if err := repository.NewCustomerAccessRepository(s.db).PortalLoginAllowed(context.Background(), portalCustomerID, expectedChannelID); err != nil {
+			if errors.Is(err, repository.ErrCustomerAccessDenied) {
+				return hint, repository.ErrCustomerAccessDenied
+			}
+			return nil, fmt.Errorf("check portal access for customer %d: %w", portalCustomerID, err)
+		}
+	}
+
 	// Atomic mark-as-used: the `used_at IS NULL` guard turns concurrent
 	// validations of the same token into a single winner. The loser sees
 	// RowsAffected == 0 and is rejected as already-used.
@@ -292,6 +302,19 @@ func (s *MagicLinkService) ValidateMagicLink(token string, expectedChannelID int
 	slog.Info("magic link validated", slog.String("component", "magic_link"), slog.Int("portal_customer_id", portalCustomerID), slog.String("email", email))
 
 	return hint, nil
+}
+
+// RestoreMagicLink clears the used mark set by ValidateMagicLink. It is for
+// the case where redemption succeeded but no session could be minted (access
+// revoked in between), so the customer can retry once access is restored.
+func (s *MagicLinkService) RestoreMagicLink(token string) error {
+	if _, err := s.db.ExecWrite(
+		`UPDATE portal_customer_magic_links SET used_at = NULL WHERE token = ? AND used_at IS NOT NULL`,
+		hashTokenAtRest(token),
+	); err != nil {
+		return fmt.Errorf("failed to restore magic link: %w", err)
+	}
+	return nil
 }
 
 // FindOrCreatePortalCustomer finds a portal customer by email or creates one
@@ -359,10 +382,11 @@ func (s *MagicLinkService) GetPortalCustomerByEmail(email string) (customerID in
 	return customerID, firstName, nil
 }
 
-// CleanupExpiredMagicLinks removes expired magic link tokens
+// CleanupExpiredMagicLinks removes magic link tokens that expired or were used more than 24 hours ago.
 func (s *MagicLinkService) CleanupExpiredMagicLinks() error {
-	query := `DELETE FROM portal_customer_magic_links WHERE expires_at < ? OR used_at IS NOT NULL`
-	_, err := s.db.ExecWrite(query, time.Now().Add(-24*time.Hour)) // Keep used/expired links for 24 hours for auditing
+	query := `DELETE FROM portal_customer_magic_links WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)`
+	cutoff := time.Now().Add(-24 * time.Hour)
+	_, err := s.db.ExecWrite(query, cutoff, cutoff)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired magic links: %w", err)
 	}

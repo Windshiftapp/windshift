@@ -248,29 +248,32 @@ const (
 
 // IssueSyncConfig represents a per-workspace-repository issue sync configuration
 type IssueSyncConfig struct {
-	ID                    int                    `json:"id"`
-	WorkspaceRepositoryID int                    `json:"workspace_repository_id"`
-	SyncEnabled           bool                   `json:"sync_enabled"`
-	StatusMapping         string                 `json:"status_mapping"`
-	ReverseStatusMapping  string                 `json:"reverse_status_mapping"`
-	LabelSyncMode         IssueSyncLabelMode     `json:"label_sync_mode"`
-	LabelMappings         string                 `json:"label_mappings"`
-	FilterLabels          string                 `json:"filter_labels"`
-	AssigneeMappings      string                 `json:"assignee_mappings"`
-	MilestoneMappings     string                 `json:"milestone_mappings"`
-	DefaultItemTypeID     *int                   `json:"default_item_type_id,omitempty"`
-	DefaultPriorityID     *int                   `json:"default_priority_id,omitempty"`
-	SyncComments          bool                   `json:"sync_comments"`
-	LastFullSyncAt        *time.Time             `json:"last_full_sync_at,omitempty"`
-	Progress              IssueSyncProgress      `json:"-"`
-	Capabilities          *IssueSyncCapabilities `json:"capabilities,omitempty"`
-	LastSyncError         string                 `json:"last_sync_error,omitempty"`
-	CreatedBy             *int                   `json:"created_by,omitempty"`
-	CreatedAt             time.Time              `json:"created_at"`
-	UpdatedAt             time.Time              `json:"updated_at"`
-	RepositoryName        string                 `json:"repository_name,omitempty"`
-	WorkspaceID           int                    `json:"workspace_id,omitempty"`
-	SyncedItemCount       int                    `json:"synced_item_count,omitempty"`
+	ID                     int                    `json:"id"`
+	WorkspaceRepositoryID  int                    `json:"workspace_repository_id"`
+	SyncEnabled            bool                   `json:"sync_enabled"`
+	StatusMapping          string                 `json:"status_mapping"`
+	ReverseStatusMapping   string                 `json:"reverse_status_mapping"`
+	LabelSyncMode          IssueSyncLabelMode     `json:"label_sync_mode"`
+	LabelMappings          string                 `json:"label_mappings"`
+	FilterLabels           string                 `json:"filter_labels"`
+	ItemTypeRules          string                 `json:"item_type_rules"`
+	ItemTypeStatusMappings string                 `json:"item_type_status_mappings"`
+	AssigneeMappings       string                 `json:"assignee_mappings"`
+	MilestoneMappings      string                 `json:"milestone_mappings"`
+	DefaultItemTypeID      *int                   `json:"default_item_type_id,omitempty"`
+	DefaultPriorityID      *int                   `json:"default_priority_id,omitempty"`
+	SyncComments           bool                   `json:"sync_comments"`
+	LastFullSyncAt         *time.Time             `json:"last_full_sync_at,omitempty"`
+	Progress               IssueSyncProgress      `json:"-"`
+	Capabilities           *IssueSyncCapabilities `json:"capabilities,omitempty"`
+	LastSyncError          string                 `json:"last_sync_error,omitempty"`
+	LastSyncWarning        string                 `json:"last_sync_warning,omitempty"`
+	CreatedBy              *int                   `json:"created_by,omitempty"`
+	CreatedAt              time.Time              `json:"created_at"`
+	UpdatedAt              time.Time              `json:"updated_at"`
+	RepositoryName         string                 `json:"repository_name,omitempty"`
+	WorkspaceID            int                    `json:"workspace_id,omitempty"`
+	SyncedItemCount        int                    `json:"synced_item_count,omitempty"`
 }
 
 // IssueSyncCapabilities reports what the connection disclosed without a test write.
@@ -298,18 +301,20 @@ type IssueSyncProgress struct {
 
 // IssueSyncConfigRequest represents the API request for creating/updating an issue sync config
 type IssueSyncConfigRequest struct {
-	WorkspaceRepositoryID int                `json:"workspace_repository_id"`
-	SyncEnabled           bool               `json:"sync_enabled"`
-	StatusMapping         string             `json:"status_mapping"`
-	ReverseStatusMapping  string             `json:"reverse_status_mapping"`
-	LabelSyncMode         IssueSyncLabelMode `json:"label_sync_mode"`
-	LabelMappings         string             `json:"label_mappings"`
-	FilterLabels          string             `json:"filter_labels"`
-	AssigneeMappings      string             `json:"assignee_mappings"`
-	MilestoneMappings     string             `json:"milestone_mappings"`
-	DefaultItemTypeID     *int               `json:"default_item_type_id,omitempty"`
-	DefaultPriorityID     *int               `json:"default_priority_id,omitempty"`
-	SyncComments          bool               `json:"sync_comments"`
+	WorkspaceRepositoryID  int                `json:"workspace_repository_id"`
+	SyncEnabled            bool               `json:"sync_enabled"`
+	StatusMapping          string             `json:"status_mapping"`
+	ReverseStatusMapping   string             `json:"reverse_status_mapping"`
+	LabelSyncMode          IssueSyncLabelMode `json:"label_sync_mode"`
+	LabelMappings          string             `json:"label_mappings"`
+	FilterLabels           string             `json:"filter_labels"`
+	ItemTypeRules          string             `json:"item_type_rules"`
+	ItemTypeStatusMappings string             `json:"item_type_status_mappings"`
+	AssigneeMappings       string             `json:"assignee_mappings"`
+	MilestoneMappings      string             `json:"milestone_mappings"`
+	DefaultItemTypeID      *int               `json:"default_item_type_id,omitempty"`
+	DefaultPriorityID      *int               `json:"default_priority_id,omitempty"`
+	SyncComments           bool               `json:"sync_comments"`
 }
 
 // IssueSyncItem represents a mapping between a GitHub Issue and a Windshift Item
@@ -334,6 +339,18 @@ type IssueSyncItem struct {
 type LabelMapping struct {
 	GitHubLabel      string `json:"github_label"`
 	WindshiftLabelID int    `json:"windshift_label_id"`
+}
+
+// IssueSyncItemTypeRule maps a remote label to the item type new items receive.
+type IssueSyncItemTypeRule struct {
+	GitHubLabel string `json:"github_label"`
+	ItemTypeID  int    `json:"item_type_id"`
+}
+
+// IssueSyncItemTypeStatusMapping holds the status mappings for one rule item type.
+type IssueSyncItemTypeStatusMapping struct {
+	StatusMapping        map[string]int    `json:"status_mapping"`
+	ReverseStatusMapping map[string]string `json:"reverse_status_mapping"`
 }
 
 // TimeProjectCategory represents a category for time projects

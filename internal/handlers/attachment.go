@@ -648,6 +648,18 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	slog.Debug("saving attachment record to database", slog.String("component", "attachments"))
 
+	isInternal := false
+	if kind.entityType == "item" {
+		if raw := strings.TrimSpace(r.FormValue("is_internal")); raw != "" {
+			parsed, parseErr := strconv.ParseBool(raw)
+			if parseErr != nil {
+				respondValidationError(w, r, "is_internal must be a boolean")
+				return
+			}
+			isInternal = parsed
+		}
+	}
+
 	attachmentSvc := services.NewAttachmentService(h.db)
 	attachmentID, err := attachmentSvc.CreateRecord(services.CreateAttachmentParams{
 		ItemID:           entityID,
@@ -661,6 +673,7 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		HasThumbnail:     hasThumbnail,
 		ThumbnailPath:    thumbnailPath,
 		Category:         category,
+		IsInternal:       isInternal,
 	})
 	if err != nil {
 		slog.Error("failed to save attachment record", slog.String("component", "attachments"), slog.Any("error", err))
@@ -718,6 +731,7 @@ func (h *AttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		MimeType:         mimeType,
 		FileSize:         fileSize,
 		UploadedBy:       uploaderID,
+		IsInternal:       isInternal,
 		CreatedAt:        time.Now(),
 	}
 	response := models.AttachmentUploadResponse{
@@ -749,9 +763,18 @@ func (h *AttachmentHandler) uploadDomainAttachment(w http.ResponseWriter, r *htt
 	var response models.AttachmentUploadResponse
 	switch entityType {
 	case "item":
+		isInternal := false
+		if raw := strings.TrimSpace(r.FormValue("is_internal")); raw != "" {
+			parsed, parseErr := strconv.ParseBool(raw)
+			if parseErr != nil {
+				respondValidationError(w, r, "is_internal must be a boolean")
+				return
+			}
+			isInternal = parsed
+		}
 		response, err = services.NewItemAttachmentService(h.db, h.storage, h.permissionService).UploadItemAttachment(r.Context(), services.ItemAttachmentUploadInput{
 			ItemID: entityID, UploaderID: user.ID, OriginalFilename: header.Filename,
-			FileData: data, FileSize: int64(len(data)),
+			FileData: data, FileSize: int64(len(data)), IsInternal: isInternal,
 		})
 	case "page":
 		response, err = services.NewPageAttachmentUploadService(h.db, h.storage, h.permissionService, h.pagePermissionService).UploadPageAttachment(r.Context(), services.PageAttachmentUploadInput{

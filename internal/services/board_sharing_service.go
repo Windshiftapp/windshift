@@ -121,6 +121,9 @@ func (s *CollectionApplicationService) sharingCollection(userID, id int) (*model
 	if !admin && (collection.CreatedBy == nil || *collection.CreatedBy != userID) {
 		return nil, false, ErrCollectionForbidden
 	}
+	if err := s.requireWorkspaceAccess(userID, collection); err != nil {
+		return nil, false, err
+	}
 	return collection, admin, nil
 }
 
@@ -343,6 +346,20 @@ func (s *CollectionApplicationService) ListBoardPublications(userID int, filter 
 	if !admin {
 		where += ` AND c.created_by = ?`
 		args = append(args, userID)
+		workspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(userID)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(workspaceIDs) == 0 {
+			where += ` AND c.workspace_id IS NULL`
+		} else {
+			placeholders := make([]string, len(workspaceIDs))
+			for i, workspaceID := range workspaceIDs {
+				placeholders[i] = "?"
+				args = append(args, workspaceID)
+			}
+			where += ` AND (c.workspace_id IS NULL OR c.workspace_id IN (` + strings.Join(placeholders, ",") + `))`
+		}
 	}
 	if filter.Query != "" {
 		where += ` AND (LOWER(c.name) LIKE ? OR LOWER(c.public_slug) LIKE ?)`

@@ -291,6 +291,10 @@ func (s *PageService) Update(actorID int, in UpdatePageInput) (*models.Page, err
 // list"; when both are nil the existing append-by-natural-order behavior
 // is preserved (no frac_index write).
 func (s *PageService) Move(actorID, pageID int, newParentID, prevSiblingID, nextSiblingID *int) (*models.Page, error) {
+	return s.moveChecked(actorID, pageID, newParentID, prevSiblingID, nextSiblingID, nil)
+}
+
+func (s *PageService) moveChecked(actorID, pageID int, newParentID, prevSiblingID, nextSiblingID *int, authorize pageMoveAuthorizer) (*models.Page, error) {
 	return database.WithTxResult(s.db, func(tx database.Tx) (*models.Page, error) {
 		page, err := s.pageByIDTx(tx, pageID)
 		if err != nil {
@@ -302,6 +306,19 @@ func (s *PageService) Move(actorID, pageID int, newParentID, prevSiblingID, next
 		}
 		if err := s.validateStoredSubtreeMoveDepthTx(tx, page, destination.depth); err != nil {
 			return nil, err
+		}
+
+		if authorize != nil {
+			var subtree []models.Page
+			if !samePageParent(page.ParentID, destination.parentID) {
+				subtree, err = s.pages.ListSubtreeTx(tx, page, s.db.GetDriverName() == "postgres")
+				if err != nil {
+					return nil, err
+				}
+			}
+			if err := authorize(page, destination, subtree); err != nil {
+				return nil, err
+			}
 		}
 
 		// Recompute the rank when siblings or the parent change, backfilling missing neighbor keys.
@@ -321,7 +338,7 @@ func (s *PageService) Move(actorID, pageID int, newParentID, prevSiblingID, next
 		}
 
 		oldPrefix := page.Path + fmt.Sprintf("%d/", page.ID)
-		newPrefix := destination.path + fmt.Sprintf("%d/", pageID)
+		newPrefix := destination.path + fmt.Sprintf("%d/", page.ID)
 		depthShift := destination.depth - page.Depth
 		if oldPrefix != newPrefix || depthShift != 0 {
 			_, execErr := tx.Exec(`
@@ -345,6 +362,10 @@ func (s *PageService) Move(actorID, pageID int, newParentID, prevSiblingID, next
 // to their page IDs: revisions are historical snapshots, while attachments are
 // not workspace-scoped.
 func (s *PageService) MoveAcrossWorkspace(actorID, pageID, destinationWorkspaceID int, newParentID, prevSiblingID, nextSiblingID *int) (*models.Page, error) {
+	return s.moveAcrossWorkspaceChecked(actorID, pageID, destinationWorkspaceID, newParentID, prevSiblingID, nextSiblingID, nil)
+}
+
+func (s *PageService) moveAcrossWorkspaceChecked(actorID, pageID, destinationWorkspaceID int, newParentID, prevSiblingID, nextSiblingID *int, authorize pageMoveAuthorizer) (*models.Page, error) {
 	return database.WithTxResult(s.db, func(tx database.Tx) (*models.Page, error) {
 		page, err := s.pageByIDTx(tx, pageID)
 		if err != nil {
@@ -361,12 +382,17 @@ func (s *PageService) MoveAcrossWorkspace(actorID, pageID, destinationWorkspaceI
 		if len(subtree) == 0 {
 			return nil, ErrPageNotFound
 		}
-		if err := s.rejectRequirementCrossWorkspaceMoveTx(tx, subtree); err != nil {
-			return nil, err
-		}
 
 		destination, err := s.resolvePageMoveDestinationTx(tx, pageID, destinationWorkspaceID, newParentID, false)
 		if err != nil {
+			return nil, err
+		}
+		if authorize != nil {
+			if err := authorize(page, destination, subtree); err != nil {
+				return nil, err
+			}
+		}
+		if err := s.rejectRequirementCrossWorkspaceMoveTx(tx, subtree); err != nil {
 			return nil, err
 		}
 		if subtreeMoveExceedsDepth(page.Depth, deepestPageDepth(page.Depth, subtree), destination.depth) {
@@ -391,9 +417,14 @@ func (s *PageService) MoveAcrossWorkspace(actorID, pageID, destinationWorkspaceI
 	})
 }
 
+// pageMoveAuthorizer runs inside the move transaction against the locked
+// subtree that will actually change, matching the archive authorization shape.
+type pageMoveAuthorizer func(page *models.Page, destination pageMoveDestination, subtree []models.Page) error
+
 type pageMoveDestination struct {
-	path  string
-	depth int
+	path     string
+	depth    int
+	parentID *int
 }
 
 func (s *PageService) resolvePageMoveDestinationTx(tx database.Tx, pageID, workspaceID int, parentID *int, preventCycle bool) (pageMoveDestination, error) {
@@ -417,8 +448,9 @@ func (s *PageService) resolvePageMoveDestinationTx(tx database.Tx, pageID, works
 		return pageMoveDestination{}, ErrPageParentMismatch
 	}
 	destination := pageMoveDestination{
-		path:  parent.Path + fmt.Sprintf("%d/", parent.ID),
-		depth: parent.Depth + 1,
+		path:     parent.Path + fmt.Sprintf("%d/", parent.ID),
+		depth:    parent.Depth + 1,
+		parentID: &parent.ID,
 	}
 	if destination.depth >= repository.MaxPageDepth {
 		return pageMoveDestination{}, ErrPageDepthExceeded
@@ -1344,6 +1376,12 @@ func normalizePageMetadata(raw json.RawMessage) (string, error) {
 	var obj map[string]any
 	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
 		return "", ErrPageMetadataInvalid
+	}
+	if rawColor, ok := obj["color"]; ok {
+		color, ok := rawColor.(string)
+		if !ok || (color != "" && !models.IsHexColor(color)) {
+			return "", ErrPageMetadataInvalid
+		}
 	}
 	clean, err := json.Marshal(obj)
 	if err != nil {

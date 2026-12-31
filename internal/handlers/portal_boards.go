@@ -143,6 +143,20 @@ func (h *CustomerAccessHandler) DownloadPortalBoardAttachment(w http.ResponseWri
 	}
 }
 
+// publicExperienceRevision is the client-visible experience state hashed into
+// the response revision; channel secrets stay out of the digest.
+type publicExperienceRevision struct {
+	Presentation  string
+	Title         string
+	LogoURL       string
+	Slug          string
+	Modules       []string
+	Navigation    []string
+	DefaultModule string
+	Policy        models.CustomerAccessPolicy
+	Boards        []models.CustomerExperienceBoard
+}
+
 func (h *CustomerAccessHandler) GetPortalExperience(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Add("Vary", "Cookie")
@@ -230,11 +244,7 @@ func (h *CustomerAccessHandler) GetPortalExperience(w http.ResponseWriter, r *ht
 			result.DefaultModule = ""
 		}
 	}
-	revision, err := json.Marshal(struct {
-		Config string
-		Policy models.CustomerAccessPolicy
-		Boards []models.CustomerExperienceBoard
-	}{channel.Config, policy, result.Boards})
+	revision, err := json.Marshal(publicExperienceRevision{result.Presentation, result.Title, result.LogoURL, result.Slug, result.Modules, result.Navigation, result.DefaultModule, policy, result.Boards})
 	if err != nil {
 		respondInternalError(w, r, err)
 		return

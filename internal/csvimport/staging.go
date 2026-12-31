@@ -120,16 +120,10 @@ func DetectHeaderMismatch(headers []string, rows [][]string, hasHeader bool) str
 	return ""
 }
 
-// StageUpload persists an uploaded CSV/TSV under storageRoot, enforces the
-// byte cap, records the upload row, and returns the staged state. The upload
-// directory is removed on any failure.
-func StageUpload(store *Store, storageRoot, kind string, scopeID, userID int, filename string, hasHeader bool, delimiterName string, source io.Reader, maxBytes int64) (staged *StagedUpload, path string, err error) {
-	return StageUploadContext(context.Background(), store, storageRoot, kind, scopeID, userID, filename, hasHeader, delimiterName, source, maxBytes)
-}
-
-// StageUploadContext is StageUpload with the caller's request context, so the
-// upload row write observes the request database budget instead of running
-// unbounded.
+// StageUploadContext persists an uploaded CSV/TSV under storageRoot, enforces
+// the byte cap, records the upload row, and returns the staged state. The
+// upload directory is removed on any failure. The caller's request context
+// bounds the upload row write.
 func StageUploadContext(ctx context.Context, store *Store, storageRoot, kind string, scopeID, userID int, filename string, hasHeader bool, delimiterName string, source io.Reader, maxBytes int64) (staged *StagedUpload, path string, err error) {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext != ".csv" && ext != ".tsv" {

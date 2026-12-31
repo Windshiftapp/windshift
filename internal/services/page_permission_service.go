@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
+	"strconv"
+	"strings"
 
 	"windshift/internal/database"
 	"windshift/internal/models"
@@ -44,6 +47,11 @@ func (s *PagePermissionService) HasWorkspacePermissionFor(userID, workspaceID in
 // IsSystemAdmin checks access to workspace-wide admin surfaces.
 func (s *PagePermissionService) IsSystemAdmin(userID int) (bool, error) {
 	return s.perm.IsSystemAdmin(userID)
+}
+
+// HasGlobalPermission checks a global permission such as the user directory.
+func (s *PagePermissionService) HasGlobalPermission(userID int, permission string) (bool, error) {
+	return s.perm.HasGlobalPermission(userID, permission)
 }
 
 // Can reports whether userID may perform op on pageID. Cross-workspace and
@@ -306,6 +314,32 @@ func (s *PagePermissionService) collectEffectiveACL(page *models.Page) ([]models
 	}
 
 	return s.loadPagePermissions(ids, "load effective ACL")
+}
+
+// EffectiveACLKey returns a comparable fingerprint of the explicit grant rows
+// that currently apply to page, including inherited rows. An empty string
+// means no grant rows apply.
+func (s *PagePermissionService) EffectiveACLKey(page *models.Page) (string, error) {
+	acl, err := s.collectEffectiveACL(page)
+	if err != nil {
+		return "", err
+	}
+	if len(acl) == 0 {
+		return "", nil
+	}
+	ids := make([]int, len(acl))
+	for i := range acl {
+		ids[i] = acl[i].ID
+	}
+	sort.Ints(ids)
+	var b strings.Builder
+	for i, id := range ids {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.Itoa(id))
+	}
+	return b.String(), nil
 }
 
 // loadAncestorInheritFlags bulk-loads inheritance flags. Missing pages remain

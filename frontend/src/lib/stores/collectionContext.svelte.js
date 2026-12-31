@@ -6,7 +6,11 @@ import {
   buildBacklogPartitionQueries,
 } from '../features/collections/backlogPartitions.js';
 import { normalizeCompletedLimit } from '../features/collections/boardConfigPayload.js';
-import { collectionSubFilterQL } from '../features/collections/collectionFilters.js';
+import {
+  collectionSubFilterQL,
+  collectionTreeSearchQL,
+  normalizeCollectionSearchTerm,
+} from '../features/collections/collectionFilters.js';
 import {
   fetchCollectionBacklog,
   fetchCollectionItemChanges,
@@ -60,6 +64,7 @@ const SEARCH_PAGE_SIZE = 100;
 // Local refresh-work-items bursts coalesce into one authoritative delta
 // reconciliation instead of one visibility query per item.
 const LOCAL_RECONCILE_DEBOUNCE_MS = 200;
+const TREE_SEARCH_DEBOUNCE_MS = 250;
 
 function delay(ms, signal) {
   signal.throwIfAborted();
@@ -168,6 +173,7 @@ class CollectionStore {
   // view's normal pagination or completed-item trimming.
   searchItems = $state([]);
   searchPagination = $state(null);
+  searchResultTerm = $state('');
   searchLoading = $state(false);
   searchLoadingMore = $state(false);
   searchError = $state(false);
@@ -198,10 +204,31 @@ class CollectionStore {
   // Raw filter rows backing the QL — kept so the SubFilterBar UI can hydrate
   // its builder when remounted on a different view of the same collection.
   subFilterRows = $state([]);
+  treeSearch = $state('');
+  treeSearchResult = $state('');
+  #treeSearchQuery = $state('');
+  #treeSearchTimer = null;
   showCompleted = $state(false);
+  loadedSubFilterQL = $state('');
+  loadedBaseSubFilterQL = $state('');
+
+  get baseSubFilterQL() {
+    return collectionSubFilterQL(this.subFilterQL, { hideCompleted: !this.showCompleted });
+  }
 
   get effectiveSubFilterQL() {
-    return collectionSubFilterQL(this.subFilterQL, { hideCompleted: !this.showCompleted });
+    const treeSearchQL = TREE_VIEWS.has(this.#currentView)
+      ? collectionTreeSearchQL(this.#treeSearchQuery)
+      : '';
+    const filterQL =
+      this.subFilterQL && treeSearchQL
+        ? `(${this.subFilterQL}) AND (${treeSearchQL})`
+        : this.subFilterQL || treeSearchQL;
+    return collectionSubFilterQL(filterQL, { hideCompleted: !this.showCompleted });
+  }
+
+  get treeSearchActive() {
+    return TREE_VIEWS.has(this.#currentView) && Boolean(this.treeSearchResult);
   }
 
   get filteredTree() {
@@ -210,7 +237,8 @@ class CollectionStore {
 
   #isFilteredTree(collection) {
     return (
-      TREE_VIEWS.has(this.#currentView) && Boolean(this.subFilterQL || collection?.ql_query?.trim())
+      TREE_VIEWS.has(this.#currentView) &&
+      Boolean(this.subFilterQL || this.treeSearchActive || collection?.ql_query?.trim())
     );
   }
 
@@ -434,10 +462,17 @@ class CollectionStore {
   #backlogIterationTotal = null;
   #backlogRemainderLoadedCount = 0;
 
+  #clearTreeSearchTimer() {
+    if (this.#treeSearchTimer === null) return;
+    clearTimeout(this.#treeSearchTimer);
+    this.#treeSearchTimer = null;
+  }
+
   reset() {
     this.#generation += 1;
     this.#loadId += 1;
     this.#controller.abort();
+    this.#clearTreeSearchTimer();
     this.#controller = new AbortController();
     this.#clearScheduledReconciliation();
     this.#reconcileInFlight = null;
@@ -466,7 +501,12 @@ class CollectionStore {
     this.#backlogRemainderLoadedCount = 0;
     this.subFilterQL = '';
     this.subFilterRows = [];
+    this.treeSearch = '';
+    this.treeSearchResult = '';
+    this.#treeSearchQuery = '';
     this.showCompleted = false;
+    this.loadedSubFilterQL = '';
+    this.loadedBaseSubFilterQL = '';
     this.#sortBy = null;
     this.#sortDirection = null;
     this.boardSortMode = 'default';
@@ -533,6 +573,11 @@ class CollectionStore {
     this.#wsId = wsId;
     this.#colId = colId;
     this.#currentView = view;
+    if (!sameCollection || viewChanged) {
+      this.loadedSubFilterQL = this.effectiveSubFilterQL;
+      this.loadedBaseSubFilterQL = this.baseSubFilterQL;
+      this.treeSearchResult = TREE_VIEWS.has(view) ? this.#treeSearchQuery : '';
+    }
     const loadId = this.#supersedeReads();
 
     this.loading = true;
@@ -664,6 +709,9 @@ class CollectionStore {
    */
   #applyResults({ itemsResult, backlogResult, deferredResult, boardPartition, collection }) {
     this.boardCollection = collection;
+    this.loadedSubFilterQL = this.effectiveSubFilterQL;
+    this.loadedBaseSubFilterQL = this.baseSubFilterQL;
+    this.treeSearchResult = TREE_VIEWS.has(this.#currentView) ? this.#treeSearchQuery : '';
     if (itemsResult) {
       this.items = deferredResult
         ? [...itemsResult.items, ...deferredResult.items]
@@ -1172,24 +1220,34 @@ class CollectionStore {
     this.#searchQuery = '';
     this.searchItems = [];
     this.searchPagination = null;
+    this.searchResultTerm = '';
+    this.searchLoading = false;
+    this.searchLoadingMore = false;
+    this.searchError = false;
+  }
+
+  cancelSearch() {
+    this.#searchController.abort();
+    this.#searchController = new AbortController();
+    this.#searchId++;
+    this.#searchQuery = '';
     this.searchLoading = false;
     this.searchLoadingMore = false;
     this.searchError = false;
   }
 
   async runSearch(query) {
-    this.clearSearch();
-    const normalized = query.trim();
+    const normalized = normalizeCollectionSearchTerm(query);
     if (!normalized) {
       this.clearSearch();
       return;
     }
-
+    this.#searchController.abort();
+    this.#searchController = new AbortController();
     const searchId = ++this.#searchId;
     this.#searchQuery = normalized;
-    this.searchItems = [];
-    this.searchPagination = null;
     this.searchLoading = true;
+    this.searchLoadingMore = false;
     this.searchError = false;
 
     try {
@@ -1197,6 +1255,7 @@ class CollectionStore {
       if (searchId !== this.#searchId || normalized !== this.#searchQuery) return;
       this.searchItems = result.items;
       this.searchPagination = result.pagination;
+      this.searchResultTerm = normalized;
     } catch (error) {
       if (searchId !== this.#searchId) return;
       console.error('[collectionStore] search failed:', error);
@@ -1554,6 +1613,29 @@ class CollectionStore {
   clearSubFilter() {
     this.subFilterQL = '';
     this.subFilterRows = [];
+    if (this.#wsId || this.#colId) {
+      this.load(this.#wsId, this.#colId, this.#currentView);
+    }
+  }
+
+  setTreeSearch(value) {
+    this.treeSearch = String(value ?? '');
+    this.#clearTreeSearchTimer();
+    const normalized = normalizeCollectionSearchTerm(this.treeSearch);
+    if (!normalized) {
+      this.#applyTreeSearch('');
+      return;
+    }
+    if (normalized === this.#treeSearchQuery) return;
+    this.#treeSearchTimer = setTimeout(() => {
+      this.#treeSearchTimer = null;
+      this.#applyTreeSearch(normalized);
+    }, TREE_SEARCH_DEBOUNCE_MS);
+  }
+
+  #applyTreeSearch(query) {
+    if (query === this.#treeSearchQuery) return;
+    this.#treeSearchQuery = query;
     if (this.#wsId || this.#colId) {
       this.load(this.#wsId, this.#colId, this.#currentView);
     }

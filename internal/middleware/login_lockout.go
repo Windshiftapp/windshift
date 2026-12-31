@@ -295,22 +295,6 @@ func (l *LoginLockout) IsAccountLockedOut(userID int) (bool, time.Duration) {
 	return lockoutStatus(l.accounts[userID], l.clock())
 }
 
-// GetFailedAttemptCount returns the number of failed attempts in the current
-// IP window.
-func (l *LoginLockout) GetFailedAttemptCount(ip string) int {
-	if l == nil {
-		return 0
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	tracker, exists := l.ips[ip]
-	if !exists {
-		return 0
-	}
-	return tracker.count
-}
-
 // GetAccountFailedAttemptCount returns the number of failed attempts in the
 // current account window.
 func (l *LoginLockout) GetAccountFailedAttemptCount(userID int) int {

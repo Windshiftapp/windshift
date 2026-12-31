@@ -417,6 +417,10 @@ func (h *LDAPHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 // DeleteConfig handles DELETE /api/admin/ldap/configs/{id}
 func (h *LDAPHandler) DeleteConfig(w http.ResponseWriter, r *http.Request) {
+	if err := operatorcontrols.From(h.db).Check(operatorcontrols.LDAP); err != nil {
+		respondInternalError(w, r, err)
+		return
+	}
 	id, ok := requireIDParam(w, r, "id")
 	if !ok {
 		return

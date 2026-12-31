@@ -507,13 +507,6 @@
       "message": "Likely Add/Create/New button is missing a visible keyboard hint and hotkeyConfig."
     },
     {
-      "signature": "src/lib/settings/PermissionSetManager.svelte:add-create-button-without-shortcut:<Button variant=\"primary\" onclick={createPermissionSet} keyboardHint=\"\u21b5\"> {t('common.create')}",
-      "count": 1,
-      "file": "src/lib/settings/PermissionSetManager.svelte",
-      "rule": "add-create-button-without-shortcut",
-      "message": "Likely Add/Create/New button is missing a visible keyboard hint and hotkeyConfig."
-    },
-    {
       "signature": "src/lib/settings/SCMProviderManager.svelte:add-create-button-without-shortcut:<Button variant=\"primary\" icon={Plus} onclick={openCreateModal} keyboardHint=\"A\"> {t('settings.scmProviders.addProvider')}",
       "count": 1,
       "file": "src/lib/settings/SCMProviderManager.svelte",

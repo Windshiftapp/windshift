@@ -10,7 +10,6 @@
 
 import { primaryLaneKeyForItem, SWIMLANE_NONE_KEY, sortMilestonesForLanes } from './swimlanes.js';
 
-export const BOARD_GROUP_BY_NONE = 'none';
 export const BOARD_GROUP_BY_ITEM_TYPE = 'item-type';
 export const BOARD_GROUP_BY_MILESTONE = 'milestone';
 

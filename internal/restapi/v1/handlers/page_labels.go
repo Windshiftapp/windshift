@@ -463,6 +463,8 @@ func (h *PageLabelHandler) respondLabelMutationError(w http.ResponseWriter, r *h
 		h.RespondNotFound(w, r)
 	case errors.Is(err, services.ErrPageLabelNameRequired):
 		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeMissingField, "name is required"))
+	case errors.Is(err, services.ErrLabelColorInvalid):
+		h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeValidationFailed, err.Error()))
 	case errors.Is(err, repository.ErrDuplicateEntry):
 		h.RespondError(w, r, restapi.NewAPIError(http.StatusConflict, restapi.ErrCodeValidationFailed, "a page label with this name already exists in this workspace"))
 	default:

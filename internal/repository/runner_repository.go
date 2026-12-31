@@ -107,6 +107,48 @@ func (r *RunnerRepository) ConsumeRegistrationToken(ctx context.Context, id int,
 	return n == 1, nil
 }
 
+// ConsumeRegistrationTokenAndInsertInstance consumes an active single-use
+// registration token and creates the runner instance in one transaction, so a
+// failed insert cannot burn the token.
+func (r *RunnerRepository) ConsumeRegistrationTokenAndInsertInstance(ctx context.Context, tokenID, poolID int, workspaceID *int, name, credentialHash string, now time.Time) (instanceID int, consumed bool, err error) {
+	err = database.WithTx(r.db, func(tx database.Tx) error {
+		res, err := tx.ExecWriteContext(ctx, `
+			UPDATE runner_registration_tokens SET revoked_at = ?
+			WHERE id = ? AND revoked_at IS NULL
+			  AND (expires_at IS NULL OR expires_at > ?)
+			  AND EXISTS (
+				SELECT 1 FROM action_capabilities ac
+				WHERE ac.id = runner_registration_tokens.pool_capability_id
+				  AND ac.capability_type = ?
+				  AND ac.is_enabled = true
+			  )
+		`, now, tokenID, now, models.CapabilityRunnerPool)
+		if err != nil {
+			return fmt.Errorf("consume runner registration token: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("consume runner registration token: rows affected: %w", err)
+		}
+		if n != 1 {
+			return nil
+		}
+		if err := tx.QueryRowWriteContext(ctx, `
+			INSERT INTO runner_instances(pool_capability_id, workspace_id, name, credential_hash, status, registered_at)
+			VALUES (?, ?, ?, ?, ?, ?)
+			RETURNING id
+		`, poolID, nullIntArg(workspaceID), name, credentialHash, models.RunnerInstanceStatusActive, now).Scan(&instanceID); err != nil {
+			return fmt.Errorf("insert runner instance: %w", err)
+		}
+		consumed = true
+		return nil
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return instanceID, consumed, nil
+}
+
 // ListRegistrationTokensForPool includes revoked and expired metadata, newest first.
 func (r *RunnerRepository) ListRegistrationTokensForPool(ctx context.Context, poolID int) ([]*models.RunnerRegistrationToken, error) {
 	rows, err := r.db.QueryContext(ctx, `

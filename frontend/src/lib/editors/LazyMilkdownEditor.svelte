@@ -12,6 +12,7 @@
     customUploadFn = null, downloadUrlBase = '/api/attachments', deferImageUploads = false,
     onDeferredImageUpload = null,
     allowImageUpload = true,
+    uploadInternal = false,
     enableDiagrams = false,
     workspaceId = null,
     enablePageLinks = false,
@@ -127,6 +128,7 @@
       {deferImageUploads}
       {onDeferredImageUpload}
       {allowImageUpload}
+      {uploadInternal}
       {enableDiagrams}
       {workspaceId}
       {enablePageLinks}

@@ -67,6 +67,9 @@ type ItemAttachmentUploadInput struct {
 	OriginalFilename         string
 	FileData                 []byte
 	FileSize                 int64
+	// IsInternal hides the attachment from portal customers, for example an
+	// image pasted into an internal note.
+	IsInternal bool
 }
 
 // ItemAttachmentUploadPolicy is the public-safe subset of attachment settings.
@@ -272,6 +275,7 @@ func (s *ItemAttachmentService) uploadItemAttachment(ctx context.Context, in Ite
 		HasThumbnail:               stored.hasThumbnail,
 		ThumbnailPath:              stored.thumbnailPath,
 		Category:                   "",
+		IsInternal:                 in.IsInternal,
 	})
 	if err != nil {
 		removeStoredAttachmentFile(ctx, s.storage, stored)
@@ -291,6 +295,7 @@ func (s *ItemAttachmentService) uploadItemAttachment(ctx context.Context, in Ite
 
 	response := newAttachmentUploadResponse(attachmentID, in.ItemID, in.OriginalFilename, uploaderID, stored)
 	response.Attachment.UploadedByPortalCustomerID = in.UploaderPortalCustomerID
+	response.Attachment.IsInternal = in.IsInternal
 	return response, nil
 }
 

@@ -83,6 +83,32 @@ func configurationSetImportError(err error) error {
 	return configurationSetMutationError(err)
 }
 
+// filterConfigurationSetWorkspaces removes workspace assignments the caller
+// cannot access; system administrators still see the complete inventory.
+func filterConfigurationSetWorkspaces(r *http.Request, deps Deps, sets ...*models.ConfigurationSet) error {
+	user, err := principal(r)
+	if err != nil {
+		return err
+	}
+	admin, err := deps.SystemAdmins.IsSystemAdmin(user.ID)
+	if err != nil {
+		return internalError(err)
+	}
+	if admin {
+		return nil
+	}
+	workspaceIDs, err := deps.Access.GetAccessibleWorkspaceIDs(user.ID)
+	if err != nil {
+		return internalError(err)
+	}
+	allowed := make(map[int]bool, len(workspaceIDs))
+	for _, workspaceID := range workspaceIDs {
+		allowed[workspaceID] = true
+	}
+	services.FilterConfigurationSetWorkspaces(sets, allowed)
+	return nil
+}
+
 func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 	read := []string{"configuration-sets:read"}
 	write := []string{"configuration-sets:write"}
@@ -99,6 +125,13 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 		if err != nil {
 			return nil, Pagination{}, 0, configurationSetListMeta{}, internalError(err)
 		}
+		setPointers := make([]*models.ConfigurationSet, len(sets))
+		for i := range sets {
+			setPointers[i] = &sets[i]
+		}
+		if err := filterConfigurationSetWorkspaces(r, deps, setPointers...); err != nil {
+			return nil, Pagination{}, 0, configurationSetListMeta{}, err
+		}
 		if err := localizeCatalog(r, deps.ObjectTranslations, "configuration_set", &sets); err != nil {
 			return nil, Pagination{}, 0, configurationSetListMeta{}, err
 		}
@@ -113,6 +146,9 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 		cs, err := deps.ConfigurationSetProvisioning.Get(id)
 		if err != nil {
 			return configurationSetDTO{}, configurationSetMutationError(err)
+		}
+		if err := filterConfigurationSetWorkspaces(r, deps, cs); err != nil {
+			return configurationSetDTO{}, err
 		}
 		if err := localizeCatalog(r, deps.ObjectTranslations, "configuration_set", cs); err != nil {
 			return configurationSetDTO{}, err

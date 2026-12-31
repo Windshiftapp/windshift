@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"windshift/internal/restapi"
 	"windshift/internal/services"
@@ -102,12 +104,22 @@ func (h *ItemAttachmentHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isInternal := false
+	if raw := strings.TrimSpace(r.FormValue("is_internal")); raw != "" {
+		parsed, parseErr := strconv.ParseBool(raw)
+		if parseErr != nil {
+			h.RespondError(w, r, restapi.NewAPIError(http.StatusBadRequest, restapi.ErrCodeInvalidInput, "is_internal must be a boolean"))
+			return
+		}
+		isInternal = parsed
+	}
 	response, err := h.uploads.UploadItemAttachment(r.Context(), services.ItemAttachmentUploadInput{
 		ItemID:           itemID,
 		UploaderID:       user.ID,
 		OriginalFilename: fileHeader.Filename,
 		FileData:         fileData,
 		FileSize:         int64(len(fileData)),
+		IsInternal:       isInternal,
 	})
 	if err != nil {
 		h.respondUploadError(w, r, err)

@@ -7,7 +7,8 @@
   import VirtualRow from '../virtualization/VirtualRow.svelte';
 
   let {
-    items = [], getKey, estimateSize = () => 48, identity = '', enabled = true,
+    items = [], getKey, estimateSize = () => 48, identity = '', scrollResetKey = undefined,
+    preserveViewport = false, enabled = true,
     layoutRevision = '', fixedSize, scrollElement, listElement = null, row, spacer = null,
     onrangechange = null, dragSources = false, dragRevision = '', sharedModel = null, pane = 'main',
   } = $props<{
@@ -15,6 +16,8 @@
     getKey: (item: any, index: number) => string;
     estimateSize?: (item: any, index: number) => number;
     identity?: string;
+    scrollResetKey?: string;
+    preserveViewport?: boolean;
     enabled?: boolean;
     layoutRevision?: string;
     fixedSize?: number;
@@ -35,6 +38,8 @@
   const virtual = untrack(() => sharedModel) ?? useVirtualRows({
     getRows: () => rows,
     getIdentity: () => identity,
+    getScrollResetKey: () => scrollResetKey ?? identity,
+    getPreserveViewport: () => preserveViewport,
     getEnabled: () => enabled,
     getScrollElement: () => scrollElement === undefined ? shellRoot?.element ?? null : scrollElement,
     getListElement: () => listElement,

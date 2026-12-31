@@ -13,6 +13,7 @@
     itemId = undefined,
     isPersonalWorkspace = false,
     allowImageUpload = true,
+    uploadInternal = false,
     onkeydown,
     oncancel,
     onsave,
@@ -28,6 +29,7 @@
     showToolbar={true}
     compact={true}
     {allowImageUpload}
+    {uploadInternal}
     {workspaceId}
     {itemId}
     {isPersonalWorkspace}

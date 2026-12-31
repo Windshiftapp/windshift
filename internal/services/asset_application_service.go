@@ -999,6 +999,7 @@ func (s *AssetApplicationService) ListAssets(userID, setID int, filter repositor
 	result := make([]models.Asset, len(rows))
 	for i := range rows {
 		result[i] = repository.AssetRowToModel(rows[i])
+		result[i].CreatorEmail = ""
 	}
 	return result, total, nil
 }
@@ -1015,6 +1016,7 @@ func (s *AssetApplicationService) GetAsset(userID, id int) (*models.Asset, error
 		return nil, err
 	}
 	result := repository.AssetRowToModel(*row)
+	result.CreatorEmail = ""
 	return &result, nil
 }
 func (s *AssetApplicationService) CreateAsset(userID, setID int, actor AuditActor, input AssetMutationInput) (*models.Asset, error) {
@@ -1032,7 +1034,11 @@ func (s *AssetApplicationService) CreateAsset(userID, setID int, actor AuditActo
 		return nil, err
 	}
 	encodedString := string(encoded)
-	return s.assets.CreateAsset(actor, repository.CreateAssetInput{SetID: setID, AssetTypeID: input.AssetTypeID, CategoryID: input.CategoryID, StatusID: input.StatusID, Title: input.Title, Description: input.Description, AssetTag: input.AssetTag, CustomFieldValuesJSON: &encodedString, CreatedBy: userID, CreatedAt: time.Now()}, input.CustomFieldValues)
+	result, err := s.assets.CreateAsset(actor, repository.CreateAssetInput{SetID: setID, AssetTypeID: input.AssetTypeID, CategoryID: input.CategoryID, StatusID: input.StatusID, Title: input.Title, Description: input.Description, AssetTag: input.AssetTag, CustomFieldValuesJSON: &encodedString, CreatedBy: userID, CreatedAt: time.Now()}, input.CustomFieldValues)
+	if result != nil {
+		result.CreatorEmail = ""
+	}
+	return result, err
 }
 func (s *AssetApplicationService) UpdateAsset(userID, id int, actor AuditActor, patch AssetPatchInput) (*models.Asset, error) {
 	row, err := s.repo.FindAssetFullByID(id)
@@ -1074,7 +1080,11 @@ func (s *AssetApplicationService) UpdateAsset(userID, id int, actor AuditActor, 
 		return nil, err
 	}
 	encodedString := string(encoded)
-	return s.assets.UpdateAsset(actor, id, snapshot, repository.UpdateAssetInput{AssetTypeID: input.AssetTypeID, CategoryID: input.CategoryID, StatusID: input.StatusID, Title: input.Title, Description: input.Description, AssetTag: input.AssetTag, CustomFieldValuesJSON: &encodedString}, input.CustomFieldValues)
+	result, err := s.assets.UpdateAsset(actor, id, snapshot, repository.UpdateAssetInput{AssetTypeID: input.AssetTypeID, CategoryID: input.CategoryID, StatusID: input.StatusID, Title: input.Title, Description: input.Description, AssetTag: input.AssetTag, CustomFieldValuesJSON: &encodedString}, input.CustomFieldValues)
+	if result != nil {
+		result.CreatorEmail = ""
+	}
+	return result, err
 }
 
 // normalizeUserFieldValues stores bare user IDs for user-typed custom fields.

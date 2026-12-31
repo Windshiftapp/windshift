@@ -1,6 +1,7 @@
 package services
 
 import (
+	"database/sql"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -61,30 +62,72 @@ func (s *ItemApplicationService) resolveCustomFieldValue(field, value string, re
 	switch def.FieldType {
 	case "user", "multi_user":
 		return historyResolveRefs(value, func(ref historyRef) string {
-			return s.resolver.ResolveUserName(ref.id)
+			if ref.id <= 0 {
+				return ref.name
+			}
+			if name := s.resolver.ResolveUserName(ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "milestone", "multi_milestone":
 		return historyResolveRefs(value, func(ref historyRef) string {
-			return s.resolver.ResolveMilestoneName(ref.id)
+			if ref.id <= 0 {
+				return ref.name
+			}
+			if !s.milestoneVisible(res.userID, ref.id) {
+				return ""
+			}
+			if name := s.historyMilestoneName(res, ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "iteration":
 		return historyResolveRefs(value, func(ref historyRef) string {
-			return s.resolver.ResolveIterationName(ref.id)
+			if ref.id <= 0 {
+				return ref.name
+			}
+			if !s.iterationVisible(res.userID, ref.id) {
+				return ""
+			}
+			if name := s.resolver.ResolveIterationName(ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "portalcustomer":
 		return historyResolveRefs(value, func(ref historyRef) string {
-			return s.resolver.ResolvePortalCustomerName(ref.id)
+			if ref.id <= 0 {
+				return ref.name
+			}
+			if name := s.resolver.ResolvePortalCustomerName(ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "customerorganisation":
 		return historyResolveRefs(value, func(ref historyRef) string {
-			return s.resolver.ResolveCustomerOrganisationName(ref.id)
+			if ref.id <= 0 {
+				return ref.name
+			}
+			if name := s.resolver.ResolveCustomerOrganisationName(ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "asset":
 		return historyResolveRefs(value, func(ref historyRef) string {
+			if ref.id <= 0 {
+				return ref.name
+			}
 			if !s.assetVisible(res.userID, ref.id) {
 				return ""
 			}
-			return s.resolver.ResolveAssetName(ref.id)
+			if name := s.resolver.ResolveAssetName(ref.id); name != "" {
+				return name
+			}
+			return ref.name
 		})
 	case "select", "multiselect", models.CustomFieldTypeCascadingSelect:
 		return historySelectLabels(def.Options, value)
@@ -175,6 +218,44 @@ func historyCustomFieldID(field string) (int, bool) {
 	return id, true
 }
 
+func (s *ItemApplicationService) workspaceVisible(userID, workspaceID int) bool {
+	if s.perm == nil || workspaceID <= 0 {
+		return false
+	}
+	allowed, err := s.perm.HasWorkspacePermission(userID, workspaceID, models.PermissionItemView)
+	return err == nil && allowed
+}
+
+func (s *ItemApplicationService) milestoneVisible(userID, milestoneID int) bool {
+	if milestoneID <= 0 {
+		return false
+	}
+	var isGlobal bool
+	var workspaceID sql.NullInt64
+	if err := s.db.QueryRow(`SELECT COALESCE(is_global, FALSE), workspace_id FROM milestones WHERE id = ?`, milestoneID).Scan(&isGlobal, &workspaceID); err != nil {
+		return false
+	}
+	if isGlobal {
+		return true
+	}
+	return workspaceID.Valid && s.workspaceVisible(userID, int(workspaceID.Int64))
+}
+
+func (s *ItemApplicationService) iterationVisible(userID, iterationID int) bool {
+	if iterationID <= 0 {
+		return false
+	}
+	var isGlobal bool
+	var workspaceID sql.NullInt64
+	if err := s.db.QueryRow(`SELECT COALESCE(is_global, FALSE), workspace_id FROM iterations WHERE id = ?`, iterationID).Scan(&isGlobal, &workspaceID); err != nil {
+		return false
+	}
+	if isGlobal {
+		return true
+	}
+	return workspaceID.Valid && s.workspaceVisible(userID, int(workspaceID.Int64))
+}
+
 // assetVisible reports whether the viewer can see an asset's set. A nil
 // checker fails closed, leaving the raw reference in place.
 func (s *ItemApplicationService) assetVisible(userID, assetID int) bool {
@@ -206,10 +287,7 @@ func historyResolveRefs(raw string, resolve func(historyRef) string) string {
 	refs := historyRefs(raw)
 	parts := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		name := ref.name
-		if name == "" && ref.id > 0 {
-			name = resolve(ref)
-		}
+		name := resolve(ref)
 		if name != "" {
 			parts = append(parts, name)
 		}

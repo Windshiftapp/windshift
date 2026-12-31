@@ -531,10 +531,10 @@ export default {
     configureWebhook: 'Generate webhook details',
     rotateWebhookSecret: 'Rotate secret',
     webhookSecretOnce: 'Copy this secret now. It will not be shown again.',
-    webhookSecretRotated: 'GitLab webhook secret generated',
+    webhookSecretRotated: '{provider} webhook secret generated',
     webhookCleanupPending: 'The webhook was updated, but the previous hook could not be removed from the provider. Use the same button again to finish the cleanup.',
-    webhookLoadFailed: 'Failed to load GitLab webhook settings',
-    webhookRotateFailed: 'Failed to generate GitLab webhook secret',
+    webhookLoadFailed: 'Failed to load {provider} webhook settings',
+    webhookRotateFailed: 'Failed to generate {provider} webhook secret',
   },
   workspaceTemplates: {
     title: 'Work item templates',

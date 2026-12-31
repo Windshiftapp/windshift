@@ -3,6 +3,7 @@
   import PageLabelPicker from './PageLabelPicker.svelte';
   import IconX from '@tabler/icons-svelte-runes/icons/x';
   import { t } from '../../stores/i18n.svelte.js';
+  import { safeCssColor } from '../../utils/sanitize';
 
   let {
     page,
@@ -53,13 +54,13 @@
   {#each page.labels || [] as label (label.id)}
     <span
       class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs"
-      style="background-color: {label.color || '#3B82F6'}1A; color: var(--ds-text); border: 1px solid {label.color || '#3B82F6'};"
+      style="background-color: {safeCssColor(label.color, '#3B82F6')}1A; color: var(--ds-text); border: 1px solid {safeCssColor(label.color, '#3B82F6')};"
       data-testid="page-label-chip"
       data-label-id={label.id}
     >
       <span
         class="inline-block w-2 h-2 rounded-full"
-        style="background-color: {label.color || '#3B82F6'};"
+        style="background-color: {safeCssColor(label.color, '#3B82F6')};"
         aria-hidden="true"
       ></span>
       {label.name}

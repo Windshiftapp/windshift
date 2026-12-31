@@ -30,6 +30,7 @@ export class VirtualRowsController<T = unknown> {
   private margin = 0;
   private width = 0;
   private identity = '';
+  private resetKey = '';
   private audienceRevision = virtualAudienceRevision();
   private layout = '';
   private fixedSize: number | undefined;
@@ -160,6 +161,8 @@ export class VirtualRowsController<T = unknown> {
   configure({
     rows,
     identity,
+    resetKey = identity,
+    preserveViewport = false,
     enabled = true,
     fixedSize,
     layout = '',
@@ -167,6 +170,8 @@ export class VirtualRowsController<T = unknown> {
   }: {
     rows: readonly VirtualRow<T>[];
     identity: string;
+    resetKey?: string;
+    preserveViewport?: boolean;
     enabled?: boolean;
     fixedSize?: number;
     layout?: string;
@@ -182,6 +187,7 @@ export class VirtualRowsController<T = unknown> {
     rows = repaired;
     const indexes = indexRows(rows);
     const changedIdentity = this.identity !== identity;
+    const changedResetKey = this.resetKey !== resetKey;
     const changedLayout = layout !== this.layout || fixedSize !== this.fixedSize;
     const wasVirtual = this.virtual;
     const anchor = this.captureAnchor();
@@ -213,11 +219,14 @@ export class VirtualRowsController<T = unknown> {
       this.layout = layout;
       const previousIdentity = this.identity;
       this.identity = identity;
+      this.resetKey = resetKey;
       if (changedIdentity) {
-        const saved = recalledVirtualAnchor(identity, this.audienceRevision);
-        if (saved) this.restoreAnchor(saved);
-        else if (previousIdentity && this.root) this.engine.scrollToOffset(this.margin);
-      } else if (anchor && oldRows !== rows) {
+        if (changedResetKey) {
+          const saved = recalledVirtualAnchor(identity, this.audienceRevision);
+          if (saved) this.restoreAnchor(saved);
+          else if (previousIdentity && this.root) this.engine.scrollToOffset(this.margin);
+        }
+      } else if (anchor && oldRows !== rows && !preserveViewport) {
         const nextAnchor = this.survivingAnchor(anchor, oldRows);
         if (nextAnchor) this.restoreAnchor(nextAnchor);
       }

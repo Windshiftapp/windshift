@@ -175,7 +175,7 @@
           bind:this={editorComponent}
           initialData={initialData}
           onChange={handleEditorChange}
-          onready={() => { editorReady = true; }}
+          onReady={() => { editorReady = true; }}
           theme={themeStore.resolvedTheme}
         />
       {/if}

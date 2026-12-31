@@ -1298,6 +1298,7 @@ func (s *Server) initialize() error {
 	// customer-facing "you were added" notice.
 	participantService := services.NewItemParticipantService(s.db)
 	participantService.SetNotifier(emailReplyService)
+	participantService.SetPermissionService(permService)
 
 	// Wire the helpdesk automation nodes (WI-1132/WI-1138). The reply
 	// service doubles as the customer notifier for notify_customer.
@@ -2204,6 +2205,7 @@ func (s *Server) initialize() error {
 		CSRF:                         v2CSRF,
 		Concurrency:                  s.userConcurrency,
 		RateLimiter:                  s.v2RateLimiter,
+		PublicBoardRateLimiter:       s.publicBoardLimiter,
 	}
 	if webAuthnHandler != nil {
 		v2Deps.PasskeyLogin = webAuthnHandler
@@ -3165,7 +3167,7 @@ func (s *Server) runSCMOAuthStateCleanup() {
 			}
 			res, err := s.db.ExecWriteContext(ctx, `DELETE FROM scm_oauth_state WHERE expires_at < CURRENT_TIMESTAMP`)
 			if err == nil {
-				if _, stateErr := s.db.ExecWriteContext(ctx, `DELETE FROM scm_github_app_setup_states WHERE expires_at < CURRENT_TIMESTAMP`); stateErr != nil {
+				if _, stateErr := repository.NewSCMGitHubAppStateRepository(s.db).DeleteExpired(ctx); stateErr != nil {
 					slog.Error("scm_github_app_setup_states cleanup failed", slog.Any("error", stateErr))
 				}
 			}

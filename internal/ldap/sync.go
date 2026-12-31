@@ -13,6 +13,7 @@ import (
 	"windshift/internal/logger"
 	"windshift/internal/models"
 	"windshift/internal/operatorcontrols"
+	"windshift/internal/sanitize"
 	"windshift/internal/sso"
 )
 
@@ -102,7 +103,9 @@ func (s *SyncService) SyncUsers(ctx context.Context, config *models.LDAPConfig) 
 	seenDNS := make(map[string]bool)
 
 	// Process each LDAP user
-	for _, ldapUser := range ldapUsers {
+	for i := range ldapUsers {
+		normalizeLDAPUser(&ldapUsers[i])
+		ldapUser := ldapUsers[i]
 		seenDNS[ldapUser.DN] = true
 		result.UsersSynced++
 
@@ -128,17 +131,26 @@ func (s *SyncService) SyncUsers(ctx context.Context, config *models.LDAPConfig) 
 	// Deactivate users no longer in LDAP
 	if config.AutoDeactivateUsers {
 		for dn, mapping := range existingMappings {
-			if !seenDNS[dn] {
-				if s.deactivateUser == nil {
-					result.Errors = append(result.Errors, "LDAP user deactivation service is not configured")
-					break
-				}
-				if err := s.deactivateUser(mapping.UserID); err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("failed to deactivate user %d: %v", mapping.UserID, err))
-					continue
-				}
-				result.UsersDeactivated++
+			if seenDNS[dn] {
+				continue
 			}
+			if s.deactivateUser == nil {
+				result.Errors = append(result.Errors, "LDAP user deactivation service is not configured")
+				break
+			}
+			eligible, stateErr := s.isEligibleLDAPUser(mapping.UserID)
+			if stateErr != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("failed to check user %d before deactivation: %v", mapping.UserID, stateErr))
+				continue
+			}
+			if !eligible {
+				continue
+			}
+			if err := s.deactivateUser(mapping.UserID); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("failed to deactivate user %d: %v", mapping.UserID, err))
+				continue
+			}
+			result.UsersDeactivated++
 		}
 	}
 
@@ -202,13 +214,63 @@ func (s *SyncService) getExistingMappings(ctx context.Context, configID int) (ma
 	return mappings, nil
 }
 
+// normalizeLDAPUser bounds and sanitizes directory-supplied profile fields
+// before they reach user rows or audit/member projections.
+func normalizeLDAPUser(user *LDAPUser) {
+	user.Email = strings.ToLower(strings.TrimSpace(user.Email))
+	user.UID = strings.TrimSpace(user.UID)
+	user.FirstName = strings.TrimSpace(user.FirstName)
+	user.LastName = strings.TrimSpace(user.LastName)
+	user.DisplayName = strings.TrimSpace(user.DisplayName)
+	sanitize.Apply(&user.UID, sanitize.ShortIdentifier)
+	sanitize.Apply(&user.Email, sanitize.ShortIdentifier)
+	sanitize.Apply(&user.FirstName, sanitize.PlainTextField)
+	sanitize.Apply(&user.LastName, sanitize.PlainTextField)
+	sanitize.Apply(&user.DisplayName, sanitize.PlainTextField)
+}
+
+// isEligibleLDAPUser reports whether the local row may still be managed by
+// LDAP. SCIM-managed accounts, agents, and retired accounts belong to another
+// source or lifecycle state.
+func (s *SyncService) isEligibleLDAPUser(userID int) (bool, error) {
+	var eligible bool
+	err := s.db.QueryRow(`
+		SELECT COALESCE(is_agent, false) = false
+		   AND COALESCE(scim_managed, false) = false
+		   AND offboarded_at IS NULL AND scim_deleted_at IS NULL
+		FROM users WHERE id = ?
+	`, userID).Scan(&eligible)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return eligible, nil
+}
+
 // createUser creates a new local user from an LDAP entry.
 func (s *SyncService) createUser(configID int, ldapUser LDAPUser) error {
 	// Check if user already exists by email
+	email := strings.ToLower(strings.TrimSpace(ldapUser.Email))
 	var existingID int
-	err := s.db.QueryRow("SELECT id FROM users WHERE email = ?", strings.ToLower(ldapUser.Email)).Scan(&existingID)
+	var isActive, isAgent, scimManaged, offboarded, scimDeleted bool
+	err := s.db.QueryRow(`
+		SELECT id, COALESCE(is_active, false), COALESCE(is_agent, false), COALESCE(scim_managed, false),
+		       offboarded_at IS NOT NULL, scim_deleted_at IS NOT NULL
+		FROM users WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1
+	`, email).Scan(&existingID, &isActive, &isAgent, &scimManaged, &offboarded, &scimDeleted)
 	if err == nil {
-		// User exists - just create mapping
+		if !isActive || isAgent || scimManaged || offboarded || scimDeleted {
+			return fmt.Errorf("existing account is managed by another source, disabled, or retired")
+		}
+		var mappings int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ldap_user_mappings WHERE user_id = ?`, existingID).Scan(&mappings); err != nil {
+			return err
+		}
+		if mappings > 0 {
+			return fmt.Errorf("existing account is already mapped to an LDAP directory")
+		}
 		_, err = s.db.ExecWrite(`
 			INSERT INTO ldap_user_mappings (config_id, user_id, ldap_dn, ldap_uid)
 			VALUES (?, ?, ?, ?)
@@ -259,6 +321,13 @@ func (s *SyncService) createUser(configID int, ldapUser LDAPUser) error {
 
 // updateUser updates an existing user from LDAP data.
 func (s *SyncService) updateUser(userID int, ldapUser LDAPUser) error {
+	eligible, err := s.isEligibleLDAPUser(userID)
+	if err != nil {
+		return err
+	}
+	if !eligible {
+		return fmt.Errorf("user is managed by another source or retired")
+	}
 	firstName := ldapUser.FirstName
 	lastName := ldapUser.LastName
 	if firstName == "" && lastName == "" && ldapUser.DisplayName != "" {
@@ -269,9 +338,10 @@ func (s *SyncService) updateUser(userID int, ldapUser LDAPUser) error {
 		}
 	}
 
-	_, err := s.db.ExecWrite(`
-		UPDATE users SET first_name = ?, last_name = ?, email = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE id = ?
+	_, err = s.db.ExecWrite(`
+		UPDATE users SET first_name = ?, last_name = ?, email = ?, is_active = true, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND COALESCE(is_agent, false) = false
+		  AND COALESCE(scim_managed, false) = false AND offboarded_at IS NULL AND scim_deleted_at IS NULL
 	`, firstName, lastName, strings.ToLower(ldapUser.Email), userID)
 	return err
 }

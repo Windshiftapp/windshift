@@ -15,6 +15,7 @@
     itemId = undefined,
     isPersonalWorkspace = false,
     allowImageUpload = true,
+    uploadInternal = false,
     enablePageLinks = false,
     composerTestId = undefined,
     editorTestId,
@@ -50,6 +51,7 @@
         compact={true}
         testId={composerTestId}
         {allowImageUpload}
+        {uploadInternal}
         {enablePageLinks}
         {workspaceId}
         {itemId}

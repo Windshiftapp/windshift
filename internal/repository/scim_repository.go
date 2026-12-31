@@ -107,10 +107,10 @@ func (r *SCIMRepository) GetUserByID(id int) (*models.User, error) {
 	err := r.db.QueryRow(`
 		SELECT id, email, username, first_name, last_name, is_active,
 		       scim_external_id, COALESCE(scim_managed, false), COALESCE(is_agent, false),
-		       created_at, updated_at
+		       offboarded_at IS NOT NULL, scim_deleted_at IS NOT NULL, created_at, updated_at
 		FROM users WHERE id = ? AND scim_deleted_at IS NULL
 	`, id).Scan(&user.ID, &user.Email, &user.Username, &user.FirstName, &user.LastName,
-		&user.IsActive, &scimExternalID, &user.SCIMManaged, &user.IsAgent,
+		&user.IsActive, &scimExternalID, &user.SCIMManaged, &user.IsAgent, &user.Offboarded, &user.SCIMDeleted,
 		&user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -126,15 +126,26 @@ func (r *SCIMRepository) GetUserByEmail(email string) (*models.User, error) {
 	var user models.User
 	err := r.db.QueryRow(`
 		SELECT id, email, username, first_name, last_name, is_active,
-		       COALESCE(scim_managed, false), created_at, updated_at
-		FROM users WHERE email = ?
+		       COALESCE(scim_managed, false), COALESCE(is_agent, false),
+		       offboarded_at IS NOT NULL, scim_deleted_at IS NOT NULL, created_at, updated_at
+		FROM users WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1
 	`, email).Scan(&user.ID, &user.Email, &user.Username,
 		&user.FirstName, &user.LastName, &user.IsActive,
-		&user.SCIMManaged, &user.CreatedAt, &user.UpdatedAt)
+		&user.SCIMManaged, &user.IsAgent, &user.Offboarded, &user.SCIMDeleted,
+		&user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	return &user, nil
+}
+
+// IsUserLDAPManaged reports whether the user is linked to an LDAP directory.
+// SCIM must not adopt an LDAP-managed account; the directory integration would
+// otherwise fight over the same identity and lifecycle fields.
+func (r *SCIMRepository) IsUserLDAPManaged(userID int) bool {
+	var managed bool
+	err := r.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM ldap_user_mappings WHERE user_id = ?)`, userID).Scan(&managed)
+	return err == nil && managed
 }
 
 // UsernameExists reports whether any user row already holds the username.
@@ -146,14 +157,30 @@ func (r *SCIMRepository) UsernameExists(username string) bool {
 	return err == nil
 }
 
+// UsernameOwnedByOther reports whether username belongs to a different row.
+func (r *SCIMRepository) UsernameOwnedByOther(username string, excludeID int) bool {
+	var exists bool
+	err := r.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM users WHERE username = ? AND id != ?)`, username, excludeID).Scan(&exists)
+	return err == nil && exists
+}
+
 // AdoptUser links an existing local user to SCIM management.
 func (r *SCIMRepository) AdoptUser(id int, username, externalID string, isActive bool) error {
-	_, err := r.db.ExecWrite(`
+	result, err := r.db.ExecWrite(`
 		UPDATE users SET username = ?, scim_managed = true, scim_external_id = ?,
 		                 is_active = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE id = ?
+		WHERE id = ? AND COALESCE(is_agent, false) = false
+		  AND offboarded_at IS NULL AND scim_deleted_at IS NULL
 	`, username, scimNullIfEmpty(externalID), isActive, id)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected, err := result.RowsAffected(); err != nil {
+		return err
+	} else if affected != 1 {
+		return fmt.Errorf("user is not eligible for SCIM adoption")
+	}
+	return nil
 }
 
 // CreateUser inserts a new SCIM-managed user and returns its ID.
@@ -174,17 +201,29 @@ func (r *SCIMRepository) CreateUser(email, username, firstName, lastName string,
 func (r *SCIMRepository) ReplaceUser(id int, email, username, firstName, lastName string, isActive bool, externalID string) (DeprovisionCascade, error) {
 	var cascade DeprovisionCascade
 	err := database.WithTx(r.db, func(tx database.Tx) error {
-		var wasActive bool
-		if err := tx.QueryRow(`SELECT COALESCE(is_active, false) FROM users WHERE id = ?`, id).Scan(&wasActive); err != nil {
+		var wasActive, isAgent, offboarded bool
+		if err := tx.QueryRow(`
+			SELECT COALESCE(is_active, false), COALESCE(is_agent, false), offboarded_at IS NOT NULL
+			FROM users WHERE id = ? AND scim_deleted_at IS NULL
+		`, id).Scan(&wasActive, &isAgent, &offboarded); err != nil {
 			return fmt.Errorf("failed to load user state: %w", err)
 		}
-		if _, err := tx.Exec(`
+		if isAgent || offboarded {
+			return fmt.Errorf("user is not eligible for SCIM update")
+		}
+		result, err := tx.Exec(`
 			UPDATE users SET email = ?, username = ?, first_name = ?, last_name = ?,
 			                 is_active = ?, scim_external_id = ?, scim_managed = true,
 			                 updated_at = CURRENT_TIMESTAMP
-			WHERE id = ?
-		`, email, username, firstName, lastName, isActive, scimNullIfEmpty(externalID), id); err != nil {
+			WHERE id = ? AND COALESCE(is_agent, false) = false AND offboarded_at IS NULL AND scim_deleted_at IS NULL
+		`, email, username, firstName, lastName, isActive, scimNullIfEmpty(externalID), id)
+		if err != nil {
 			return fmt.Errorf("failed to replace user: %w", err)
+		}
+		if affected, err := result.RowsAffected(); err != nil {
+			return err
+		} else if affected != 1 {
+			return fmt.Errorf("user is not eligible for SCIM update")
 		}
 		if wasActive && !isActive {
 			var err error
@@ -217,9 +256,15 @@ type SCIMUserPatch struct {
 func (r *SCIMRepository) ApplyUserPatch(id int, patch SCIMUserPatch) (DeprovisionCascade, error) {
 	var cascade DeprovisionCascade
 	err := database.WithTx(r.db, func(tx database.Tx) error {
-		var wasActive bool
-		if err := tx.QueryRow(`SELECT COALESCE(is_active, false) FROM users WHERE id = ?`, id).Scan(&wasActive); err != nil {
+		var wasActive, isAgent, offboarded bool
+		if err := tx.QueryRow(`
+			SELECT COALESCE(is_active, false), COALESCE(is_agent, false), offboarded_at IS NOT NULL
+			FROM users WHERE id = ? AND scim_deleted_at IS NULL
+		`, id).Scan(&wasActive, &isAgent, &offboarded); err != nil {
 			return fmt.Errorf("failed to load user state: %w", err)
+		}
+		if isAgent || offboarded {
+			return fmt.Errorf("user is not eligible for SCIM update")
 		}
 
 		sets := []string{"updated_at = CURRENT_TIMESTAMP"}
@@ -251,8 +296,14 @@ func (r *SCIMRepository) ApplyUserPatch(id int, patch SCIMUserPatch) (Deprovisio
 		}
 
 		args = append(args, id)
-		if _, err := tx.Exec(`UPDATE users SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...); err != nil {
+		result, err := tx.Exec(`UPDATE users SET `+strings.Join(sets, ", ")+` WHERE id = ? AND COALESCE(is_agent, false) = false AND offboarded_at IS NULL AND scim_deleted_at IS NULL`, args...)
+		if err != nil {
 			return fmt.Errorf("failed to apply user patch: %w", err)
+		}
+		if affected, err := result.RowsAffected(); err != nil {
+			return err
+		} else if affected != 1 {
+			return fmt.Errorf("failed to apply user patch: user is not eligible for SCIM update")
 		}
 
 		if wasActive && patch.SetActive != nil && !*patch.SetActive {
@@ -279,6 +330,7 @@ func (r *SCIMRepository) TombstoneUser(id int) (DeprovisionCascade, error) {
 			UPDATE users
 			SET is_active = false, scim_deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
 			WHERE id = ? AND scim_deleted_at IS NULL
+			  AND COALESCE(is_agent, false) = false AND offboarded_at IS NULL
 		`, id)
 		if err != nil {
 			return fmt.Errorf("failed to tombstone user: %w", err)

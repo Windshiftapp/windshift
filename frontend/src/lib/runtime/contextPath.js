@@ -22,10 +22,6 @@ export function contextPath() {
   return raw.endsWith('/') ? raw.slice(0, -1) : raw;
 }
 
-export function isContextPathEnabled() {
-  return contextPath() !== '';
-}
-
 export function publicBaseURL() {
   if (typeof window === 'undefined') return contextPath();
   return `${window.location.origin}${contextPath()}`;

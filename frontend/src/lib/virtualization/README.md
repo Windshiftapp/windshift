@@ -22,6 +22,10 @@ by pinned `@tanstack/virtual-core`. The base has no domain stores or fetching.
   objects are deliberately not the restoration key, since they change on remount.
   The 20-entry LRU is audience-scoped, not automatically root-scoped.
 - Pass a `layoutRevision` when columns or other row geometry inputs change.
+- Pass `scrollResetKey` when only part of an identity (such as search results)
+  should keep the viewport offset instead of resetting to the list start. Use
+  `preserveViewport` while a surface keeps that offset across same-identity row
+  swaps.
 - Keep selection, permissions, actions, pagination, rank logic and data caches
   in the consumer. Virtualization never loads additional data.
 

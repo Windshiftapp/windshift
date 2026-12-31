@@ -154,7 +154,10 @@ func (s *UserReadService) ListAdmin(pagination PaginationParams) ([]models.User,
 
 func (s *UserReadService) ResetUserPassword(id int, hash string, requiresReset bool) (*repository.UpdateProfileSnapshot, error) {
 	return s.revokeAdminSessions(id, func(repo *repository.UserRepository, target *repository.UpdateProfileSnapshot) error {
-		if target.Offboarded {
+		if target.SCIMManaged {
+			return ErrUserManagedExternally
+		}
+		if target.Offboarded || target.SCIMDeleted {
 			return ErrUserOffboarded
 		}
 		return repo.SetPassword(id, hash, requiresReset)
@@ -163,10 +166,13 @@ func (s *UserReadService) ResetUserPassword(id int, hash string, requiresReset b
 
 func (s *UserReadService) ActivateUser(id int) (*repository.UpdateProfileSnapshot, error) {
 	return s.revokeAdminSessions(id, func(repo *repository.UserRepository, target *repository.UpdateProfileSnapshot) error {
+		if target.SCIMManaged {
+			return ErrUserManagedExternally
+		}
 		if target.IsActive {
 			return ErrUserAlreadyActive
 		}
-		if target.Offboarded {
+		if target.Offboarded || target.SCIMDeleted {
 			return ErrUserOffboarded
 		}
 		return repo.SetActive(id, true)
@@ -232,7 +238,7 @@ func (s *UserReadService) UpdateAdmin(id int, update AdminUserUpdate) (*AdminUse
 	if before.SCIMManaged {
 		return nil, ErrUserManagedExternally
 	}
-	if before.Offboarded && update.IsActive != nil && *update.IsActive {
+	if (before.Offboarded || before.SCIMDeleted) && update.IsActive != nil && *update.IsActive {
 		return nil, ErrUserOffboarded
 	}
 

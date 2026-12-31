@@ -80,19 +80,6 @@ func (r *E2BRepository) LeaseFresh(ctx context.Context, now time.Time) (bool, er
 	return n == 1, nil
 }
 
-// LeaseHeld reports whether owner holds an unexpired lease.
-func (r *E2BRepository) LeaseHeld(ctx context.Context, owner string, now time.Time) (bool, error) {
-	var n int
-	err := r.db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM e2b_controller_lease
-		WHERE id = 1 AND owner = ? AND lease_until IS NOT NULL AND lease_until >= ?
-	`, owner, now).Scan(&n)
-	if err != nil {
-		return false, fmt.Errorf("e2b lease held: %w", err)
-	}
-	return n == 1, nil
-}
-
 // SetAPIKey stores the encrypted pool API key.
 func (r *E2BRepository) SetAPIKey(ctx context.Context, capabilityID int, ciphertext string, now time.Time) error {
 	_, err := r.db.ExecWriteContext(ctx, `
