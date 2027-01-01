@@ -126,6 +126,21 @@ type OnCallEscalationPolicyRequest struct {
 	IsActive    *bool  `json:"is_active,omitempty"`
 }
 
+// IncidentSnoozeRequest extends an active incident's paging pause.
+type IncidentSnoozeRequest struct {
+	Until string `json:"until"` // RFC3339 timestamp
+}
+
+// IncidentIntakeRequest triggers an incident for an item from automation or an
+// inbound alert webhook. DedupKey makes repeated deliveries idempotent.
+type IncidentIntakeRequest struct {
+	ItemID   int    `json:"item_id"`
+	PolicyID *int   `json:"policy_id,omitempty"`
+	Urgency  string `json:"urgency,omitempty"`
+	Source   string `json:"source,omitempty"`
+	DedupKey string `json:"dedup_key,omitempty"`
+}
+
 // OnCallEscalationRule represents a step in an escalation chain
 type OnCallEscalationRule struct {
 	ID                     int       `json:"id"`
@@ -219,6 +234,8 @@ type Incident struct {
 	EscalationStep        int        `json:"escalation_step"`
 	EscalationRepeatCount int        `json:"escalation_repeat_count"`
 	NextEscalationAt      *time.Time `json:"next_escalation_at,omitempty"`
+	DedupKey              string     `json:"dedup_key,omitempty"`
+	SnoozedUntil          *time.Time `json:"snoozed_until,omitempty"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`
 	// Joined fields
@@ -230,6 +247,7 @@ type Incident struct {
 	TeamName           string `json:"team_name,omitempty"`
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedByName     string `json:"resolved_by_name,omitempty"`
+	CanRespond         bool   `json:"can_respond,omitempty"`
 }
 
 // IncidentTriggerRequest is the body for declaring an incident on an item.

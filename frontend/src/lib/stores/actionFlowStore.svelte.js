@@ -6,6 +6,13 @@ export const actionFlowStore = createActionFlowStore({
     set_field: { field_name: '', value: '' },
     set_status: { status_id: null },
     add_comment: { content: '', is_private: false },
+    manage_incident: {
+      action: 'trigger',
+      policy_id: null,
+      urgency: 'high',
+      dedup_key: '',
+      snooze_minutes: 60,
+    },
     notify_user: {
       recipient_type: 'assignee',
       recipients: ['assignee'],

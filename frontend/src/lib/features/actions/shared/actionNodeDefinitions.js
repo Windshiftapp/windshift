@@ -14,6 +14,7 @@ import PlusSquare from '@lucide/svelte/icons/plus-square';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import ScanText from '@lucide/svelte/icons/scan-text';
 import Send from '@lucide/svelte/icons/send';
+import Siren from '@lucide/svelte/icons/siren';
 import Tag from '@lucide/svelte/icons/tag';
 import UsersRound from '@lucide/svelte/icons/users-round';
 import Zap from '@lucide/svelte/icons/zap';
@@ -24,6 +25,7 @@ export const actionNodeDefinitions = {
   set_status: { icon: RefreshCw, accent: 'teal', layout: 'step', labelKey: 'setStatus' },
   add_comment: { icon: MessageSquare, accent: 'orange', layout: 'step', labelKey: 'addComment' },
   notify_user: { icon: Bell, accent: 'purple', layout: 'step', labelKey: 'notifyUser' },
+  manage_incident: { icon: Siren, accent: 'orange', layout: 'step', labelKey: 'manageIncident' },
   condition: { icon: HelpCircle, accent: 'yellow', layout: 'condition', labelKey: 'condition' },
   update_asset: { icon: Database, accent: 'teal', layout: 'step', labelKey: 'updateAsset' },
   create_asset: { icon: PlusSquare, accent: 'green', layout: 'step', labelKey: 'createAsset' },

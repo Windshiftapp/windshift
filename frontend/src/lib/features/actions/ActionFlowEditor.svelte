@@ -896,6 +896,72 @@
             onChange={(change) => store.updateNodeConfig(selectedNode.id, change)} />
         {/key}
       {/if}
+    {:else if selectedNode.type === 'manage_incident'}
+      {@const incidentAction = selectedNode.data?.config?.action || 'trigger'}
+      <div>
+        <label for="config-incident-action" class="block text-xs mb-1">{t('actions.config.incidentAction')}</label>
+        <Select
+          id="config-incident-action"
+          options={[
+            { value: 'trigger', label: t('actions.config.incidentActionTrigger') },
+            { value: 'acknowledge', label: t('actions.config.incidentActionAcknowledge') },
+            { value: 'unacknowledge', label: t('actions.config.incidentActionUnacknowledge') },
+            { value: 'resolve', label: t('actions.config.incidentActionResolve') },
+            { value: 'snooze', label: t('actions.config.incidentActionSnooze') },
+          ]}
+          value={incidentAction}
+          onchange={(v) => store.updateNodeConfig(selectedNode.id, { action: v })}
+          size="small"
+        />
+      </div>
+      {#if incidentAction === 'trigger'}
+        <div>
+          <label for="config-incident-policy" class="block text-xs mb-1">{t('actions.config.incidentPolicyId')}</label>
+          <Input
+            id="config-incident-policy"
+            type="number"
+            min="1"
+            value={selectedNode.data?.config?.policy_id ?? ''}
+            oninput={(e) => store.updateNodeConfig(selectedNode.id, { policy_id: e.currentTarget.value ? parseInt(e.currentTarget.value) : null })}
+            size="small"
+          />
+        </div>
+        <div>
+          <label for="config-incident-urgency" class="block text-xs mb-1">{t('actions.config.incidentUrgency')}</label>
+          <Select
+            id="config-incident-urgency"
+            options={[
+              { value: 'high', label: t('actions.config.incidentUrgencyHigh') },
+              { value: 'low', label: t('actions.config.incidentUrgencyLow') },
+            ]}
+            value={selectedNode.data?.config?.urgency || 'high'}
+            onchange={(v) => store.updateNodeConfig(selectedNode.id, { urgency: v })}
+            size="small"
+          />
+        </div>
+        <div>
+          <label for="config-incident-dedup" class="block text-xs mb-1">{t('actions.config.incidentDedupKey')}</label>
+          <Input
+            id="config-incident-dedup"
+            value={selectedNode.data?.config?.dedup_key || ''}
+            oninput={(e) => store.updateNodeConfig(selectedNode.id, { dedup_key: e.currentTarget.value })}
+            size="small"
+          />
+        </div>
+      {/if}
+      {#if incidentAction === 'snooze'}
+        <div>
+          <label for="config-incident-snooze" class="block text-xs mb-1">{t('actions.config.incidentSnoozeMinutes')}</label>
+          <Input
+            id="config-incident-snooze"
+            type="number"
+            min="1"
+            value={selectedNode.data?.config?.snooze_minutes ?? 60}
+            oninput={(e) => store.updateNodeConfig(selectedNode.id, { snooze_minutes: parseInt(e.currentTarget.value) || 60 })}
+            size="small"
+          />
+        </div>
+      {/if}
     {:else if selectedNode.type === 'notify_user'}
       <div>
         <label for="config-recipient-type" class="block text-xs mb-1">{t('actions.config.recipientType')}</label>

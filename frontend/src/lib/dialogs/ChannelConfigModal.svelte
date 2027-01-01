@@ -150,7 +150,10 @@
     'item.updated',
     'item.deleted',
     'item.assigned',
-    'status.changed'
+    'status.changed',
+    'incident.triggered',
+    'incident.acknowledged',
+    'incident.resolved'
   ]);
 
   // Channel basic info form

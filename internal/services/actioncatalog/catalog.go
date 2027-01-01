@@ -256,6 +256,14 @@ func Build() (*Catalog, error) {
 	}); err != nil {
 		return nil, err
 	}
+	if err := registerNode[models.ManageIncidentNodeConfig](c, nodeSpec{
+		Type:        models.ActionNodeManageIncident,
+		Label:       "Manage incident",
+		Description: "Trigger, acknowledge, unacknowledge, resolve, or snooze the incident on the current work item.",
+		Category:    CategoryAssignment,
+	}); err != nil {
+		return nil, err
+	}
 	if err := registerNode[models.ConditionNodeConfig](c, nodeSpec{
 		Type:        models.ActionNodeCondition,
 		Label:       "Condition",
@@ -527,6 +535,7 @@ var AllActionNodeTypes = []models.ActionNodeType{
 	models.ActionNodeCreateMilestone,
 	models.ActionNodeExecuteScript,
 	models.ActionNodeRunCodingAgent,
+	models.ActionNodeManageIncident,
 }
 
 // AllActionTriggerTypes is the trigger counterpart of AllActionNodeTypes.

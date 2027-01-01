@@ -798,6 +798,9 @@ type Deps struct {
 	SLAMetrics *services.SLAMetricService
 	// Notifications serves the authenticated caller's notification inbox.
 	Notifications notificationInbox
+	// OnCall and Incidents serve the incident paging surface.
+	OnCall    *repository.OnCallRepository
+	Incidents *services.IncidentService
 }
 
 // RegisterRoutes validates dependencies and mounts the canonical inventory twice.
@@ -1082,6 +1085,7 @@ func buildRoutes(deps Deps) []route {
 	registerSLAMetricRoutes(&builder, deps)
 	registerTicketImportRoutes(&builder, deps.TicketImport)
 	registerJiraCSVRoutes(&builder, deps)
+	registerIncidentRoutes(&builder, deps)
 	applyEmbeddedContractMetadata(builder.routes, contractMetadataJSON)
 	applyAuditSpecs(builder.routes)
 	return builder.routes
@@ -1451,6 +1455,9 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, stringQuery("search", "Case-insensitive requirement search."))
 	case "GET /approvals/mine":
 		upsertParameter(route, stringQuery("status", "Restricts approvals to one decision status."))
+	case "GET /incidents":
+		upsertParameter(route, enumQuery("status", "Restricts incidents by lifecycle state; defaults to active (triggered or acknowledged).", "active", "all", "triggered", "acknowledged", "resolved"))
+		upsertParameter(route, positiveIDQuery("policy_id", "Restricts incidents to one escalation policy."))
 	case "GET /workspaces/{workspace_id}/pages/search":
 		upsertParameter(route, stringQuery("q", "Page title and content search text."))
 		upsertParameter(route, integerQuery("limit", "Maximum number of matches.", 100, 20))

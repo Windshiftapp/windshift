@@ -15,6 +15,7 @@
   let { itemId, diagram = null, readOnly = false, onClose = () => {}, onSave = () => {} } = $props();
 
   let editorComponent = $state(null);
+  let editorReady = $state(false);
   let diagramName = $state('');
   let initialData = $state(null);
   let loadingSeed = $state(false);
@@ -74,7 +75,7 @@
       errorToast(t('components.diagram.nameRequired'));
       return;
     }
-    if (!editorComponent) return;
+    if (!editorComponent || !editorReady) return;
 
     try {
       saving = true;
@@ -155,7 +156,7 @@
           {readOnly ? t('common.close') : t('common.cancel')}
         </Button>
         {#if !readOnly}
-        <Button variant="primary" disabled={saving || loadingSeed} loading={saving} onclick={handleSave}>
+        <Button variant="primary" disabled={saving || loadingSeed || !editorReady} loading={saving} onclick={handleSave}>
           {saving ? t('common.saving') : t('common.save')}
         </Button>
         {/if}
@@ -174,6 +175,7 @@
           bind:this={editorComponent}
           initialData={initialData}
           onChange={handleEditorChange}
+          onReady={() => { editorReady = true; }}
           theme={themeStore.resolvedTheme}
         />
       {/if}

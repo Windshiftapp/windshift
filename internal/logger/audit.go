@@ -1042,6 +1042,11 @@ const (
 	ActionOnCallPolicyUpdate    = "oncall.policy.update"
 	ActionOnCallPolicyDelete    = "oncall.policy.delete"
 	ActionOnCallPolicySetRules  = "oncall.policy.set_rules"
+	ActionIncidentTrigger       = "incident.trigger"
+	ActionIncidentAcknowledge   = "incident.acknowledge"
+	ActionIncidentUnacknowledge = "incident.unacknowledge"
+	ActionIncidentResolve       = "incident.resolve"
+	ActionIncidentSnooze        = "incident.snooze"
 
 	// Board configuration
 	ActionBoardConfigCreate = "board_configuration.create"
@@ -1249,6 +1254,7 @@ const (
 	ResourceOnCallLayer          = "oncall_layer"
 	ResourceOnCallOverride       = "oncall_override"
 	ResourceOnCallPolicy         = "oncall_policy"
+	ResourceIncident             = "incident"
 	ResourceBoardConfiguration   = "board_configuration"
 	ResourceWebhook              = "webhook"
 	ResourceRequestTypeConfig    = "request_type_config"

@@ -429,8 +429,23 @@ func (v *ItemFieldValidator) applyAssignee(item *models.Item, updateData map[str
 
 // applyTeam validates the team foreign key and that the team is active.
 func (v *ItemFieldValidator) applyTeam(item *models.Item, updateData map[string]any, _ int) error {
+	oldTeamID := item.TeamID
 	if err := v.ValidateNullableIDField(updateData, "team_id", &item.TeamID, "teams", "Team"); err != nil {
 		return err
+	}
+	changedValue := (oldTeamID == nil) != (item.TeamID == nil) ||
+		(oldTeamID != nil && item.TeamID != nil && *oldTeamID != *item.TeamID)
+	if _, changed := updateData["team_id"]; changed && changedValue && item.ID > 0 {
+		var open int
+		if err := v.db.QueryRow(`
+			SELECT COUNT(*) FROM incidents
+			WHERE item_id = ? AND status IN ('triggered', 'acknowledged')
+		`, item.ID).Scan(&open); err != nil {
+			return fmt.Errorf("failed to check open incidents: %w", err)
+		}
+		if open > 0 {
+			return &ValidationError{Field: "team_id", Message: "Team cannot be changed while an incident is open"}
+		}
 	}
 	if _, changed := updateData["team_id"]; changed && item.TeamID != nil {
 		var isActive bool

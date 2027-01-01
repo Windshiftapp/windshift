@@ -4,6 +4,7 @@
  */
 
 import { createLocale } from '../createLocale.js';
+import incidentReconciliation from './incidentReconciliation.js';
 import actions from './actions.js';
 import admin from './admin.js';
 import analytics from './analytics.js';
@@ -52,4 +53,5 @@ export default createLocale({
   mobile,
   email,
   tooltips,
+  incidentReconciliation,
 });
