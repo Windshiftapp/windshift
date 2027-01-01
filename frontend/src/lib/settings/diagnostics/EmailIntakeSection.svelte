@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { ICON_STROKE } from '../../utils/iconDefaults.js';
   import IconInbox from '@tabler/icons-svelte-runes/icons/inbox';
   import IconMailExclamation from '@tabler/icons-svelte-runes/icons/mail-exclamation';
@@ -52,8 +53,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Email intake: held and skipped mail"
-  subtitle="Bounces and auto-replies that were deliberately not turned into work items, kept here so delivery failures and responder loops stay visible without cluttering the backlog."
+  title={t('migratedCopy.emailIntakeSection.emailIntakeHeldAndSkippedMail')}
+  subtitle={t('migratedCopy.emailIntakeSection.bouncesAndAutoRepliesThatWereDeliberatelyNotTurnedIntoWorkItemsKeptHer')}
   dataTestId="diagnostics-email-intake"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -70,12 +71,12 @@
               {total} held or skipped message{total === 1 ? '' : 's'}
             </div>
             <div class="text-xs" style="color: var(--ds-text-subtle);">
-              Not created as work items; recorded for diagnostics only.
+              {t('migratedCopy.emailIntakeSection.notCreatedAsWorkItemsRecordedForDiagnosticsOnly')}
             </div>
           </div>
         </div>
         <label class="text-sm flex items-center gap-2" style="color: var(--ds-text-subtle);">
-          Window
+          {t('migratedCopy.emailIntakeSection.window')}
           <select
             bind:value={window}
             onchange={load}
@@ -94,7 +95,7 @@
     {#if !view.loading && !view.error && total === 0}
       <Card variant="outlined">
         <p class="text-sm" style="color: var(--ds-text-subtle);">
-          No held or skipped mail in this window.
+          {t('migratedCopy.emailIntakeSection.noHeldOrSkippedMailInThisWindow')}
         </p>
       </Card>
     {:else if !view.error}
@@ -113,11 +114,11 @@
           <table class="w-full text-sm" data-testid="email-intake-table">
             <thead>
               <tr class="text-left text-xs uppercase tracking-wide" style="color: var(--ds-text-subtle);">
-                <th class="py-2 pr-4 font-medium">Received</th>
-                <th class="py-2 pr-4 font-medium">Type</th>
-                <th class="py-2 pr-4 font-medium">From</th>
-                <th class="py-2 pr-4 font-medium">Subject</th>
-                <th class="py-2 pr-4 font-medium">Mailbox</th>
+                <th class="py-2 pr-4 font-medium">{t('migratedCopy.emailIntakeSection.received')}</th>
+                <th class="py-2 pr-4 font-medium">{t('common.type')}</th>
+                <th class="py-2 pr-4 font-medium">{t('actions.preview.from')}</th>
+                <th class="py-2 pr-4 font-medium">{t('actions.preview.subject')}</th>
+                <th class="py-2 pr-4 font-medium">{t('channel.mailbox')}</th>
               </tr>
             </thead>
             <tbody>

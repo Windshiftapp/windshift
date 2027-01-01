@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import DataTable from '../../components/DataTable.svelte';
   import {
     getSchedulerRuns,
@@ -95,8 +96,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Background scheduler runs (last 24h)"
-  subtitle="Every tick of every in-process scheduler is recorded. Auto-refreshes every 30s."
+  title={t('migratedCopy.schedulerRunsSection.backgroundSchedulerRunsLast24h')}
+  subtitle={t('migratedCopy.schedulerRunsSection.everyTickOfEveryInProcessSchedulerIsRecordedAutoRefreshesEvery30s')}
   dataTestId="diagnostics-scheduler-runs"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -122,12 +123,12 @@
     />
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Per-scheduler summary</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.schedulerRunsSection.perSchedulerSummary')}</h4>
       <DataTable
         columns={statsColumns}
         data={orderedStats}
         keyField="scheduler_name"
-        emptyMessage="No scheduler runs in the last 24h. Most schedulers tick every 5 minutes; the briefing scheduler ticks every 6 hours."
+        emptyMessage={t('migratedCopy.schedulerRunsSection.noSchedulerRunsInTheLast24hMostSchedulersTickEvery5MinutesTheBriefingS')}
       >
         {#snippet items(s)}
           {@const itemLabel = ITEM_LABELS[s.scheduler_name] || ''}
@@ -137,11 +138,11 @@
     </div>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Recent failures</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.actionLogsSection.recentFailures')}</h4>
       <DiagnosticsFailuresTable
         columns={failureColumns}
         rows={failuresOnly}
-        emptyMessage="No failed scheduler runs in the last 24h."
+        emptyMessage={t('migratedCopy.schedulerRunsSection.noFailedSchedulerRunsInTheLast24h')}
       />
     </div>
   {/snippet}

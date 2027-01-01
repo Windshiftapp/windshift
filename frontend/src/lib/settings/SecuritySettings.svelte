@@ -299,7 +299,7 @@
     <!-- Public Boards Settings -->
     <SecuritySettingPanel
       icon={Globe}
-      title="Public boards"
+      title={t('migratedCopy.publicBoards.publicBoards')}
       description="Allow external board publications"
       spaced={false}
     >
@@ -315,7 +315,7 @@
       {/snippet}
 
       <p class="text-xs mt-2 text-ds-text-subtle">
-        Pausing retains publication settings and URLs. Re-enabling resumes boards that have not been disabled or revoked.
+        {t('migratedCopy.securitySettings.pausingRetainsPublicationSettingsAndUrlsReEnablingResumesBoardsThatHav')}
       </p>
 
       {#if !publicBoardsEnabled}
@@ -578,7 +578,7 @@
                         <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-brand-bold); color: white;">{t('securitySettings.admin')}</span>
                       {/if}
                       {#if user.has_sso}
-                        <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text);">SSO</span>
+                        <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text);">{t('migratedCopy.securitySettings.sso')}</span>
                       {/if}
                     </div>
                   </div>
@@ -610,7 +610,7 @@
           <div class="mt-4">
             <AlertBox variant="success" class="security-fallback-alert">
               <strong>{t('securitySettings.fallbackDisabled')}:</strong> {t('securitySettings.fallbackDisabledDescription')}
-              {t('securitySettings.enableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code> {t('common.or')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">ENABLE_ADMIN_FALLBACK=true</code>.
+              {t('securitySettings.enableFallback')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">--enable-fallback</code> {t('common.or')} <code class="px-1 py-0.5 rounded" style="background: var(--ds-background-neutral);">{t('migratedCopy.securitySettings.enableAdminFallbackTrue')}</code>.
             </AlertBox>
           </div>
         {/if}

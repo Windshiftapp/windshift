@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconCircleCheck from '@tabler/icons-svelte-runes/icons/circle-check';
   import IconDatabase from '@tabler/icons-svelte-runes/icons/database';
@@ -70,7 +71,7 @@
 </script>
 
 <DiagnosticsSection
-  title="Fractional index health"
+  title={t('migratedCopy.fracIndexSection.fractionalIndexHealth')}
   subtitle={`Inspects the persisted state of <code>items.frac_index</code> — column collation, linguistic vs byte-wise ordering, and the next key the generator would emit. Auto-refreshes every 30s.`}
   dataTestId="diagnostics-frac-index"
   onLoad={load}
@@ -103,7 +104,7 @@
       <div>
         <h4 class="text-sm font-medium mb-3 flex items-center gap-1.5" style="color: var(--ds-text);">
           <IconDatabase class="w-4 h-4" />
-          Database state
+          {t('migratedCopy.fracIndexSection.databaseState')}
         </h4>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
@@ -152,7 +153,7 @@
       </div>
 
       <div>
-        <h3 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Top 10 keys (byte-ordered)</h3>
+        <h3 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.fracIndexSection.top10KeysByteOrdered')}</h3>
         <DataTable
           columns={top10Columns}
           data={top10Rows}

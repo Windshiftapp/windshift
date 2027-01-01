@@ -603,7 +603,7 @@
           <BasePicker
             bind:value={formData.provider_type}
             items={providerTypes}
-            placeholder="Select provider type"
+            placeholder={t('migratedCopy.scmproviderManager.selectProviderType')}
             getValue={(item) => item.value}
             getLabel={(item) => item.label}
             onSelect={(item) => handleProviderTypeChange(item.value)}
@@ -616,7 +616,7 @@
           <BasePicker
             bind:value={formData.auth_method}
             items={availableAuthMethods}
-            placeholder="Select auth method"
+            placeholder={t('migratedCopy.scmproviderManager.selectAuthMethod')}
             getValue={(item) => item.value}
             getLabel={(item) => item.label}
             inputTestid="scm-provider-auth"
@@ -757,7 +757,7 @@
 
           {#if discoveredInstallations.length > 0}
             <div class="space-y-2">
-              <p class="text-xs" style="color: var(--ds-text-subtle);">Select an organization:</p>
+              <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.scmproviderManager.selectAnOrganization')}</p>
               <div class="grid gap-2">
                 {#each discoveredInstallations as installation (installation.id)}
                   <button
@@ -808,7 +808,7 @@
           <BasePicker
             bind:value={formData.workspace_restriction_mode}
             items={workspaceAccessOptions}
-            placeholder="Select access mode"
+            placeholder={t('migratedCopy.scmproviderManager.selectAccessMode')}
             getValue={(item) => item.value}
             getLabel={(item) => item.label}
           />
@@ -818,7 +818,7 @@
           <div class="space-y-2">
             <WorkspacePicker
               bind:value={allowedWorkspaceIds}
-              placeholder="Select allowed workspaces..."
+              placeholder={t('migratedCopy.scmproviderManager.selectAllowedWorkspaces')}
               label={t('settings.scmProviders.allowedWorkspaces')}
             />
             {#if allowedWorkspaceIds.length === 0}

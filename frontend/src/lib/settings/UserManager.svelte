@@ -635,9 +635,9 @@
 
 				{#if editingUser && editingUser.is_agent}
 					<div class="flex items-center gap-2">
-						<Lozenge appearance="new">Service user (agent)</Lozenge>
+						<Lozenge appearance="new">{t('migratedCopy.userManager.serviceUserAgent')}</Lozenge>
 						<span class="text-xs" style="color: var(--ds-text-subtle);">
-							The agent flag is immutable once set at creation.
+							{t('migratedCopy.userManager.theAgentFlagIsImmutableOnceSetAtCreation')}
 						</span>
 					</div>
 				{/if}
@@ -664,14 +664,14 @@
 				{#if emailSent}
 					<div class="flex items-start gap-3 p-3 bg-ds-success-subtle rounded-lg text-ds-text-success border border-ds-status-success-border">
 						<CheckCircle class="w-5 h-5 flex-shrink-0 mt-0.5" />
-						<p class="text-sm">An invitation email has been sent to <strong>{formData.email}</strong>.</p>
+						<p class="text-sm">{t('migratedCopy.userManager.anInvitationEmailHasBeenSentTo')} <strong>{formData.email}</strong>.</p>
 					</div>
 				{:else}
 					<div class="flex items-start gap-3 p-3 bg-ds-warning-subtle rounded-lg text-ds-text-warning border border-ds-status-warning-border">
 						<AlertTriangle class="w-5 h-5 flex-shrink-0 mt-0.5" />
 						<div>
-							<p class="text-sm">Email could not be sent.</p>
-							<p class="text-xs mt-1">SMTP might not be configured. You can manually share the link below with the user.</p>
+							<p class="text-sm">{t('migratedCopy.userManager.emailCouldNotBeSent')}</p>
+							<p class="text-xs mt-1">{t('migratedCopy.userManager.smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser')}</p>
 						</div>
 					</div>
 				{/if}
@@ -859,7 +859,7 @@
 			{#if mintedToken}
 				<div class="space-y-2">
 					<p class="text-sm" style="color: var(--ds-text);">
-						Copy this token now — you won't be able to see it again.
+						{t('migratedCopy.userManager.copyThisTokenNowYouWontBeAbleToSeeItAgain')}
 					</p>
 					<div class="flex items-center gap-2">
 						<code class="flex-1 border rounded px-3 py-2 text-sm font-mono select-all break-all" style="background-color: var(--ds-surface-sunken); border-color: var(--ds-border); color: var(--ds-text);">
@@ -935,7 +935,7 @@
 					<AlertBox message="Service users do not inherit an owner's workspace/page permissions. Grant this agent workspace roles or page ACLs separately; scopes only limit what the token may do." />
 				{/if}
 				<div class="space-y-2">
-					<Label color="default">Scopes</Label>
+					<Label color="default">{t('settings.scmProviders.scopes')}</Label>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto border rounded p-3" style="border-color: var(--ds-border);">
 						{#each agentScopeOptions as scope (scope.scope)}
 							<Checkbox

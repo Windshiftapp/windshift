@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import DataTable from '../../components/DataTable.svelte';
   import {
     getDomainEventDiagnostics,
@@ -86,8 +87,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Durable domain events"
-  subtitle="Database-backed delivery health. Replay retries a terminal failure; skip records an explicit exception and unblocks later events for the same consumer and aggregate."
+  title={t('migratedCopy.domainEventsSection.durableDomainEvents')}
+  subtitle={t('migratedCopy.domainEventsSection.databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn')}
   dataTestId="diagnostics-domain-events"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -97,7 +98,7 @@
   {#snippet children()}
     <form class="flex flex-wrap items-end gap-3" onsubmit={(event) => { event.preventDefault(); load(); }}>
       <label class="text-sm" style="color: var(--ds-text);">
-        Consumer
+        {t('migratedCopy.domainEventsSection.consumer')}
         <input
           data-testid="domain-events-consumer-filter"
           class="block mt-1 px-3 py-2 rounded-md border bg-transparent"
@@ -107,7 +108,7 @@
         />
       </label>
       <label class="text-sm" style="color: var(--ds-text);">
-        Workspace ID
+        {t('actions.placeholders.trigger.workspaceId')}
         <input
           data-testid="domain-events-workspace-filter"
           class="block mt-1 px-3 py-2 rounded-md border bg-transparent"
@@ -123,26 +124,26 @@
         type="submit"
         class="px-3 py-2 text-sm rounded-md border"
         style="border-color: var(--ds-border); background-color: var(--ds-surface-raised); color: var(--ds-text);"
-      >Apply filter</button>
+      >{t('migratedCopy.domainEventsSection.applyFilter')}</button>
     </form>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Consumer health</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.domainEventsSection.consumerHealth')}</h4>
       <DataTable
         columns={consumerColumns}
         data={view.data?.consumers ?? []}
         keyField="consumer_key"
-        emptyMessage="No durable consumers match this filter."
+        emptyMessage={t('migratedCopy.domainEventsSection.noDurableConsumersMatchThisFilter')}
       />
     </div>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Terminal failures</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.domainEventsSection.terminalFailures')}</h4>
       <DataTable
         columns={failureColumns}
         data={view.data?.failures ?? []}
         keyField="event_key"
-        emptyMessage="No terminal delivery failures match this filter."
+        emptyMessage={t('migratedCopy.domainEventsSection.noTerminalDeliveryFailuresMatchThisFilter')}
       >
         {#snippet lastError(row)}
           <span title={row.last_error}>{truncateText(row.last_error, 80) || '—'}</span>
@@ -154,7 +155,7 @@
               class="min-w-0 flex-1 px-2 py-1.5 text-sm rounded-md border bg-transparent"
               style="border-color: var(--ds-border);"
               bind:value={reasons[deliveryKey(row)]}
-              placeholder="Required reason"
+              placeholder={t('migratedCopy.domainEventsSection.requiredReason')}
             />
             <button
               data-testid={`domain-event-replay-${row.event_id}`}
@@ -163,7 +164,7 @@
               style="border-color: var(--ds-border); color: var(--ds-text);"
               disabled={performing[deliveryKey(row)]}
               onclick={() => changeDelivery(row, 'replay')}
-            >Replay</button>
+            >{t('migratedCopy.domainEventsSection.replay')}</button>
             <button
               data-testid={`domain-event-skip-${row.event_id}`}
               type="button"
@@ -171,7 +172,7 @@
               style="border-color: var(--ds-border-danger); color: var(--ds-text-danger);"
               disabled={performing[deliveryKey(row)]}
               onclick={() => changeDelivery(row, 'skip')}
-            >Skip</button>
+            >{t('testing.skip')}</button>
           </div>
         {/snippet}
       </DataTable>

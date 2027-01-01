@@ -452,7 +452,7 @@
                   {t('settings.sso.disabled')}
                 </Lozenge>
               {/if}
-              {#if provider.account_type === 'customer'}<Lozenge color="blue" size="md">Customer-only</Lozenge>{/if}
+              {#if provider.account_type === 'customer'}<Lozenge color="blue" size="md">{t('migratedCopy.ssosettings.customerOnly')}</Lozenge>{/if}
             </div>
             <div class="flex items-center gap-2">
               <Button variant="default" size="sm" dataTestid={`sso-edit-${provider.slug}`} onclick={() => openEditModal(provider)}>
@@ -793,7 +793,7 @@
 
       <!-- Checkboxes -->
       {:else if formData.provider_type === 'github'}
-        <Label for="sso-account-type">Account type</Label>
+        <Label for="sso-account-type">{t('migratedCopy.ssosettings.accountType')}</Label>
         <Select id="sso-account-type" disabled={showEditModal} bind:value={formData.account_type} options={[
           { value: 'internal', label: 'Internal users' },
           { value: 'customer', label: 'Portal-only customers' },
@@ -807,7 +807,7 @@
           id="github_organization"
           label={t('settings.sso.githubOrganization')}
           bind:value={formData.github_organization}
-          placeholder="Windshiftapp"
+          placeholder={t('migratedCopy.ssosettings.windshiftapp')}
           size="small"
         />
         <DescriptionText>{t('settings.sso.githubOrganizationHelp')}</DescriptionText>
