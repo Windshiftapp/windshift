@@ -60,7 +60,7 @@ func (r *SCMWebhookRepository) GetRepositoryAccess(ctx context.Context, repoID i
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.id = ?
+		WHERE wr.id = ? AND `+SCMConnectionUsableSQL+`
 	`, repoID).Scan(&access.WorkspaceID, &access.WorkspaceRepositoryID, &access.ConnectionID, &access.ProviderID,
 		&access.ProviderType, &access.RepositoryName, &access.RepositoryExternalID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -253,6 +253,7 @@ func (r *SCMWebhookRepository) GetTargetByKey(ctx context.Context, key string) (
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE sw.webhook_key = ? AND sw.is_active = true AND wr.is_active = true
+		  AND `+SCMConnectionUsableSQL+`
 	`, key).Scan(
 		&target.ID,
 		&target.WorkspaceRepositoryID,

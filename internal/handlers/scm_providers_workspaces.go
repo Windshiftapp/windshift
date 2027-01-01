@@ -51,7 +51,7 @@ func (h *SCMProviderHandler) GetProviderAllowedWorkspaces(w http.ResponseWriter,
 			   w.name as workspace_name, w.key as workspace_key
 		FROM scm_provider_workspace_allowlist a
 		JOIN workspaces w ON a.workspace_id = w.id
-		WHERE a.provider_id = ?
+		WHERE a.provider_id = ? AND COALESCE(w.is_personal, false) = false
 		ORDER BY w.name
 	`, providerID)
 	if err != nil {
@@ -107,11 +107,18 @@ func (h *SCMProviderHandler) AddWorkspaceToProviderAllowlist(w http.ResponseWrit
 		return
 	}
 
-	// Check if workspace exists
-	var workspaceExists bool
-	err := h.db.QueryRow("SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?)", req.WorkspaceID).Scan(&workspaceExists)
-	if err != nil || !workspaceExists {
-		respondNotFound(w, r, "workspace")
+	var isPersonal bool
+	err := h.db.QueryRow("SELECT COALESCE(is_personal, false) FROM workspaces WHERE id = ?", req.WorkspaceID).Scan(&isPersonal)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondNotFound(w, r, "workspace")
+		} else {
+			respondInternalError(w, r, err)
+		}
+		return
+	}
+	if isPersonal {
+		respondValidationError(w, r, "personal workspaces cannot use SCM providers")
 		return
 	}
 
@@ -199,6 +206,29 @@ func (h *SCMProviderHandler) UpdateProviderAllowedWorkspaces(w http.ResponseWrit
 		return
 	}
 
+	seenWorkspaceIDs := make(map[int]bool, len(req.WorkspaceIDs))
+	for _, workspaceID := range req.WorkspaceIDs {
+		if workspaceID <= 0 || seenWorkspaceIDs[workspaceID] {
+			respondValidationError(w, r, "workspace_ids must contain unique positive workspace IDs")
+			return
+		}
+		seenWorkspaceIDs[workspaceID] = true
+		var isPersonal bool
+		err := h.db.QueryRow("SELECT COALESCE(is_personal, false) FROM workspaces WHERE id = ?", workspaceID).Scan(&isPersonal)
+		if errors.Is(err, sql.ErrNoRows) {
+			respondValidationError(w, r, "workspace_ids contain an unknown workspace")
+			return
+		}
+		if err != nil {
+			respondInternalError(w, r, err)
+			return
+		}
+		if isPersonal {
+			respondValidationError(w, r, "personal workspaces cannot use SCM providers")
+			return
+		}
+	}
+
 	// Get user ID from context if available
 	currentUser := utils.GetCurrentUser(r)
 	var createdBy any
@@ -264,7 +294,20 @@ func (h *SCMProviderHandler) IsWorkspaceAllowedForProvider(providerID, workspace
 		return false, err
 	}
 
-	// If unrestricted, all workspaces are allowed
+	var supported bool
+	err = h.db.QueryRow(`
+		SELECT EXISTS(
+			SELECT 1 FROM workspaces
+			WHERE id = ? AND COALESCE(is_personal, false) = false
+		)
+	`, workspaceID).Scan(&supported)
+	if err != nil {
+		return false, err
+	}
+	if !supported {
+		return false, nil
+	}
+
 	if provider.WorkspaceRestrictionMode == "unrestricted" {
 		return true, nil
 	}

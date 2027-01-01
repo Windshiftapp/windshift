@@ -68,7 +68,8 @@ func (r *ItemRepository) GetDetailSummaryPresenceContext(ctx context.Context, wo
 			EXISTS(
 				SELECT 1 FROM workspace_repositories wr
 				JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-				WHERE wsc.workspace_id = ? AND wr.is_active = true AND wsc.enabled = true
+				JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+				WHERE wsc.workspace_id = ? AND wr.is_active = true AND `+SCMConnectionUsableSQL+`
 			),
 			EXISTS(SELECT 1 FROM agent_runs WHERE item_id = ?),
 			EXISTS(SELECT 1 FROM approval_requests WHERE item_id = ?),

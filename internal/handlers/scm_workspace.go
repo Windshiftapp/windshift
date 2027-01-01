@@ -87,10 +87,27 @@ func NewSCMWorkspaceHandler(repo *repository.SCMWorkspaceRepository, encryption 
 	}
 }
 
+// requireSCMWorkspace denies workspace SCM operations for personal workspaces.
+func (h *SCMWorkspaceHandler) requireSCMWorkspace(w http.ResponseWriter, r *http.Request, workspaceID int) bool {
+	supported, err := h.repo.WorkspaceSupportsSCM(workspaceID)
+	if err != nil {
+		respondInternalError(w, r, err)
+		return false
+	}
+	if !supported {
+		respondForbidden(w, r)
+		return false
+	}
+	return true
+}
+
 // GetWorkspaceSCMConnections returns all SCM connections for a workspace
 func (h *SCMWorkspaceHandler) GetWorkspaceSCMConnections(w http.ResponseWriter, r *http.Request) {
 	workspaceID, ok := requireIDParam(w, r, "id")
 	if !ok {
+		return
+	}
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
 		return
 	}
 
@@ -161,6 +178,9 @@ func (h *SCMWorkspaceHandler) GetAccessibleSCMConnections(w http.ResponseWriter,
 func (h *SCMWorkspaceHandler) CreateWorkspaceSCMConnection(w http.ResponseWriter, r *http.Request) {
 	workspaceID, ok := requireIDParam(w, r, "id")
 	if !ok {
+		return
+	}
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
 		return
 	}
 
@@ -243,6 +263,9 @@ func (h *SCMWorkspaceHandler) GetWorkspaceSCMConnection(w http.ResponseWriter, r
 	if !ok {
 		return
 	}
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
+		return
+	}
 
 	conn, err := h.repo.GetConnectionByID(connID)
 	if err != nil {
@@ -270,6 +293,9 @@ func (h *SCMWorkspaceHandler) UpdateWorkspaceSCMConnection(w http.ResponseWriter
 	}
 	connID, ok := requireIDParam(w, r, "connId")
 	if !ok {
+		return
+	}
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
 		return
 	}
 
@@ -345,6 +371,9 @@ func (h *SCMWorkspaceHandler) DeleteWorkspaceSCMConnection(w http.ResponseWriter
 	if !ok {
 		return
 	}
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
+		return
+	}
 
 	// Verify connection belongs to this workspace
 	connWorkspaceID, _, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
@@ -391,6 +420,9 @@ func (h *SCMWorkspaceHandler) DeleteWorkspaceSCMConnection(w http.ResponseWriter
 // requested workspace and that the workspace may use its provider. It writes
 // the endpoint's existing error response when validation fails.
 func (h *SCMWorkspaceHandler) validateWorkspaceConnectionAccess(w http.ResponseWriter, r *http.Request, workspaceID, connID int) bool {
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
+		return false
+	}
 	connWorkspaceID, providerID, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -532,19 +564,7 @@ func (h *SCMWorkspaceHandler) GetLinkedRepositories(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Verify connection belongs to workspace
-	connWorkspaceID, _, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "connection")
-		} else {
-			respondInternalError(w, r, err)
-		}
-		return
-	}
-
-	if connWorkspaceID != workspaceID {
-		respondNotFound(w, r, "connection")
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
 		return
 	}
 
@@ -738,6 +758,9 @@ func (h *SCMWorkspaceHandler) GetAvailableSCMProviders(w http.ResponseWriter, r 
 	if !ok {
 		return
 	}
+	if !h.requireSCMWorkspace(w, r, workspaceID) {
+		return
+	}
 
 	// Get all enabled providers that are not already connected to this workspace.
 	// Restricted providers this workspace doesn't have access to are filtered out.
@@ -768,19 +791,12 @@ func (h *SCMWorkspaceHandler) StartWorkspaceOAuth(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Verify connection exists and belongs to this workspace
-	connWorkspaceID, providerID, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "connection")
-		} else {
-			respondInternalError(w, r, err)
-		}
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
 		return
 	}
-
-	if connWorkspaceID != workspaceID {
-		respondNotFound(w, r, "connection")
+	_, providerID, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
+	if err != nil {
+		respondInternalError(w, r, err)
 		return
 	}
 
@@ -906,19 +922,12 @@ func (h *SCMWorkspaceHandler) SetWorkspacePAT(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Verify connection exists and belongs to this workspace
-	connWorkspaceID, providerID, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "connection")
-		} else {
-			respondInternalError(w, r, err)
-		}
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
 		return
 	}
-
-	if connWorkspaceID != workspaceID {
-		respondNotFound(w, r, "connection")
+	_, providerID, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
+	if err != nil {
+		respondInternalError(w, r, err)
 		return
 	}
 
@@ -964,19 +973,7 @@ func (h *SCMWorkspaceHandler) ClearWorkspaceCredentials(w http.ResponseWriter, r
 		return
 	}
 
-	// Verify connection exists and belongs to this workspace
-	connWorkspaceID, _, err := h.repo.GetConnectionWorkspaceAndProvider(connID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			respondNotFound(w, r, "connection")
-		} else {
-			respondInternalError(w, r, err)
-		}
-		return
-	}
-
-	if connWorkspaceID != workspaceID {
-		respondNotFound(w, r, "connection")
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
 		return
 	}
 
@@ -1003,6 +1000,9 @@ func (h *SCMWorkspaceHandler) GetWorkspaceConnectionAuthStatus(w http.ResponseWr
 
 	currentUser, ok := RequireAuth(w, r)
 	if !ok {
+		return
+	}
+	if !h.validateWorkspaceConnectionAccess(w, r, workspaceID, connID) {
 		return
 	}
 

@@ -234,7 +234,7 @@ func (s *SyncService) SyncAllRepositories(ctx context.Context) error {
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN workspaces w ON w.id = wsc.workspace_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.is_active = true AND wsc.enabled = true
+		WHERE wr.is_active = true AND `+repository.SCMConnectionUsableSQL+`
 	`)
 	if err != nil {
 		return fmt.Errorf("failed to query repositories: %w", err)
@@ -276,7 +276,7 @@ func (s *SyncService) SyncAllRepositories(ctx context.Context) error {
 		SELECT wsc.id
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.enabled = true
+		WHERE `+repository.SCMConnectionUsableSQL+`
 	`)
 	if err != nil {
 		return fmt.Errorf("query SCM connections: %w", err)
@@ -377,7 +377,8 @@ func (s *SyncService) syncOAuthAgentRepositories(ctx context.Context) error {
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN workspaces w ON w.id = wsc.workspace_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.is_active = true AND wsc.enabled = true AND sp.auth_method = 'oauth'
+		WHERE wr.is_active = true AND sp.auth_method = 'oauth'
+		  AND `+repository.SCMConnectionUsableSQL+`
 		  AND wsc.oauth_access_token_encrypted IS NULL
 		  AND EXISTS (SELECT 1 FROM agent_pr_ownerships o WHERE o.workspace_repository_id = wr.id AND o.triggered_by_user_id IS NOT NULL)
 	`)
@@ -464,7 +465,8 @@ func (s *SyncService) SyncRepository(ctx context.Context, repoID int) error {
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN workspaces w ON w.id = wsc.workspace_id
-		WHERE wr.id = ?
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND `+repository.SCMConnectionUsableSQL+`
 	`, repoID).Scan(&repositoryName, &defaultBranch, &workspaceID, &itemKeyPattern, &workspaceKey, &connectionID, &lastSyncedAt)
 	if err != nil {
 		return fmt.Errorf("failed to get repository info: %w", err)
@@ -1484,49 +1486,6 @@ func (s *SyncService) prEventValues(pr PullRequest, repoID int, owner, repo stri
 	return values
 }
 
-// getProviderInstance creates a provider instance from provider-level
-// credentials only (PAT or GitHub App). It is the last-resort fallback for
-// callers that hit a non-OAuth path; OAuth is intentionally rejected because
-// per-user / workspace OAuth tokens are the only valid sources of OAuth
-// credentials, and falling back to a provider-level OAuth token here would
-// silently impersonate whichever user happened to connect most recently.
-func (s *SyncService) getProviderInstance(providerID int) (Provider, error) {
-	var providerType models.SCMProviderType
-	var authMethod models.SCMAuthMethod
-	var baseURL, patEnc sql.NullString
-
-	err := s.db.QueryRow(`
-		SELECT provider_type, auth_method, base_url,
-			   personal_access_token_encrypted
-		FROM scm_providers WHERE id = ?
-	`, providerID).Scan(&providerType, &authMethod, &baseURL, &patEnc)
-	if err != nil {
-		return nil, err
-	}
-
-	cfg := ProviderConfig{
-		HTTPClientPool: s.httpClients,
-		ProviderType:   providerType,
-		AuthMethod:     authMethod,
-		BaseURL:        baseURL.String,
-	}
-
-	switch authMethod {
-	case models.SCMAuthMethodOAuth:
-		return nil, fmt.Errorf("OAuth provider %d cannot be resolved without a user or workspace context", providerID)
-	case models.SCMAuthMethodPAT:
-		if patEnc.Valid && patEnc.String != "" {
-			token, err := s.encryption.Decrypt(patEnc.String)
-			if err != nil {
-				return nil, err
-			}
-			cfg.PersonalAccessToken = token
-		}
-	}
-
-	return NewProvider(cfg)
-}
-
 // RefreshItemSCMLink refreshes the details of a specific SCM link using the
 // workspace-level credentials for the connection.
 func (s *SyncService) RefreshItemSCMLink(ctx context.Context, linkID int) error {
@@ -1549,8 +1508,9 @@ func (s *SyncService) refreshItemSCMLink(ctx context.Context, linkID int, userID
 		FROM item_scm_links isl
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		JOIN items i ON i.id = isl.item_id AND i.workspace_id = wsc.workspace_id
-		WHERE isl.id = ?
+		WHERE isl.id = ? AND `+repository.SCMConnectionUsableSQL+`
 	`, linkID).Scan(&itemID, &repoID, &linkType, &externalID, &externalURL, &repositoryName, &connectionID)
 	if err != nil {
 		return fmt.Errorf("failed to get link info: %w", err)
@@ -1740,18 +1700,17 @@ type repoContext struct {
 func (s *SyncService) resolveRepoAndProvider(ctx context.Context, workspaceRepoID, uid int) (*repoContext, error) {
 	// Get repository info
 	var repositoryName, defaultBranch string
-	var providerID int
 	var baseURL sql.NullString
 	var providerType models.SCMProviderType
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT wr.repository_name, COALESCE(wr.default_branch, ''), wsc.scm_provider_id,
+		SELECT wr.repository_name, COALESCE(wr.default_branch, ''),
 			   sp.base_url, sp.provider_type
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.id = ?
-	`, workspaceRepoID).Scan(&repositoryName, &defaultBranch, &providerID, &baseURL, &providerType)
+		WHERE wr.id = ? AND `+repository.SCMConnectionUsableSQL+`
+	`, workspaceRepoID).Scan(&repositoryName, &defaultBranch, &baseURL, &providerType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("workspace repository not found: %d", workspaceRepoID)
 	}
@@ -1786,11 +1745,7 @@ func (s *SyncService) resolveRepoAndProvider(ctx context.Context, workspaceRepoI
 		provider, err = credResolver.GetProviderForConnection(ctx, connectionID)
 	}
 	if err != nil {
-		// Final fallback to old method
-		provider, err = s.getProviderInstance(providerID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get provider: %w", err)
-		}
+		return nil, fmt.Errorf("failed to get provider: %w", err)
 	}
 
 	// Resolve base URL, falling back to well-known defaults
@@ -2068,6 +2023,7 @@ func (s *SyncService) RefreshOAuthLinksForItem(ctx context.Context, itemID, user
 		  AND isl.link_type = 'pull_request'
 		  AND (isl.state IS NULL OR isl.state != 'merged')
 		  AND sp.auth_method = 'oauth'
+		  AND `+repository.SCMConnectionUsableSQL+`
 	`, itemID)
 	if err != nil {
 		return fmt.Errorf("failed to query OAuth PR links: %w", err)
@@ -2154,7 +2110,7 @@ func (s *SyncService) listPRRefreshConnections(ctx context.Context) ([]int, erro
 		SELECT wsc.id
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.enabled = true
+		WHERE `+repository.SCMConnectionUsableSQL+`
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SCM connections for PR refresh: %w", err)
