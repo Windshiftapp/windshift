@@ -195,8 +195,8 @@ import X from '@lucide/svelte/icons/x';
 
 <Panel padding="spacious">
   <SectionHeader
-    title="Agent skills"
-    subtitle="Markdown knowledge packs your agents read on demand — attach them to a binding above."
+    title={t('migratedCopy.workspaceAgentSkills.agentSkills')}
+    subtitle={t('migratedCopy.workspaceAgentSkills.markdownKnowledgePacksYourAgentsReadOnDemandAttachThemToABindingAbove')}
   >
     {#snippet actions()}
       <Button
@@ -207,7 +207,7 @@ import X from '@lucide/svelte/icons/x';
         keyboardHint="N"
         hotkeyConfig={{ key: toHotkeyString('agentSkills', 'add'), guard: () => !showModal }}
       >
-        New skill
+        {t('migratedCopy.workspaceAgentSkills.newSkill')}
       </Button>
     {/snippet}
   </SectionHeader>
@@ -217,12 +217,12 @@ import X from '@lucide/svelte/icons/x';
   {:else if skills.length === 0}
     <EmptyState
       icon={BookOpen}
-      title="No skills yet"
+      title={t('migratedCopy.workspaceAgentSkills.noSkillsYet')}
       description="Create one to give your agents reusable, curated knowledge."
     >
       {#snippet action()}
         <!-- shortcut-guard-exempt: duplicate of the section-header "New skill" action, which carries the N hotkey -->
-        <Button size="sm" icon={Plus} onclick={openCreate}>New skill</Button>
+        <Button size="sm" icon={Plus} onclick={openCreate}>{t('migratedCopy.workspaceAgentSkills.newSkill')}</Button>
       {/snippet}
     </EmptyState>
   {:else}
@@ -230,9 +230,9 @@ import X from '@lucide/svelte/icons/x';
       <table class="w-full text-sm">
         <thead>
           <tr style="background-color: var(--ds-background-neutral);">
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Name</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Description</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Status</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('common.name')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('common.description')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('common.status')}</th>
             <th class="px-3 py-2"></th>
           </tr>
         </thead>
@@ -243,10 +243,10 @@ import X from '@lucide/svelte/icons/x';
               <td class="px-3 py-2" style="color: var(--ds-text-subtle);">{skill.description || '—'}</td>
               <td class="px-3 py-2" style="color: var(--ds-text-subtle);">{skill.enabled ? 'enabled' : 'disabled'}</td>
               <td class="px-3 py-2 text-right whitespace-nowrap">
-                <Button size="sm" variant="ghost" onclick={() => openEdit(skill)} title="Edit skill" dataTestid="agent-skill-edit">
+                <Button size="sm" variant="ghost" onclick={() => openEdit(skill)} title={t('migratedCopy.workspaceAgentSkills.editSkill')} dataTestid="agent-skill-edit">
                   <Pencil class="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="danger-ghost" icon={Trash2} onclick={() => openDeleteDialog(skill)} title="Delete skill" dataTestid="agent-skill-delete"></Button>
+                <Button size="sm" variant="danger-ghost" icon={Trash2} onclick={() => openDeleteDialog(skill)} title={t('migratedCopy.workspaceAgentSkills.deleteSkill')} dataTestid="agent-skill-delete"></Button>
               </td>
             </tr>
           {/each}
@@ -260,7 +260,7 @@ import X from '@lucide/svelte/icons/x';
   {#snippet children(submitHint)}
     <ModalHeader
       title={editingId === null ? 'New skill' : 'Edit skill'}
-      subtitle="A markdown knowledge pack your agents read on demand."
+      subtitle={t('migratedCopy.workspaceAgentSkills.aMarkdownKnowledgePackYourAgentsReadOnDemand')}
       icon={BookOpen}
       onclose={closeModal}
     />
@@ -274,21 +274,21 @@ import X from '@lucide/svelte/icons/x';
             placeholder="release-notes"
             bind:value={formName}
           />
-          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">Short, hyphenated — how the agent refers to it.</p>
+          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.shortHyphenatedHowTheAgentRefersToIt')}</p>
         </div>
         <div>
           <TextField
             label={"Description"}
             id="agent-skill-description"
-            placeholder="How we write and format release notes"
+            placeholder={t('migratedCopy.workspaceAgentSkills.howWeWriteAndFormatReleaseNotes')}
             bind:value={formDescription}
           />
-          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">When should the agent reach for this? Shown in its prompt index.</p>
+          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.whenShouldTheAgentReachForThisShownInItsPromptIndex')}</p>
         </div>
       </div>
 
       <div>
-        <Label for="agent-skill-body" class="mb-1">Body</Label>
+        <Label for="agent-skill-body" class="mb-1">{t('actions.preview.body')}</Label>
         <Textarea
           id="agent-skill-body"
           bind:value={formBody}
@@ -297,15 +297,15 @@ import X from '@lucide/svelte/icons/x';
           class="font-mono"
           placeholder={'# Release notes\n\nStructure every release note as...'}
         />
-        <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">Markdown — the SKILL.md content the agent reads on demand.</p>
+        <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.markdownTheSkillMdContentTheAgentReadsOnDemand')}</p>
       </div>
 
       <!-- Page content is copied on save so later edits cannot silently widen
            or alter the instructions available to an existing skill. -->
       <div class="pt-4 border-t border-[var(--ds-border)]" data-testid="agent-skill-pages">
-        <Label class="mb-1">Reference pages</Label>
+        <Label class="mb-1">{t('migratedCopy.workspaceAgentSkills.referencePages')}</Label>
         <p class="mb-2 text-xs text-[var(--ds-text-subtle)]">
-          Saving copies the selected pages into this skill. Later page edits are not used until you save the skill again.
+          {t('migratedCopy.workspaceAgentSkills.savingCopiesTheSelectedPagesIntoThisSkillLaterPageEditsAreNotUsedUntil')}
         </p>
         {#if formPages.length > 0}
           <div class="flex flex-wrap gap-2 mb-2">
@@ -318,7 +318,7 @@ import X from '@lucide/svelte/icons/x';
                 <span class="truncate max-w-[16rem]">{page.title || 'Untitled'}</span>
                 {#if page.stale}
                   <span class="inline-flex items-center gap-1 text-[var(--ds-text-warning)]" data-testid="agent-skill-page-stale">
-                    <AlertTriangle class="w-3 h-3" /> Updated since snapshot
+                    <AlertTriangle class="w-3 h-3" /> {t('migratedCopy.workspaceAgentSkills.updatedSinceSnapshot')}
                   </span>
                 {/if}
                 <button
@@ -340,26 +340,26 @@ import X from '@lucide/svelte/icons/x';
             {workspaceId}
             bind:value={pagePickerValue}
             allowClear={false}
-            placeholder="Search pages to attach…"
+            placeholder={t('migratedCopy.workspaceAgentSkills.searchPagesToAttach')}
             onSelect={addPage}
           />
         {/key}
         <p class="mt-2 text-xs text-[var(--ds-text-subtle)]">
-          Attached page content is shared with every run that receives this skill, regardless of the page's own viewer list. Saving refreshes all selected snapshots.
+          {t('migratedCopy.workspaceAgentSkills.attachedPageContentIsSharedWithEveryRunThatReceivesThisSkillRegardless')}
         </p>
       </div>
 
       <div class="rounded-md border border-[var(--ds-border)] bg-[var(--ds-background-neutral)] px-3 py-2" data-testid="agent-skill-usage">
         <div class="flex items-center justify-between gap-3 text-xs">
-          <span class="text-[var(--ds-text)]">Activation size</span>
+          <span class="text-[var(--ds-text)]">{t('migratedCopy.workspaceAgentSkills.activationSize')}</span>
           <span class={overBudget ? 'text-[var(--ds-text-danger)]' : 'text-[var(--ds-text-subtle)]'}>
             {Math.ceil(estimatedBytes / 1024)} / 256 KiB · ~{estimatedTokens.toLocaleString()} / 65,536 tokens
           </span>
         </div>
         {#if overBudget}
-          <p class="mt-1 text-xs text-[var(--ds-text-danger)]">Remove content or references before saving.</p>
+          <p class="mt-1 text-xs text-[var(--ds-text-danger)]">{t('migratedCopy.workspaceAgentSkills.removeContentOrReferencesBeforeSaving')}</p>
         {:else if formPages.some((page) => !page.activationBytes && !page.activationRunes)}
-          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">The server adds new page snapshots and verifies the final total.</p>
+          <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.theServerAddsNewPageSnapshotsAndVerifiesTheFinalTotal')}</p>
         {/if}
       </div>
 
@@ -367,7 +367,7 @@ import X from '@lucide/svelte/icons/x';
         <span data-testid="agent-skill-enabled">
           <Checkbox bind:checked={formEnabled} label="Enabled" />
         </span>
-        <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">Disabled skills stay in the library but aren't offered to agents.</p>
+        <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.disabledSkillsStayInTheLibraryButArentOfferedToAgents')}</p>
       </div>
     </div>
     <DialogFooter
@@ -386,7 +386,7 @@ import X from '@lucide/svelte/icons/x';
 <ConfirmDialog
   bind:show={deleteDialogOpen}
   variant="danger"
-  title="Delete skill?"
+  title={t('migratedCopy.workspaceAgentSkills.deleteSkill2')}
   message={`Delete the skill "${pendingDelete?.name ?? ''}"? Bindings using it lose the attachment; runs already in flight keep the copy in their prompt.`}
   confirmText="Delete skill"
   onconfirm={confirmDelete}

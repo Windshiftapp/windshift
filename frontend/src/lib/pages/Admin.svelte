@@ -292,7 +292,7 @@
 
     <!-- Search stays available while the navigation list scrolls. -->
     <div class="relative">
-      <label for="admin-search" class="sr-only">Search admin settings</label>
+      <label for="admin-search" class="sr-only">{t('migratedCopy.admin.searchAdminSettings')}</label>
       <div class="relative">
         <IconSearch size={16} stroke={ICON_STROKE.tabler} class="absolute left-3 top-1/2 transform -translate-y-1/2" style="color: var(--ds-icon-subtle);" aria-hidden="true" />
         <Input

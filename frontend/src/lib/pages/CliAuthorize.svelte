@@ -5,6 +5,7 @@
 	//
 	// Pairs with internal/handlers/cli_auth.go.
 
+	import { t } from '../stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import Shield from '@lucide/svelte/icons/shield';
@@ -136,9 +137,9 @@
 		<Spinner />
 	</div>
 {:else if !paramsComplete()}
-	<AuthorizeErrorScreen testId="cli-parameters-error" title="CLI parameters missing">
+	<AuthorizeErrorScreen testId="cli-parameters-error" title={t('migratedCopy.cliAuthorize.cliParametersMissing')}>
 		<p class="text-sm" style="color: var(--ds-text);">
-			This page is meant to be opened by the <code>ws</code> CLI. It cannot be used directly — some parameters are missing.
+			{t('migratedCopy.cliAuthorize.thisPageIsMeantToBeOpenedByThe')} <code>ws</code> {t('migratedCopy.cliAuthorize.cliItCannotBeUsedDirectlySomeParametersAreMissing')}
 		</p>
 	</AuthorizeErrorScreen>
 {:else if !caps?.auto_onboarding_enabled}
@@ -154,7 +155,7 @@
 			<div class="flex items-center gap-3 mb-4">
 				<Shield size={22} style="color: var(--ds-text-subtle);" />
 				<h1 class="text-lg font-medium" style="color: var(--ds-text);">
-					Automatic setup is disabled on this instance
+					{t('migratedCopy.cliAuthorize.automaticSetupIsDisabledOnThisInstance')}
 				</h1>
 			</div>
 			<p class="text-sm mb-3" style="color: var(--ds-text-subtle);">
@@ -167,26 +168,26 @@
 				{/if}
 			</p>
 			{#if caps?.manual_tokens_enabled}
-				<p class="text-sm" style="color: var(--ds-text-subtle);">You can still set up the CLI manually:</p>
+				<p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.cliAuthorize.youCanStillSetUpTheCliManually')}</p>
 				<ol class="text-sm list-decimal ml-5 mt-2 space-y-1" style="color: var(--ds-text);">
-					<li>Cancel this flow (the CLI will fall back to manual).</li>
-					<li>In the CLI, run <code>ws init --manual</code>.</li>
-					<li>Create a personal API token in your profile and paste it when prompted.</li>
+					<li>{t('migratedCopy.cliAuthorize.cancelThisFlowTheCliWillFallBackToManual')}</li>
+					<li>{t('migratedCopy.cliAuthorize.inTheCliRun')} <code>ws init --manual</code>.</li>
+					<li>{t('migratedCopy.cliAuthorize.createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted')}</li>
 				</ol>
 			{:else}
 				<p class="text-sm" style="color: var(--ds-text-subtle);">
-					Please ask your administrator to enable user-managed agents or API token creation.
+					{t('migratedCopy.cliAuthorize.pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation')}
 				</p>
 			{/if}
 			<div class="mt-4 flex justify-end">
-				<Button variant="default" onclick={deny} disabled={working}>Close</Button>
+				<Button variant="default" onclick={deny} disabled={working}>{t('common.close')}</Button>
 			</div>
 		</div>
 	</div>
 {:else}
 	<ConsentCard
 		icon={Terminal}
-		title="Authorize Windshift CLI"
+		title={t('migratedCopy.cliAuthorize.authorizeWindshiftCli')}
 		{scopes}
 		{scopeMeta}
 		{error}
@@ -196,7 +197,7 @@
 		disabled={completed}
 	>
 		{#snippet subtitleSnippet()}
-			The <code>ws</code> CLI running on <strong>{hostname}</strong> is asking to connect.
+			The <code>ws</code> {t('migratedCopy.cliAuthorize.cliRunningOn')} <strong>{hostname}</strong> is asking to connect.
 		{/snippet}
 		<ConsentIdentityCard />
 
@@ -205,11 +206,11 @@
 			style="border-color: var(--ds-border); background-color: var(--ds-surface);"
 		>
 			<div class="text-xs uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-				Agent that will be created / reused
+				{t('migratedCopy.cliAuthorize.agentThatWillBeCreatedReused')}
 			</div>
 			<div class="text-sm font-mono" style="color: var(--ds-text);">{agentName}</div>
 			<div class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-				The CLI will act as this agent user on your behalf. You can revoke it any time from your profile's Agents tab.
+				{t('migratedCopy.cliAuthorize.theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP')}
 			</div>
 		</div>
 	</ConsentCard>

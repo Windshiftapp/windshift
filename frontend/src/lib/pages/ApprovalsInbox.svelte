@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import { approvals } from '../api/approvals.js';
   import { errorToast } from '../stores/toasts.svelte.js';
@@ -42,8 +43,8 @@
 <div class="p-6 max-w-5xl mx-auto" data-testid="approvals-inbox">
   <PageHeader
     icon={IconRubberStamp}
-    title="My Approvals"
-    subtitle="Approval requests where you're an active approver."
+    title={t('migratedCopy.approvalsInbox.myApprovals')}
+    subtitle={t('migratedCopy.approvalsInbox.approvalRequestsWhereYoureAnActiveApprover')}
   />
 
   <div class="mb-4 flex gap-2">
@@ -60,12 +61,12 @@
   </div>
 
   {#if loading}
-    <Card padding="loose"><div style="color: var(--ds-text-subtle);">Loading…</div></Card>
+    <Card padding="loose"><div style="color: var(--ds-text-subtle);">{t('settings.emailTemplates.loading')}</div></Card>
   {:else if requests.length === 0}
     <Card padding="generous">
       <EmptyState
         icon={IconRubberStamp}
-        title="Nothing in this view"
+        title={t('migratedCopy.approvalsInbox.nothingInThisView')}
         description={statusFilter === 'pending'
           ? "No approvals are waiting on your decision."
           : `No ${statusFilter} approvals.`}
@@ -91,7 +92,7 @@
                 </div>
               </div>
               <Button variant="default" size="small" onclick={() => open(req)} dataTestid="approval-inbox-open">
-                Open item
+                {t('migratedCopy.findSimilarResults.openItem')}
               </Button>
             </div>
           </Card>

@@ -20,7 +20,7 @@
         <div class="mx-auto h-16 w-16 bg-ds-accent-blue-subtle rounded-full flex items-center justify-center mb-4">
           <Lock class="h-8 w-8 text-ds-accent-blue" />
         </div>
-        <h2 class="text-xl font-medium mb-2" style="color: var(--ds-text);">Access Restricted</h2>
+        <h2 class="text-xl font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.unauthorizedAccess.accessRestricted')}</h2>
         <p class="mb-6 text-sm" style="color: var(--ds-text-subtle);">{displayMessage}</p>
         
         {#if requiredPermission}
@@ -31,10 +31,10 @@
               </div>
               <div class="ml-3 text-left">
                 <h3 class="text-sm text-ds-status-info-text mb-1">
-                  Required Permission
+                  {t('migratedCopy.unauthorizedAccess.requiredPermission')}
                 </h3>
                 <div class="text-sm text-ds-status-info-text">
-                  <p class="mb-1">This page requires the following permission:</p>
+                  <p class="mb-1">{t('migratedCopy.unauthorizedAccess.thisPageRequiresTheFollowingPermission')}</p>
                   <code class="bg-ds-surface px-2 py-1 rounded text-xs font-mono">
                     {requiredPermission}
                   </code>
@@ -67,7 +67,7 @@
         </div>
         
         <p class="text-xs mt-6" style="color: var(--ds-text-subtlest);">
-          If you believe you should have access to this page, please contact your administrator.
+          {t('migratedCopy.unauthorizedAccess.ifYouBelieveYouShouldHaveAccessToThisPagePleaseContactYourAdministrato')}
         </p>
       </div>
     </Card>

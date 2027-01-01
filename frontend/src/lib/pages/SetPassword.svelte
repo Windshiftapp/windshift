@@ -103,17 +103,17 @@
       {#if verifying}
         <div class="flex flex-col items-center py-12" data-testid="invitation-verifying">
           <Loader2 class="w-12 h-12 text-[var(--ds-icon)] animate-spin mb-4" />
-          <p class="text-[var(--ds-text-subtle)]">Verifying invitation...</p>
+          <p class="text-[var(--ds-text-subtle)]">{t('migratedCopy.setPassword.verifyingInvitation')}</p>
         </div>
       {:else if error}
         <div class="flex flex-col items-center py-12 text-center" data-testid="invitation-error">
           <div class="w-16 h-16 bg-[var(--ds-danger-subtle)] rounded-full flex items-center justify-center mb-6 text-[var(--ds-text-danger)]">
             <AlertCircle class="w-10 h-10" />
           </div>
-          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2">Invalid Invitation</h1>
+          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2">{t('migratedCopy.setPassword.invalidInvitation')}</h1>
           <p class="text-[var(--ds-text-subtle)] mb-8">{error}</p>
           <Button variant="primary" dataTestid="invitation-back-to-login" onclick={() => navigate('/')}>
-            Back to Login
+            {t('migratedCopy.setPassword.backToLogin')}
           </Button>
         </div>
       {:else if success}
@@ -121,16 +121,16 @@
           <div class="w-16 h-16 bg-[var(--ds-success-subtle)] rounded-full flex items-center justify-center mb-6 text-[var(--ds-text-success)]">
             <CheckCircle class="w-10 h-10" />
           </div>
-          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2">Password Set!</h1>
-          <p class="text-[var(--ds-text-subtle)] mb-8">Your account has been activated. Redirecting you to the login page...</p>
+          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2">{t('migratedCopy.setPassword.passwordSet')}</h1>
+          <p class="text-[var(--ds-text-subtle)] mb-8">{t('migratedCopy.setPassword.yourAccountHasBeenActivatedRedirectingYouToTheLoginPage')}</p>
           <Button variant="primary" dataTestid="invitation-login-now" onclick={() => navigate('/')}>
-            Login Now
+            {t('migratedCopy.setPassword.loginNow')}
           </Button>
         </div>
       {:else}
         <div class="w-full">
           <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2 text-center">Welcome, {user.first_name}!</h1>
-          <p class="text-[var(--ds-text-subtle)] mb-8 text-center">Please set a password for your account to get started.</p>
+          <p class="text-[var(--ds-text-subtle)] mb-8 text-center">{t('migratedCopy.setPassword.pleaseSetAPasswordForYourAccountToGetStarted')}</p>
 
           <form onsubmit={handleSubmit} class="space-y-6">
             <TextField
@@ -145,7 +145,7 @@
               label="New Password"
               type="password"
               bind:value={password}
-              placeholder="Min. 8 characters"
+              placeholder={t('migratedCopy.setPassword.min8Characters')}
               required
               autofocus
             />
@@ -155,15 +155,15 @@
               label="Confirm Password"
               type="password"
               bind:value={confirmPassword}
-              placeholder="Repeat password"
+              placeholder={t('migratedCopy.setPassword.repeatPassword')}
               required
             />
             {#if confirmPassword && !passwordsMatch}
-              <p class="text-xs text-[var(--ds-text-danger)] mt-1">Passwords don't match</p>
+              <p class="text-xs text-[var(--ds-text-danger)] mt-1">{t('migratedCopy.setPassword.passwordsDontMatch')}</p>
             {/if}
 
             {#if password && !isPasswordValid}
-              <p class="text-xs text-[var(--ds-text-danger)] mt-1">Password must be at least 8 characters long.</p>
+              <p class="text-xs text-[var(--ds-text-danger)] mt-1">{t('migratedCopy.setPassword.passwordMustBeAtLeast8CharactersLong')}</p>
             {/if}
 
             <Button
@@ -174,7 +174,7 @@
               loading={isSubmitting}
               dataTestid="invitation-activate"
             >
-              Activate Account
+              {t('migratedCopy.setPassword.activateAccount')}
             </Button>
           </form>
         </div>

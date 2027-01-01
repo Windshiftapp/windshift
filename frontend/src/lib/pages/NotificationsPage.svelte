@@ -232,7 +232,7 @@
             size="sm"
           >
             <Filter class="w-4 h-4 mr-2" />
-            Filters
+            {t('collections.filters')}
           </Button>
           <DropdownMenu
             triggerText=""
@@ -285,7 +285,7 @@
         {#if searchQuery || selectedType !== 'all' || selectedStatus !== 'all'}
           <div class="mt-4 pt-4 border-t flex items-center justify-between" style="border-color: var(--ds-border);">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm" style="color: var(--ds-text-subtle);">Active filters:</span>
+              <span class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.notificationsPage.activeFilters')}</span>
               {#if searchQuery}
                 <Chip color="blue" removable onRemove={clearSearchFilter}>
                   Search: "{searchQuery}"
