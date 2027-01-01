@@ -25,13 +25,14 @@ import (
 
 // SCMWorkspaceHandler handles workspace SCM connection endpoints
 type SCMWorkspaceHandler struct {
-	repo               *repository.SCMWorkspaceRepository
-	encryption         *sso.SecretEncryption
-	providerHandler    *SCMProviderHandler
-	credentialResolver *scm.CredentialResolver
-	webhookRepo        *repository.SCMWebhookRepository
-	permissionService  *services.PermissionService
-	baseURL            string // public URL of the application (from config.Load)
+	repo                   *repository.SCMWorkspaceRepository
+	encryption             *sso.SecretEncryption
+	providerHandler        *SCMProviderHandler
+	credentialResolver     *scm.CredentialResolver
+	webhookRepo            *repository.SCMWebhookRepository
+	permissionService      *services.PermissionService
+	baseURL                string // public URL of the application (from config.Load)
+	workspaceAccessChanged func()
 }
 
 // WorkspaceSCMConnectionResponse represents a workspace SCM connection for API responses
@@ -84,6 +85,18 @@ func NewSCMWorkspaceHandler(repo *repository.SCMWorkspaceRepository, encryption 
 		webhookRepo:        repository.NewSCMWebhookRepository(providerHandler.db),
 		permissionService:  permissionService,
 		baseURL:            baseURL,
+	}
+}
+
+// SetWorkspaceAccessChanged wires a callback for mutations that can change
+// whether issue-sync scheduler work is eligible.
+func (h *SCMWorkspaceHandler) SetWorkspaceAccessChanged(callback func()) {
+	h.workspaceAccessChanged = callback
+}
+
+func (h *SCMWorkspaceHandler) notifyWorkspaceAccessChanged() {
+	if h.workspaceAccessChanged != nil {
+		h.workspaceAccessChanged()
 	}
 }
 
@@ -247,6 +260,7 @@ func (h *SCMWorkspaceHandler) CreateWorkspaceSCMConnection(w http.ResponseWriter
 		return
 	}
 
+	h.notifyWorkspaceAccessChanged()
 	respondJSONCreated(w, struct {
 		*WorkspaceSCMConnectionResponse
 		Warnings []string `json:"warnings,omitempty"`
@@ -355,6 +369,7 @@ func (h *SCMWorkspaceHandler) UpdateWorkspaceSCMConnection(w http.ResponseWriter
 		return
 	}
 
+	h.notifyWorkspaceAccessChanged()
 	respondJSONOK(w, struct {
 		*WorkspaceSCMConnectionResponse
 		Warnings []string `json:"warnings,omitempty"`
@@ -412,6 +427,7 @@ func (h *SCMWorkspaceHandler) DeleteWorkspaceSCMConnection(w http.ResponseWriter
 		respondInternalError(w, r, err)
 		return
 	}
+	h.notifyWorkspaceAccessChanged()
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -670,6 +686,7 @@ func (h *SCMWorkspaceHandler) UnlinkRepository(w http.ResponseWriter, r *http.Re
 		respondInternalError(w, r, err)
 		return
 	}
+	h.notifyWorkspaceAccessChanged()
 
 	w.WriteHeader(http.StatusNoContent)
 }

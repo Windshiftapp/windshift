@@ -62,11 +62,12 @@ func acquireRefreshLock(key refreshLockKey) func() {
 //   - PAT: workspace-level if set, otherwise the provider's shared PAT.
 //   - GitHub App: provider-level keys plus a workspace-level installation ID.
 type CredentialResolver struct {
-	db          database.Database
-	encryption  *sso.SecretEncryption
-	httpClients *HTTPClientPool
-	enabledOnly bool
-	workspaceID *int
+	db           database.Database
+	encryption   *sso.SecretEncryption
+	httpClients  *HTTPClientPool
+	enabledOnly  bool
+	workspaceID  *int
+	adminCleanup bool
 }
 
 // ForWorkspace limits credential lookup to a workspace's available connections.
@@ -81,12 +82,22 @@ func (r *CredentialResolver) connectionFilter(connectionID int) (predicate strin
 	if r.workspaceID != nil {
 		return ` WHERE wsc.id = ? AND ` + repository.SCMWorkspaceAccessSQL, []any{connectionID, *r.workspaceID}
 	}
+	if r.adminCleanup {
+		return ` WHERE wsc.id = ? AND (NOT ? OR (wsc.enabled AND sp.enabled))`, []any{connectionID, r.enabledOnly}
+	}
 	return ` WHERE wsc.id = ? AND ` + repository.SCMWorkspaceEligibilitySQL + ` AND (NOT ? OR (wsc.enabled AND sp.enabled))`, []any{connectionID, r.enabledOnly}
 }
 
 // EnabledConnectionsOnly requires both the workspace connection and its provider to be enabled.
 func (r CredentialResolver) EnabledConnectionsOnly() *CredentialResolver {
 	r.enabledOnly = true
+	return &r
+}
+
+// AdminCleanup bypasses workspace eligibility for system-admin remote webhook
+// cleanup. Callers must authorize the administrative cleanup before use.
+func (r CredentialResolver) AdminCleanup() *CredentialResolver {
+	r.adminCleanup = true
 	return &r
 }
 

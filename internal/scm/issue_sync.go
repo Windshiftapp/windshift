@@ -1444,6 +1444,9 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 		&lastSync, &lastWarning, &progress,
 		&target.name, &target.externalID, &target.connectionID, &config.WorkspaceID,
 	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("%w: %w", ErrSyncTargetUnavailable, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}

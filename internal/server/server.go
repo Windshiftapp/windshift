@@ -1201,6 +1201,7 @@ func (s *Server) initialize() error {
 	issueSyncHandler.SetSyncConfigChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	issueSyncHandler.SetWebhookProvisioner(scmItemLinksHandler)
 	scmProviderHandler.SetWorkspaceAccessChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
+	scmWorkspaceHandler.SetWorkspaceAccessChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	s.refreshIssueSyncLoop(issueSyncService)
 
 	go s.runAuthCleanup(magicLinkService)

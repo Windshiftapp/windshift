@@ -36,6 +36,11 @@ var (
 	// for the same configuration. Runs never queue up for one config.
 	ErrSyncInProgress = errors.New("issue sync already running for this configuration")
 
+	// ErrSyncTargetUnavailable reports that an issue-sync configuration exists
+	// but its repository or provider connection is no longer eligible for
+	// synchronization. Administrators may still delete the configuration.
+	ErrSyncTargetUnavailable = errors.New("issue sync target unavailable")
+
 	// ErrRefreshTokenInvalid signals that the refresh token cannot be used
 	// to obtain a new access token — typically because the user revoked the
 	// authorization, the OAuth app's secrets rotated, or (Gitea-specific)
