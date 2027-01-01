@@ -1,6 +1,6 @@
 <script>
   import { brandStyle } from '../lib/utils/brandStyle.js';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import AlertBox from '../lib/components/AlertBox.svelte';
   import Button from '../lib/components/Button.svelte';
   import Checkbox from '../lib/components/Checkbox.svelte';
@@ -11,6 +11,7 @@
   import Progress from '../lib/components/Progress.svelte';
   import Spinner from '../lib/components/Spinner.svelte';
   import Textarea from '../lib/components/Textarea.svelte';
+  import { createEmbedT } from './i18n.js';
 
   let {
     baseUrl,
@@ -20,7 +21,10 @@
     theme = 'auto',
     onSuccess = () => {},
     onError = () => {},
+    locale = null,
   } = $props();
+
+  const t = untrack(() => createEmbedT(locale));
 
   let channel = $state(null);
   let forms = $state([]);
@@ -80,7 +84,7 @@
     });
 
     if (!response.ok) {
-      let message = response.statusText || 'Request failed';
+      let message = response.statusText || t('requestFailed');
       try {
         const body = await response.json();
         message = body.error || body.message || message;
@@ -106,7 +110,7 @@
       if (bootstrap.form_detail?.form_id === nextFormId) applyDetail(bootstrap.form_detail);
       selectedFormId = nextFormId;
     } catch (err) {
-      error = err.message || 'Unable to load form';
+      error = err.message || t('unableToLoadForm');
       onError(err);
     } finally {
       loading = false;
@@ -123,7 +127,7 @@
       );
       applyDetail(detail);
     } catch (err) {
-      error = err.message || 'Unable to load form fields';
+      error = err.message || t('unableToLoadFields');
       onError(err);
     } finally {
       fieldsLoading = false;
@@ -254,7 +258,7 @@
         (Array.isArray(value) && value.length === 0) ||
         (fieldKind(field) === 'checkbox' && value !== true)
       ) {
-        error = `${labelFor(field)} is required`;
+        error = t('fieldRequired', { label: labelFor(field) });
         return false;
       }
     }
@@ -292,11 +296,11 @@
           custom_fields: values.custom_fields,
         }),
       });
-      success = result?.success_message || 'Thank you for your submission!';
+      success = result?.success_message || t('thankYou');
       onSuccess(result);
     } catch (err) {
       authenticationRequired = err.status === 403;
-      error = err.message || 'Unable to submit form';
+      error = err.message || t('unableToSubmit');
       onError(err);
     } finally {
       submitting = false;
@@ -317,7 +321,7 @@
       <AlertBox variant="error" message={error} />
     {:else if !selectedFormId}
       {#if channel?.name}<h2 class="wsf-title">{channel.name}</h2>{/if}
-      <div class="wsf-description">Choose a form to continue.</div>
+      <div class="wsf-description">{t('chooseForm')}</div>
       {#each forms as form}
         <div class="wsf-field">
           <Button variant="default" fullWidth onclick={() => (selectedFormId = form.id)}>
@@ -333,7 +337,7 @@
       {#if selectedForm}
         <h2 class="wsf-title">{selectedForm.name}</h2>
         <p class="wsf-description">
-          {selectedForm.description || 'Complete the fields below to send your request.'}
+          {selectedForm.description || t('formDescription')}
         </p>
       {/if}
 
@@ -344,9 +348,9 @@
           <div class="wsf-error" data-testid="form-auth-required">
             <AlertBox
               variant="warning"
-              message="This form requires a Windshift sign-in. Sign in in this browser, then retry from the hosted form."
+              message={t('authRequired')}
             />
-            <a href={baseUrl || '/'} target="_blank" rel="noreferrer">Open Windshift to sign in</a>
+            <a href={baseUrl || '/'} target="_blank" rel="noreferrer">{t('openSignIn')}</a>
           </div>
         {:else if error}
           <AlertBox variant="error" message={error} class="wsf-error" />
@@ -355,7 +359,7 @@
           {#if steps.length > 1}
             <div class="wsf-progress">
               <div class="wsf-progress-label">
-                <span>Step {currentStepIndex + 1} of {steps.length}</span>
+                <span>{t('stepOf', { current: currentStepIndex + 1, total: steps.length })}</span>
                 <span>{Math.round(((currentStepIndex + 1) / steps.length) * 100)}%</span>
               </div>
               <Progress value={currentStepIndex + 1} max={steps.length} size="sm" />
@@ -393,7 +397,7 @@
                     id={`wsf-${field.field_identifier}`}
                     value={valueFor(field)}
                     options={optionsFor(field)}
-                    placeholder="Select…"
+                    placeholder={t('select')}
                     required={field.is_required}
                     onchange={(value) => setValue(field, selectValue(field, value))}
                   />
@@ -404,7 +408,7 @@
                       id={`wsf-${field.field_identifier}`}
                       value={cascading.parentId === null ? '' : String(cascading.parentId)}
                       options={cascading.parents}
-                      placeholder="Select…"
+                      placeholder={t('select')}
                       required={field.is_required}
                       onchange={(value) => setValue(field, selectValue(field, value))}
                     />
@@ -413,7 +417,7 @@
                         id={`wsf-${field.field_identifier}-child`}
                         value={cascading.childId === null ? '' : String(cascading.childId)}
                         options={cascading.children}
-                        placeholder="Select…"
+                        placeholder={t('select')}
                         required={cascading.requireChild}
                         onchange={(value) =>
                           setValue(field, value === '' ? cascading.parentId : selectValue(field, value))}
@@ -462,15 +466,15 @@
           {/each}
           <div class="wsf-actions">
             {#if !isFirstStep}
-              <Button variant="default" onclick={goToPreviousStep}>Back</Button>
+              <Button variant="default" onclick={goToPreviousStep}>{t('back')}</Button>
             {/if}
             <Button id="wsf-submit" variant="primary" type="submit" disabled={submitting} loading={submitting}>
               {#if submitting}
-                Submitting…
+                {t('submitting')}
               {:else if isLastStep}
-                {selectedForm?.config?.submit_button_text || 'Submit'}
+                {selectedForm?.config?.submit_button_text || t('submit')}
               {:else}
-                Next
+                {t('next')}
               {/if}
             </Button>
           </div>

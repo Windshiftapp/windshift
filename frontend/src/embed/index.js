@@ -124,6 +124,7 @@ function autoMountFromScript(script) {
       baseUrl: script.dataset.baseUrl || getScriptBaseUrl(script),
       slug,
       formId: script.dataset.formId ? Number(script.dataset.formId) : undefined,
+      locale: script.dataset.locale || undefined,
       theme: script.dataset.theme,
       prefill: parseDatasetJSON(script.dataset.prefill),
     });
