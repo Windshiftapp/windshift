@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import FormField from '../components/FormField.svelte';
   // Workspace agent bindings (WI-88). The page workspace admins use to
   // wire up coding-agent runners: pick an acting identity (an
@@ -678,8 +679,8 @@
 {#if !showModal || editingBinding}
 <Panel padding="spacious">
   <SectionHeader
-    title="Agent bindings"
-    subtitle="Wire a centralized service user to a repo — assigning a work item to it spawns a coding-agent run."
+    title={t('migratedCopy.workspaceAgentBindings.agentBindings')}
+    subtitle={t('migratedCopy.workspaceAgentBindings.wireACentralizedServiceUserToARepoAssigningAWorkItemToItSpawnsACodingA')}
   >
     {#snippet actions()}
       <Button
@@ -690,7 +691,7 @@
         keyboardHint="A"
         hotkeyConfig={{ key: toHotkeyString('agentBindings', 'add'), guard: () => !showModal }}
       >
-        Add binding
+        {t('migratedCopy.workspaceAgentBindings.addBinding')}
       </Button>
     {/snippet}
   </SectionHeader>
@@ -701,12 +702,12 @@
     <div data-testid="binding-empty-state">
       <EmptyState
         icon={Orbit}
-        title="No bindings yet"
+        title={t('migratedCopy.workspaceAgentBindings.noBindingsYet')}
         description="Add one to enable assignee-driven coding-agent runs in this workspace."
       >
         {#snippet action()}
           <!-- shortcut-guard-exempt: duplicate of the section-header "Add binding" action, which carries the A hotkey -->
-          <Button size="sm" icon={Plus} onclick={openCreate}>Add binding</Button>
+          <Button size="sm" icon={Plus} onclick={openCreate}>{t('migratedCopy.workspaceAgentBindings.addBinding')}</Button>
         {/snippet}
       </EmptyState>
     </div>
@@ -715,13 +716,13 @@
       <table class="w-full text-sm">
         <thead>
           <tr style="background-color: var(--ds-background-neutral);">
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Acting identity</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Kind</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Runs on</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Repo</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">SCM</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">LLM</th>
-            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">Budget</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('migratedCopy.workspaceAgentBindings.actingIdentity')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('workspaceSettings.serviceLevels.jobKind')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('migratedCopy.workspaceAgentBindings.runsOn')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('migratedCopy.workspaceAgentBindings.repo')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('migratedCopy.workspaceAgentBindings.scm')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('migratedCopy.workspaceAgentBindings.llm')}</th>
+            <th class="text-left px-3 py-2 font-medium" style="color: var(--ds-text);">{t('time.reports.budget')}</th>
             <th class="px-3 py-2"></th>
           </tr>
         </thead>
@@ -761,12 +762,12 @@
                   size="sm"
                   variant="ghost"
                   onclick={() => openEdit(b)}
-                  title="Edit binding"
+                  title={t('migratedCopy.workspaceAgentBindings.editBinding')}
                   dataTestid="binding-edit-{b.id}"
                 >
                   <Pencil class="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="danger-ghost" icon={Trash2} onclick={() => openDeleteDialog(b)} title="Remove binding"></Button>
+                <Button size="sm" variant="danger-ghost" icon={Trash2} onclick={() => openDeleteDialog(b)} title={t('workspaceSettings.serviceLevels.removeBinding')}></Button>
               </td>
             </tr>
             {#if testResults[b.id]}
@@ -844,7 +845,7 @@
       {:else}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <Label for="binding-acting-user" required={!editingBinding} class="mb-1">Acting identity</Label>
+            <Label for="binding-acting-user" required={!editingBinding} class="mb-1">{t('migratedCopy.workspaceAgentBindings.actingIdentity')}</Label>
             {#if editingBinding}
               <!-- Identity is fixed at create (WI-450). -->
               <p class="text-sm py-2" style="color: var(--ds-text);" data-testid="binding-acting-user-readonly">{displayActingUser(editingBinding.acting_user_id)}</p>
@@ -852,13 +853,13 @@
               <UserPicker
                 bind:value={formActingUserId}
                 users={candidateUsers}
-                placeholder="Pick a service user"
+                placeholder={t('migratedCopy.workspaceAgentBindings.pickAServiceUser')}
                 class="w-full"
               />
             {/if}
           </div>
           <div>
-            <Label for="binding-target-pool" class="mb-1">Runs on</Label>
+            <Label for="binding-target-pool" class="mb-1">{t('migratedCopy.workspaceAgentBindings.runsOn')}</Label>
             {#if editingBinding}
               <!-- Routing (local vs pool) is fixed at create; recreate to re-route. -->
               <p class="text-sm py-2" style="color: var(--ds-text);" data-testid="binding-target-pool-readonly">{displayTarget(editingBinding.target_pool_id)}</p>
@@ -881,7 +882,7 @@
                 bind:value={formRunnerImage}
               />
               <p class="text-xs mt-1 text-[var(--ds-text-subtle)]">
-                Optional. Container image for this pool's coding-agent runs — e.g. a Node+Chrome image for Playwright e2e. Leave blank for the default agent image.
+                {t('migratedCopy.workspaceAgentBindings.optionalContainerImageForThisPoolsCodingAgentRunsEGANodeChromeImageFor')}
               </p>
             </div>
           {/if}
@@ -894,11 +895,11 @@
               bind:value={formLLMConnectionId}
             />
             {#if llmConnections.length === 0}
-              <p class="text-xs mt-1" style="color: var(--ds-text-danger);">No enabled LLM connections. Ask a global admin to add one under Admin → AI Connections.</p>
+              <p class="text-xs mt-1" style="color: var(--ds-text-danger);">{t('migratedCopy.workspaceAgentBindings.noEnabledLlmConnectionsAskAGlobalAdminToAddOneUnderAdminAiConnections')}</p>
             {:else if selectedLLMIsDirectAnthropic}
-              <p class="text-xs mt-1" style="color: var(--ds-text-warning, var(--ds-text-subtle));">Direct Anthropic connections are legacy and not usable by the coding agent. Pick an OpenAI-compatible provider such as OpenRouter.</p>
+              <p class="text-xs mt-1" style="color: var(--ds-text-warning, var(--ds-text-subtle));">{t('migratedCopy.workspaceAgentBindings.directAnthropicConnectionsAreLegacyAndNotUsableByTheCodingAgentPickAnO')}</p>
             {:else if selectedLLMNoVision}
-              <p data-testid="binding-no-vision-warning" class="text-xs mt-1" style="color: var(--ds-text-warning, var(--ds-text-subtle));">This model has no vision support, so the agent can't analyse images attached to work items. Fine for text-only work; pick a vision-capable model (or set the connection's vision override) if image analysis matters.</p>
+              <p data-testid="binding-no-vision-warning" class="text-xs mt-1" style="color: var(--ds-text-warning, var(--ds-text-subtle));">{t('migratedCopy.workspaceAgentBindings.thisModelHasNoVisionSupportSoTheAgentCantAnalyseImagesAttachedToWorkIt')}</p>
             {/if}
           </div>
           <div>
@@ -924,13 +925,13 @@
              agent checks them all out (e.g. core + core-tests) and opens one
              PR per changed repo. Exactly one is primary. -->
         <div class="mt-5 pt-4 border-t" style="border-color: var(--ds-border);" data-testid="binding-repos-section">
-          <Label class="mb-1">Repositories</Label>
+          <Label class="mb-1">{t('setup.githubRepositories')}</Label>
           <p class="text-xs mb-3" style="color: var(--ds-text-subtle);">
-            Repos the agent checks out. The primary repo's PR is the one linked to the work item.
+            {t('migratedCopy.workspaceAgentBindings.reposTheAgentChecksOutThePrimaryReposPrIsTheOneLinkedToTheWorkItem')}
           </p>
           {#if formRepos.length === 0}
             <div class="rounded-lg border border-dashed px-4 py-6 text-center" style="border-color: var(--ds-border);">
-              <p class="text-sm mb-3" style="color: var(--ds-text-subtle);">No repositories yet — the agent uses whatever the orchestrator picks.</p>
+              <p class="text-sm mb-3" style="color: var(--ds-text-subtle);">{t('migratedCopy.workspaceAgentBindings.noRepositoriesYetTheAgentUsesWhateverTheOrchestratorPicks')}</p>
               <Button variant="secondary" size="small" onclick={addRepoRow} dataTestid="binding-repo-add">+ Add repository</Button>
             </div>
           {:else}
@@ -938,7 +939,7 @@
               {#each formRepos as repo, idx (idx)}
                 <div class="group flex flex-wrap items-end gap-2 px-3 py-3" data-testid="binding-repo-row">
               <div class="flex-1 min-w-[180px]">
-                {#if idx === 0}<Label for={`binding-repo-conn-${idx}`} class="mb-1">SCM connection</Label>{/if}
+                {#if idx === 0}<Label for={`binding-repo-conn-${idx}`} class="mb-1">{t('migratedCopy.workspaceAgentBindings.scmConnection')}</Label>{/if}
                 <Select
                   id={`binding-repo-conn-${idx}`}
                   value={repo.connId}
@@ -947,7 +948,7 @@
                 />
               </div>
               <div class="flex-1 min-w-[180px]">
-                {#if idx === 0}<Label for={`binding-repo-sel-${idx}`} class="mb-1">Repository</Label>{/if}
+                {#if idx === 0}<Label for={`binding-repo-sel-${idx}`} class="mb-1">{t('actions.preview.repository')}</Label>{/if}
                 <Select
                   id={`binding-repo-sel-${idx}`}
                   value={repo.repositoryId}
@@ -957,7 +958,7 @@
                 />
               </div>
               <div class="w-28">
-                {#if idx === 0}<Label for={`binding-repo-base-${idx}`} class="mb-1">Base ref</Label>{/if}
+                {#if idx === 0}<Label for={`binding-repo-base-${idx}`} class="mb-1">{t('migratedCopy.workspaceAgentBindings.baseRef')}</Label>{/if}
                 <Input id={`binding-repo-base-${idx}`} size="small" value={repo.repoBaseRef} oninput={(e) => { formRepos[idx].repoBaseRef = e.currentTarget.value; }} placeholder="main" />
               </div>
               <label class="flex items-center gap-1 text-xs pb-2" style="color: var(--ds-text-subtle);">
@@ -967,7 +968,7 @@
                   onchange={() => setPrimaryRepo(idx)}
                   dataTestid="binding-repo-primary"
                 />
-                Primary
+                {t('migratedCopy.workspaceAgentBindings.primary')}
               </label>
               <!-- Trash collapses to zero width when idle so the fields use the
                    row's full width, then slides in from the right on hover/focus. -->
@@ -980,7 +981,7 @@
                   icon={Trash2}
                   onclick={() => removeRepoRow(idx)}
                   dataTestid="binding-repo-remove"
-                  title="Remove repository"
+                  title={t('migratedCopy.workspaceAgentBindings.removeRepository')}
                   class="pb-2"
                 ></Button>
               </div>
@@ -995,7 +996,7 @@
         <!-- Persona + skills (WI-258): appended to the run's standard prompt. -->
         <div class="mt-5 pt-4 border-t" style="border-color: var(--ds-border);">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <Label for="binding-instructions">Custom instructions (optional persona — "You are our release manager…")</Label>
+            <Label for="binding-instructions">{t('migratedCopy.workspaceAgentBindings.customInstructionsOptionalPersonaYouAreOurReleaseManager')}</Label>
             <button
               type="button"
               class="inline-flex items-center gap-1 text-xs hover:underline focus:outline-none focus:ring-2 rounded"
@@ -1009,7 +1010,7 @@
             </button>
           </div>
           <p class="text-xs mb-2" style="color: var(--ds-text-subtle);">
-            These instructions are appended to Windshift's standard operational prompt.
+            {t('migratedCopy.workspaceAgentBindings.theseInstructionsAreAppendedToWindshiftsStandardOperationalPrompt')}
           </p>
           {#if standardPromptOpen}
             <div
@@ -1019,7 +1020,7 @@
             >
               {#if standardPromptLoading}
                 <div class="flex items-center gap-2 text-xs" style="color: var(--ds-text-subtle);">
-                  <Spinner size="sm" /> Loading standard prompt…
+                  <Spinner size="sm" /> {t('migratedCopy.workspaceAgentBindings.loadingStandardPrompt')}
                 </div>
               {:else if standardPromptError}
                 <p class="text-xs" style="color: var(--ds-text-danger);">{standardPromptError}</p>
@@ -1037,18 +1038,18 @@
             bind:value={formInstructions}
             rows={3}
             size="small"
-            placeholder="Appended to the standard agent prompt as the agent's role. The operational rules (commit, comment, no push) stay in place."
+            placeholder={t('migratedCopy.workspaceAgentBindings.appendedToTheStandardAgentPromptAsTheAgentsRoleTheOperationalRulesCommitCommentNoPushStayInPlace')}
           />
         </div>
         {#if workspaceSkills.length > 0}
           <div class="mt-3" data-testid="binding-skills">
             <FormField class="contents">
-            <Label class="mb-1">Skills</Label>
+            <Label class="mb-1">{t('migratedCopy.workspaceAgentBindings.skills')}</Label>
             <BasePicker
               bind:value={formSkillIds}
               items={workspaceSkills}
               multiple={true}
-              placeholder="Attach skills…"
+              placeholder={t('migratedCopy.workspaceAgentBindings.attachSkills')}
               searchFields={['name', 'description']}
               getValue={(s) => s?.id}
               getLabel={skillLabel}
@@ -1075,7 +1076,7 @@
 <ConfirmDialog
   bind:show={deleteDialogOpen}
   variant="danger"
-  title="Remove agent binding?"
+  title={t('migratedCopy.workspaceAgentBindings.removeAgentBinding')}
   message={`Removing the binding for ${pendingDelete?.label ?? ''} stops the assignee-driven run trigger. In-flight runs continue to completion; future assignments produce no run until you re-create the binding.`}
   confirmText="Remove binding"
   onconfirm={confirmDelete}

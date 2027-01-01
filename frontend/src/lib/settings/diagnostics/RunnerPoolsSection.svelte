@@ -3,6 +3,7 @@
   // (heartbeat-live runners) versus what is waiting (queued/running runs).
   // The unhealthy signature is queued work with zero live runners — the
   // "assigned a ticket but nothing happens" case.
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconCircleCheck from '@tabler/icons-svelte-runes/icons/circle-check';
   import Card from '../../components/Card.svelte';
@@ -39,7 +40,7 @@
 </script>
 
 <DiagnosticsSection
-  title="Runner pools"
+  title={t('settings.adminOperations.runnerPools.title')}
   subtitle={`Per-pool coding-agent runner health: heartbeat-live runners versus queued and running work. A pool with queued runs and no live runner is the reason an assigned item "does nothing" — check the runner host, then Runner Pools for registration tokens and instances.`}
   dataTestId="diagnostics-runner-pools"
   onLoad={load}
@@ -76,14 +77,14 @@
       <DataTable data={view.pools} {columns} keyField="id">
         {#snippet health(p)}
           {#if !p.enabled}
-            <Lozenge appearance="default" size="sm">Disabled</Lozenge>
+            <Lozenge appearance="default" size="sm">{t('common.disabled')}</Lozenge>
           {:else if p.healthy}
             <span class="inline-flex items-center gap-1">
               <IconCircleCheck class="w-3.5 h-3.5" style="color: var(--ds-accent-green);" />
-              <Lozenge appearance="success" size="sm">Healthy</Lozenge>
+              <Lozenge appearance="success" size="sm">{t('migratedCopy.databasePoolsSection.healthy')}</Lozenge>
             </span>
           {:else}
-            <Lozenge appearance="error" size="sm">Stalled</Lozenge>
+            <Lozenge appearance="error" size="sm">{t('migratedCopy.runnerPoolsSection.stalled')}</Lozenge>
           {/if}
         {/snippet}
       </DataTable>

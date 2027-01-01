@@ -477,7 +477,7 @@
             defaultWidth={290}
             edge="left"
             label="Resize item details"
-            title="Drag to resize, double-click to reset"
+            title={t('migratedCopy.assetBrowser.dragToResizeDoubleClickToReset')}
             onresize={updatePanelWidth}
           />
           

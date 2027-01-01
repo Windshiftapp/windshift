@@ -5,12 +5,14 @@
 	//
 	// Pairs with internal/handlers/cli_auth.go.
 
+	import { t } from '../stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import Shield from '@lucide/svelte/icons/shield';
 	import { cliAuth } from '../api/users.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import InlineMessage from '../components/InlineMessage.svelte';
 	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
 	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Button from '../components/Button.svelte';
@@ -25,7 +27,7 @@
 	let params = $derived($currentRoute.query || {});
 	let callbackURL = $derived(params.callback || '');
 	let routeState = $derived(params.state || '');
-	let hostname = $derived(params.hostname || 'this machine');
+	let hostname = $derived(params.hostname || t('migratedCopy.cliAuthorize.thisMachine'));
 	let agentName = $derived(params.agent_name || 'ws-cli');
 	let scopes = $derived(
 		params.scope
@@ -48,7 +50,7 @@
 			caps = await cliAuth.capabilities();
 		} catch (err) {
 			console.error('Failed to load CLI capabilities', err);
-			error = 'Unable to reach the server. Please try again.';
+			error = t('migratedCopy.cliAuthorize.unreachable');
 		} finally {
 			capsLoading = false;
 		}
@@ -93,14 +95,14 @@
 				result: 'ok',
 			});
 			if (!redirect) {
-				error = 'Invalid callback URL supplied by the CLI.';
+				error = t('migratedCopy.cliAuthorize.invalidCallback');
 				return;
 			}
 			completed = true;
 			window.location.replace(redirect);
 		} catch (err) {
 			console.error('CLI approve failed', err);
-			error = err?.data?.error || err?.message || 'Approval failed.';
+			error = err?.data?.error || err?.message || t('migratedCopy.consentCard.approvalFailed');
 		} finally {
 			working = false;
 		}
@@ -136,9 +138,9 @@
 		<Spinner />
 	</div>
 {:else if !paramsComplete()}
-	<AuthorizeErrorScreen testId="cli-parameters-error" title="CLI parameters missing">
+	<AuthorizeErrorScreen testId="cli-parameters-error" title={t('migratedCopy.cliAuthorize.cliParametersMissing')}>
 		<p class="text-sm" style="color: var(--ds-text);">
-			This page is meant to be opened by the <code>ws</code> CLI. It cannot be used directly — some parameters are missing.
+			<InlineMessage message={t('migratedCopy.cliAuthorize.missingParameters')} code={{ cli: 'ws' }} />
 		</p>
 	</AuthorizeErrorScreen>
 {:else if !caps?.auto_onboarding_enabled}
@@ -154,39 +156,41 @@
 			<div class="flex items-center gap-3 mb-4">
 				<Shield size={22} style="color: var(--ds-text-subtle);" />
 				<h1 class="text-lg font-medium" style="color: var(--ds-text);">
-					Automatic setup is disabled on this instance
+					{t('migratedCopy.cliAuthorize.automaticSetupIsDisabledOnThisInstance')}
 				</h1>
 			</div>
 			<p class="text-sm mb-3" style="color: var(--ds-text-subtle);">
-				{#if !caps?.agents_enabled}
-					Your admin hasn't enabled user-managed agents, so the CLI can't mint its own token.
+				{#if error}
+					{error}
+				{:else if !caps?.agents_enabled}
+					{t('migratedCopy.cliAuthorize.agentsDisabled')}
 				{:else if !caps?.manual_tokens_enabled}
-					API token creation is disabled on this instance.
+					{t('migratedCopy.cliAuthorize.tokensDisabled')}
 				{:else}
-					Automatic setup is not available.
+					{t('migratedCopy.cliAuthorize.setupUnavailable')}
 				{/if}
 			</p>
 			{#if caps?.manual_tokens_enabled}
-				<p class="text-sm" style="color: var(--ds-text-subtle);">You can still set up the CLI manually:</p>
+				<p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.cliAuthorize.youCanStillSetUpTheCliManually')}</p>
 				<ol class="text-sm list-decimal ml-5 mt-2 space-y-1" style="color: var(--ds-text);">
-					<li>Cancel this flow (the CLI will fall back to manual).</li>
-					<li>In the CLI, run <code>ws init --manual</code>.</li>
-					<li>Create a personal API token in your profile and paste it when prompted.</li>
+					<li>{t('migratedCopy.cliAuthorize.cancelThisFlowTheCliWillFallBackToManual')}</li>
+					<li><InlineMessage message={t('migratedCopy.cliAuthorize.runCommand')} code={{ command: 'ws init --manual' }} /></li>
+					<li>{t('migratedCopy.cliAuthorize.createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted')}</li>
 				</ol>
 			{:else}
 				<p class="text-sm" style="color: var(--ds-text-subtle);">
-					Please ask your administrator to enable user-managed agents or API token creation.
+					{t('migratedCopy.cliAuthorize.pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation')}
 				</p>
 			{/if}
 			<div class="mt-4 flex justify-end">
-				<Button variant="default" onclick={deny} disabled={working}>Close</Button>
+				<Button variant="default" onclick={deny} disabled={working}>{t('common.close')}</Button>
 			</div>
 		</div>
 	</div>
 {:else}
 	<ConsentCard
 		icon={Terminal}
-		title="Authorize Windshift CLI"
+		title={t('migratedCopy.cliAuthorize.authorizeWindshiftCli')}
 		{scopes}
 		{scopeMeta}
 		{error}
@@ -196,7 +200,7 @@
 		disabled={completed}
 	>
 		{#snippet subtitleSnippet()}
-			The <code>ws</code> CLI running on <strong>{hostname}</strong> is asking to connect.
+			<InlineMessage message={t('migratedCopy.cliAuthorize.connectionRequest')} code={{ cli: 'ws' }} strong={{ hostname }} />
 		{/snippet}
 		<ConsentIdentityCard />
 
@@ -205,11 +209,11 @@
 			style="border-color: var(--ds-border); background-color: var(--ds-surface);"
 		>
 			<div class="text-xs uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-				Agent that will be created / reused
+				{t('migratedCopy.cliAuthorize.agentThatWillBeCreatedReused')}
 			</div>
 			<div class="text-sm font-mono" style="color: var(--ds-text);">{agentName}</div>
 			<div class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-				The CLI will act as this agent user on your behalf. You can revoke it any time from your profile's Agents tab.
+				{t('migratedCopy.cliAuthorize.theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP')}
 			</div>
 		</div>
 	</ConsentCard>

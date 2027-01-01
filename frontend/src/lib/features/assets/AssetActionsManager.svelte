@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import GenericManager from '../../managers/GenericManager.svelte';
 
   let {
@@ -24,7 +25,7 @@
   {loading}
   {triggerLabels}
   headerTitle="Automations"
-  headerSubtitle="Automate workflows triggered by asset events"
+  headerSubtitle={t('migratedCopy.assetActionsManager.automateWorkflowsTriggeredByAssetEvents')}
   emptyStateDescription="Create an action to automate workflows when assets are created or updated."
   {oncreate}
   {onedit}

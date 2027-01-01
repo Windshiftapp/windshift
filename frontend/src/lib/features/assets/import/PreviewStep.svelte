@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { assetImportStore } from './AssetImportStore.svelte.js';
   import AlertBox from '../../../components/AlertBox.svelte';
   import IconCheck from '@tabler/icons-svelte-runes/icons/check';
@@ -54,15 +55,15 @@
   <!-- Summary -->
   <div class="grid grid-cols-3 gap-4">
     <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-background-input);">
-      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Total Rows</p>
+      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('migratedCopy.importStep.totalRows')}</p>
       <p class="text-2xl font-medium mt-1" style="color: var(--ds-text);">{upload.totalRows}</p>
     </div>
     <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-background-input);">
-      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Asset Type</p>
+      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('assets.assetType')}</p>
       <p class="text-sm mt-2" style="color: var(--ds-text);">{typeName}</p>
     </div>
     <div class="p-4 rounded-lg border" style="border-color: var(--ds-border); background: var(--ds-background-input);">
-      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Fields Mapped</p>
+      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('migratedCopy.previewStep.fieldsMapped')}</p>
       <p class="text-2xl font-medium mt-1" style="color: var(--ds-text);">
         {[mapping.title, mapping.description, mapping.assetTag, mapping.categoryId, mapping.statusId].filter(v => v >= 0).length + Object.values(mapping.customFields).filter(v => v >= 0).length}
       </p>
@@ -82,7 +83,7 @@
   {:else}
     <div class="flex items-center gap-2 text-sm" style="color: var(--ds-text-success);">
       <IconCheck class="w-4 h-4" />
-      All validations passed. Ready to import.
+      {t('migratedCopy.previewStep.allValidationsPassedReadyToImport')}
     </div>
   {/if}
 
@@ -94,18 +95,18 @@
         <table class="w-full text-xs">
           <thead>
             <tr style="background: var(--ds-background-input);">
-              <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">Title</th>
+              <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">{t('common.title')}</th>
               {#if mapping.description >= 0}
-                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">Description</th>
+                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">{t('common.description')}</th>
               {/if}
               {#if mapping.assetTag >= 0}
-                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">Asset Tag</th>
+                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">{t('assets.assetTag')}</th>
               {/if}
               {#if mapping.categoryId >= 0}
-                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">Category</th>
+                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">{t('common.category')}</th>
               {/if}
               {#if mapping.statusId >= 0}
-                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">Status</th>
+                <th class="px-3 py-2 text-left font-medium" style="color: var(--ds-text-subtle); border-bottom: 1px solid var(--ds-border);">{t('common.status')}</th>
               {/if}
             </tr>
           </thead>

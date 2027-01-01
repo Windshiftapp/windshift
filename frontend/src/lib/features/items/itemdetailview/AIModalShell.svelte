@@ -68,7 +68,7 @@
         {#if loading}
           <div class="flex flex-col items-center justify-center py-12 gap-3">
             <Spinner />
-            <p class="text-sm" style="color: var(--ds-text-subtle);">Analyzing...</p>
+            <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.aimodalShell.analyzing')}</p>
           </div>
         {:else if error}
           <div class="py-8 text-center">
@@ -88,7 +88,7 @@
             onclick={close}
             class="secondary-btn px-4 py-2 text-sm rounded-md transition-colors"
           >
-            Close
+            {t('common.close')}
           </button>
         </div>
       {/if}

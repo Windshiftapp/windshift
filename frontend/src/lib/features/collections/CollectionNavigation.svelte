@@ -91,7 +91,7 @@
     collapsedWidth={48}
     collapseThreshold={COLLAPSE_THRESHOLD}
     label="Resize collection navigation"
-    title="Drag to resize, double-click to reset"
+    title={t('migratedCopy.assetBrowser.dragToResizeDoubleClickToReset')}
     onresize={(width) => uiStore.wsSidebarWidth = width}
     onresizeend={(width) => uiStore.wsSidebarWidth = width}
     oncollapsechange={(collapsed) => uiStore.wsSidebarCollapsed = collapsed}
@@ -237,7 +237,7 @@
       {#if canManageCollection}
         <div class="mt-4 pt-4 border-t" style="border-color: var(--ds-border);">
           <div class="text-xs font-medium uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-            Collection
+            {t('collections.collection')}
           </div>
 
           <Tooltip content={t('collections.editCollection')} placement="right">

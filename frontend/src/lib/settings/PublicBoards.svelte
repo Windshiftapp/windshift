@@ -153,19 +153,19 @@
 </script>
 
 <section class="space-y-5" data-testid="public-boards-management">
-  <PageHeader title="Public boards" description={$isSystemAdmin ? 'Review and manage board publications across all owners.' : 'Manage publication and customer access for boards you own.'} />
+  <PageHeader title={t('migratedCopy.publicBoards.publicBoards')} description={$isSystemAdmin ? 'Review and manage board publications across all owners.' : 'Manage publication and customer access for boards you own.'} />
   <div class="flex flex-wrap items-end gap-3" data-testid="public-boards-filters">
-    <SearchInput bind:value={query} on_input={() => (page = 1)} placeholder="Search name or slug" class="min-w-[220px] flex-1 max-w-xs" dataTestid="public-boards-search" />
+    <SearchInput bind:value={query} on_input={() => (page = 1)} placeholder={t('migratedCopy.publicBoards.searchNameOrSlug')} class="min-w-[220px] flex-1 max-w-xs" dataTestid="public-boards-search" />
     <SelectField label="Publication state" value={publicationState} onchange={value => { publicationState = value; page = 1; }} options={[{ value: 'all', label: 'All' }, { value: 'enabled', label: 'Enabled' }, { value: 'disabled', label: 'Disabled' }, { value: 'revoked', label: 'Revoked' }]} dataTestid="public-boards-state" class="w-44" />
     <SelectField label="Audience" value={accessMode} onchange={value => { accessMode = value; page = 1; }} options={[{ value: '', label: 'All audiences' }, { value: 'public', label: 'Unrestricted' }, { value: 'organisations', label: 'Windshift organisations' }]} dataTestid="public-boards-access-mode" class="w-56" />
   </div>
-  <DataTable {columns} data={rows} keyField="collection_id" {loading} pagination totalItems={total} pageSize={25} bind:currentPage={page} emptyMessage="No previously published boards" actionItems={buildActionItems} actionTriggerTestid={item => `public-board-actions-${item.collection_id}`} rowAttrs={item => ({ 'data-testid': `public-board-row-${item.collection_id}` })}>
+  <DataTable {columns} data={rows} keyField="collection_id" {loading} pagination totalItems={total} pageSize={25} bind:currentPage={page} emptyMessage={t('migratedCopy.publicBoards.noPreviouslyPublishedBoards')} actionItems={buildActionItems} actionTriggerTestid={item => `public-board-actions-${item.collection_id}`} rowAttrs={item => ({ 'data-testid': `public-board-row-${item.collection_id}` })}>
     {#snippet locations(item)}<BoardPublicationLocations publication={item} />{/snippet}
   </DataTable>
 </section>
 
 <Modal isOpen={selected !== null} onclose={() => selected = null} maxWidth="max-w-xl" closeOnBackdropClick={false} dataTestid="public-board-management-dialog">
-  <ModalHeader title="Share board" onclose={() => selected = null} />
+  <ModalHeader title={t('migratedCopy.collectionsBreadcrumbs.shareBoard')} onclose={() => selected = null} />
   {#if selected !== null}
     <div class="px-6 py-5"><BoardSharingEditor collectionId={selected} oncancel={() => selected = null} onsaved={(_, close) => { refresh++; if (close) selected = null; }} /></div>
   {/if}
@@ -174,7 +174,7 @@
 <ConfirmWithReasonDialog
   bind:show={showRevoke}
   variant="danger"
-  title="Revoke and lock publication"
+  title={t('migratedCopy.publicBoards.revokeAndLockPublication')}
   message={`Revoke the public link for ${revokeTarget?.name ?? 'this board'}? Owners cannot re-publish until an administrator clears the lock.`}
   reasonLabel="Administrative revoke reason"
   reasonPlaceholder="Why is this publication being revoked?"

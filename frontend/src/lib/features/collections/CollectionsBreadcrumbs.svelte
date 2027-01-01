@@ -164,7 +164,7 @@
             size="sm"
             icon={IconWorld}
           >
-            Share board
+            {t('migratedCopy.collectionsBreadcrumbs.shareBoard')}
           </Button>
         {/if}
 

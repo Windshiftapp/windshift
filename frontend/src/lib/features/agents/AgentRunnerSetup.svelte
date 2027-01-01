@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { onDestroy } from 'svelte';
   import Refresh from '@tabler/icons-svelte-runes/icons/refresh';
   import Server from '@tabler/icons-svelte-runes/icons/server';
@@ -227,15 +228,15 @@
   <div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 class="text-sm font-medium" style="color: var(--ds-text);">Authorized runner</h3>
+        <h3 class="text-sm font-medium" style="color: var(--ds-text);">{t('migratedCopy.agentRunnerSetup.authorizedRunner')}</h3>
         <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
-          Coding agents execute only in a runner pool already authorized for this workspace.
+          {t('migratedCopy.agentRunnerSetup.codingAgentsExecuteOnlyInARunnerPoolAlreadyAuthorizedForThisWorkspace')}
         </p>
       </div>
       {#if setupStatus === 'ready'}
-        <Badge variant="success">Connected</Badge>
+        <Badge variant="success">{t('settings.connectedAccounts.connected')}</Badge>
       {:else if pendingTokenId}
-        <Badge variant="info">Waiting for runner</Badge>
+        <Badge variant="info">{t('migratedCopy.agentRunnerSetup.waitingForRunner')}</Badge>
       {/if}
     </div>
 
@@ -287,7 +288,7 @@
         <div class="space-y-2" data-testid="agent-runner-command">
           <div class="flex items-center justify-between gap-3">
             <span class="text-sm" style="color: var(--ds-text);">
-              Run on the runner machine
+              {t('migratedCopy.agentRunnerSetup.runOnTheRunnerMachine')}
             </span>
             <CopyButton
               getText={() => installCommand}
@@ -306,7 +307,7 @@
         <div class="space-y-2" data-testid="agent-runner-token">
           <div class="flex items-center justify-between gap-3">
             <span class="text-sm" style="color: var(--ds-text);">
-              One-time registration token
+              {t('migratedCopy.agentRunnerSetup.oneTimeRegistrationToken')}
             </span>
             <CopyButton
               getText={() => plaintextToken}
@@ -334,7 +335,7 @@
         </AlertBox>
       {:else if setupStatus === 'expired'}
         <AlertBox variant="warning">
-          The setup token is no longer active. Generate a replacement to continue.
+          {t('migratedCopy.agentRunnerSetup.theSetupTokenIsNoLongerActiveGenerateAReplacementToContinue')}
         </AlertBox>
       {:else if pendingTokenId}
         <div
@@ -343,7 +344,7 @@
           data-testid="agent-runner-waiting"
         >
           <Refresh class={checking ? 'animate-spin' : ''} size={16} />
-          Waiting for the runner to register and send a heartbeat…
+          {t('migratedCopy.agentRunnerSetup.waitingForTheRunnerToRegisterAndSendAHeartbeat')}
         </div>
       {/if}
 
@@ -374,7 +375,7 @@
             dataTestid="agent-runner-cancel"
             onclick={cancelSetup}
           >
-            Cancel setup
+            {t('migratedCopy.agentRunnerSetup.cancelSetup')}
           </Button>
         {/if}
       </div>

@@ -435,7 +435,7 @@
                               class="text-sm"
                               style="color: var(--ds-text-danger);"
                             >
-                              No item type is available at the same hierarchy level.
+                              {t('migratedCopy.migrationAssistant.noItemTypeIsAvailableAtTheSameHierarchyLevel')}
                             </div>
                           {:else}
                             <div class="w-48">
@@ -474,7 +474,7 @@
               <div>
                 <h3 class="text-lg font-medium mb-4" style="color: var(--ds-text);">{t('migrationAssistant.customFieldChanges')}</h3>
                 {#if fieldVisibility.length === 0}
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">No field changes detected.</p>
+                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migrationAssistant.noFieldChanges')}</p>
                 {:else}
                   <div class="space-y-4">
                     {#each fieldVisibility as mapping}
@@ -512,7 +512,7 @@
               <div>
                 <h3 class="text-lg font-medium mb-4" style="color: var(--ds-text);">{t('migrationAssistant.statusMigrations')}</h3>
                 {#if statusMappings.length === 0}
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">No status changes detected.</p>
+                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migrationAssistant.noStatusChanges')}</p>
                 {:else}
                   <div class="space-y-4">
                     {#each statusMappings as mapping}
@@ -530,7 +530,7 @@
                             <BasePicker
                               bind:value={mapping.to_status_id}
                               items={workflowStatuses}
-                              placeholder="Select target status..."
+                              placeholder={t('migrationAssistant.selectTargetStatus')}
                               showUnassigned={true}
                               unassignedLabel="Select target status..."
                               getValue={(status) => status.id}
@@ -573,7 +573,7 @@
                             <BasePicker
                               bind:value={mapping.to_priority_id}
                               items={mapping.available_targets}
-                              placeholder="Select target priority..."
+                              placeholder={t('migrationAssistant.selectTargetPriority')}
                               showUnassigned={true}
                               unassignedLabel="Select target priority..."
                               getValue={(priority) => priority.id}

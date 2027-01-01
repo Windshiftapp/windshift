@@ -511,7 +511,7 @@
             style="background-color: var(--ds-surface-raised); border-color: var(--ds-border); backdrop-filter: blur(8px);"
           >
             <div class="flex items-center justify-between p-3 border-b" style="border-color: var(--ds-border);">
-              <h3 style="color: var(--ds-text);">Change item type</h3>
+              <h3 style="color: var(--ds-text);">{t('migratedCopy.itemDetailBreadcrumbs.changeItemType')}</h3>
               <button
                 type="button"
                 onclick={closeItemTypeSelector}

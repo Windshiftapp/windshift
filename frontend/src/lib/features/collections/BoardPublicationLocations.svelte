@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import Link from '../../components/Link.svelte';
   import DescriptionText from '../../components/DescriptionText.svelte';
   let { publication } = $props();
@@ -13,7 +14,7 @@
     <div>
       <Link href={location.url} target="_blank" rel="noopener">{location.label}</Link>
       <DescriptionText>{location.enabled ? 'Active' : 'Unavailable'} · {audience(location.effective_policy)}{location.kind === 'portal' ? ' · Portal registration and domain rules also apply' : ''}</DescriptionText>
-      {#if location.channel_id && publication.can_administer}<Link href={`/admin/channels/${location.channel_id}/portal`} class="text-xs">Configure portal</Link>{/if}
+      {#if location.channel_id && publication.can_administer}<Link href={`/admin/channels/${location.channel_id}/portal`} class="text-xs">{t('migratedCopy.boardPublicationLocations.configurePortal')}</Link>{/if}
     </div>
-  {:else}<DescriptionText>No active publication locations configured.</DescriptionText>{/each}
+  {:else}<DescriptionText>{t('migratedCopy.boardPublicationLocations.noActivePublicationLocationsConfigured')}</DescriptionText>{/each}
 </div>

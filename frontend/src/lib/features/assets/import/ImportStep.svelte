@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { assetImportStore } from './AssetImportStore.svelte.js';
   import Progress from '../../../components/Progress.svelte';
   import AlertBox from '../../../components/AlertBox.svelte';
@@ -29,7 +30,7 @@
       <div class="w-12 h-12 rounded-full mx-auto flex items-center justify-center mb-3" style="background: var(--ds-background-success-subtle);">
         <IconCheck class="w-6 h-6" style="color: var(--ds-text-success);" />
       </div>
-      <h3 class="text-lg font-medium" style="color: var(--ds-text);">Import Complete</h3>
+      <h3 class="text-lg font-medium" style="color: var(--ds-text);">{t('migratedCopy.importStep.importComplete')}</h3>
       <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
         {importData.importedCount} assets imported successfully
         {#if importData.failedCount > 0}
@@ -42,15 +43,15 @@
     <div class="grid grid-cols-3 gap-4">
       <div class="p-3 rounded-lg border text-center" style="border-color: var(--ds-border); background: var(--ds-background-input);">
         <p class="text-2xl font-medium" style="color: var(--ds-text);">{importData.totalRows}</p>
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Total Rows</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.importStep.totalRows')}</p>
       </div>
       <div class="p-3 rounded-lg border text-center" style="border-color: var(--ds-border-success); background: var(--ds-background-success-subtle);">
         <p id="asset-imported-count" class="text-2xl font-medium" style="color: var(--ds-text-success);">{importData.importedCount}</p>
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Imported</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('systemImport.imported')}</p>
       </div>
       <div class="p-3 rounded-lg border text-center" style="border-color: {importData.failedCount > 0 ? 'var(--ds-border-danger)' : 'var(--ds-border)'}; background: {importData.failedCount > 0 ? 'var(--ds-background-danger-subtle)' : 'var(--ds-background-input)'};">
         <p id="asset-import-failed-count" class="text-2xl font-medium" style="color: {importData.failedCount > 0 ? 'var(--ds-text-danger)' : 'var(--ds-text)'};">{importData.failedCount}</p>
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Failed</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('testing.failed')}</p>
       </div>
     </div>
   {:else if isFailed}
@@ -61,7 +62,7 @@
     <div class="space-y-4">
       <div class="text-center">
         <p class="text-sm" style="color: var(--ds-text);">
-          Importing assets...
+          {t('migratedCopy.importStep.importingAssets')}
         </p>
         <DescriptionText>
           {importData.importedCount + importData.failedCount} of {importData.totalRows} rows processed

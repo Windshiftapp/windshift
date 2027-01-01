@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { useActionEditorContext } from './shared/actionEditorContext.js';
   import { actionFlowStore } from '../../stores/actionFlowStore.svelte.js';
   import WorkspacePicker from '../../pickers/WorkspacePicker.svelte';
@@ -54,19 +55,19 @@
 
 <div class="space-y-4">
   <div>
-    <div class="block text-xs mb-1">Workspace</div>
+    <div class="block text-xs mb-1">{t('common.workspace')}</div>
     <WorkspacePicker
       id="create-item-workspace"
       optionTestid={(option) => `create-item-workspace-${option.value}`}
       multiple={false}
       value={selectedNode.data?.config?.workspace_id || null}
       onSelect={handleWorkspaceSelect}
-      placeholder="Select workspace"
+      placeholder={t('collections.selectWorkspace')}
     />
   </div>
 
   <div>
-    <div class="block text-xs mb-1">Item Type</div>
+    <div class="block text-xs mb-1">{t('items.itemType')}</div>
     <ItemPicker
       id="create-item-type"
       optionTestid={(option) => `create-item-type-${option.value}`}
@@ -74,13 +75,13 @@
       value={selectedNode.data?.config?.item_type_id || null}
       config={itemTypePickerConfig}
       onSelect={handleItemTypeSelect}
-      placeholder="Select item type"
+      placeholder={t('collections.selectItemType')}
       {loading}
     />
   </div>
 
   <div>
-    <label for="create-item-title" class="block text-xs mb-1">Title Template</label>
+    <label for="create-item-title" class="block text-xs mb-1">{t('migratedCopy.createItemConfigPanel.titleTemplate')}</label>
     <Input
       id="create-item-title"
       type="text"
@@ -92,7 +93,7 @@
   </div>
 
   <div>
-    <label for="create-item-description" class="block text-xs mb-1">Description Template</label>
+    <label for="create-item-description" class="block text-xs mb-1">{t('migratedCopy.createItemConfigPanel.descriptionTemplate')}</label>
     <Textarea
       id="create-item-description"
       rows={3}

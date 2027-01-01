@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import MethodBadge from './MethodBadge.svelte';
   import ApiSchema from './ApiSchema.svelte';
   import { renderMarkdown } from '../../utils/render-markdown.js';
@@ -81,7 +82,7 @@
 
   {#if op.security && op.security.length > 0}
     <section class="op-section">
-      <h3>Security</h3>
+      <h3>{t('security.title')}</h3>
       <div class="op-meta-list">
         {#each op.security as req}
           {#each Object.keys(req) as scheme}
@@ -92,7 +93,7 @@
         {/each}
         {#if requiredScopes.length > 0}
           <span class="security-pill">
-            Required scopes
+            {t('migratedCopy.apiOperation.requiredScopes')}
             <span class="security-scopes">({requiredScopes.join(', ')})</span>
           </span>
         {/if}
@@ -107,10 +108,10 @@
         <table class="params">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Type</th>
-              <th>Required</th>
-              <th>Description</th>
+              <th>{t('common.name')}</th>
+              <th>{t('common.type')}</th>
+              <th>{t('common.required')}</th>
+              <th>{t('common.description')}</th>
             </tr>
           </thead>
           <tbody>
@@ -130,14 +131,14 @@
 
   {#if requestBodySchema}
     <section class="op-section">
-      <h3>Request body <span class="hint">({requestBodySchema.mediaType})</span></h3>
+      <h3>{t('migratedCopy.apiOperation.requestBody')} <span class="hint">({requestBodySchema.mediaType})</span></h3>
       <ApiSchema {spec} schema={requestBodySchema.schema} defaultOpen />
     </section>
   {/if}
 
   {#if responses.length > 0}
     <section class="op-section">
-      <h3>Responses</h3>
+      <h3>{t('migratedCopy.apiOperation.responses')}</h3>
       <div class="responses">
         {#each responses as [code, resp]}
           {@const r = resp.$ref ? resolveRef(spec, resp.$ref) : resp}

@@ -79,7 +79,7 @@
     data={logs}
     {loading}
     pageSize={25}
-    emptyMessage="No execution logs yet"
+    emptyMessage={t('migratedCopy.genericActionLogsViewer.noExecutionLogsYet')}
     rowAttrs={() => ({ 'data-testid': 'action-log-row' })}
   >
     {#snippet cell(column, row)}

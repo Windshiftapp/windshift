@@ -106,7 +106,7 @@
     {/if}
 
     {#if collectionId && (canConfigure || $isSystemAdmin)}
-      <button type="button" class={segment} data-testid="board-share" onclick={() => showSharing = true}><Globe class="w-4 h-4" />Share board</button>
+      <button type="button" class={segment} data-testid="board-share" onclick={() => showSharing = true}><Globe class="w-4 h-4" />{t('migratedCopy.collectionsBreadcrumbs.shareBoard')}</button>
     {/if}
     {#if visibleSlug}
       <a
@@ -114,10 +114,10 @@
         target="_blank"
         rel="noopener noreferrer"
         class={segment}
-        title="Open shared board"
+        title={t('migratedCopy.boardSharingEditor.openSharedBoard')}
       >
         <Globe class="w-4 h-4" />
-        Open shared board
+        {t('migratedCopy.boardSharingEditor.openSharedBoard')}
       </a>
     {/if}
   {/snippet}
@@ -125,7 +125,7 @@
 
 {#if showSharing}
   <Modal isOpen={true} onclose={() => showSharing = false} maxWidth="max-w-xl" closeOnBackdropClick={false}>
-    <ModalHeader title="Share board" onclose={() => showSharing = false} />
+    <ModalHeader title={t('migratedCopy.collectionsBreadcrumbs.shareBoard')} onclose={() => showSharing = false} />
     <div class="px-6 py-5"><BoardSharingEditor {collectionId} oncancel={() => showSharing = false} onsaved={(value, close) => { savedSlug = value.enabled && value.standalone_enabled && !value.revoked_at ? value.slug : null; if (close) showSharing = false; }} /></div>
   </Modal>
 {/if}

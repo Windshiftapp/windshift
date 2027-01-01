@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { boardPublications } from '../../api/boardPublications.js';
   import AlertBox from '../../components/AlertBox.svelte';
   import Button from '../../components/Button.svelte';
@@ -105,27 +106,27 @@
     {#if original.enabled && original.standalone_enabled && original.slug}
       <div class="flex flex-wrap gap-2">
         <CopyButton getText={() => `${publicBaseURL()}/board/${original.slug}`} label="Copy link" />
-        <Button href={`${publicBaseURL()}/board/${original.slug}`} target="_blank" dataTestid="public-board-preview">Open shared board</Button>
+        <Button href={`${publicBaseURL()}/board/${original.slug}`} target="_blank" dataTestid="public-board-preview">{t('migratedCopy.boardSharingEditor.openSharedBoard')}</Button>
       </div>
     {/if}
     <CustomerPolicyFields bind:policy={draft.policy} disabled={saving || locked} />
-    <section class="space-y-2"><h4>Used by / current effective access</h4><BoardPublicationLocations publication={original} /></section>
+    <section class="space-y-2"><h4>{t('migratedCopy.boardSharingEditor.usedByCurrentEffectiveAccess')}</h4><BoardPublicationLocations publication={original} /></section>
     <DescriptionText>{draft.policy.mode === 'public' && draft.standalone_enabled ? 'Anyone with the standalone link can view this board when publication is enabled.' : 'Every placement must also satisfy this board audience. An empty restricted allowlist admits nobody.'}</DescriptionText>
     <Checkbox id="public-board-milestone-swimlanes-input" dataTestid="public-board-milestone-swimlanes" label="Milestone swimlanes" checked={draft.milestone_swimlanes} disabled={saving || locked} onchange={value => draft.milestone_swimlanes = value} />
     <div class="flex flex-wrap justify-end gap-2">
-      <Button dataTestid="public-board-cancel" disabled={saving} onclick={() => oncancel?.()}>Cancel</Button>
-      <Button variant="primary" dataTestid="public-board-save" loading={saving} disabled={!!invalid || locked} onclick={() => mutate(savePublication, true)}>Save sharing</Button>
+      <Button dataTestid="public-board-cancel" disabled={saving} onclick={() => oncancel?.()}>{t('common.cancel')}</Button>
+      <Button variant="primary" dataTestid="public-board-save" loading={saving} disabled={!!invalid || locked} onclick={() => mutate(savePublication, true)}>{t('collections.publicBoardSharing.save')}</Button>
     </div>
-    <Button dataTestid="public-board-history" loading={historyLoading} onclick={loadHistory}>Sharing history</Button>
+    <Button dataTestid="public-board-history" loading={historyLoading} onclick={loadHistory}>{t('migratedCopy.boardSharingEditor.sharingHistory')}</Button>
     {#if history}
       <div class="space-y-3" data-testid="public-board-history-list">
         {#each history as event (event.id)}
           <div class="rounded border border-ds-border p-3 text-sm">
             <p>{event.actor_name || 'Deleted actor'} · {event.created_at} · {event.action}</p>
             {#if event.reason}<p>{event.reason}</p>{/if}
-            <details><summary>Before / after</summary><pre class="overflow-auto whitespace-pre-wrap">{JSON.stringify({ before: event.before, after: event.after }, null, 2)}</pre></details>
+            <details><summary>{t('migratedCopy.boardSharingEditor.beforeAfter')}</summary><pre class="overflow-auto whitespace-pre-wrap">{JSON.stringify({ before: event.before, after: event.after }, null, 2)}</pre></details>
           </div>
-        {:else}<DescriptionText>No recorded sharing history is available.</DescriptionText>{/each}
+        {:else}<DescriptionText>{t('migratedCopy.boardSharingEditor.noRecordedSharingHistoryIsAvailable')}</DescriptionText>{/each}
       </div>
     {/if}
   {/if}

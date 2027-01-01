@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconDatabase from '@tabler/icons-svelte-runes/icons/database';
   import IconGauge from '@tabler/icons-svelte-runes/icons/gauge';
@@ -43,8 +44,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Cache memory"
-  subtitle="Process-local Go memory and bounded cache capacity. Eviction deltas reset when this page moves to another replica or reloads."
+  title={t('diagnostics.tabs.cacheMemory')}
+  subtitle={t('migratedCopy.cacheMemorySection.processLocalGoMemoryAndBoundedCacheCapacityEvictionDeltasResetWhenThis')}
   dataTestId="diagnostics-cache-memory"
   onLoad={load}
   bind:loading={view.loading}
@@ -69,12 +70,12 @@
         <StatCard icon={IconDatabase} label="Cache maximum" value={formatBytes(view.data.maximum_cache_bytes)} color="orange" />
       </div>
 
-      <DataTable data={caches} {columns} keyField="name" emptyMessage="No process caches registered.">
+      <DataTable data={caches} {columns} keyField="name" emptyMessage={t('migratedCopy.cacheMemorySection.noProcessCachesRegistered')}>
         {#snippet health(cache)}
           {#if cache.eviction_delta > 0}
-            <Lozenge appearance="warning" size="sm">Evicting</Lozenge>
+            <Lozenge appearance="warning" size="sm">{t('migratedCopy.cacheMemorySection.evicting')}</Lozenge>
           {:else}
-            <Lozenge appearance="success" size="sm">Stable</Lozenge>
+            <Lozenge appearance="success" size="sm">{t('migratedCopy.cacheMemorySection.stable')}</Lozenge>
           {/if}
         {/snippet}
       </DataTable>

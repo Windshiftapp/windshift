@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconCircleCheck from '@tabler/icons-svelte-runes/icons/circle-check';
   import IconClock from '@tabler/icons-svelte-runes/icons/clock';
@@ -85,8 +86,8 @@
 </script>
 
 <DiagnosticsSection
-  title="SCM connection health"
-  subtitle="Latest repository sync and pull-request refresh results for each workspace connection. Repeated unchanged failures are retained here without repeating warning logs on every poll."
+  title={t('migratedCopy.scmhealthSection.scmConnectionHealth')}
+  subtitle={t('migratedCopy.scmhealthSection.latestRepositorySyncAndPullRequestRefreshResultsForEachWorkspaceConnec')}
   dataTestId="diagnostics-scm-health"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -99,7 +100,7 @@
         <div class="flex items-start gap-3 p-4" data-testid="scm-health-alert">
           <IconAlertTriangle class="h-6 w-6 flex-shrink-0 mt-0.5" style="color: var(--ds-text-danger);" />
           <div>
-            <div class="font-medium" style="color: var(--ds-text);">SCM attention required</div>
+            <div class="font-medium" style="color: var(--ds-text);">{t('migratedCopy.scmhealthSection.scmAttentionRequired')}</div>
             <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
               {unhealthy.length} connection{unhealthy.length === 1 ? '' : 's'} unhealthy:
               {unhealthy.map((connection) => `${connection.workspace_name} / ${connection.provider_name}`).join(', ')}.
@@ -111,7 +112,7 @@
 
     {#if !view.loading && !view.error && view.connections.length === 0}
       <Card variant="outlined">
-        <p class="text-sm" style="color: var(--ds-text-subtle);">No SCM connections configured.</p>
+        <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.scmhealthSection.noScmConnectionsConfigured')}</p>
       </Card>
     {:else if !view.error}
       <div class="space-y-4">
@@ -156,7 +157,7 @@
                         <p>Last attempt: {formatUtcTime(operation.last_attempt_at)}</p>
                         <p>{operation.failed_resources} failed of {operation.checked_resources} checked</p>
                       {:else}
-                        <p>This operation has not run for this connection.</p>
+                        <p>{t('migratedCopy.scmhealthSection.thisOperationHasNotRunForThisConnection')}</p>
                       {/if}
                       {#if operation.consecutive_failures > 0}
                         <p><span>{operation.consecutive_failures} consecutive</span> failure{operation.consecutive_failures === 1 ? '' : 's'}</p>

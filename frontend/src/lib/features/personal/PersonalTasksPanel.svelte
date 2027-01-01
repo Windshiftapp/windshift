@@ -397,7 +397,7 @@
                   class="flex-1 text-left text-xs"
                   style="color: {isTaskCompleted(task) ? 'var(--ds-text-subtle)' : 'var(--ds-text)'}; {isTaskCompleted(task) ? 'text-decoration: line-through;' : ''}"
                   onclick={() => handleNavigateToTask(task)}
-                  title="Open task"
+                  title={t('personal.openTask')}
                 >
                   {task.title}
                 </button>

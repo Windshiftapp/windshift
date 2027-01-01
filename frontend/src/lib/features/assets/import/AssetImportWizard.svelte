@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { assetImportStore } from './AssetImportStore.svelte.js';
   import Modal from '../../../dialogs/Modal.svelte';
   import ModalHeader from '../../../dialogs/ModalHeader.svelte';
@@ -113,7 +114,7 @@
 >
   <div class="flex flex-col max-h-[90vh]">
     <ModalHeader
-      title="Import Assets from CSV"
+      title={t('migratedCopy.assetImportWizard.importAssetsFromCsv')}
       subtitle={upload.fileName || 'Upload a CSV file to bulk import assets'}
       icon={IconFileSpreadsheet}
       onClose={handleClose}

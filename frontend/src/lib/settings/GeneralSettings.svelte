@@ -79,7 +79,7 @@
         id="general-site-title"
         type="text"
         bind:value={siteTitle}
-        placeholder="Windshift"
+        placeholder={t('migratedCopy.aboutModal.windshift')}
         maxlength={60}
         dataTestid="general-site-title"
       />

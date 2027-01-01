@@ -68,7 +68,7 @@
       maxWidth={480}
       defaultWidth={256}
       label="Resize collection filters"
-      title="Drag to resize, double-click to reset"
+      title={t('migratedCopy.assetBrowser.dragToResizeDoubleClickToReset')}
       onresize={(width) => sidebarWidth = width}
       onresizeend={persistSidebarWidth}
     />

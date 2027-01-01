@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconNetwork from '@tabler/icons-svelte-runes/icons/network';
   import IconShieldLock from '@tabler/icons-svelte-runes/icons/shield-lock';
@@ -68,8 +69,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Proxy trust"
-  subtitle="How forwarded headers are trusted and whether this installation is affected by the private-range client-IP finding. Counts are process-local and cover the peers this replica has seen since start."
+  title={t('migratedCopy.proxyTrustSection.proxyTrust')}
+  subtitle={t('migratedCopy.proxyTrustSection.howForwardedHeadersAreTrustedAndWhetherThisInstallationIsAffectedByThe')}
   dataTestId="diagnostics-proxy-trust"
   onLoad={load}
   bind:loading={view.loading}
@@ -137,7 +138,7 @@
           {#if data.unlisted_proxies?.length}
             <Lozenge appearance="warning">{forwardingBadge}</Lozenge>
           {:else}
-            <Lozenge appearance="success">None seen</Lozenge>
+            <Lozenge appearance="success">{t('migratedCopy.proxyTrustSection.noneSeen')}</Lozenge>
           {/if}
         </div>
         <DataTable
@@ -150,14 +151,14 @@
 
       <div>
         <div class="flex items-center gap-2 mb-2">
-          <h4 class="text-sm font-medium text-ds-text">Private clients</h4>
-          <Lozenge appearance="info">Identified directly</Lozenge>
+          <h4 class="text-sm font-medium text-ds-text">{t('migratedCopy.proxyTrustSection.privateClients')}</h4>
+          <Lozenge appearance="info">{t('migratedCopy.proxyTrustSection.identifiedDirectly')}</Lozenge>
         </div>
         <DataTable
           columns={clientColumns}
           data={data.private_clients ?? []}
           keyField="ip"
-          emptyMessage="No private-address client has connected directly."
+          emptyMessage={t('migratedCopy.proxyTrustSection.noPrivateAddressClientHasConnectedDirectly')}
         />
       </div>
     {/if}

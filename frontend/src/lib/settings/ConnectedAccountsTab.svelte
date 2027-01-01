@@ -301,7 +301,7 @@
 										style="background-color: var(--ds-background-danger); color: var(--ds-text-danger);"
 									>
 										<XCircle class="w-3 h-3" />
-										Reconnect required
+										{t('jiraImport.errors.reconnectRequired')}
 									</span>
 								{:else if connection}
 									<span
@@ -354,7 +354,7 @@
 									size="small"
 									onclick={() => connectIntegration(provider)}
 								>
-									Reconnect
+									{t('channel.reconnect')}
 								</Button>
 							{:else if connection}
 								<Button

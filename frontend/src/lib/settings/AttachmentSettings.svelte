@@ -393,7 +393,7 @@
                       onclick={() => removeMimeType(index)}
                       disabled={saving}
                       class="ml-1 hover:opacity-70 transition-opacity disabled:opacity-50"
-                      aria-label="Remove {mimeType}"
+                      aria-label={t('migratedCopy.attachmentSettings.removeMimeType', { type: mimeType })}
                       data-testid={`attachment-remove-mime-${mimeTypeTestId(mimeType)}`}
                     >
                       <X class="w-3 h-3" />

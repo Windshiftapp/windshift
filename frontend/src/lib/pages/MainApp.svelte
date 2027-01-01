@@ -521,12 +521,12 @@
     />
   {/if}
 
-  <Button class="sr-only" onclick={() => activateSidebarSurface('search')} hotkeyConfig={{ key: toHotkeyString('global', 'commandPalette') }}>Command Palette</Button>
-  <Button class="sr-only" onclick={showCreateDropdown} hotkeyConfig={{ key: toHotkeyString('global', 'create') }}>Create</Button>
+  <Button class="sr-only" onclick={() => activateSidebarSurface('search')} hotkeyConfig={{ key: toHotkeyString('global', 'commandPalette') }}>{t('migratedCopy.mainApp.commandPalette')}</Button>
+  <Button class="sr-only" onclick={showCreateDropdown} hotkeyConfig={{ key: toHotkeyString('global', 'create') }}>{t('common.create')}</Button>
   {#if aiStore.chatAvailable}
-    <Button class="sr-only" onclick={toggleChatPanel} hotkeyConfig={{ key: toHotkeyString('global', 'aiChat') }}>AI Chat</Button>
+    <Button class="sr-only" onclick={toggleChatPanel} hotkeyConfig={{ key: toHotkeyString('global', 'aiChat') }}>{t('settings.aiFeatures.features.ai_chat.name')}</Button>
   {/if}
-  <Button id="global-terminal-toggle" class="sr-only" onclick={toggleTerminal} hotkeyConfig={{ key: 'Mod+`' }}>Toggle Terminal</Button>
+  <Button id="global-terminal-toggle" class="sr-only" onclick={toggleTerminal} hotkeyConfig={{ key: 'Mod+`' }}>{t('migratedCopy.mainApp.toggleTerminal')}</Button>
 
   <div
     class="authenticated-content relative flex flex-1 min-h-0 overflow-hidden transition-[margin] duration-200 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none"

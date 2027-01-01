@@ -611,7 +611,7 @@
                 class="text-xs trigger-remove"
                 data-testid="trigger-remove-{index}"
                 onclick={() => store.removeTrigger(index)}
-              >Remove</button>
+              >{t('common.remove')}</button>
             {/if}
           </div>
           <Select
@@ -669,7 +669,7 @@
               />
             </div>
             <div>
-              <label for="config-loop-item-type-{index}" class="block text-xs mb-1">Item type</label>
+              <label for="config-loop-item-type-{index}" class="block text-xs mb-1">{t('pickers.fields.type.description')}</label>
               <Select
                 id="config-loop-item-type-{index}"
                 options={[{ value: '', label: 'Any item type' }, ...itemTypes.map(it => ({ value: it.id, label: objectDisplayName(it, 'item_type') }))]}
@@ -696,7 +696,7 @@
           {/if}
           {#if ['item_created', 'item_updated'].includes(trigger.trigger_type)}
             <div>
-              <label for="config-item-type-{index}" class="block text-xs mb-1">Item type</label>
+              <label for="config-item-type-{index}" class="block text-xs mb-1">{t('pickers.fields.type.description')}</label>
               <Select
                 id="config-item-type-{index}"
                 options={[{ value: '', label: 'Any item type' }, ...itemTypes.map(it => ({ value: it.id, label: objectDisplayName(it, 'item_type') }))]}
@@ -708,7 +708,7 @@
           {/if}
           {#if trigger.trigger_type === 'item_linked'}
             <div>
-              <label for="config-trigger-link-type-{index}" class="block text-xs mb-1">Link type</label>
+              <label for="config-trigger-link-type-{index}" class="block text-xs mb-1">{t('actions.preview.linkType')}</label>
               <Select
                 id="config-trigger-link-type-{index}"
                 options={[{ value: '', label: 'Any link type' }, ...linkTypes.map(lt => ({ value: lt.id, label: lt.name }))]}
@@ -914,7 +914,7 @@
       {#if (selectedNode.data?.config?.recipient_type || selectedNode.data?.config?.recipients?.[0]) === 'specific'}
         {@const recipientIds = specificRecipientIds(selectedNode.data?.config)}
         <div>
-          <span class="block text-xs mb-1">Recipients</span>
+          <span class="block text-xs mb-1">{t('actions.preview.recipients')}</span>
           {#if recipientIds.length > 0}
             <div class="flex flex-wrap gap-1.5 mb-2">
               {#each recipientIds as idStr (idStr)}
@@ -937,13 +937,13 @@
               value={null}
               users={assignableUsers}
               workspaceId={action?.workspace_id}
-              placeholder="Add recipient"
+              placeholder={t('migratedCopy.actionFlowEditor.addRecipient')}
               showSelectedInTrigger={false}
               allowClear={false}
               onSelect={(user) => addRecipient(selectedNode.id, selectedNode.data?.config, user)}
             />
           </div>
-          <p class="text-xs mt-1 sidebar-hints">These specific users are notified.</p>
+          <p class="text-xs mt-1 sidebar-hints">{t('migratedCopy.actionFlowEditor.theseSpecificUsersAreNotified')}</p>
         </div>
       {/if}
       <div>
@@ -1060,7 +1060,7 @@
       <p class="text-xs sidebar-hints">{t('actions.config.adjustLabelsHint')}</p>
     {:else if selectedNode.type === 'related_items'}
       <div>
-        <label for="config-related-relation" class="block text-xs mb-1">Relation</label>
+        <label for="config-related-relation" class="block text-xs mb-1">{t('actions.preview.relation')}</label>
         <Select
           id="config-related-relation"
           options={[
@@ -1076,7 +1076,7 @@
       </div>
       {#if (selectedNode.data?.config?.relation || 'descendants') === 'linked'}
         <div>
-          <label for="config-related-link-type" class="block text-xs mb-1">Link type</label>
+          <label for="config-related-link-type" class="block text-xs mb-1">{t('actions.preview.linkType')}</label>
           <Select
             id="config-related-link-type"
             options={[{ value: '', label: 'Any link type' }, ...linkTypes.map(lt => ({ value: lt.id, label: lt.name }))]}
@@ -1086,7 +1086,7 @@
           />
         </div>
         <div>
-          <label for="config-related-direction" class="block text-xs mb-1">Direction</label>
+          <label for="config-related-direction" class="block text-xs mb-1">{t('actions.preview.direction')}</label>
           <Select
             id="config-related-direction"
             options={[
@@ -1110,7 +1110,7 @@
         dataTestid="related-cross-workspace"
       />
       <div>
-        <label for="config-related-max-items" class="block text-xs mb-1">Max items</label>
+        <label for="config-related-max-items" class="block text-xs mb-1">{t('migratedCopy.actionFlowEditor.maxItems')}</label>
         <Input
           id="config-related-max-items"
           dataTestid="related-max-items"
@@ -1118,12 +1118,12 @@
           min="0"
           value={selectedNode.data?.config?.max_items || ''}
           oninput={(e) => store.updateNodeConfig(selectedNode.id, { max_items: e.currentTarget.value ? parseInt(e.currentTarget.value) : 0 })}
-          placeholder="Engine default"
+          placeholder={t('migratedCopy.actionFlowEditor.engineDefault')}
         />
       </div>
     {:else if selectedNode.type === 'round_robin_assign'}
       <div>
-        <label for="config-round-robin-team" class="block text-xs mb-1">Team</label>
+        <label for="config-round-robin-team" class="block text-xs mb-1">{t('common.team')}</label>
         <Select
           id="config-round-robin-team"
           options={[{ value: '', label: 'Select team' }, ...teams.map(team => ({ value: team.id, label: team.name }))]}
@@ -1147,7 +1147,7 @@
     {:else if selectedNode.type === 'transition_item'}
       {@const target = selectedNode.data?.config?.target || { mode: 'matching_terminal' }}
       <div>
-        <label for="config-transition-mode" class="block text-xs mb-1">Transition target</label>
+        <label for="config-transition-mode" class="block text-xs mb-1">{t('migratedCopy.actionFlowEditor.transitionTarget')}</label>
         <Select
           id="config-transition-mode"
           options={[
@@ -1173,7 +1173,7 @@
         </div>
       {:else if target.mode === 'category_name'}
         <div>
-          <label for="config-transition-category" class="block text-xs mb-1">Category name</label>
+          <label for="config-transition-category" class="block text-xs mb-1">{t('migratedCopy.actionFlowEditor.categoryName')}</label>
           {#if statusCategories.length > 0}
             <Select
               id="config-transition-category"
@@ -1188,7 +1188,7 @@
               type="text"
               value={target.category_name || ''}
               oninput={(e) => store.updateNodeConfig(selectedNode.id, { target: { ...target, category_name: e.currentTarget.value } })}
-              placeholder="Done"
+              placeholder={t('common.done')}
             />
           {/if}
         </div>

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconAlertCircle from '@tabler/icons-svelte-runes/icons/alert-circle';
   import IconCircleCheck from '@tabler/icons-svelte-runes/icons/circle-check';
@@ -139,8 +140,8 @@
 </script>
 
 <DiagnosticsSection
-  title="AI / LLM health"
-  subtitle="Per-provider model catalog cache and recent briefing failures grouped by error class. Refresh a catalog when a provider releases or retires models — drift is then visible against the connections you have configured."
+  title={t('migratedCopy.llmhealthSection.aiLlmHealth')}
+  subtitle={t('migratedCopy.llmhealthSection.perProviderModelCatalogCacheAndRecentBriefingFailuresGroupedByErrorCla')}
   dataTestId="diagnostics-llm-health"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -153,7 +154,7 @@
         <div class="flex items-start gap-3 p-4" data-testid="llm-health-drift">
           <IconAlertTriangle class="w-6 h-6 flex-shrink-0 mt-0.5" style="color: var(--ds-accent-orange);" />
           <div class="flex-1">
-            <div class="font-medium" style="color: var(--ds-text);">Model drift detected</div>
+            <div class="font-medium" style="color: var(--ds-text);">{t('migratedCopy.llmhealthSection.modelDriftDetected')}</div>
             <div class="text-sm mt-1 mb-2" style="color: var(--ds-text-subtle);">
               {driftRows.length} enabled connection{driftRows.length === 1 ? '' : 's'} reference a model that is no longer in the provider's refreshed catalog. Update the connection or refresh the catalog.
             </div>
@@ -174,7 +175,7 @@
     <div>
       <h4 class="text-sm font-medium mb-3 flex items-center gap-1.5" style="color: var(--ds-text);">
         <IconCloud class="w-4 h-4" />
-        Provider model catalogs
+        {t('migratedCopy.llmhealthSection.providerModelCatalogs')}
       </h4>
       <div class="space-y-2">
         {#each view.providers as p (p.type)}
@@ -225,14 +226,14 @@
     <div data-testid="briefing-health">
       <h4 class="text-sm font-medium mb-3 flex items-center gap-1.5" style="color: var(--ds-text);">
         <IconSun class="w-4 h-4" />
-        Daily briefing generation
+        {t('migratedCopy.llmhealthSection.dailyBriefingGeneration')}
       </h4>
 
       {#if briefingFeature}
         <Card>
           <div class="p-3 space-y-2">
             <div class="flex flex-wrap items-center gap-2 text-sm">
-              <span class="font-medium" style="color: var(--ds-text);">Feature</span>
+              <span class="font-medium" style="color: var(--ds-text);">{t('testing.feature')}</span>
               <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-surface-raised); color: var(--ds-text-subtle);">{featureModeLabel}</span>
               <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-surface-raised); color: var(--ds-text-subtle);">schedule: {briefingFeature.schedule}</span>
               {#if briefingFeature.model}
@@ -250,7 +251,7 @@
             {:else if !briefingFeature.available}
               <div class="flex items-start gap-1.5 text-xs" style="color: var(--ds-accent-orange);">
                 <IconAlertCircle class="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                <span>Resolved a connection but it reports unavailable; the scheduler skips generation.</span>
+                <span>{t('migratedCopy.llmhealthSection.resolvedAConnectionButItReportsUnavailableTheSchedulerSkipsGeneration')}</span>
               </div>
             {/if}
             <div class="text-xs" style="color: var(--ds-text-subtle);">
@@ -290,7 +291,7 @@
             data={briefingRows}
             keyField="id"
             defaultPageSize={10}
-            emptyMessage="No briefing rows in the window — the scheduler has not produced anything."
+            emptyMessage={t('migratedCopy.llmhealthSection.noBriefingRowsInTheWindowTheSchedulerHasNotProducedAnything')}
           >
             {#snippet briefingStatus(row)}
               <span class="text-xs px-1.5 py-0.5 rounded" style="background-color: var(--ds-surface-raised); color: var(--ds-text-subtle);">{STATUS_LABELS[row.status] ?? row.status}</span>
@@ -313,13 +314,13 @@
 
     {#if totalFailures === 0}
       <p class="text-sm" style="color: var(--ds-text-subtle);">
-        No briefing failures in the last 24h.
+        {t('migratedCopy.llmhealthSection.noBriefingFailuresInTheLast24h')}
       </p>
     {:else}
       <div>
         <h4 class="text-sm font-medium mb-2 flex items-center gap-1.5" style="color: var(--ds-text);">
           <IconDatabase class="w-4 h-4" />
-          Recent failure details
+          {t('migratedCopy.llmhealthSection.recentFailureDetails')}
         </h4>
         <DataTable
           columns={recentColumns}

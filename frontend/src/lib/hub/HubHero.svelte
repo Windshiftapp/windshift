@@ -117,7 +117,7 @@
           value={hubStore.editableTitle}
           oninput={(e) => hubStore.editableTitle = e.currentTarget.value}
           class="text-3xl font-semibold mb-4 text-white bg-transparent text-center w-full focus:outline-none"
-          placeholder="Hub Title"
+          placeholder={t('migratedCopy.hubHero.hubTitle')}
         />
       {:else}
         <h1 class="text-3xl font-semibold mb-4 text-white">
@@ -131,7 +131,7 @@
           value={hubStore.editableDescription}
           oninput={(e) => hubStore.editableDescription = e.currentTarget.value}
           class="text-base text-white/90 mb-6 max-w-3xl mx-auto bg-transparent text-center w-full focus:outline-none resize-none"
-          placeholder="Hub description (optional)"
+          placeholder={t('migratedCopy.hubCustomizePanel.hubDescriptionOptional')}
           rows={2}
         />
       {:else if hubStore.editableDescription}
@@ -233,25 +233,25 @@
         {#if hubStore.isEditing}
           <div class="mt-3 space-y-2">
             <div>
-              <label for="hub-search-placeholder" class="text-xs text-white/60 block mb-1">Search Box Placeholder:</label>
+              <label for="hub-search-placeholder" class="text-xs text-white/60 block mb-1">{t('portal.shell.searchPlaceholderLabel')}</label>
               <Input
                 id="hub-search-placeholder"
                 type="text"
                 value={hubStore.editableSearchPlaceholder}
                 oninput={(e) => hubStore.editableSearchPlaceholder = e.currentTarget.value}
                 class="text-sm text-white bg-transparent text-center focus:outline-none w-full"
-                placeholder="Search placeholder text"
+                placeholder={t('portal.shell.searchPlaceholderInput')}
               />
             </div>
             <div>
-              <label for="hub-search-hint" class="text-xs text-white/60 block mb-1">Search Hint Text:</label>
+              <label for="hub-search-hint" class="text-xs text-white/60 block mb-1">{t('portal.shell.searchHintLabel')}</label>
               <Input
                 id="hub-search-hint"
                 type="text"
                 value={hubStore.editableSearchHint}
                 oninput={(e) => hubStore.editableSearchHint = e.currentTarget.value}
                 class="text-sm text-white bg-transparent text-center focus:outline-none w-full"
-                placeholder="Search hint text"
+                placeholder={t('portal.shell.searchHintInput')}
               />
             </div>
           </div>

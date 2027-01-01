@@ -76,7 +76,7 @@
 
   <div class="space-y-4">
     <SelectField id="portal-presentation" label="Presentation" value={formData.presentation || 'classic'} options={[{ value: 'classic', label: 'Existing portal layout' }, { value: 'compact', label: 'Compact — content first' }]} onchange={value => formData.presentation = value} />
-    <DescriptionText>Compact omits the hero, background artwork, and footer columns. Branding, features, access rules, URLs, and existing layout settings are retained when switching back.</DescriptionText>
+    <DescriptionText>{t('migratedCopy.channelPortalConfig.compactOmitsTheHeroBackgroundArtworkAndFooterColumnsBrandingFeaturesAc')}</DescriptionText>
     <TextField id="portal-navigation-order" dataTestid="portal-navigation-order" label="Navigation order" value={(formData.navigation || []).join(', ')} oninput={event => formData.navigation = event.currentTarget.value.split(',').map(value => value.trim()).filter(Boolean)} helper="Comma-separated module keys or board:<placement ID>. Unlisted modules follow in their existing order." />
     <TextField id="portal-default-module" dataTestid="portal-default-module" label="Default landing module" value={formData.default_module || ''} oninput={event => formData.default_module = event.currentTarget.value.trim()} helper="Use requests, forms, knowledge-base, board:<placement ID>, form:<request type ID>, or article:<page ID>. Leave empty for the first accessible module." />
     {#if channelId}<PortalBoardPlacements {channelId} />{/if}
@@ -111,7 +111,7 @@
       <TextField
         label={t('channel.portalTitle')}
         labelColor="default"
-        placeholder="Support Portal"
+        placeholder={t('migratedCopy.channelPortalConfig.supportPortal')}
         dataTestid="channel-portal-title"
         bind:value={formData.title}
       />

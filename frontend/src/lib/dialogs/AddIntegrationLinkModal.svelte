@@ -212,7 +212,7 @@
             </div>
           {:else if searchQuery && !searching}
             <p class="text-sm text-center py-4" style="color: var(--ds-text-subtle);">
-              No pages found
+              {t('migratedCopy.addIntegrationLinkModal.noPagesFound')}
             </p>
           {/if}
         {/if}

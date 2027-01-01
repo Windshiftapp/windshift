@@ -252,7 +252,7 @@
             icon={IconExternalLink}
             dataTestid="form-builder-configure-slug-btn"
           >
-            Set public URL
+            {t('migratedCopy.formBuilder.setPublicUrl')}
           </Button>
         {/if}
         <Button
@@ -290,7 +290,7 @@
             <!-- Routing metadata: identity + where submissions are created -->
             <h4 class="text-sm font-medium" style="color: var(--ds-text);">{t('forms.routing.title')}</h4>
             <DescriptionText>
-              Each response creates a work item in the selected target workspace using the selected item type.
+              {t('migratedCopy.formBuilder.eachResponseCreatesAWorkItemInTheSelectedTargetWorkspaceUsingTheSelect')}
             </DescriptionText>
 
             <div>
@@ -371,7 +371,7 @@
 
             <h4 class="text-sm font-medium" style="color: var(--ds-text);">{t('forms.settings.title')}</h4>
             <DescriptionText>
-              These settings apply only to this form. Branding and the public URL are channel settings.
+              {t('migratedCopy.formBuilder.theseSettingsApplyOnlyToThisFormBrandingAndThePublicUrlAreChannelSetti')}
             </DescriptionText>
 
             <Checkbox
@@ -392,7 +392,7 @@
               <TextField
                 label={t('forms.settings.submitButton')}
                 labelColor="default"
-                placeholder="Submit"
+                placeholder={t('common.submit')}
                 bind:value={formBuilderStore.formConfig.submit_button_text}
               />
             </div>
@@ -404,7 +404,7 @@
                 placeholder={t('forms.settings.successMessagePlaceholder')}
                 bind:value={formBuilderStore.formConfig.success_message}
               />
-              <DescriptionText>Shown after a response is accepted.</DescriptionText>
+              <DescriptionText>{t('migratedCopy.formBuilder.shownAfterAResponseIsAccepted')}</DescriptionText>
             </div>
 
             <div>
@@ -414,7 +414,7 @@
                 placeholder="https://example.com/thank-you"
                 bind:value={formBuilderStore.formConfig.redirect_url}
               />
-              <DescriptionText>Optional HTTPS destination opened after a successful response.</DescriptionText>
+              <DescriptionText>{t('migratedCopy.formBuilder.optionalHttpsDestinationOpenedAfterASuccessfulResponse')}</DescriptionText>
             </div>
 
             <Button onclick={() => showSettings = false} variant="default" size="small">

@@ -107,11 +107,11 @@
 
 <!-- User Picker Modal -->
 <Modal bind:isOpen={showUserPicker} maxWidth="max-w-md">
-	<ModalHeader title="Select User" onclose={() => showUserPicker = false} />
+	<ModalHeader title={t('migratedCopy.iframePluginLoader.selectUser')} onclose={() => showUserPicker = false} />
 	<div class="p-4">
 		<UserPicker
 			bind:value={userPickerValue}
-			placeholder="Search users..."
+			placeholder={t('pickers.searchUsers')}
 			autoOpen={true}
 			onSelect={(user) => handleUserSelected(user?.id)}
 			onCancel={() => showUserPicker = false}

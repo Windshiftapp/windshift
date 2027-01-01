@@ -233,11 +233,11 @@
   <button
     use:melt={$trigger}
     class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-[var(--ds-text)] bg-[var(--ctx-surface,var(--ds-background-neutral))] hover:bg-[var(--ctx-hover-bg,var(--ds-surface-hovered))] transition-colors"
-    title="Configure columns"
+    title={t('migratedCopy.columnSelector.configureColumns2')}
     data-testid={testId}
   >
     <Columns3 class="w-4 h-4" />
-    <span>Columns</span>
+    <span>{t('settings.boardConfig.columns')}</span>
     <ChevronDown class="w-3 h-3" />
   </button>
 {/if}
@@ -252,7 +252,7 @@
   >
     <!-- Header -->
     <div class="px-4 py-3 border-b shrink-0 flex items-center justify-between" style="border-color: var(--ds-border);">
-      <span class="text-sm" style="color: var(--ds-text);">Configure Columns</span>
+      <span class="text-sm" style="color: var(--ds-text);">{t('migratedCopy.columnSelector.configureColumns')}</span>
       <button
         onclick={cancelChanges}
         class="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)] transition-colors"
@@ -265,7 +265,7 @@
     <!-- Column List -->
     <div data-testid="column-selector-scroll" class="p-2 min-h-0 max-h-80 overflow-y-auto overscroll-contain">
       <div class="text-xs px-2 py-1 mb-1" style="color: var(--ds-text-subtle);">
-        Visible Columns
+        {t('migratedCopy.columnSelector.visibleColumns')}
       </div>
 
       {#each editableColumns as column, index (column.field_identifier)}
@@ -303,7 +303,7 @@
                 onclick={() => changeWidth(column.field_identifier, opt.value)}
                 class="w-6 h-6 text-xs rounded transition-colors {column.width === opt.value ? 'bg-ds-interactive text-white' : 'hover:bg-ds-background-neutral-hovered'}"
                 style="{column.width !== opt.value ? 'color: var(--ds-text-subtle);' : ''}"
-                title="Width: {opt.label}"
+                title={t('migratedCopy.columnSelector.width', { label: opt.label })}
               >
                 {opt.label}
               </button>
@@ -316,7 +316,7 @@
                 onclick={() => toggleColumn(column.field_identifier)}
                 class="p-1 rounded hover:bg-ds-danger-subtle transition-colors"
                 style="color: var(--ds-text-subtle);"
-                title="Remove column"
+                title={t('migratedCopy.columnSelector.removeColumn')}
                 data-testid={`remove-column-${column.field_identifier}`}
               >
               <X class="w-3 h-3" />
@@ -331,12 +331,12 @@
       {#if availableSystemFields.length > 0 || availableCustomFields.length > 0}
         <div class="border-t mt-2 pt-2" style="border-color: var(--ds-border);">
           <div class="text-xs px-2 py-1 mb-1" style="color: var(--ds-text-subtle);">
-            Add Column
+            {t('settings.boardConfig.addColumn')}
           </div>
 
           {#if availableSystemFields.length > 0}
             <div class="px-2 mb-2">
-              <div class="text-xs px-1 py-0.5 mb-1" style="color: var(--ds-text-subtlest);">System Fields</div>
+              <div class="text-xs px-1 py-0.5 mb-1" style="color: var(--ds-text-subtlest);">{t('settings.boardConfig.systemFields')}</div>
               <div class="flex flex-wrap gap-1">
                 {#each availableSystemFields as field}
                   <button
@@ -355,7 +355,7 @@
 
           {#if availableCustomFields.length > 0}
             <div class="px-2">
-              <div class="text-xs px-1 py-0.5 mb-1" style="color: var(--ds-text-subtlest);">Custom Fields</div>
+              <div class="text-xs px-1 py-0.5 mb-1" style="color: var(--ds-text-subtlest);">{t('pickers.customFields')}</div>
               <div class="flex flex-wrap gap-1">
                 {#each displayedCustomFields as field}
                   <button
@@ -372,7 +372,7 @@
                     onclick={openCustomFieldModal}
                     class="flex items-center gap-1 px-2 py-1 text-xs rounded-full border transition-colors hover:bg-[var(--ds-background-neutral-hovered)]"
                     style="border-color: var(--ds-border); color: var(--ds-text-subtle);"
-                    title="Browse all custom fields"
+                    title={t('migratedCopy.columnSelector.browseAllCustomFields')}
                   >
                     <MoreHorizontal class="w-3 h-3" />
                   </button>
@@ -391,14 +391,14 @@
         class="px-3 py-1.5 text-sm rounded transition-colors hover:bg-[var(--ds-background-neutral-hovered)]"
         style="color: var(--ds-text-subtle);"
       >
-        Cancel
+        {t('common.cancel')}
       </button>
       <button
         onclick={saveChanges}
         class="px-3 py-1.5 text-sm rounded bg-ds-interactive text-white transition-colors hover:bg-ds-interactive-hovered"
         data-testid="column-selector-apply"
       >
-        Apply
+        {t('common.apply')}
       </button>
     </div>
   </div>
@@ -406,12 +406,12 @@
 
 <Modal isOpen={showCustomFieldModal} onclose={closeCustomFieldModal} maxWidth="max-w-md">
   <ModalHeader
-    title="Add Custom Field Column"
+    title={t('migratedCopy.columnSelector.addCustomFieldColumn')}
     subtitle="{availableCustomFields.length} fields available"
     onClose={closeCustomFieldModal}
   />
   <div class="px-4 py-3 border-b" style="border-color: var(--ds-border);">
-    <SearchInput bind:value={customFieldSearchQuery} placeholder="Search custom fields..." size="small" />
+    <SearchInput bind:value={customFieldSearchQuery} placeholder={t('migratedCopy.columnSelector.searchCustomFields')} size="small" />
   </div>
   <div class="max-h-80 overflow-y-auto">
     {#if filteredModalCustomFields.length === 0}

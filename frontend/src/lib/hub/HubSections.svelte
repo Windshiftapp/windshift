@@ -74,7 +74,7 @@
                 oninput={(e) => hubStore.updateSection(section.id, 'title', e.currentTarget.value)}
                 class="text-lg font-medium"
                 size="small"
-                placeholder="Section title"
+                placeholder={t('dashboard.sections.titlePlaceholder')}
               />
               <Input
                 type="text"
@@ -82,7 +82,7 @@
                 oninput={(e) => hubStore.updateSection(section.id, 'subtitle', e.currentTarget.value)}
                 class="mt-1"
                 size="small"
-                placeholder="Section subtitle (optional)"
+                placeholder={t('migratedCopy.hubSections.sectionSubtitleOptional')}
               />
             {:else}
               {#if section.title}
@@ -105,7 +105,7 @@
                 onclick={() => hubStore.moveSectionUp(index)}
                 disabled={index === 0}
                 class="p-1 rounded hover:bg-black/5 disabled:opacity-30"
-                title="Move up"
+                title={t('collections.moveViewUp')}
               >
                 <ChevronUp class="w-5 h-5" style="color: var(--ds-text-subtle);" />
               </button>
@@ -113,14 +113,14 @@
                 onclick={() => hubStore.moveSectionDown(index)}
                 disabled={index === hubStore.hubSections.length - 1}
                 class="p-1 rounded hover:bg-black/5 disabled:opacity-30"
-                title="Move down"
+                title={t('collections.moveViewDown')}
               >
                 <ChevronDown class="w-5 h-5" style="color: var(--ds-text-subtle);" />
               </button>
               <button
                 onclick={() => hubStore.deleteSection(section.id)}
                 class="p-1 rounded hover:bg-ds-danger-subtle text-ds-text-danger"
-                title="Delete section"
+                title={t('layout.deleteSection')}
               >
                 <Trash2 class="w-5 h-5" />
               </button>

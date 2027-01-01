@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import { currentRoute } from '../router.js';
   import { currentWorkspace, workspacesStore } from '../stores/workspaces.svelte.js';
@@ -44,7 +45,7 @@
 
 {#if loading}
   <div class="p-6">
-    <div class="animate-pulse">Loading...</div>
+    <div class="animate-pulse">{t('common.loading')}</div>
   </div>
 {:else if workspace}
   {#if workspace.is_personal}
@@ -53,11 +54,11 @@
       <PageHeader
         icon={CheckSquare}
         title={workspace.name}
-        subtitle="Personal task management"
+        subtitle={t('migratedCopy.workspaceDetail.personalTaskManagement')}
       >
         {#snippet actions()}
           <span class="inline-flex items-center px-2 py-1 rounded text-xs bg-ds-accent-orange-subtle text-ds-text-accent-orange">
-            Personal
+            {t('time.reports.personal')}
           </span>
         {/snippet}
       </PageHeader>
@@ -69,7 +70,7 @@
 {:else}
   <div class="p-6">
     <div class="text-center" style="color: var(--ds-text-subtle);">
-      Workspace not found.
+      {t('collections.workspaceNotFound')}
     </div>
   </div>
 {/if}

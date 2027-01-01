@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import { collectionEditorOptions } from '../stores/collectionEditorOptions.svelte.js';
   import { objectDisplayName } from '../utils/systemLabels.js';
   import ItemPicker from './ItemPicker.svelte';
@@ -174,7 +175,7 @@
     optionTestid={(option) => `item-status-option-${option.value}`}
     loading={pickerLoading}
     config={statusConfig}
-    placeholder="Set status"
+    placeholder={t('items.setStatus')}
     showUnassigned={false}
     allowClear={false}
     disabled={preparingScreen}

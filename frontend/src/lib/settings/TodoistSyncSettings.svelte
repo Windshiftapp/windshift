@@ -1,4 +1,5 @@
 <script>
+	import { t } from '../stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import StateDisplay from '../components/StateDisplay.svelte';
 	import Spinner from '../components/Spinner.svelte';
@@ -140,10 +141,10 @@
 		<div class="flex items-center justify-between gap-3">
 			<div class="min-w-0">
 				<div class="text-sm" style="color: var(--ds-text);">
-					Sync personal tasks
+					{t('migratedCopy.todoistSyncSettings.syncPersonalTasks')}
 				</div>
 				<p class="text-xs mt-0.5" style="color: var(--ds-text-subtle);">
-					Two-way sync between your personal task list and Todoist.
+					{t('migratedCopy.todoistSyncSettings.twoWaySyncBetweenYourPersonalTaskListAndTodoist')}
 				</p>
 			</div>
 			<Checkbox
@@ -160,7 +161,7 @@
 		{#if enabled}
 			<div class="mt-3 flex flex-col gap-3">
 				<div class="flex items-center gap-2 flex-wrap">
-					<span class="text-sm" style="color: var(--ds-text-subtle);">Sync</span>
+					<span class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.todoistSyncSettings.sync')}</span>
 					<NativeSelect
 						bind:value={scopeMode}
 						options={scopeOptions}

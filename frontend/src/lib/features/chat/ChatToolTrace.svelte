@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { ICON_STROKE } from '../../utils/iconDefaults.js';
   /**
    * Renders the per-message tool-call trace + iteration footer so users
@@ -104,8 +105,8 @@
   <div class="review" role="status">
     <IconAlertTriangle size={13} stroke={ICON_STROKE.tabler} class="icon-err" />
     <div class="review-body">
-      <strong>Needs human review</strong>
-      <span>The model may not have completed this request — check the answer before relying on it.</span>
+      <strong>{t('items.agentReviewFlagTitle')}</strong>
+      <span>{t('migratedCopy.chatToolTrace.theModelMayNotHaveCompletedThisRequestCheckTheAnswerBeforeRelyingOnIt')}</span>
       {#if reviewReasons.length > 0}
         <ul>
           {#each reviewReasons as reason}
@@ -151,7 +152,7 @@
         class:on={showMeter}
         onclick={() => (showMeter = !showMeter)}
         aria-expanded={showMeter}
-        title="Model and token usage"
+        title={t('migratedCopy.chatToolTrace.modelAndTokenUsage')}
         data-testid="chat-usage-toggle"
         type="button"
       >
@@ -159,7 +160,7 @@
         {#if showMeter}
           <span class="meter-detail" data-testid="chat-usage-detail">{meterLabel}</span>
         {:else}
-          <span class="sr-only">Model and token usage</span>
+          <span class="sr-only">{t('migratedCopy.chatToolTrace.modelAndTokenUsage')}</span>
         {/if}
       </button>
     {/if}
