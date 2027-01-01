@@ -1,7 +1,25 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "İstenen izinler"
+      "permissionsRequested": "İstenen izinler",
+      "authorize": "Yetkilendir",
+      "allow": "İzin ver",
+      "deny": "Reddet",
+      "authorising": "Yetkilendiriliyor…",
+      "approvalFailed": "Onaylama başarısız oldu.",
+      "signingInAs": "Oturum açtığınız hesap",
+      "review": "İncele",
+      "hideDetails": "Ayrıntıları gizle",
+      "read": "okuma",
+      "write": "yazma",
+      "delete": "silme",
+      "other": "Diğer",
+      "permissions": "{count} izin",
+      "permissions_one": "{count} izin",
+      "permissions_other": "{count} izin",
+      "summary": "{count} alanda {permissions}",
+      "summary_one": "{count} alanda {permissions}",
+      "summary_other": "{count} alanda {permissions}"
     },
     "customerPolicyEditor": {
       "customerAccess": "Müşteri erişimi",
@@ -26,7 +44,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Başlık şablonu (gerekli — başlık alanı gizli)",
-      "supports": "Destekler"
+      "supportedVariables": "{type}, {requester}, {description} ve {custom} desteklenir."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Bu belirli kullanıcılara bildirim gönderilir.",
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (fonksiyon gövdesi)",
       "outputVariable": "Çıktı değişkeni",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Alt düğümler bu değişkeni okur. Şu gibi ayrılmış adlar:",
       "timeoutMs": "Zaman aşımı (ms)",
-      "maxApiCalls": "En fazla API çağrısı"
+      "maxApiCalls": "En fazla API çağrısı",
+      "outputHint": "Sonraki düğümler bu değişkeni okur. {reserved} gibi ayrılmış adlar kabul edilmez."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Eşlemeyi kaldır"
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "Bilgi kaynağı yok",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Neye erişebildiğinizi onaylayın ve nasıl yardımcı olabileceğinizi özetleyin.",
       "noRunsYet": "Henüz çalışma yok",
-      "archiveAgent": "Ajan arşivlensin mi?"
+      "archiveAgent": "Ajan arşivlensin mi?",
+      "identity": "Kimlik"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Yetkili çalıştırıcı",
@@ -306,7 +325,7 @@ export default {
       "changeItemType": "Öğe türünü değiştir"
     },
     "aiactionsDropdown": {
-      "catchMeUp": "Beni güncelle",
+      "catchMeUp": "Gelişmeleri özetle",
       "findSimilarItems": "Benzer öğeleri bul",
       "breakDownIntoSubTasks": "Alt görevlere böl",
       "aiActions": "Yapay zekâ eylemleri"
@@ -358,7 +377,8 @@ export default {
       "selectATagOrRelease": "Etiket veya sürüm seçin",
       "releaseTitle": "Sürüm başlığı",
       "generateReleaseNotesWithAi": "Yapay zekâ ile sürüm notları oluştur",
-      "describeTheChangesInThisRelease": "Bu sürümdeki değişiklikleri açıklayın…"
+      "describeTheChangesInThisRelease": "Bu sürümdeki değişiklikleri açıklayın…",
+      "targetBranch": "Hedef dal / commit"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Açık iş öğelerinizden önceliklendirilmiş günlük bir program oluşturun.",
@@ -373,8 +393,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "İstem oluşturmak için bırakın",
-      "setAProjectFolderFor": "Şunun için proje klasörü ayarla",
-      "chooseFolder": "Klasör seç"
+      "chooseFolder": "Klasör seç",
+      "setProjectFolder": "{workspace} için proje klasörünü ayarlayın"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "ws.toml yapılandır",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Etkin bir onaylayıcı olduğunuz onay istekleri."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Bu sayfa şunun tarafından açılmalıdır:",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Doğrudan kullanılamaz — bazı parametreler eksik.",
       "automaticSetupIsDisabledOnThisInstance": "Bu örnekte otomatik kurulum devre dışı",
       "youCanStillSetUpTheCliManually": "CLI'yi yine de elle kurabilirsiniz:",
       "cancelThisFlowTheCliWillFallBackToManual": "Bu akışı iptal et (CLI manuel moda döner).",
-      "inTheCliRun": "CLI'da şunu çalıştırın:",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Profilinizde kişisel bir API belirteci oluşturun ve istendiğinde yapıştırın.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Lütfen yöneticinizden kullanıcı yönetimli ajanları veya API belirteci oluşturmayı etkinleştirmesini isteyin.",
-      "cliRunningOn": "CLI şurada çalışıyor:",
       "agentThatWillBeCreatedReused": "Oluşturulacak / yeniden kullanılacak ajan",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "CLI sizin adınıza bu ajan kullanıcısı olarak hareket eder. Bunu profilinizin Ajanlar sekmesinden istediğiniz zaman iptal edebilirsiniz.",
       "cliParametersMissing": "CLI parametreleri eksik",
-      "authorizeWindshiftCli": "Windshift CLI'yi yetkilendir"
+      "authorizeWindshiftCli": "Windshift CLI'yi yetkilendir",
+      "connectionRequest": "{hostname} üzerinde çalışan {cli} komut satırı aracı bağlanmak istiyor.",
+      "thisMachine": "bu cihaz",
+      "missingParameters": "Bu sayfayı {cli} komut satırı aracıyla açın. Bazı parametreler eksik olduğundan sayfa doğrudan kullanılamaz.",
+      "runCommand": "Komut satırında {command} komutunu çalıştırın.",
+      "agentsDisabled": "Yöneticiniz kullanıcı tarafından yönetilen ajanları etkinleştirmediği için CLI kendi belirtecini oluşturamıyor.",
+      "tokensDisabled": "Bu kurulumda API belirteci oluşturma devre dışı.",
+      "setupUnavailable": "Otomatik kurulum kullanılamıyor.",
+      "invalidCallback": "CLI geçersiz bir geri çağırma URL’si sağladı.",
+      "unreachable": "Sunucuya ulaşılamıyor. Lütfen tekrar deneyin."
     },
     "licenses": {
       "dependencyCompliance": "Bağımlılık uyumluluğu",
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift bu uygulama için özel bir ajan oluşturur ve yalnızca sizin adınıza Windshift'i çağırabileceği API belirteçleri verir. Diğer kullanıcılar uygulamayı kendi Windshift hesaplarıyla yetkilendirmelidir. Erişiminizi profilinizin Ajanlar sekmesinden istediğiniz zaman iptal edebilirsiniz.",
       "browserWillRedirectTo": "Tarayıcı şu adrese yönlendirecek:",
       "cannotAuthorizeThisRequest": "Bu istek yetkilendirilemiyor",
-      "authorizeApp": "{name} öğesini yetkilendir"
+      "authorizeApp": "{name} öğesini yetkilendir",
+      "request": "{name}, Windshift’te sizin adınıza işlem yapmak istiyor.",
+      "invalidRequest": "Geçersiz yetkilendirme isteği",
+      "missingRedirect": "İstek onaylandı ancak sunucu yönlendirme URL’si döndürmedi."
     },
     "security": {
       "passkeyEnrollmentRequired": "Geçiş anahtarı kaydı gerekli",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Parola en az 8 karakter olmalıdır.",
       "activateAccount": "Hesabı etkinleştir",
       "min8Characters": "En az 8 karakter",
-      "repeatPassword": "Parolayı tekrarla"
+      "repeatPassword": "Parolayı tekrarla",
+      "welcome": "Hoş geldiniz, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Erişim kısıtlı",
@@ -570,7 +599,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Veritabanı destekli teslim sağlığı. Yeniden oynat, kalıcı bir hatayı yeniden dener; atla, açık bir istisna kaydeder ve aynı tüketici ile toplu için sonraki olayların kilidini açar.",
       "noDurableConsumersMatchThisFilter": "Bu filtreyle eşleşen kalıcı tüketici yok.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Bu filtreyle eşleşen kalıcı teslim hatası yok.",
-      "requiredReason": "Gerekli neden"
+      "requiredReason": "Gerekli neden",
+      "skip": "Atla"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "İş öğesi olarak oluşturulmadı; yalnızca tanılama için kaydedildi.",
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "Kapasite dolu",
       "recurrenceVolume": "Yinelenme hacmi",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Çalışma alanı başına kural sayısı ve etkin zamanlayıcı kuyruğu. Sabit sınır çalışma alanı başına 100 kuraldır; bu uyarı eşiği yalnızca yöneticilerin ne zaman uyarılacağını belirler.",
-      "noRecurrenceRulesConfigured": "Yinelenme kuralı yapılandırılmadı."
+      "noRecurrenceRulesConfigured": "Yinelenme kuralı yapılandırılmadı.",
+      "rules": "{count} kural",
+      "rules_one": "{count} kural",
+      "rules_other": "{count} kural"
     },
     "runnerPoolsSection": {
       "stalled": "Takıldı"
@@ -673,10 +706,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Hizmet kullanıcısı (ajan)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "Ajan işareti oluşturulurken ayarlandıktan sonra değiştirilemez.",
-      "anInvitationEmailHasBeenSentTo": "Şu adrese bir davet e-postası gönderildi:",
       "emailCouldNotBeSent": "E-posta gönderilemedi.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP yapılandırılmamış olabilir. Aşağıdaki bağlantıyı kullanıcıyla elle paylaşabilirsiniz.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Bu belirteci şimdi kopyalayın — tekrar göremeyeceksiniz."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Bu belirteci şimdi kopyalayın — tekrar göremeyeceksiniz.",
+      "invitationSent": "{email} adresine bir davet e-postası gönderildi."
     },
     "workspaceAgentBindings": {
       "addBinding": "Bağlama ekle",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Ajanlarınızın gerektiğinde okuduğu bir Markdown bilgi paketi.",
       "howWeWriteAndFormatReleaseNotes": "Sürüm notlarını nasıl yazıp biçimlendiririz",
       "searchPagesToAttach": "Eklenecek sayfaları ara…",
-      "deleteSkill2": "Beceri silinsin mi?"
+      "deleteSkill2": "Beceri silinsin mi?",
+      "content": "Beceri içeriği"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Kişisel görev yönetimi"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "{type} öğesini kaldır"
+    },
+    "collectionMap": {
+      "showingItems": "{count} iş gösteriliyor",
+      "showingItems_one": "{count} iş gösteriliyor",
+      "showingItems_other": "{count} iş gösteriliyor",
+      "childItems": "{count} alt iş",
+      "childItems_one": "{count} alt iş",
+      "childItems_other": "{count} alt iş"
     }
   }
 };

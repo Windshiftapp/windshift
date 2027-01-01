@@ -1,5 +1,6 @@
 <script>
   import { t } from '../../stores/i18n.svelte.js';
+  import InlineMessage from '../../components/InlineMessage.svelte';
   import Input from '../../components/Input.svelte';
   import Textarea from '../../components/Textarea.svelte';
 
@@ -52,8 +53,9 @@ return { comment_id: res.body?.id ?? null };`;
       placeholder="script_result"
       oninput={(e) => flowStore.updateNodeConfig(selectedNode.id, { output_variable: e.currentTarget.value })}
     />
-    <p class="hint">{t('migratedCopy.scriptConfigPanel.downstreamNodesReadThisVariableReservedNamesSuchAs')}
-      <code>actor_user_id</code> are rejected.</p>
+    <p class="hint">
+      <InlineMessage message={t('migratedCopy.scriptConfigPanel.outputHint')} code={{ reserved: 'actor_user_id' }} />
+    </p>
   </div>
 
   <div class="script-grid">

@@ -1,7 +1,25 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Autorisations demandées"
+      "permissionsRequested": "Autorisations demandées",
+      "authorize": "Autoriser",
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "authorising": "Autorisation en cours…",
+      "approvalFailed": "Échec de l’approbation.",
+      "signingInAs": "Vous vous connectez en tant que",
+      "review": "Examiner",
+      "hideDetails": "Masquer les détails",
+      "read": "lecture",
+      "write": "écriture",
+      "delete": "suppression",
+      "other": "Autre",
+      "permissions": "{count} autorisations",
+      "permissions_one": "{count} autorisation",
+      "permissions_other": "{count} autorisations",
+      "summary": "{permissions} dans {count} domaines",
+      "summary_one": "{permissions} dans {count} domaine",
+      "summary_other": "{permissions} dans {count} domaines"
     },
     "customerPolicyEditor": {
       "customerAccess": "Accès client",
@@ -26,7 +44,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Modèle de titre (obligatoire — le champ titre est masqué)",
-      "supports": "Prend en charge"
+      "supportedVariables": "Prend en charge {type}, {requester}, {description} et {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Ces utilisateurs spécifiques sont notifiés.",
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (corps de fonction)",
       "outputVariable": "Variable de sortie",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Les nœuds en aval lisent cette variable. Les noms réservés tels que",
       "timeoutMs": "Délai d'expiration (ms)",
-      "maxApiCalls": "Appels API maximum"
+      "maxApiCalls": "Appels API maximum",
+      "outputHint": "Les nœuds en aval lisent cette variable. Les noms réservés tels que {reserved} sont refusés."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Supprimer le mappage"
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "Aucune source de connaissances",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Confirmez ce à quoi vous avez accès et résumez comment vous pouvez aider.",
       "noRunsYet": "Aucune exécution pour l'instant",
-      "archiveAgent": "Archiver l'agent ?"
+      "archiveAgent": "Archiver l'agent ?",
+      "identity": "Identité"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Runner autorisé",
@@ -297,7 +316,7 @@ export default {
       "mapStatusForItemTypeChange": "Associer le statut pour un changement de type d'élément",
       "currentStatus": "Statut actuel :",
       "targetStatus": "Statut cible",
-      "theChangeIsBlockedIfTheSelectedStatusWouldBypassAConditionGatedTransit": "Le changement est bloqué si le statut sélectionné contournerait une transition conditionnelle ou un statut lié à une approbation.",
+      "theChangeIsBlockedIfTheSelectedStatusWouldBypassAConditionGatedTransit": "Le changement est bloqué si le statut sélectionné contourne une transition conditionnelle ou un statut lié à une approbation.",
       "openFullDetailsF": "Ouvrir tous les détails (⇧F)",
       "selectTargetStatus": "Sélectionner le statut cible…",
       "breakDownIntoSubTasks": "Décomposer en sous-tâches"
@@ -306,7 +325,7 @@ export default {
       "changeItemType": "Changer le type d'élément"
     },
     "aiactionsDropdown": {
-      "catchMeUp": "Me mettre à jour",
+      "catchMeUp": "Me résumer les nouveautés",
       "findSimilarItems": "Trouver des éléments similaires",
       "breakDownIntoSubTasks": "Décomposer en sous-tâches",
       "aiActions": "Actions IA"
@@ -358,7 +377,8 @@ export default {
       "selectATagOrRelease": "Sélectionner une étiquette ou une release",
       "releaseTitle": "Titre de la release",
       "generateReleaseNotesWithAi": "Générer les notes de version avec l'IA",
-      "describeTheChangesInThisRelease": "Décrivez les changements de cette version…"
+      "describeTheChangesInThisRelease": "Décrivez les changements de cette version…",
+      "targetBranch": "Branche ou commit cible"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Génère un planning quotidien priorisé à partir de vos éléments de travail ouverts.",
@@ -373,8 +393,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Déposer pour créer un prompt",
-      "setAProjectFolderFor": "Définir un dossier de projet pour",
-      "chooseFolder": "Choisir un dossier"
+      "chooseFolder": "Choisir un dossier",
+      "setProjectFolder": "Définir un dossier de projet pour {workspace}"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "Configurer ws.toml",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Demandes d'approbation pour lesquelles vous êtes un approbateur actif."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Cette page est destinée à être ouverte par la",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Il ne peut pas être utilisé directement — certains paramètres manquent.",
       "automaticSetupIsDisabledOnThisInstance": "La configuration automatique est désactivée sur cette instance",
       "youCanStillSetUpTheCliManually": "Vous pouvez toujours configurer la CLI manuellement :",
       "cancelThisFlowTheCliWillFallBackToManual": "Annuler ce flux (la CLI reviendra au mode manuel).",
-      "inTheCliRun": "Dans la CLI, exécutez",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Créez un jeton API personnel dans votre profil et collez-le lorsqu'on vous le demande.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Veuillez demander à votre administrateur d'activer les agents gérés par les utilisateurs ou la création de jetons API.",
-      "cliRunningOn": "CLI en cours d'exécution sur",
       "agentThatWillBeCreatedReused": "Agent qui sera créé / réutilisé",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "La CLI agira en tant que cet utilisateur agent en votre nom. Vous pouvez la révoquer à tout moment depuis l'onglet Agents de votre profil.",
       "cliParametersMissing": "Paramètres CLI manquants",
-      "authorizeWindshiftCli": "Autoriser la CLI Windshift"
+      "authorizeWindshiftCli": "Autoriser la CLI Windshift",
+      "connectionRequest": "L’interface en ligne de commande {cli} sur {hostname} demande à se connecter.",
+      "thisMachine": "cet ordinateur",
+      "missingParameters": "Ouvrez cette page depuis l’interface en ligne de commande {cli}. Des paramètres manquent pour y accéder directement.",
+      "runCommand": "Dans le terminal, exécutez {command}.",
+      "agentsDisabled": "Votre administrateur n’a pas activé les agents gérés par les utilisateurs. La CLI ne peut donc pas créer son propre jeton.",
+      "tokensDisabled": "La création de jetons API est désactivée sur cette instance.",
+      "setupUnavailable": "La configuration automatique est indisponible.",
+      "invalidCallback": "L’URL de rappel fournie par la CLI est incorrecte.",
+      "unreachable": "Impossible de joindre le serveur. Veuillez réessayer."
     },
     "licenses": {
       "dependencyCompliance": "Conformité des dépendances",
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift créera un agent dédié pour cette application et émettra des jetons API qu'elle pourra utiliser pour appeler Windshift uniquement en votre nom. Les autres utilisateurs doivent autoriser l'application avec leur propre compte Windshift. Vous pouvez révoquer votre accès à tout moment depuis l'onglet Agents de votre profil.",
       "browserWillRedirectTo": "Le navigateur redirigera vers :",
       "cannotAuthorizeThisRequest": "Impossible d'autoriser cette requête",
-      "authorizeApp": "Autoriser {name}"
+      "authorizeApp": "Autoriser {name}",
+      "request": "{name} souhaite agir en votre nom dans Windshift.",
+      "invalidRequest": "Demande d’autorisation non valide",
+      "missingRedirect": "La demande a été approuvée, mais le serveur n’a pas renvoyé d’URL de redirection."
     },
     "security": {
       "passkeyEnrollmentRequired": "Enrôlement de clé d'accès requis",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Le mot de passe doit comporter au moins 8 caractères.",
       "activateAccount": "Activer le compte",
       "min8Characters": "8 caractères minimum",
-      "repeatPassword": "Répéter le mot de passe"
+      "repeatPassword": "Répéter le mot de passe",
+      "welcome": "Bienvenue, {name} !"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Accès restreint",
@@ -570,7 +599,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Santé des livraisons stockées en base. « Rejouer » réessaie un échec terminal ; « Ignorer » enregistre une exception explicite et débloque les événements ultérieurs pour le même consommateur et agrégat.",
       "noDurableConsumersMatchThisFilter": "Aucun consommateur durable ne correspond à ce filtre.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Aucun échec de livraison terminal ne correspond à ce filtre.",
-      "requiredReason": "Motif requis"
+      "requiredReason": "Motif requis",
+      "skip": "Ignorer"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Non créés comme éléments de travail ; enregistrés uniquement à des fins de diagnostic.",
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "Capacité atteinte",
       "recurrenceVolume": "Volume de récurrence",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Cardinalité des règles par espace de travail et file active du planificateur. La limite stricte est fixée à 100 règles par espace de travail ; ce seuil d'avertissement ne contrôle que le moment où les administrateurs sont alertés.",
-      "noRecurrenceRulesConfigured": "Aucune règle de récurrence configurée."
+      "noRecurrenceRulesConfigured": "Aucune règle de récurrence configurée.",
+      "rules": "{count} règles",
+      "rules_one": "{count} règle",
+      "rules_other": "{count} règles"
     },
     "runnerPoolsSection": {
       "stalled": "Bloqué"
@@ -673,10 +706,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Utilisateur de service (agent)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "L'indicateur d'agent est immuable une fois défini à la création.",
-      "anInvitationEmailHasBeenSentTo": "Un e-mail d'invitation a été envoyé à",
       "emailCouldNotBeSent": "L'e-mail n'a pas pu être envoyé.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP n'est peut-être pas configuré. Vous pouvez partager manuellement le lien ci-dessous avec l'utilisateur.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Copiez ce jeton maintenant — vous ne pourrez plus le voir."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Copiez ce jeton maintenant — vous ne pourrez plus le voir.",
+      "invitationSent": "Un e-mail d’invitation a été envoyé à {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Ajouter une liaison",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Un pack de connaissances Markdown que vos agents lisent à la demande.",
       "howWeWriteAndFormatReleaseNotes": "Comment nous rédigeons et formatons les notes de version",
       "searchPagesToAttach": "Rechercher des pages à joindre…",
-      "deleteSkill2": "Supprimer la compétence ?"
+      "deleteSkill2": "Supprimer la compétence ?",
+      "content": "Contenu de la compétence"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Gestion des tâches personnelles"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "Supprimer {type}"
+    },
+    "collectionMap": {
+      "showingItems": "Affichage de {count} éléments",
+      "showingItems_one": "Affichage de {count} élément",
+      "showingItems_other": "Affichage de {count} éléments",
+      "childItems": "{count} éléments enfants",
+      "childItems_one": "{count} élément enfant",
+      "childItems_other": "{count} éléments enfants"
     }
   }
 };

@@ -1,13 +1,35 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Запрошенные разрешения"
+      "permissionsRequested": "Запрошенные разрешения",
+      "authorize": "Авторизация",
+      "allow": "Разрешить",
+      "deny": "Отклонить",
+      "authorising": "Авторизация…",
+      "approvalFailed": "Не удалось одобрить запрос.",
+      "signingInAs": "Вы входите как",
+      "review": "Проверить",
+      "hideDetails": "Скрыть подробности",
+      "read": "чтение",
+      "write": "запись",
+      "delete": "удаление",
+      "other": "Другое",
+      "permissions": "{count} разрешения",
+      "permissions_one": "{count} разрешение",
+      "permissions_other": "{count} разрешения",
+      "permissions_few": "{count} разрешения",
+      "permissions_many": "{count} разрешений",
+      "summary": "{permissions} в {count} разделах",
+      "summary_one": "{permissions} в {count} разделе",
+      "summary_other": "{permissions} в {count} разделах",
+      "summary_few": "{permissions} в {count} разделах",
+      "summary_many": "{permissions} в {count} разделах"
     },
     "customerPolicyEditor": {
       "customerAccess": "Доступ для клиентов",
       "restrictAdmissionIndependentlyOfRequestTypesAndContentVisibilityBacken": "Ограничивает допуск независимо от типов запросов и видимости содержимого. Вход в бэкенд не даёт доступа клиентам.",
       "addOrganisation": "Добавить организацию",
-      "noOrganisationsSelectedNobodyCanAccessThisResource": "Организации не выбраны: доступ к ресурсу ни у кого нет.",
+      "noOrganisationsSelectedNobodyCanAccessThisResource": "Организации не выбраны: ни у кого нет доступа к этому ресурсу.",
       "customerAccessSaved": "Доступ для клиентов сохранён."
     },
     "aboutModal": {
@@ -26,7 +48,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Шаблон названия (обязательно — поле названия скрыто)",
-      "supports": "Поддерживает"
+      "supportedVariables": "Поддерживаются {type}, {requester}, {description} и {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Эти конкретные пользователи получают уведомление.",
@@ -53,9 +75,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (тело функции)",
       "outputVariable": "Выходная переменная",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Нижестоящие узлы читают эту переменную. Зарезервированные имена, такие как",
       "timeoutMs": "Тайм-аут (мс)",
-      "maxApiCalls": "Максимум вызовов API"
+      "maxApiCalls": "Максимум вызовов API",
+      "outputHint": "Последующие узлы читают эту переменную. Зарезервированные имена, например {reserved}, недопустимы."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Удалить сопоставление"
@@ -109,7 +131,8 @@ export default {
       "noKnowledgeSources": "Нет источников знаний",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Подтвердите, к чему у вас есть доступ, и опишите, чем вы можете помочь.",
       "noRunsYet": "Пока нет запусков",
-      "archiveAgent": "Архивировать агента?"
+      "archiveAgent": "Архивировать агента?",
+      "identity": "Данные агента"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Авторизованный runner",
@@ -358,7 +381,8 @@ export default {
       "selectATagOrRelease": "Выберите тег или выпуск",
       "releaseTitle": "Название выпуска",
       "generateReleaseNotesWithAi": "Создать примечания к выпуску с помощью ИИ",
-      "describeTheChangesInThisRelease": "Опишите изменения в этом выпуске…"
+      "describeTheChangesInThisRelease": "Опишите изменения в этом выпуске…",
+      "targetBranch": "Целевая ветка или коммит"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Составьте приоритизированное расписание на день из ваших открытых рабочих элементов.",
@@ -373,8 +397,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Перетащите, чтобы создать промпт",
-      "setAProjectFolderFor": "Укажите папку проекта для",
-      "chooseFolder": "Выбрать папку"
+      "chooseFolder": "Выбрать папку",
+      "setProjectFolder": "Укажите папку проекта для рабочего пространства «{workspace}»"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "Настроить ws.toml",
@@ -412,19 +436,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Запросы на согласование, где вы являетесь активным согласующим."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Эта страница должна открываться из",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Его нельзя использовать напрямую — не хватает некоторых параметров.",
       "automaticSetupIsDisabledOnThisInstance": "Автоматическая настройка отключена в этом экземпляре",
       "youCanStillSetUpTheCliManually": "Вы всё ещё можете настроить CLI вручную:",
       "cancelThisFlowTheCliWillFallBackToManual": "Отменить этот процесс (CLI перейдёт к ручному режиму).",
-      "inTheCliRun": "В CLI выполните",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Создайте личный токен API в профиле и вставьте его, когда появится запрос.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Попросите администратора включить управляемых пользователями агентов или создание токенов API.",
-      "cliRunningOn": "CLI запущен на",
       "agentThatWillBeCreatedReused": "Агент, который будет создан / повторно использован",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "CLI будет действовать от вашего имени как этот пользователь-агент. Вы можете отозвать доступ в любой момент на вкладке «Агенты» своего профиля.",
       "cliParametersMissing": "Отсутствуют параметры CLI",
-      "authorizeWindshiftCli": "Авторизовать Windshift CLI"
+      "authorizeWindshiftCli": "Авторизовать Windshift CLI",
+      "connectionRequest": "Утилита {cli} на {hostname} запрашивает подключение.",
+      "thisMachine": "этом устройстве",
+      "missingParameters": "Откройте эту страницу из командной строки с помощью {cli}. При прямом открытии не хватает параметров.",
+      "runCommand": "В командной строке выполните {command}.",
+      "agentsDisabled": "Администратор не включил агентов под управлением пользователей, поэтому CLI не может создать свой токен.",
+      "tokensDisabled": "Создание API-токенов на этом сервере отключено.",
+      "setupUnavailable": "Автоматическая настройка недоступна.",
+      "invalidCallback": "CLI передал недопустимый URL обратного вызова.",
+      "unreachable": "Не удалось связаться с сервером. Повторите попытку."
     },
     "licenses": {
       "dependencyCompliance": "Соответствие зависимостей",
@@ -463,7 +492,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift создаст выделенного агента для этого приложения и выдаст токены API, которыми оно сможет вызывать Windshift только от вашего имени. Другие пользователи должны авторизовать приложение под своими учётными записями Windshift. Вы можете отозвать доступ в любой момент на вкладке «Агенты» своего профиля.",
       "browserWillRedirectTo": "Браузер перенаправит на:",
       "cannotAuthorizeThisRequest": "Не удаётся авторизовать этот запрос",
-      "authorizeApp": "Авторизовать {name}"
+      "authorizeApp": "Авторизовать {name}",
+      "request": "Приложение {name} хочет действовать от вашего имени в Windshift.",
+      "invalidRequest": "Недопустимый запрос авторизации",
+      "missingRedirect": "Запрос одобрен, но сервер не вернул URL перенаправления."
     },
     "security": {
       "passkeyEnrollmentRequired": "Требуется регистрация passkey",
@@ -497,7 +529,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Пароль должен содержать не менее 8 символов.",
       "activateAccount": "Активировать аккаунт",
       "min8Characters": "Мин. 8 символов",
-      "repeatPassword": "Повторите пароль"
+      "repeatPassword": "Повторите пароль",
+      "welcome": "Добро пожаловать, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Доступ ограничен",
@@ -570,7 +603,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Состояние доставки через базу данных. «Повторить» повторяет окончательную ошибку; «Пропустить» записывает явное исключение и разблокирует последующие события для того же потребителя и агрегата.",
       "noDurableConsumersMatchThisFilter": "Ни один устойчивый потребитель не соответствует фильтру.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Ни одна окончательная ошибка доставки не соответствует фильтру.",
-      "requiredReason": "Обязательная причина"
+      "requiredReason": "Обязательная причина",
+      "skip": "Пропустить"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Не созданы как рабочие элементы; записаны только для диагностики.",
@@ -611,7 +645,12 @@ export default {
       "atCapacity": "Достигнут предел ёмкости",
       "recurrenceVolume": "Объём повторений",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Число правил по рабочим пространствам и активная очередь планировщика. Жёсткий лимит — 100 правил на рабочее пространство; этот порог предупреждения определяет лишь, когда уведомлять администраторов.",
-      "noRecurrenceRulesConfigured": "Правила повторения не настроены."
+      "noRecurrenceRulesConfigured": "Правила повторения не настроены.",
+      "rules": "{count} правила",
+      "rules_one": "{count} правило",
+      "rules_other": "{count} правила",
+      "rules_few": "{count} правила",
+      "rules_many": "{count} правил"
     },
     "runnerPoolsSection": {
       "stalled": "Застряло"
@@ -673,10 +712,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Сервисный пользователь (агент)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "Признак агента нельзя изменить после установки при создании.",
-      "anInvitationEmailHasBeenSentTo": "Приглашение по электронной почте отправлено на",
       "emailCouldNotBeSent": "Не удалось отправить письмо.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP может быть не настроен. Вы можете вручную отправить пользователю ссылку ниже.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Скопируйте этот токен сейчас — больше вы его не увидите."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Скопируйте этот токен сейчас — больше вы его не увидите.",
+      "invitationSent": "Письмо с приглашением отправлено на адрес {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Добавить привязку",
@@ -729,7 +768,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Пакет знаний в Markdown, который ваши агенты читают по запросу.",
       "howWeWriteAndFormatReleaseNotes": "Как мы пишем и оформляем примечания к выпуску",
       "searchPagesToAttach": "Поиск страниц для прикрепления…",
-      "deleteSkill2": "Удалить навык?"
+      "deleteSkill2": "Удалить навык?",
+      "content": "Содержимое навыка"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Управление личными задачами"
@@ -743,6 +783,18 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "Удалить {type}"
+    },
+    "collectionMap": {
+      "showingItems": "Показано {count} элемента",
+      "showingItems_one": "Показан {count} элемент",
+      "showingItems_other": "Показано {count} элемента",
+      "showingItems_few": "Показано {count} элемента",
+      "showingItems_many": "Показано {count} элементов",
+      "childItems": "{count} дочернего элемента",
+      "childItems_one": "{count} дочерний элемент",
+      "childItems_other": "{count} дочернего элемента",
+      "childItems_few": "{count} дочерних элемента",
+      "childItems_many": "{count} дочерних элементов"
     }
   }
 };

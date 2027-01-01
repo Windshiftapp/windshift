@@ -268,7 +268,7 @@ import X from '@lucide/svelte/icons/x';
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
         <div>
           <TextField
-            label={"Name"}
+            label={t('common.name')}
             id="agent-skill-name"
             required
             placeholder="release-notes"
@@ -278,7 +278,7 @@ import X from '@lucide/svelte/icons/x';
         </div>
         <div>
           <TextField
-            label={"Description"}
+            label={t('common.description')}
             id="agent-skill-description"
             placeholder={t('migratedCopy.workspaceAgentSkills.howWeWriteAndFormatReleaseNotes')}
             bind:value={formDescription}
@@ -288,7 +288,7 @@ import X from '@lucide/svelte/icons/x';
       </div>
 
       <div>
-        <Label for="agent-skill-body" class="mb-1">{t('actions.preview.body')}</Label>
+        <Label for="agent-skill-body" class="mb-1">{t('migratedCopy.workspaceAgentSkills.content')}</Label>
         <Textarea
           id="agent-skill-body"
           bind:value={formBody}
@@ -365,7 +365,7 @@ import X from '@lucide/svelte/icons/x';
 
       <div class="pt-4 border-t border-[var(--ds-border)]">
         <span data-testid="agent-skill-enabled">
-          <Checkbox bind:checked={formEnabled} label="Enabled" />
+          <Checkbox bind:checked={formEnabled} label={t('common.enabled')} />
         </span>
         <p class="mt-1 text-xs text-[var(--ds-text-subtle)]">{t('migratedCopy.workspaceAgentSkills.disabledSkillsStayInTheLibraryButArentOfferedToAgents')}</p>
       </div>

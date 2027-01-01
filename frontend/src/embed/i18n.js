@@ -1,3 +1,5 @@
+import { interpolate, negotiateLocale, SUPPORTED_LOCALES } from '../lib/stores/i18n-utils.js';
+
 const translations = {
   en: {
     requestFailed: 'Request failed',
@@ -190,33 +192,23 @@ const translations = {
   },
 };
 
-const aliases = { 'en-AU': 'en', 'pt-BR': 'en', ar: 'en', es: 'en', it: 'en', ja: 'en', ko: 'en' };
-
-function resolveLocale(explicit) {
-  const candidates = [
-    explicit,
-    typeof localStorage !== 'undefined' ? localStorage.getItem('windshift-locale') : null,
-    typeof navigator !== 'undefined' ? navigator.language : null,
-  ];
-  for (const raw of candidates) {
-    if (!raw) continue;
-    const value = String(raw);
-    if (translations[value]) return value;
-    const base = value.split('-')[0];
-    if (translations[base]) return base;
-    if (aliases[value] && translations[aliases[value]]) return aliases[value];
+function storedLocale() {
+  try {
+    return globalThis.localStorage?.getItem('windshift-locale');
+  } catch {
+    return null;
   }
-  return 'en';
 }
 
-export function createEmbedT(locale) {
-  const resolved = resolveLocale(locale);
-  const catalog = translations[resolved] || translations.en;
-  return function t(key, params = {}) {
-    let value = catalog[key] ?? translations.en[key] ?? key;
-    for (const [name, replacement] of Object.entries(params)) {
-      value = value.replaceAll(`{${name}}`, String(replacement));
-    }
-    return value;
+export function createEmbedI18n(locale) {
+  const requested =
+    negotiateLocale(locale, SUPPORTED_LOCALES, '') ||
+    negotiateLocale(storedLocale(), SUPPORTED_LOCALES, '') ||
+    negotiateLocale(globalThis.navigator?.language, SUPPORTED_LOCALES, 'en');
+  const lang = Object.hasOwn(translations, requested) ? requested : 'en';
+  return {
+    lang,
+    rtl: SUPPORTED_LOCALES.find((entry) => entry.code === lang)?.direction === 'rtl',
+    t: (key, params) => interpolate(translations[lang][key] ?? translations.en[key] ?? key, params),
   };
 }

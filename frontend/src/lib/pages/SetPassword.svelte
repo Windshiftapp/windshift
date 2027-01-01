@@ -129,20 +129,20 @@
         </div>
       {:else}
         <div class="w-full">
-          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2 text-center">Welcome, {user.first_name}!</h1>
+          <h1 class="text-2xl font-semibold text-[var(--ds-text)] mb-2 text-center">{t('migratedCopy.setPassword.welcome', { name: user.first_name })}</h1>
           <p class="text-[var(--ds-text-subtle)] mb-8 text-center">{t('migratedCopy.setPassword.pleaseSetAPasswordForYourAccountToGetStarted')}</p>
 
           <form onsubmit={handleSubmit} class="space-y-6">
             <TextField
               id="invitation-email"
-              label="Email Address"
+              label={t('setup.emailAddress')}
               value={user.email}
               disabled
             />
 
             <TextField
               id="invitation-password"
-              label="New Password"
+              label={t('auth.newPassword')}
               type="password"
               bind:value={password}
               placeholder={t('migratedCopy.setPassword.min8Characters')}
@@ -152,7 +152,7 @@
 
             <TextField
               id="invitation-confirm-password"
-              label="Confirm Password"
+              label={t('auth.confirmPassword')}
               type="password"
               bind:value={confirmPassword}
               placeholder={t('migratedCopy.setPassword.repeatPassword')}

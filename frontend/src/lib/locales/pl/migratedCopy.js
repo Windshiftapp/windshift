@@ -1,7 +1,29 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Żądane uprawnienia"
+      "permissionsRequested": "Żądane uprawnienia",
+      "authorize": "Autoryzuj",
+      "allow": "Zezwól",
+      "deny": "Odmów",
+      "authorising": "Autoryzowanie…",
+      "approvalFailed": "Nie udało się zatwierdzić żądania.",
+      "signingInAs": "Logujesz się jako",
+      "review": "Sprawdź",
+      "hideDetails": "Ukryj szczegóły",
+      "read": "odczyt",
+      "write": "zapis",
+      "delete": "usuwanie",
+      "other": "Inne",
+      "permissions": "{count} uprawnienia",
+      "permissions_one": "{count} uprawnienie",
+      "permissions_other": "{count} uprawnienia",
+      "permissions_few": "{count} uprawnienia",
+      "permissions_many": "{count} uprawnień",
+      "summary": "{permissions} w {count} obszarach",
+      "summary_one": "{permissions} w {count} obszarze",
+      "summary_other": "{permissions} w {count} obszarach",
+      "summary_few": "{permissions} w {count} obszarach",
+      "summary_many": "{permissions} w {count} obszarach"
     },
     "customerPolicyEditor": {
       "customerAccess": "Dostęp klienta",
@@ -26,7 +48,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Szablon tytułu (wymagany — pole tytułu jest ukryte)",
-      "supports": "Obsługuje"
+      "supportedVariables": "Obsługiwane zmienne: {type}, {requester}, {description} i {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Ci konkretni użytkownicy zostaną powiadomieni.",
@@ -53,9 +75,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (ciało funkcji)",
       "outputVariable": "Zmienna wyjściowa",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Kolejne węzły odczytują tę zmienną. Zarezerwowane nazwy, takie jak",
       "timeoutMs": "Limit czasu (ms)",
-      "maxApiCalls": "Maksymalna liczba wywołań API"
+      "maxApiCalls": "Maksymalna liczba wywołań API",
+      "outputHint": "Kolejne węzły odczytują tę zmienną. Zarezerwowane nazwy, takie jak {reserved}, są niedozwolone."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Usuń mapowanie"
@@ -109,7 +131,8 @@ export default {
       "noKnowledgeSources": "Brak źródeł wiedzy",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Potwierdź, do czego masz dostęp, i podsumuj, jak możesz pomóc.",
       "noRunsYet": "Brak uruchomień",
-      "archiveAgent": "Zarchiwizować agenta?"
+      "archiveAgent": "Zarchiwizować agenta?",
+      "identity": "Tożsamość"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Autoryzowany runner",
@@ -358,7 +381,8 @@ export default {
       "selectATagOrRelease": "Wybierz tag lub wydanie",
       "releaseTitle": "Tytuł wydania",
       "generateReleaseNotesWithAi": "Wygeneruj opis wydania z AI",
-      "describeTheChangesInThisRelease": "Opisz zmiany w tym wydaniu…"
+      "describeTheChangesInThisRelease": "Opisz zmiany w tym wydaniu…",
+      "targetBranch": "Docelowa gałąź lub commit"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Wygeneruj priorytetowy harmonogram dnia z otwartych elementów pracy.",
@@ -373,8 +397,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Upuść, aby utworzyć prompt",
-      "setAProjectFolderFor": "Ustaw folder projektu dla",
-      "chooseFolder": "Wybierz folder"
+      "chooseFolder": "Wybierz folder",
+      "setProjectFolder": "Ustaw folder projektu dla przestrzeni roboczej „{workspace}”"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "Skonfiguruj ws.toml",
@@ -412,19 +436,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Prośby o zatwierdzenie, w których jesteś aktywnym zatwierdzającym."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Ta strona ma być otwierana przez",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Nie można go użyć bezpośrednio — brakuje niektórych parametrów.",
       "automaticSetupIsDisabledOnThisInstance": "Automatyczna konfiguracja jest wyłączona w tej instancji",
       "youCanStillSetUpTheCliManually": "Nadal możesz skonfigurować CLI ręcznie:",
       "cancelThisFlowTheCliWillFallBackToManual": "Anuluj ten przepływ (CLI wróci do trybu ręcznego).",
-      "inTheCliRun": "W CLI uruchom",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Utwórz osobisty token API w swoim profilu i wklej go, gdy zostaniesz o to poproszony.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Poproś administratora o włączenie agentów zarządzanych przez użytkowników lub tworzenia tokenów API.",
-      "cliRunningOn": "CLI działa na",
       "agentThatWillBeCreatedReused": "Agent, który zostanie utworzony / ponownie użyty",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "CLI będzie działać w Twoim imieniu jako ten użytkownik agenta. Możesz je w każdej chwili cofnąć w zakładce Agenci swojego profilu.",
       "cliParametersMissing": "Brak parametrów CLI",
-      "authorizeWindshiftCli": "Autoryzuj Windshift CLI"
+      "authorizeWindshiftCli": "Autoryzuj Windshift CLI",
+      "connectionRequest": "Narzędzie {cli} na {hostname} prosi o połączenie.",
+      "thisMachine": "tym urządzeniu",
+      "missingParameters": "Otwórz tę stronę za pomocą narzędzia {cli}. Przy bezpośrednim otwieraniu brakuje wymaganych parametrów.",
+      "runCommand": "W wierszu poleceń uruchom {command}.",
+      "agentsDisabled": "Administrator nie włączył agentów zarządzanych przez użytkowników, więc CLI nie może utworzyć własnego tokenu.",
+      "tokensDisabled": "Tworzenie tokenów API jest wyłączone w tej instancji.",
+      "setupUnavailable": "Automatyczna konfiguracja jest niedostępna.",
+      "invalidCallback": "Narzędzie CLI podało nieprawidłowy adres URL wywołania zwrotnego.",
+      "unreachable": "Nie można połączyć się z serwerem. Spróbuj ponownie."
     },
     "licenses": {
       "dependencyCompliance": "Zgodność zależności",
@@ -463,7 +492,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift utworzy dedykowanego agenta dla tej aplikacji i wystawi tokeny API, których może ona używać do wywoływania Windshift wyłącznie w Twoim imieniu. Inni użytkownicy muszą autoryzować aplikację na własnych kontach Windshift. Możesz w każdej chwili cofnąć swój dostęp w zakładce Agenci swojego profilu.",
       "browserWillRedirectTo": "Przeglądarka przekieruje do:",
       "cannotAuthorizeThisRequest": "Nie można autoryzować tego żądania",
-      "authorizeApp": "Autoryzuj {name}"
+      "authorizeApp": "Autoryzuj {name}",
+      "request": "Aplikacja {name} chce działać w Twoim imieniu w Windshift.",
+      "invalidRequest": "Nieprawidłowe żądanie autoryzacji",
+      "missingRedirect": "Żądanie zatwierdzono, ale serwer nie zwrócił adresu URL przekierowania."
     },
     "security": {
       "passkeyEnrollmentRequired": "Wymagana rejestracja klucza dostępu",
@@ -497,7 +529,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Hasło musi mieć co najmniej 8 znaków.",
       "activateAccount": "Aktywuj konto",
       "min8Characters": "Min. 8 znaków",
-      "repeatPassword": "Powtórz hasło"
+      "repeatPassword": "Powtórz hasło",
+      "welcome": "Witaj, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Dostęp ograniczony",
@@ -570,7 +603,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Kondycja dostarczania oparta na bazie danych. „Ponów” ponawia błąd końcowy; „Pomiń” zapisuje jawny wyjątek i odblokowuje późniejsze zdarzenia dla tego samego konsumenta i agregatu.",
       "noDurableConsumersMatchThisFilter": "Żaden trwały konsument nie pasuje do tego filtra.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Żaden końcowy błąd dostarczania nie pasuje do tego filtra.",
-      "requiredReason": "Wymagany powód"
+      "requiredReason": "Wymagany powód",
+      "skip": "Pomiń"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Nie utworzono jako elementów pracy; zapisano wyłącznie do celów diagnostycznych.",
@@ -611,7 +645,12 @@ export default {
       "atCapacity": "Osiągnięto pojemność",
       "recurrenceVolume": "Wolumen powtórzeń",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Liczba reguł według przestrzeni roboczej i aktywna kolejka harmonogramu. Twardy limit wynosi 100 reguł na przestrzeń roboczą; ten próg ostrzeżenia kontroluje tylko, kiedy powiadamiać administratorów.",
-      "noRecurrenceRulesConfigured": "Nie skonfigurowano reguł powtarzania."
+      "noRecurrenceRulesConfigured": "Nie skonfigurowano reguł powtarzania.",
+      "rules": "{count} reguły",
+      "rules_one": "{count} reguła",
+      "rules_other": "{count} reguły",
+      "rules_few": "{count} reguły",
+      "rules_many": "{count} reguł"
     },
     "runnerPoolsSection": {
       "stalled": "Zablokowane"
@@ -673,10 +712,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Użytkownik usługi (agent)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "Flaga agenta jest niezmienna po ustawieniu przy tworzeniu.",
-      "anInvitationEmailHasBeenSentTo": "Wysłano e-mail z zaproszeniem na adres",
       "emailCouldNotBeSent": "Nie udało się wysłać e-maila.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP może nie być skonfigurowany. Możesz ręcznie udostępnić użytkownikowi poniższy link.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Skopiuj ten token teraz — nie będziesz mógł go ponownie zobaczyć."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Skopiuj ten token teraz — nie będziesz mógł go ponownie zobaczyć.",
+      "invitationSent": "Wiadomość z zaproszeniem wysłano na adres {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Dodaj powiązanie",
@@ -729,7 +768,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Pakiet wiedzy Markdown, który agenci czytają na żądanie.",
       "howWeWriteAndFormatReleaseNotes": "Jak piszemy i formatujemy opis wydania",
       "searchPagesToAttach": "Szukaj stron do dołączenia…",
-      "deleteSkill2": "Usunąć umiejętność?"
+      "deleteSkill2": "Usunąć umiejętność?",
+      "content": "Treść umiejętności"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Zarządzanie zadaniami osobistymi"
@@ -743,6 +783,18 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "Usuń {type}"
+    },
+    "collectionMap": {
+      "showingItems": "Wyświetlono {count} elementu",
+      "showingItems_one": "Wyświetlono {count} element",
+      "showingItems_other": "Wyświetlono {count} elementu",
+      "showingItems_few": "Wyświetlono {count} elementy",
+      "showingItems_many": "Wyświetlono {count} elementów",
+      "childItems": "{count} elementu podrzędnego",
+      "childItems_one": "{count} element podrzędny",
+      "childItems_other": "{count} elementu podrzędnego",
+      "childItems_few": "{count} elementy podrzędne",
+      "childItems_many": "{count} elementów podrzędnych"
     }
   }
 };

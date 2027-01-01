@@ -1,7 +1,25 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Permissions requested"
+      "permissionsRequested": "Permissions requested",
+      "authorize": "Authorize",
+      "allow": "Allow",
+      "deny": "Deny",
+      "authorising": "Authorising…",
+      "approvalFailed": "Approval failed.",
+      "signingInAs": "You are signing in as",
+      "review": "Review",
+      "hideDetails": "Hide details",
+      "read": "read",
+      "write": "write",
+      "delete": "delete",
+      "other": "Other",
+      "permissions": "{count} permissions",
+      "permissions_one": "{count} permission",
+      "permissions_other": "{count} permissions",
+      "summary": "{permissions} across {count} areas",
+      "summary_one": "{permissions} across {count} area",
+      "summary_other": "{permissions} across {count} areas"
     },
     "customerPolicyEditor": {
       "customerAccess": "Customer access",
@@ -26,7 +44,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Title template (required — title field is hidden)",
-      "supports": "Supports"
+      "supportedVariables": "Supports {type}, {requester}, {description}, and {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "These specific users are notified.",
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (function body)",
       "outputVariable": "Output variable",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Downstream nodes read this variable. Reserved names such as",
       "timeoutMs": "Timeout (ms)",
-      "maxApiCalls": "Max API calls"
+      "maxApiCalls": "Max API calls",
+      "outputHint": "Downstream nodes read this variable. Reserved names such as {reserved} are rejected."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Remove mapping"
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "No knowledge sources",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Confirm what you can access and summarize how you can help.",
       "noRunsYet": "No runs yet",
-      "archiveAgent": "Archive agent?"
+      "archiveAgent": "Archive agent?",
+      "identity": "Identity"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Authorized runner",
@@ -358,7 +377,8 @@ export default {
       "selectATagOrRelease": "Select a tag or release",
       "releaseTitle": "Release title",
       "generateReleaseNotesWithAi": "Generate release notes with AI",
-      "describeTheChangesInThisRelease": "Describe the changes in this release…"
+      "describeTheChangesInThisRelease": "Describe the changes in this release…",
+      "targetBranch": "Target Branch / Commit"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Generate a prioritized daily schedule from your open work items.",
@@ -373,8 +393,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Drop to create prompt",
-      "setAProjectFolderFor": "Set a project folder for",
-      "chooseFolder": "Choose Folder"
+      "chooseFolder": "Choose Folder",
+      "setProjectFolder": "Set a project folder for {workspace}"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "Configure ws.toml",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Approval requests where you're an active approver."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "This page is meant to be opened by the",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. It cannot be used directly — some parameters are missing.",
       "automaticSetupIsDisabledOnThisInstance": "Automatic setup is disabled on this instance",
       "youCanStillSetUpTheCliManually": "You can still set up the CLI manually:",
       "cancelThisFlowTheCliWillFallBackToManual": "Cancel this flow (the CLI will fall back to manual).",
-      "inTheCliRun": "In the CLI, run",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Create a personal API token in your profile and paste it when prompted.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Please ask your administrator to enable user-managed agents or API token creation.",
-      "cliRunningOn": "CLI running on",
       "agentThatWillBeCreatedReused": "Agent that will be created / reused",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "The CLI will act as this agent user on your behalf. You can revoke it any time from your profile's Agents tab.",
       "cliParametersMissing": "CLI parameters missing",
-      "authorizeWindshiftCli": "Authorize Windshift CLI"
+      "authorizeWindshiftCli": "Authorize Windshift CLI",
+      "connectionRequest": "The {cli} CLI running on {hostname} is asking to connect.",
+      "thisMachine": "this machine",
+      "missingParameters": "This page is meant to be opened by the {cli} CLI. It cannot be used directly — some parameters are missing.",
+      "runCommand": "In the CLI, run {command}.",
+      "agentsDisabled": "Your admin hasn’t enabled user-managed agents, so the CLI can’t create its own token.",
+      "tokensDisabled": "API token creation is disabled on this instance.",
+      "setupUnavailable": "Automatic setup is not available.",
+      "invalidCallback": "Invalid callback URL supplied by the CLI.",
+      "unreachable": "Unable to reach the server. Please try again."
     },
     "licenses": {
       "dependencyCompliance": "Dependency compliance",
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift will create a dedicated agent for this app and issue API tokens it can use to call Windshift on your behalf only. Other users must authorize the app with their own Windshift accounts. You can revoke your access any time from your profile's Agents tab.",
       "browserWillRedirectTo": "Browser will redirect to:",
       "cannotAuthorizeThisRequest": "Cannot authorize this request",
-      "authorizeApp": "Authorize {name}"
+      "authorizeApp": "Authorize {name}",
+      "request": "{name} wants to act on your behalf in Windshift.",
+      "invalidRequest": "Invalid authorization request",
+      "missingRedirect": "Approval succeeded but the server did not return a redirect URL."
     },
     "security": {
       "passkeyEnrollmentRequired": "Passkey Enrollment Required",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Password must be at least 8 characters long.",
       "activateAccount": "Activate Account",
       "min8Characters": "Min. 8 characters",
-      "repeatPassword": "Repeat password"
+      "repeatPassword": "Repeat password",
+      "welcome": "Welcome, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Access Restricted",
@@ -570,7 +599,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Database-backed delivery health. Replay retries a terminal failure; skip records an explicit exception and unblocks later events for the same consumer and aggregate.",
       "noDurableConsumersMatchThisFilter": "No durable consumers match this filter.",
       "noTerminalDeliveryFailuresMatchThisFilter": "No terminal delivery failures match this filter.",
-      "requiredReason": "Required reason"
+      "requiredReason": "Required reason",
+      "skip": "Skip"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Not created as work items; recorded for diagnostics only.",
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "At capacity",
       "recurrenceVolume": "Recurrence volume",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Rule cardinality by workspace and the active scheduler queue. The hard limit is fixed at 100 rules per workspace; this warning threshold only controls when administrators are alerted.",
-      "noRecurrenceRulesConfigured": "No recurrence rules configured."
+      "noRecurrenceRulesConfigured": "No recurrence rules configured.",
+      "rules": "{count} rules",
+      "rules_one": "{count} rule",
+      "rules_other": "{count} rules"
     },
     "runnerPoolsSection": {
       "stalled": "Stalled"
@@ -673,10 +706,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Service user (agent)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "The agent flag is immutable once set at creation.",
-      "anInvitationEmailHasBeenSentTo": "An invitation email has been sent to",
       "emailCouldNotBeSent": "Email could not be sent.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP might not be configured. You can manually share the link below with the user.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Copy this token now — you won't be able to see it again."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Copy this token now — you won't be able to see it again.",
+      "invitationSent": "An invitation email has been sent to {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Add binding",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "A markdown knowledge pack your agents read on demand.",
       "howWeWriteAndFormatReleaseNotes": "How we write and format release notes",
       "searchPagesToAttach": "Search pages to attach…",
-      "deleteSkill2": "Delete skill?"
+      "deleteSkill2": "Delete skill?",
+      "content": "Skill content"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Personal task management"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "Remove {type}"
+    },
+    "collectionMap": {
+      "showingItems": "Showing {count} items",
+      "showingItems_one": "Showing {count} item",
+      "showingItems_other": "Showing {count} items",
+      "childItems": "{count} child items",
+      "childItems_one": "{count} child item",
+      "childItems_other": "{count} child items"
     }
   }
 };

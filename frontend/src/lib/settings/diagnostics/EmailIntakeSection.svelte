@@ -116,7 +116,7 @@
               <tr class="text-left text-xs uppercase tracking-wide" style="color: var(--ds-text-subtle);">
                 <th class="py-2 pr-4 font-medium">{t('migratedCopy.emailIntakeSection.received')}</th>
                 <th class="py-2 pr-4 font-medium">{t('common.type')}</th>
-                <th class="py-2 pr-4 font-medium">{t('actions.preview.from')}</th>
+                <th class="py-2 pr-4 font-medium">{t('channel.emailLog.from')}</th>
                 <th class="py-2 pr-4 font-medium">{t('actions.preview.subject')}</th>
                 <th class="py-2 pr-4 font-medium">{t('channel.mailbox')}</th>
               </tr>

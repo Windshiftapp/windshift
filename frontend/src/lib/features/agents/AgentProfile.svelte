@@ -764,7 +764,7 @@
             />
             <div class="min-w-0">
               <h2 class="text-lg font-medium" style="color: var(--ds-text);">
-                {t('teams.identityTitle')}
+                {t('migratedCopy.agentProfile.identity')}
               </h2>
               <p class="mt-1" style="color: var(--ds-text-subtle);">
                 @{agent.handle}

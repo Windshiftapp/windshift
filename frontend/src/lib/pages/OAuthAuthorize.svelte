@@ -8,6 +8,7 @@
 	import { oauth } from '../api/oauth.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import InlineMessage from '../components/InlineMessage.svelte';
 	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
 	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Spinner from '../components/Spinner.svelte';
@@ -51,7 +52,7 @@
 			});
 		} catch (err) {
 			console.error('OAuth /info failed', err);
-			infoError = err?.data?.error || err?.message || 'Invalid authorization request';
+			infoError = err?.data?.error || err?.message || t('migratedCopy.oauthAuthorize.invalidRequest');
 		} finally {
 			infoLoading = false;
 		}
@@ -80,10 +81,10 @@
 				window.location.replace(resp.redirect_to);
 				return;
 			}
-			actionError = 'Approval succeeded but the server did not return a redirect URL.';
+			actionError = t('migratedCopy.oauthAuthorize.missingRedirect');
 		} catch (err) {
 			console.error('OAuth approve failed', err);
-			actionError = err?.data?.error_description || err?.data?.error || err?.message || 'Approval failed.';
+			actionError = err?.data?.error_description || err?.data?.error || err?.message || t('migratedCopy.consentCard.approvalFailed');
 		} finally {
 			working = false;
 		}
@@ -133,7 +134,7 @@
 		loading={working}
 	>
 		{#snippet subtitleSnippet()}
-			<strong>{info.client_display_name}</strong> wants to act on your behalf in Windshift.
+			<InlineMessage message={t('migratedCopy.oauthAuthorize.request')} strong={{ name: info.client_display_name }} />
 		{/snippet}
 		<ConsentIdentityCard />
 

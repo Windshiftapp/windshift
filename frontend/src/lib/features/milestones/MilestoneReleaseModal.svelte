@@ -235,7 +235,7 @@
     {#if connections.length > 0}
       <div>
         <FormField class="contents">
-        <Label>{t('migratedCopy.milestoneReleaseModal.scmConnection')} <span style="color: var(--ds-text-subtle);">(optional)</span></Label>
+        <Label>{t('migratedCopy.milestoneReleaseModal.scmConnection')} <span style="color: var(--ds-text-subtle);">({t('common.optional')})</span></Label>
         <BasePicker
           bind:value={selectedConnectionId}
           items={connections}
@@ -323,7 +323,7 @@
     {#if releaseMode === 'create'}
     <div>
       <TextField
-        label={"Release Title"}
+        label={t('migratedCopy.milestoneReleaseModal.releaseTitle')}
         type="text"
         placeholder={t('migratedCopy.milestoneReleaseModal.releaseTitle')}
         size="small"
@@ -365,7 +365,7 @@
 
     <!-- Target Branch (optional) -->
     {#snippet targetBranchLabel()}
-      Target Branch / Commit <span style="color: var(--ds-text-subtle);">(optional)</span>
+      {t('migratedCopy.milestoneReleaseModal.targetBranch')} <span style="color: var(--ds-text-subtle);">({t('common.optional')})</span>
     {/snippet}
     <TextField
       labelSnippet={targetBranchLabel}
@@ -380,8 +380,8 @@
       <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.milestoneReleaseModal.gitlabReleasesArePublishedDirectlyAndDoNotExposeDraftOrPreReleaseState')}</p>
     {:else}
       <div class="flex items-center gap-6">
-        <Checkbox bind:checked={isDraft} label="Draft" size="small" />
-        <Checkbox bind:checked={isPrerelease} label="Pre-release" size="small" />
+        <Checkbox bind:checked={isDraft} label={t('testing.draft')} size="small" />
+        <Checkbox bind:checked={isPrerelease} label={t('migratedCopy.milestoneDetail.preRelease')} size="small" />
       </div>
     {/if}
     {/if}

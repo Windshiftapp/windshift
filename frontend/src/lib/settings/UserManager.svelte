@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import Avatar from '../components/Avatar.svelte';
+	import InlineMessage from '../components/InlineMessage.svelte';
 	import { activateUser as activateUserApi, createApiToken, createUser, deactivateUser as deactivateUserApi, deleteUser as deleteUserApi, getAdminUsers, getApiTokens, inviteUser, logoutUser as logoutUserApi, resetUserPassword as resetUserPasswordApi, revokeApiToken, updateUser } from '../api/users.js';
 	import { authStore } from '../stores/auth.svelte.js';
 	import { navigate } from '../router.js';
@@ -664,7 +665,7 @@
 				{#if emailSent}
 					<div class="flex items-start gap-3 p-3 bg-ds-success-subtle rounded-lg text-ds-text-success border border-ds-status-success-border">
 						<CheckCircle class="w-5 h-5 flex-shrink-0 mt-0.5" />
-						<p class="text-sm">{t('migratedCopy.userManager.anInvitationEmailHasBeenSentTo')} <strong>{formData.email}</strong>.</p>
+						<p class="text-sm"><InlineMessage message={t('migratedCopy.userManager.invitationSent')} strong={{ email: formData.email }} /></p>
 					</div>
 				{:else}
 					<div class="flex items-start gap-3 p-3 bg-ds-warning-subtle rounded-lg text-ds-text-warning border border-ds-status-warning-border">

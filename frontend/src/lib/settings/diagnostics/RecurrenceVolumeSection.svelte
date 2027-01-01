@@ -127,7 +127,7 @@
 
       <Card variant="outlined" padding="compact">
         <div class="text-sm" style="color: var(--ds-text-subtle);">
-          {t('migratedCopy.recurrenceVolumeSection.schedulerBatchCapacity')} <strong style="color: var(--ds-text);">{view.data.scheduler_batch_size} rules</strong>.
+          {t('migratedCopy.recurrenceVolumeSection.schedulerBatchCapacity')} <strong style="color: var(--ds-text);">{t('migratedCopy.recurrenceVolumeSection.rules', { count: view.data.scheduler_batch_size })}</strong>
           {#if view.data.batch_backlogged}
             <span style="color: var(--ds-text-danger);">
               {view.data.due_rules - view.data.scheduler_batch_size} due rules exceed one batch.

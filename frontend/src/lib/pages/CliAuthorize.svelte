@@ -12,6 +12,7 @@
 	import { cliAuth } from '../api/users.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import InlineMessage from '../components/InlineMessage.svelte';
 	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
 	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Button from '../components/Button.svelte';
@@ -26,7 +27,7 @@
 	let params = $derived($currentRoute.query || {});
 	let callbackURL = $derived(params.callback || '');
 	let routeState = $derived(params.state || '');
-	let hostname = $derived(params.hostname || 'this machine');
+	let hostname = $derived(params.hostname || t('migratedCopy.cliAuthorize.thisMachine'));
 	let agentName = $derived(params.agent_name || 'ws-cli');
 	let scopes = $derived(
 		params.scope
@@ -49,7 +50,7 @@
 			caps = await cliAuth.capabilities();
 		} catch (err) {
 			console.error('Failed to load CLI capabilities', err);
-			error = 'Unable to reach the server. Please try again.';
+			error = t('migratedCopy.cliAuthorize.unreachable');
 		} finally {
 			capsLoading = false;
 		}
@@ -94,14 +95,14 @@
 				result: 'ok',
 			});
 			if (!redirect) {
-				error = 'Invalid callback URL supplied by the CLI.';
+				error = t('migratedCopy.cliAuthorize.invalidCallback');
 				return;
 			}
 			completed = true;
 			window.location.replace(redirect);
 		} catch (err) {
 			console.error('CLI approve failed', err);
-			error = err?.data?.error || err?.message || 'Approval failed.';
+			error = err?.data?.error || err?.message || t('migratedCopy.consentCard.approvalFailed');
 		} finally {
 			working = false;
 		}
@@ -139,7 +140,7 @@
 {:else if !paramsComplete()}
 	<AuthorizeErrorScreen testId="cli-parameters-error" title={t('migratedCopy.cliAuthorize.cliParametersMissing')}>
 		<p class="text-sm" style="color: var(--ds-text);">
-			{t('migratedCopy.cliAuthorize.thisPageIsMeantToBeOpenedByThe')} <code>ws</code> {t('migratedCopy.cliAuthorize.cliItCannotBeUsedDirectlySomeParametersAreMissing')}
+			<InlineMessage message={t('migratedCopy.cliAuthorize.missingParameters')} code={{ cli: 'ws' }} />
 		</p>
 	</AuthorizeErrorScreen>
 {:else if !caps?.auto_onboarding_enabled}
@@ -159,19 +160,21 @@
 				</h1>
 			</div>
 			<p class="text-sm mb-3" style="color: var(--ds-text-subtle);">
-				{#if !caps?.agents_enabled}
-					Your admin hasn't enabled user-managed agents, so the CLI can't mint its own token.
+				{#if error}
+					{error}
+				{:else if !caps?.agents_enabled}
+					{t('migratedCopy.cliAuthorize.agentsDisabled')}
 				{:else if !caps?.manual_tokens_enabled}
-					API token creation is disabled on this instance.
+					{t('migratedCopy.cliAuthorize.tokensDisabled')}
 				{:else}
-					Automatic setup is not available.
+					{t('migratedCopy.cliAuthorize.setupUnavailable')}
 				{/if}
 			</p>
 			{#if caps?.manual_tokens_enabled}
 				<p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.cliAuthorize.youCanStillSetUpTheCliManually')}</p>
 				<ol class="text-sm list-decimal ml-5 mt-2 space-y-1" style="color: var(--ds-text);">
 					<li>{t('migratedCopy.cliAuthorize.cancelThisFlowTheCliWillFallBackToManual')}</li>
-					<li>{t('migratedCopy.cliAuthorize.inTheCliRun')} <code>ws init --manual</code>.</li>
+					<li><InlineMessage message={t('migratedCopy.cliAuthorize.runCommand')} code={{ command: 'ws init --manual' }} /></li>
 					<li>{t('migratedCopy.cliAuthorize.createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted')}</li>
 				</ol>
 			{:else}
@@ -197,7 +200,7 @@
 		disabled={completed}
 	>
 		{#snippet subtitleSnippet()}
-			The <code>ws</code> {t('migratedCopy.cliAuthorize.cliRunningOn')} <strong>{hostname}</strong> is asking to connect.
+			<InlineMessage message={t('migratedCopy.cliAuthorize.connectionRequest')} code={{ cli: 'ws' }} strong={{ hostname }} />
 		{/snippet}
 		<ConsentIdentityCard />
 

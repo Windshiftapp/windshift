@@ -1,7 +1,25 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "请求的权限"
+      "permissionsRequested": "请求的权限",
+      "authorize": "授权",
+      "allow": "允许",
+      "deny": "拒绝",
+      "authorising": "正在授权…",
+      "approvalFailed": "批准失败。",
+      "signingInAs": "您正使用以下身份登录",
+      "review": "查看详情",
+      "hideDetails": "隐藏详情",
+      "read": "读取",
+      "write": "写入",
+      "delete": "删除",
+      "other": "其他",
+      "permissions": "{count} 项权限",
+      "permissions_one": "{count} 项权限",
+      "permissions_other": "{count} 项权限",
+      "summary": "{count} 个领域的{permissions}",
+      "summary_one": "{count} 个领域的{permissions}",
+      "summary_other": "{count} 个领域的{permissions}"
     },
     "customerPolicyEditor": {
       "customerAccess": "客户访问权限",
@@ -26,7 +44,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "标题模板（必填——标题字段已隐藏）",
-      "supports": "支持"
+      "supportedVariables": "支持 {type}、{requester}、{description} 和 {custom}。"
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "将通知这些特定用户。",
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript（函数体）",
       "outputVariable": "输出变量",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "下游节点会读取此变量。保留名称如",
       "timeoutMs": "超时（毫秒）",
-      "maxApiCalls": "最大 API 调用次数"
+      "maxApiCalls": "最大 API 调用次数",
+      "outputHint": "下游节点会读取此变量。不能使用 {reserved} 等保留名称。"
     },
     "fieldMappingsEditor": {
       "removeMapping": "移除映射"
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "没有知识来源",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "确认您可以访问的内容，并概述您能提供哪些帮助。",
       "noRunsYet": "尚无运行",
-      "archiveAgent": "归档智能体？"
+      "archiveAgent": "归档智能体？",
+      "identity": "智能体身份"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "已授权的运行器",
@@ -358,7 +377,8 @@ export default {
       "selectATagOrRelease": "选择标签或发布",
       "releaseTitle": "发布标题",
       "generateReleaseNotesWithAi": "使用 AI 生成发布说明",
-      "describeTheChangesInThisRelease": "描述此版本中的更改…"
+      "describeTheChangesInThisRelease": "描述此版本中的更改…",
+      "targetBranch": "目标分支或提交"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "根据未完成的工作项生成按优先级排序的每日计划。",
@@ -373,8 +393,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "拖放以创建提示词",
-      "setAProjectFolderFor": "设置项目文件夹用于",
-      "chooseFolder": "选择文件夹"
+      "chooseFolder": "选择文件夹",
+      "setProjectFolder": "为 {workspace} 设置项目文件夹"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "配置 ws.toml",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "您是当前审批人的审批请求。"
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "此页面应由……打开",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI。无法直接使用——缺少部分参数。",
       "automaticSetupIsDisabledOnThisInstance": "此实例已禁用自动设置",
       "youCanStillSetUpTheCliManually": "您仍然可以手动设置 CLI：",
       "cancelThisFlowTheCliWillFallBackToManual": "取消此流程（CLI 将回退到手动设置）。",
-      "inTheCliRun": "在 CLI 中运行",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "在您的个人资料中创建个人 API 令牌，并在提示时粘贴。",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "请让管理员启用用户管理的智能体或 API 令牌创建。",
-      "cliRunningOn": "CLI 运行于",
       "agentThatWillBeCreatedReused": "将创建 / 复用的智能体",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "CLI 将作为此智能体用户代表您行事。您可以随时在个人资料的“智能体”选项卡中撤销。",
       "cliParametersMissing": "缺少 CLI 参数",
-      "authorizeWindshiftCli": "授权 Windshift CLI"
+      "authorizeWindshiftCli": "授权 Windshift CLI",
+      "connectionRequest": "在 {hostname} 上运行的 {cli} 命令行工具正在请求连接。",
+      "thisMachine": "此设备",
+      "missingParameters": "请通过 {cli} 命令行工具打开此页面。由于缺少部分参数，无法直接访问。",
+      "runCommand": "在命令行中运行 {command}。",
+      "agentsDisabled": "管理员未启用由用户管理的智能体，因此命令行工具无法创建自己的令牌。",
+      "tokensDisabled": "此实例已禁用 API 令牌创建功能。",
+      "setupUnavailable": "自动设置不可用。",
+      "invalidCallback": "命令行工具提供的回调 URL 无效。",
+      "unreachable": "无法连接到服务器。请重试。"
     },
     "licenses": {
       "dependencyCompliance": "依赖合规性",
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift 将为此外部应用创建专用智能体，并签发只能代表您调用 Windshift 的 API 令牌。其他用户必须使用自己的 Windshift 账号授权该应用。您可以随时在个人资料的“智能体”选项卡中撤销访问权限。",
       "browserWillRedirectTo": "浏览器将重定向到：",
       "cannotAuthorizeThisRequest": "无法授权此请求",
-      "authorizeApp": "授权 {name}"
+      "authorizeApp": "授权 {name}",
+      "request": "{name} 希望在 Windshift 中代表您执行操作。",
+      "invalidRequest": "授权请求无效",
+      "missingRedirect": "请求已获批准，但服务器未返回重定向 URL。"
     },
     "security": {
       "passkeyEnrollmentRequired": "需要注册通行密钥",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "密码长度至少为 8 个字符。",
       "activateAccount": "激活账号",
       "min8Characters": "至少 8 个字符",
-      "repeatPassword": "重复密码"
+      "repeatPassword": "重复密码",
+      "welcome": "欢迎，{name}！"
     },
     "unauthorizedAccess": {
       "accessRestricted": "访问受限",
@@ -564,13 +593,14 @@ export default {
       "consumer": "消费者",
       "applyFilter": "应用筛选器",
       "consumerHealth": "消费者健康状态",
-      "terminalFailures": "终端失败",
+      "terminalFailures": "最终失败",
       "replay": "重放",
       "durableDomainEvents": "持久领域事件",
-      "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "基于数据库的投递健康状态。“重放”会重试终端失败；“跳过”会记录明确例外并解除同一消费者和聚合后续事件的阻塞。",
+      "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "基于数据库的投递健康状态。“重放”会重试最终失败；“跳过”会记录明确例外并解除同一消费者和聚合后续事件的阻塞。",
       "noDurableConsumersMatchThisFilter": "没有持久消费者匹配此筛选器。",
       "noTerminalDeliveryFailuresMatchThisFilter": "没有终端投递失败匹配此筛选器。",
-      "requiredReason": "原因（必填）"
+      "requiredReason": "原因（必填）",
+      "skip": "跳过"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "未创建为工作项；仅记录用于诊断。",
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "已达容量上限",
       "recurrenceVolume": "重复量",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "按工作区统计的规则数量和活动调度队列。硬性上限固定为每个工作区 100 条规则；此警告阈值仅控制何时通知管理员。",
-      "noRecurrenceRulesConfigured": "未配置重复规则。"
+      "noRecurrenceRulesConfigured": "未配置重复规则。",
+      "rules": "{count} 条规则",
+      "rules_one": "{count} 条规则",
+      "rules_other": "{count} 条规则"
     },
     "runnerPoolsSection": {
       "stalled": "已停滞"
@@ -673,10 +706,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "服务用户（智能体）",
       "theAgentFlagIsImmutableOnceSetAtCreation": "智能体标记在创建时设置后不可更改。",
-      "anInvitationEmailHasBeenSentTo": "邀请邮件已发送至",
       "emailCouldNotBeSent": "无法发送邮件。",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP 可能尚未配置。您可以手动与用户分享下方链接。",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "请立即复制此令牌——之后将无法再次查看。"
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "请立即复制此令牌——之后将无法再次查看。",
+      "invitationSent": "邀请邮件已发送至 {email}。"
     },
     "workspaceAgentBindings": {
       "addBinding": "添加绑定",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "智能体按需读取的 Markdown 知识包。",
       "howWeWriteAndFormatReleaseNotes": "我们如何编写和格式化发布说明",
       "searchPagesToAttach": "搜索要附加的页面…",
-      "deleteSkill2": "删除技能？"
+      "deleteSkill2": "删除技能？",
+      "content": "技能内容"
     },
     "workspaceDetail": {
       "personalTaskManagement": "个人任务管理"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "移除 {type}"
+    },
+    "collectionMap": {
+      "showingItems": "显示 {count} 个事项",
+      "showingItems_one": "显示 {count} 个事项",
+      "showingItems_other": "显示 {count} 个事项",
+      "childItems": "{count} 个子事项",
+      "childItems_one": "{count} 个子事项",
+      "childItems_other": "{count} 个子事项"
     }
   }
 };

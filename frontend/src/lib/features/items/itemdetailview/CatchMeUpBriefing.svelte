@@ -11,7 +11,7 @@
     <span class="text-xs px-2 py-1 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text-subtle);">
       {itemKey}
     </span>
-    <CopyButton getText={() => briefing} label="Copy" copiedLabel="Copied" size="sm" title={t('migratedCopy.catchMeUpBriefing.copyBriefing')} />
+    <CopyButton getText={() => briefing} label={t('common.copy')} copiedLabel={t('toast.copied')} size="sm" title={t('migratedCopy.catchMeUpBriefing.copyBriefing')} />
   </div>
 
   <div class="prose-sm max-w-none text-sm leading-relaxed" style="color: var(--ds-text);">

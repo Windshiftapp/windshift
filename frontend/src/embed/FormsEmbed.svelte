@@ -11,7 +11,7 @@
   import Progress from '../lib/components/Progress.svelte';
   import Spinner from '../lib/components/Spinner.svelte';
   import Textarea from '../lib/components/Textarea.svelte';
-  import { createEmbedT } from './i18n.js';
+  import { createEmbedI18n } from './i18n.js';
 
   let {
     baseUrl,
@@ -24,7 +24,7 @@
     locale = null,
   } = $props();
 
-  const t = untrack(() => createEmbedT(locale));
+  const { t, lang, rtl } = untrack(() => createEmbedI18n(locale));
 
   let channel = $state(null);
   let forms = $state([]);
@@ -310,6 +310,8 @@
 
 <div
   class="wsf-root"
+  {lang}
+  dir={rtl ? 'rtl' : 'ltr'}
   class:ds-brand-scope={Boolean(brandStyle(brandColor))}
   data-ds-color-mode={effectiveTheme}
   style={brandStyle(brandColor)}

@@ -1,11 +1,29 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Angeforderte Berechtigungen"
+      "permissionsRequested": "Angeforderte Berechtigungen",
+      "authorize": "Autorisieren",
+      "allow": "Zulassen",
+      "deny": "Ablehnen",
+      "authorising": "Autorisierung läuft…",
+      "approvalFailed": "Genehmigung fehlgeschlagen.",
+      "signingInAs": "Sie melden sich an als",
+      "review": "Überprüfen",
+      "hideDetails": "Details ausblenden",
+      "read": "Lesen",
+      "write": "Schreiben",
+      "delete": "Löschen",
+      "other": "Sonstiges",
+      "permissions": "{count} Berechtigungen",
+      "permissions_one": "{count} Berechtigung",
+      "permissions_other": "{count} Berechtigungen",
+      "summary": "{permissions} in {count} Bereichen",
+      "summary_one": "{permissions} in {count} Bereich",
+      "summary_other": "{permissions} in {count} Bereichen"
     },
     "customerPolicyEditor": {
       "customerAccess": "Kundenzugriff",
-      "restrictAdmissionIndependentlyOfRequestTypesAndContentVisibilityBacken": "Beschränkt die Zulassung unabhängig von Anfragetypen und Inhaltsichtbarkeit. Die Backend-Anmeldung gewährt keinen Kundenzugriff.",
+      "restrictAdmissionIndependentlyOfRequestTypesAndContentVisibilityBacken": "Beschränkt die Zulassung unabhängig von Anfragetypen und Sichtbarkeit von Inhalten. Die Backend-Anmeldung gewährt keinen Kundenzugriff.",
       "addOrganisation": "Organisation hinzufügen",
       "noOrganisationsSelectedNobodyCanAccessThisResource": "Keine Organisationen ausgewählt: Niemand kann auf diese Ressource zugreifen.",
       "customerAccessSaved": "Kundenzugriff gespeichert."
@@ -26,15 +44,15 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Titelvorlage (erforderlich — Titelfeld ist ausgeblendet)",
-      "supports": "Unterstützt"
+      "supportedVariables": "Unterstützt {type}, {requester}, {description} und {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Diese bestimmten Benutzer werden benachrichtigt.",
-      "maxItems": "Maximale Elemente",
+      "maxItems": "Maximale Anzahl von Vorgängen",
       "transitionTarget": "Übergangsziel",
       "categoryName": "Kategoriename",
       "addRecipient": "Empfänger hinzufügen",
-      "engineDefault": "Standard der Engine"
+      "engineDefault": "Standardeinstellung der Engine"
     },
     "actionTemplatePicker": {
       "trigger": "Auslöser:"
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (Funktionskörper)",
       "outputVariable": "Ausgabevariable",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Nachgelagerte Knoten lesen diese Variable. Reservierte Namen wie",
       "timeoutMs": "Zeitlimit (ms)",
-      "maxApiCalls": "Maximale API-Aufrufe"
+      "maxApiCalls": "Maximale API-Aufrufe",
+      "outputHint": "Nachfolgende Knoten lesen diese Variable. Reservierte Namen wie {reserved} sind nicht zulässig."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Zuordnung entfernen"
@@ -94,7 +112,7 @@ export default {
       "savingInstructionsCreatesANewDraftProfileVersion": "Das Speichern von Anweisungen erstellt eine neue Entwurfsversion des Profils.",
       "saveInstructions": "Anweisungen speichern",
       "knowledge": "Wissen",
-      "attachReusableWorkspaceKnowledgePacksToThisProfile": "Wiederverwendbare Wissenspakete des Arbeitsbereichs an diesem Profil befestigen.",
+      "attachReusableWorkspaceKnowledgePacksToThisProfile": "Diesem Profil wiederverwendbare Wissenspakete aus dem Arbeitsbereich zuordnen.",
       "saveKnowledge": "Wissen speichern",
       "saveModel": "Modell speichern",
       "saveToolsAndAccess": "Werkzeuge und Zugriff speichern",
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "Keine Wissensquellen",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Bestätigen Sie, worauf Sie zugreifen können, und fassen Sie zusammen, wie Sie helfen können.",
       "noRunsYet": "Noch keine Läufe",
-      "archiveAgent": "Agent archivieren?"
+      "archiveAgent": "Agent archivieren?",
+      "identity": "Identität"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Autorisierter Runner",
@@ -130,8 +149,8 @@ export default {
       "responses": "Antworten"
     },
     "assetActionFlowEditor": {
-      "fromStatusOptional": "Aus Status (optional)",
-      "toStatusOptional": "Zu Status (optional)",
+      "fromStatusOptional": "Ausgangsstatus (optional)",
+      "toStatusOptional": "Zielstatus (optional)",
       "recipientsWithoutAccessToThisAssetSetAreSkipped": "Empfänger ohne Zugriff auf dieses Asset-Set werden übersprungen.",
       "variables": "Variablen"
     },
@@ -200,12 +219,12 @@ export default {
     },
     "createFormModal": {
       "thePublicFacingNamePeopleUseToChooseThisForm": "Der öffentliche Name, den Personen zum Auswählen dieses Formulars verwenden.",
-      "everyResponseToThisFormCreatesAWorkItemInThisWorkspace": "Jede Antwort auf dieses Formular erstellt ein Arbeitselement in diesem Arbeitsbereich.",
-      "thisDeterminesTheWorkflowFieldsAndItemTypeCreatedByEachResponse": "Dies bestimmt Workflow, Felder und Elementtyp, die bei jeder Antwort erstellt werden."
+      "everyResponseToThisFormCreatesAWorkItemInThisWorkspace": "Für jede Antwort auf dieses Formular wird in diesem Arbeitsbereich ein Vorgang erstellt.",
+      "thisDeterminesTheWorkflowFieldsAndItemTypeCreatedByEachResponse": "Damit legen Sie den Workflow, die Felder und den Vorgangstyp für jede Antwort fest."
     },
     "formBuilder": {
       "setPublicUrl": "Öffentliche URL festlegen",
-      "eachResponseCreatesAWorkItemInTheSelectedTargetWorkspaceUsingTheSelect": "Jede Antwort erstellt ein Arbeitselement im ausgewählten Zielarbeitsbereich mit dem ausgewählten Elementtyp.",
+      "eachResponseCreatesAWorkItemInTheSelectedTargetWorkspaceUsingTheSelect": "Für jede Antwort wird im ausgewählten Zielarbeitsbereich ein Vorgang des gewählten Typs erstellt.",
       "theseSettingsApplyOnlyToThisFormBrandingAndThePublicUrlAreChannelSetti": "Diese Einstellungen gelten nur für dieses Formular. Branding und die öffentliche URL sind Kanaleinstellungen.",
       "shownAfterAResponseIsAccepted": "Wird nach Annahme einer Antwort angezeigt.",
       "optionalHttpsDestinationOpenedAfterASuccessfulResponse": "Optionales HTTPS-Ziel, das nach einer erfolgreichen Antwort geöffnet wird."
@@ -273,7 +292,7 @@ export default {
     },
     "quickAddForm": {
       "loadingTypes": "Typen werden geladen",
-      "loadingItemTypes": "Elementtypen werden geladen"
+      "loadingItemTypes": "Vorgangstypen werden geladen"
     },
     "formDesigner": {
       "helpText": "Hilfetext",
@@ -294,7 +313,7 @@ export default {
       "removeFilter": "Filter entfernen"
     },
     "itemDetail": {
-      "mapStatusForItemTypeChange": "Status für Elementtypänderung zuordnen",
+      "mapStatusForItemTypeChange": "Status beim Wechsel des Vorgangstyps zuordnen",
       "currentStatus": "Aktueller Status:",
       "targetStatus": "Zielstatus",
       "theChangeIsBlockedIfTheSelectedStatusWouldBypassAConditionGatedTransit": "Die Änderung wird blockiert, wenn der ausgewählte Status einen bedingungsgesteuerten Übergang oder einen genehmigungsgebundenen Status umgehen würde.",
@@ -303,11 +322,11 @@ export default {
       "breakDownIntoSubTasks": "In Unteraufgaben aufteilen"
     },
     "itemDetailBreadcrumbs": {
-      "changeItemType": "Elementtyp ändern"
+      "changeItemType": "Vorgangstyp ändern"
     },
     "aiactionsDropdown": {
-      "catchMeUp": "Auf den Stand bringen",
-      "findSimilarItems": "Ähnliche Elemente finden",
+      "catchMeUp": "Auf den neuesten Stand bringen",
+      "findSimilarItems": "Ähnliche Vorgänge finden",
       "breakDownIntoSubTasks": "In Unteraufgaben aufteilen",
       "aiActions": "KI-Aktionen"
     },
@@ -321,14 +340,14 @@ export default {
       "copyBriefing": "Briefing kopieren"
     },
     "findSimilarResults": {
-      "noSimilarItemsFound": "Keine ähnlichen Elemente gefunden.",
-      "openItem": "Element öffnen"
+      "noSimilarItemsFound": "Keine ähnlichen Vorgänge gefunden.",
+      "openItem": "Vorgang öffnen"
     },
     "itemHistory": {
-      "noHistoryAvailableForThisItemYet": "Für dieses Element ist noch kein Verlauf verfügbar."
+      "noHistoryAvailableForThisItemYet": "Für diesen Vorgang ist noch kein Verlauf verfügbar."
     },
     "iterationDependencies": {
-      "analyzeItemsInThisIterationToDiscoverDependencyRelationshipsBetweenWor": "Analysieren Sie Elemente in dieser Iteration, um Abhängigkeitsbeziehungen zwischen Arbeitselementen in Arbeitsbereichen zu entdecken.",
+      "analyzeItemsInThisIterationToDiscoverDependencyRelationshipsBetweenWor": "Analysieren Sie die Vorgänge dieser Iteration, um Abhängigkeiten über Arbeitsbereiche hinweg zu erkennen.",
       "aiModel": "KI-Modell:",
       "compareWithIterationsOptional": "Mit Iterationen vergleichen (optional)",
       "analyzeDependencies": "Abhängigkeiten analysieren",
@@ -339,7 +358,7 @@ export default {
       "youDoNotHavePermissionToCreateThisDependencyLink": "Sie haben keine Berechtigung zum Erstellen dieser Abhängigkeitsverknüpfung.",
       "youNeedEditPermissionOnTheSourceWorkspaceToAcceptDependencyLinks": "Sie benötigen Bearbeitungsrechte im Quellarbeitsbereich, um Abhängigkeitsverknüpfungen anzunehmen.",
       "reAnalyze": "Erneut analysieren",
-      "noDependenciesDetectedBetweenItemsInThisIteration": "Keine Abhängigkeiten zwischen Elementen in dieser Iteration erkannt.",
+      "noDependenciesDetectedBetweenItemsInThisIteration": "Keine Abhängigkeiten zwischen den Vorgängen dieser Iteration erkannt.",
       "selectIterationsToCompare": "Zu vergleichende Iterationen auswählen..."
     },
     "milestoneDetail": {
@@ -358,23 +377,24 @@ export default {
       "selectATagOrRelease": "Tag oder Release auswählen",
       "releaseTitle": "Versionstitel",
       "generateReleaseNotesWithAi": "Versionshinweise mit KI generieren",
-      "describeTheChangesInThisRelease": "Beschreiben Sie die Änderungen in dieser Version…"
+      "describeTheChangesInThisRelease": "Beschreiben Sie die Änderungen in dieser Version…",
+      "targetBranch": "Zielbranch / Commit"
     },
     "planMyDay": {
-      "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Erzeugt einen priorisierten Tagesplan aus Ihren offenen Arbeitselementen.",
+      "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Erstellen Sie aus Ihren offenen Vorgängen einen nach Priorität geordneten Tagesplan.",
       "generatePlan": "Plan generieren",
       "generatingYourDailyPlan": "Ihr Tagesplan wird erstellt...",
-      "someItemsFailedToSchedule": "Einige Elemente konnten nicht geplant werden:",
+      "someItemsFailedToSchedule": "Einige Vorgänge konnten nicht eingeplant werden:",
       "regenerate": "Neu generieren",
-      "noActivitiesWereGeneratedTryAgainOrCheckThatYouHaveOpenItemsAssignedTo": "Es wurden keine Aktivitäten erzeugt. Versuchen Sie es erneut oder prüfen Sie, ob Ihnen offene Elemente zugewiesen sind.",
+      "noActivitiesWereGeneratedTryAgainOrCheckThatYouHaveOpenItemsAssignedTo": "Es wurden keine Aktivitäten erzeugt. Versuchen Sie es erneut oder prüfen Sie, ob Ihnen offene Vorgänge zugewiesen sind.",
       "viewCalendar": "Kalender anzeigen",
       "planAgain": "Erneut planen",
-      "aiPoweredDailyPlanningBasedOnYourAssignedItems": "KI-gestützte Tagesplanung auf Basis Ihrer zugewiesenen Elemente"
+      "aiPoweredDailyPlanningBasedOnYourAssignedItems": "KI-gestützte Tagesplanung anhand der Ihnen zugewiesenen Vorgänge"
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Ablegen, um Prompt zu erstellen",
-      "setAProjectFolderFor": "Projektordner festlegen für",
-      "chooseFolder": "Ordner auswählen"
+      "chooseFolder": "Ordner auswählen",
+      "setProjectFolder": "Projektordner für {workspace} festlegen"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "ws.toml konfigurieren",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Genehmigungsanfragen, bei denen Sie ein aktiver Genehmiger sind."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Diese Seite soll geöffnet werden von der",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Sie kann nicht direkt verwendet werden — einige Parameter fehlen.",
       "automaticSetupIsDisabledOnThisInstance": "Die automatische Einrichtung ist auf dieser Instanz deaktiviert",
       "youCanStillSetUpTheCliManually": "Sie können die CLI weiterhin manuell einrichten:",
       "cancelThisFlowTheCliWillFallBackToManual": "Diesen Ablauf abbrechen (die CLI fällt auf manuell zurück).",
-      "inTheCliRun": "Führen Sie in der CLI aus",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Erstellen Sie in Ihrem Profil ein persönliches API-Token und fügen Sie es ein, wenn Sie dazu aufgefordert werden.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Bitten Sie Ihren Administrator, benutzerverwaltete Agenten oder die Erstellung von API-Token zu aktivieren.",
-      "cliRunningOn": "CLI läuft auf",
       "agentThatWillBeCreatedReused": "Agent, der erstellt / wiederverwendet wird",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "Die CLI handelt in Ihrem Namen als dieser Agentenbenutzer. Sie können dies jederzeit im Agents-Tab Ihres Profils widerrufen.",
       "cliParametersMissing": "CLI-Parameter fehlen",
-      "authorizeWindshiftCli": "Windshift-CLI autorisieren"
+      "authorizeWindshiftCli": "Windshift-CLI autorisieren",
+      "connectionRequest": "Die {cli}-CLI auf {hostname} möchte eine Verbindung herstellen.",
+      "thisMachine": "diesem Computer",
+      "missingParameters": "Öffnen Sie diese Seite über die {cli}-CLI. Beim direkten Aufruf fehlen erforderliche Parameter.",
+      "runCommand": "Führen Sie in der Befehlszeile {command} aus.",
+      "agentsDisabled": "Ihre Administration hat benutzerverwaltete Agenten nicht aktiviert. Daher kann die CLI kein eigenes Token erstellen.",
+      "tokensDisabled": "Das Erstellen von API-Token ist auf dieser Instanz deaktiviert.",
+      "setupUnavailable": "Die automatische Einrichtung ist nicht verfügbar.",
+      "invalidCallback": "Die CLI hat eine ungültige Callback-URL angegeben.",
+      "unreachable": "Der Server ist nicht erreichbar. Versuchen Sie es erneut."
     },
     "licenses": {
       "dependencyCompliance": "Abhängigkeitskonformität",
@@ -449,7 +474,7 @@ export default {
       "failedToLoadCreateForm": "Formular „Erstellen“ konnte nicht geladen werden"
     },
     "migrationAssistant": {
-      "noItemTypeIsAvailableAtTheSameHierarchyLevel": "Auf derselben Hierarchieebene ist kein Elementtyp verfügbar."
+      "noItemTypeIsAvailableAtTheSameHierarchyLevel": "Auf derselben Hierarchieebene ist kein Vorgangstyp verfügbar."
     },
     "notFound": {
       "pageNotFound": "Seite nicht gefunden"
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift erstellt einen dedizierten Agenten für diese App und stellt API-Token aus, mit denen sie Windshift ausschließlich in Ihrem Namen aufrufen kann. Andere Benutzer müssen die App mit ihrem eigenen Windshift-Konto autorisieren. Sie können Ihren Zugriff jederzeit im Agents-Tab Ihres Profils widerrufen.",
       "browserWillRedirectTo": "Der Browser leitet weiter zu:",
       "cannotAuthorizeThisRequest": "Diese Anfrage kann nicht autorisiert werden",
-      "authorizeApp": "{name} autorisieren"
+      "authorizeApp": "{name} autorisieren",
+      "request": "{name} möchte in Windshift in Ihrem Namen handeln.",
+      "invalidRequest": "Ungültige Autorisierungsanfrage",
+      "missingRedirect": "Die Anfrage wurde genehmigt, aber der Server hat keine Weiterleitungs-URL zurückgegeben."
     },
     "security": {
       "passkeyEnrollmentRequired": "Passkey-Registrierung erforderlich",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Das Passwort muss mindestens 8 Zeichen lang sein.",
       "activateAccount": "Konto aktivieren",
       "min8Characters": "Mind. 8 Zeichen",
-      "repeatPassword": "Passwort wiederholen"
+      "repeatPassword": "Passwort wiederholen",
+      "welcome": "Willkommen, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Zugriff eingeschränkt",
@@ -517,17 +546,17 @@ export default {
     "customFields": {
       "fieldTypeCannotBeChangedAfterCreation": "Der Feldtyp kann nach dem Erstellen nicht geändert werden.",
       "appliesTo": "Gilt für",
-      "noteWorkItemsUseScreenBasedFieldConfiguration": "Hinweis: Arbeitselemente verwenden eine bildschirmbasierte Feldkonfiguration",
+      "noteWorkItemsUseScreenBasedFieldConfiguration": "Hinweis: Die Felder für Vorgänge werden über Masken konfiguriert.",
       "addChildOption": "Unteroption hinzufügen",
       "addOption": "Option hinzufügen",
       "optionalFilterAssetsShownToUsersLeaveEmptyToShowAllAssetsInTheSet": "Optional: Filtert angezeigte Assets für Benutzer. Leer lassen, um alle Assets im Set anzuzeigen.",
-      "pinTheFieldToOneCurrencyOrLetEachValueChooseAmountsRenderWithTheirOwnC": "Legt das Feld auf eine Währung fest oder lässt jeden Wert wählen. Beträge werden in ihrer eigenen Währung dargestellt, sodass Geld-Felder bei Elementen, Assets und Kunden gleichermaßen funktionieren.",
+      "pinTheFieldToOneCurrencyOrLetEachValueChooseAmountsRenderWithTheirOwnC": "Legen Sie eine Währung für das Feld fest oder lassen Sie die Währung pro Betrag auswählen. Bei Vorgängen, Assets und Kundendatensätzen wird jeder Betrag in seiner eigenen Währung angezeigt.",
       "thisIsAMirrorFieldConfigurationIsManagedThroughItsPrimaryField": "Dies ist ein Spiegelfeld. Die Konfiguration wird über das Primärfeld verwaltet.",
       "allowedEntityTypes": "Zulässige Entitätstypen",
-      "allowedItemTypesOptional": "Zulässige Elementtypen (optional)",
-      "leaveEmptyToAllowAllItemTypes": "Leer lassen, um alle Elementtypen zuzulassen",
+      "allowedItemTypesOptional": "Zulässige Vorgangstypen (optional)",
+      "leaveEmptyToAllowAllItemTypes": "Leer lassen, um alle Vorgangstypen zuzulassen",
       "createsAReverseFieldThatShowsTheOtherSideOfTheRelationshipLeaveEmptyFo": "Erstellt ein Rückfeld, das die andere Seite der Beziehung anzeigt. Leer lassen, um keinen Spiegel zu erstellen.",
-      "mirrorAllowedItemTypesOptional": "Zulässige Spiegel-Elementtypen (optional)",
+      "mirrorAllowedItemTypesOptional": "Zulässige Vorgangstypen im Spiegelfeld (optional)",
       "databaseIndexing": "Datenbankindizierung",
       "indexingImprovesSortAndFilterPerformanceButAddsOverheadToEveryWriteOpe": "Indizierung verbessert Sortier- und Filterleistung, erhöht aber den Aufwand für jeden Schreibvorgang in dieser Tabelle.",
       "leaveEmptyForNoLimit": "Leer lassen für kein Limit",
@@ -567,18 +596,19 @@ export default {
       "terminalFailures": "Endgültige Fehler",
       "replay": "Wiederholen",
       "durableDomainEvents": "Dauerhafte Domänenereignisse",
-      "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Datenbankgestützte Zustellgesundheit. „Replay“ wiederholt einen endgültigen Fehler; „Skip“ zeichnet eine ausdrückliche Ausnahme auf und entsperrt spätere Ereignisse für denselben Konsumenten und Aggregat.",
+      "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Zustellstatus laut Datenbank. „Wiederholen“ versucht die fehlgeschlagene Zustellung erneut. „Überspringen“ protokolliert eine Ausnahme und gibt nachfolgende Ereignisse für denselben Konsumenten und dasselbe Aggregat frei.",
       "noDurableConsumersMatchThisFilter": "Keine dauerhaften Konsumenten entsprechen diesem Filter.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Keine endgültigen Zustellfehler entsprechen diesem Filter.",
-      "requiredReason": "Erforderlicher Grund"
+      "requiredReason": "Erforderlicher Grund",
+      "skip": "Überspringen"
     },
     "emailIntakeSection": {
-      "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Nicht als Arbeitselemente erstellt; nur für diagnostische Zwecke aufgezeichnet.",
+      "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Nicht als Vorgänge erstellt, nur zur Diagnose erfasst.",
       "window": "Zeitraum",
       "noHeldOrSkippedMailInThisWindow": "Keine zurückgehaltenen oder übersprungenen E-Mails in diesem Zeitraum.",
       "received": "Empfangen",
       "emailIntakeHeldAndSkippedMail": "E-Mail-Eingang: zurückgehaltene und übersprungene E-Mails",
-      "bouncesAndAutoRepliesThatWereDeliberatelyNotTurnedIntoWorkItemsKeptHer": "Unzustellbarkeitsmeldungen und automatische Antworten, die bewusst nicht in Arbeitselemente umgewandelt wurden, werden hier aufbewahrt, damit Zustellfehler und Antworterschleifen sichtbar bleiben, ohne das Backlog zu überladen."
+      "bouncesAndAutoRepliesThatWereDeliberatelyNotTurnedIntoWorkItemsKeptHer": "Unzustellbarkeitsmeldungen und automatische Antworten werden hier erfasst, ohne Vorgänge zu erstellen. So bleiben Zustellfehler und Antwortschleifen sichtbar, ohne das Backlog zu überladen."
     },
     "fracIndexSection": {
       "databaseState": "Datenbankzustand",
@@ -601,7 +631,7 @@ export default {
       "privateClients": "Private Clients",
       "identifiedDirectly": "Direkt identifiziert",
       "proxyTrust": "Proxy-Vertrauen",
-      "howForwardedHeadersAreTrustedAndWhetherThisInstallationIsAffectedByThe": "Wie Weiterleitungs-Header vertraut werden und ob diese Installation vom Client-IP-Befund für private Bereiche betroffen ist. Zähler sind prozesslokal und decken die Peers ab, die diese Replik seit dem Start gesehen hat.",
+      "howForwardedHeadersAreTrustedAndWhetherThisInstallationIsAffectedByThe": "Wie weitergeleitete Header als vertrauenswürdig eingestuft werden und ob diese Installation vom Client-IP-Befund für private Bereiche betroffen ist. Zähler sind prozesslokal und decken die Peers ab, die diese Replik seit dem Start gesehen hat.",
       "noPrivateAddressClientHasConnectedDirectly": "Kein Client mit privater Adresse hat sich direkt verbunden."
     },
     "recurrenceVolumeSection": {
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "Kapazität erreicht",
       "recurrenceVolume": "Wiederholungsvolumen",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Regelanzahl je Arbeitsbereich und aktive Scheduler-Warteschlange. Die harte Grenze liegt fest bei 100 Regeln pro Arbeitsbereich; diese Warnschwelle steuert nur, wann Administratoren benachrichtigt werden.",
-      "noRecurrenceRulesConfigured": "Keine Wiederholungsregeln konfiguriert."
+      "noRecurrenceRulesConfigured": "Keine Wiederholungsregeln konfiguriert.",
+      "rules": "{count} Regeln",
+      "rules_one": "{count} Regel",
+      "rules_other": "{count} Regeln"
     },
     "runnerPoolsSection": {
       "stalled": "Blockiert"
@@ -673,10 +706,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Dienstbenutzer (Agent)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "Das Agent-Flag ist nach dem Setzen bei der Erstellung unveränderlich.",
-      "anInvitationEmailHasBeenSentTo": "Eine Einladungs-E-Mail wurde gesendet an",
       "emailCouldNotBeSent": "E-Mail konnte nicht gesendet werden.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP ist möglicherweise nicht konfiguriert. Sie können den folgenden Link manuell mit dem Benutzer teilen.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Kopieren Sie dieses Token jetzt — Sie können es später nicht mehr sehen."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Kopieren Sie dieses Token jetzt — Sie können es später nicht mehr sehen.",
+      "invitationSent": "Eine Einladung wurde per E-Mail an {email} gesendet."
     },
     "workspaceAgentBindings": {
       "addBinding": "Bindung hinzufügen",
@@ -688,8 +721,8 @@ export default {
       "optionalContainerImageForThisPoolsCodingAgentRunsEGANodeChromeImageFor": "Optional. Container-Image für die Codierungsagenten-Läufe dieses Pools — z. B. ein Node+Chrome-Image für Playwright-E2E. Leer lassen für das Standard-Agenten-Image.",
       "noEnabledLlmConnectionsAskAGlobalAdminToAddOneUnderAdminAiConnections": "Keine aktivierten LLM-Verbindungen. Bitten Sie einen globalen Administrator, unter Admin → KI-Verbindungen eine hinzuzufügen.",
       "directAnthropicConnectionsAreLegacyAndNotUsableByTheCodingAgentPickAnO": "Direkte Anthropic-Verbindungen sind veraltet und können vom Codierungsagenten nicht verwendet werden. Wählen Sie einen OpenAI-kompatiblen Anbieter wie OpenRouter.",
-      "thisModelHasNoVisionSupportSoTheAgentCantAnalyseImagesAttachedToWorkIt": "Dieses Modell unterstützt keine Bilder, daher kann der Agent keine an Arbeitselemente angehängten Bilder analysieren. Für reine Textarbeit geeignet; wählen Sie ein bildfähiges Modell (oder setzen Sie die Bild-Überschreibung der Verbindung), wenn Bildanalyse wichtig ist.",
-      "reposTheAgentChecksOutThePrimaryReposPrIsTheOneLinkedToTheWorkItem": "Repositories, die der Agent auscheckt. Der PR des primären Repos wird mit dem Arbeitselement verknüpft.",
+      "thisModelHasNoVisionSupportSoTheAgentCantAnalyseImagesAttachedToWorkIt": "Dieses Modell unterstützt nur Text. Der Agent kann daher keine Bilder analysieren, die an Vorgänge angehängt sind. Wählen Sie für die Bildanalyse ein geeignetes Modell oder überschreiben Sie die Einstellung zur Bildunterstützung der Verbindung.",
+      "reposTheAgentChecksOutThePrimaryReposPrIsTheOneLinkedToTheWorkItem": "Repositorys, die der Agent auscheckt. Der Pull Request des primären Repositorys wird mit dem Vorgang verknüpft.",
       "noRepositoriesYetTheAgentUsesWhateverTheOrchestratorPicks": "Noch keine Repositories — der Agent verwendet, was der Orchestrator auswählt.",
       "scmConnection": "SCM-Verbindung",
       "baseRef": "Basis-Ref",
@@ -699,7 +732,7 @@ export default {
       "loadingStandardPrompt": "Standard-Prompt wird geladen…",
       "skills": "Fähigkeiten",
       "agentBindings": "Agent-Bindungen",
-      "wireACentralizedServiceUserToARepoAssigningAWorkItemToItSpawnsACodingA": "Verbinden Sie einen zentralisierten Dienstbenutzer mit einem Repo — die Zuweisung eines Arbeitselements an ihn startet einen Codierungsagenten-Lauf.",
+      "wireACentralizedServiceUserToARepoAssigningAWorkItemToItSpawnsACodingA": "Verknüpfen Sie einen zentral verwalteten Dienstbenutzer mit einem Repository. Wenn Sie diesem Benutzer einen Vorgang zuweisen, startet der Coding-Agent.",
       "noBindingsYet": "Noch keine Bindungen",
       "editBinding": "Bindung bearbeiten",
       "pickAServiceUser": "Dienstbenutzer auswählen",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Ein Markdown-Wissenspaket, das Ihre Agenten bei Bedarf lesen.",
       "howWeWriteAndFormatReleaseNotes": "Wie wir Versionshinweise schreiben und formatieren",
       "searchPagesToAttach": "Seiten zum Anhängen suchen…",
-      "deleteSkill2": "Fähigkeit löschen?"
+      "deleteSkill2": "Fähigkeit löschen?",
+      "content": "Inhalt der Fähigkeit"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Persönliche Aufgabenverwaltung"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "{type} entfernen"
+    },
+    "collectionMap": {
+      "showingItems": "{count} Vorgänge angezeigt",
+      "showingItems_one": "{count} Vorgang angezeigt",
+      "showingItems_other": "{count} Vorgänge angezeigt",
+      "childItems": "{count} untergeordnete Vorgänge",
+      "childItems_one": "{count} untergeordneter Vorgang",
+      "childItems_other": "{count} untergeordnete Vorgänge"
     }
   }
 };

@@ -228,6 +228,7 @@
         <div class="flex items-center gap-2">
           <Button
             onclick={toggleFilters}
+            dataTestid="notifications-toggle-filters"
             variant="secondary"
             size="sm"
           >

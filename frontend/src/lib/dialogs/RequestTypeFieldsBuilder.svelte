@@ -1,4 +1,5 @@
 <script>
+  import InlineMessage from '../components/InlineMessage.svelte';
   import { createOwnedPopup } from '../utils/overlayScope.js';
   const ownedPopup = createOwnedPopup();
   import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
@@ -721,7 +722,10 @@
                 {t('migratedCopy.requestTypeFieldsBuilder.titleTemplateRequiredTitleFieldIsHidden')}
               </label>
               <p class="text-xs mt-0.5" style="color: var(--ds-text-subtle);">
-                {t('migratedCopy.requestTypeFieldsBuilder.supports')} <code>{'{{type.name}}'}</code>, <code>{'{{requester.name}}'}</code>, <code>{'{{description}}'}</code>, and <code>{'{{custom.<field_name>}}'}</code>.
+                <InlineMessage
+                  message={t('migratedCopy.requestTypeFieldsBuilder.supportedVariables')}
+                  code={{ type: '{{type.name}}', requester: '{{requester.name}}', description: '{{description}}', custom: '{{custom.<field_name>}}' }}
+                />
               </p>
             </div>
           </div>

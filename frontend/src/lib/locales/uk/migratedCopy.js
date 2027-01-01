@@ -1,7 +1,29 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Запитані дозволи"
+      "permissionsRequested": "Запитані дозволи",
+      "authorize": "Авторизація",
+      "allow": "Дозволити",
+      "deny": "Відхилити",
+      "authorising": "Авторизація…",
+      "approvalFailed": "Не вдалося схвалити запит.",
+      "signingInAs": "Ви входите як",
+      "review": "Переглянути",
+      "hideDetails": "Сховати подробиці",
+      "read": "читання",
+      "write": "запис",
+      "delete": "видалення",
+      "other": "Інше",
+      "permissions": "{count} дозволу",
+      "permissions_one": "{count} дозвіл",
+      "permissions_other": "{count} дозволу",
+      "permissions_few": "{count} дозволи",
+      "permissions_many": "{count} дозволів",
+      "summary": "{permissions} у {count} розділах",
+      "summary_one": "{permissions} у {count} розділі",
+      "summary_other": "{permissions} у {count} розділах",
+      "summary_few": "{permissions} у {count} розділах",
+      "summary_many": "{permissions} у {count} розділах"
     },
     "customerPolicyEditor": {
       "customerAccess": "Доступ клієнтів",
@@ -26,7 +48,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Шаблон назви (обов'язково — поле назви приховано)",
-      "supports": "Підтримує"
+      "supportedVariables": "Підтримуються {type}, {requester}, {description} та {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Ці конкретні користувачі отримають сповіщення.",
@@ -53,9 +75,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (тіло функції)",
       "outputVariable": "Вихідна змінна",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Нижчі вузли читають цю змінну. Зарезервовані імена, такі як",
       "timeoutMs": "Тайм-аут (мс)",
-      "maxApiCalls": "Максимум викликів API"
+      "maxApiCalls": "Максимум викликів API",
+      "outputHint": "Наступні вузли читають цю змінну. Зарезервовані назви, як-от {reserved}, не допускаються."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Видалити зіставлення"
@@ -109,7 +131,8 @@ export default {
       "noKnowledgeSources": "Немає джерел знань",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Підтвердіть, до чого ви маєте доступ, і опишіть, чим можете допомогти.",
       "noRunsYet": "Ще немає запусків",
-      "archiveAgent": "Архівувати агента?"
+      "archiveAgent": "Архівувати агента?",
+      "identity": "Дані агента"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Авторизований runner",
@@ -358,7 +381,8 @@ export default {
       "selectATagOrRelease": "Виберіть тег або випуск",
       "releaseTitle": "Назва випуску",
       "generateReleaseNotesWithAi": "Створити примітки до випуску за допомогою ШІ",
-      "describeTheChangesInThisRelease": "Опишіть зміни в цьому випуску…"
+      "describeTheChangesInThisRelease": "Опишіть зміни в цьому випуску…",
+      "targetBranch": "Цільова гілка або коміт"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Створіть пріоритезований розклад дня з ваших відкритих робочих елементів.",
@@ -373,8 +397,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Перетягніть, щоб створити промпт",
-      "setAProjectFolderFor": "Вкажіть теку проєкту для",
-      "chooseFolder": "Виберіть теку"
+      "chooseFolder": "Виберіть теку",
+      "setProjectFolder": "Укажіть теку проєкту для робочого простору «{workspace}»"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "Налаштувати ws.toml",
@@ -412,19 +436,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Запити на погодження, де ви є активним погоджувачем."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Цю сторінку має відкривати",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Його не можна використовувати напряму — бракує деяких параметрів.",
       "automaticSetupIsDisabledOnThisInstance": "Автоматичне налаштування вимкнено в цьому екземплярі",
       "youCanStillSetUpTheCliManually": "Ви все ще можете налаштувати CLI вручну:",
       "cancelThisFlowTheCliWillFallBackToManual": "Скасувати цей процес (CLI перейде до ручного режиму).",
-      "inTheCliRun": "У CLI виконайте",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Створіть особистий токен API у своєму профілі та вставте його, коли з'явиться запит.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Попросіть адміністратора ввімкнути агентів, керованих користувачами, або створення токенів API.",
-      "cliRunningOn": "CLI працює на",
       "agentThatWillBeCreatedReused": "Агент, який буде створено / повторно використано",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "CLI діятиме від вашого імені як цей користувач-агент. Ви можете будь-коли відкликати це на вкладці «Агенти» у своєму профілі.",
       "cliParametersMissing": "Відсутні параметри CLI",
-      "authorizeWindshiftCli": "Авторизувати Windshift CLI"
+      "authorizeWindshiftCli": "Авторизувати Windshift CLI",
+      "connectionRequest": "Утиліта {cli} на {hostname} запитує дозвіл на підключення.",
+      "thisMachine": "цьому пристрої",
+      "missingParameters": "Відкрийте цю сторінку з командного рядка за допомогою {cli}. Для прямого доступу бракує параметрів.",
+      "runCommand": "У командному рядку виконайте {command}.",
+      "agentsDisabled": "Адміністратор не ввімкнув агентів під керуванням користувачів, тому CLI не може створити власний токен.",
+      "tokensDisabled": "Створення токенів API на цьому сервері вимкнено.",
+      "setupUnavailable": "Автоматичне налаштування недоступне.",
+      "invalidCallback": "CLI надав некоректну URL-адресу зворотного виклику.",
+      "unreachable": "Не вдалося з’єднатися із сервером. Спробуйте ще раз."
     },
     "licenses": {
       "dependencyCompliance": "Відповідність залежностей",
@@ -463,7 +492,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift створить виділеного агента для цього застосунку та видасть токени API, якими він зможе викликати Windshift лише від вашого імені. Інші користувачі мають авторизувати застосунок у власних акаунтах Windshift. Ви можете будь-коли відкликати доступ на вкладці «Агенти» у своєму профілі.",
       "browserWillRedirectTo": "Браузер перенаправить на:",
       "cannotAuthorizeThisRequest": "Не вдається авторизувати цей запит",
-      "authorizeApp": "Авторизувати {name}"
+      "authorizeApp": "Авторизувати {name}",
+      "request": "Застосунок {name} хоче діяти від вашого імені у Windshift.",
+      "invalidRequest": "Некоректний запит авторизації",
+      "missingRedirect": "Запит схвалено, але сервер не повернув URL-адресу переспрямування."
     },
     "security": {
       "passkeyEnrollmentRequired": "Потрібна реєстрація passkey",
@@ -497,7 +529,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Пароль має містити щонайменше 8 символів.",
       "activateAccount": "Активувати обліковий запис",
       "min8Characters": "Мін. 8 символів",
-      "repeatPassword": "Повторіть пароль"
+      "repeatPassword": "Повторіть пароль",
+      "welcome": "Вітаємо, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Доступ обмежено",
@@ -570,7 +603,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Стан доставки через базу даних. «Повторити» повторює остаточну помилку; «Пропустити» записує явний виняток і розблоковує наступні події для того самого споживача й агрегату.",
       "noDurableConsumersMatchThisFilter": "Жоден стійкий споживач не відповідає цьому фільтру.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Жодна остаточна помилка доставки не відповідає цьому фільтру.",
-      "requiredReason": "Обов'язкова причина"
+      "requiredReason": "Обов'язкова причина",
+      "skip": "Пропустити"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Не створені як робочі елементи; записані лише для діагностики.",
@@ -611,7 +645,12 @@ export default {
       "atCapacity": "Досягнуто межі ємності",
       "recurrenceVolume": "Обсяг повторень",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Кількість правил за робочими просторами та активна черга планувальника. Жорсткий ліміт — 100 правил на робочий простір; цей поріг попередження лише визначає, коли повідомляти адміністраторів.",
-      "noRecurrenceRulesConfigured": "Правила повторення не налаштовано."
+      "noRecurrenceRulesConfigured": "Правила повторення не налаштовано.",
+      "rules": "{count} правила",
+      "rules_one": "{count} правило",
+      "rules_other": "{count} правила",
+      "rules_few": "{count} правила",
+      "rules_many": "{count} правил"
     },
     "runnerPoolsSection": {
       "stalled": "Застрягло"
@@ -673,10 +712,10 @@ export default {
     "userManager": {
       "serviceUserAgent": "Сервісний користувач (агент)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "Прапорець агента незмінний після встановлення під час створення.",
-      "anInvitationEmailHasBeenSentTo": "Лист із запрошенням надіслано на",
       "emailCouldNotBeSent": "Не вдалося надіслати лист.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP може бути не налаштовано. Ви можете вручну поділитися посиланням нижче з користувачем.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Скопіюйте цей токен зараз — більше ви його не побачите."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Скопіюйте цей токен зараз — більше ви його не побачите.",
+      "invitationSent": "Лист із запрошенням надіслано на адресу {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Додати прив'язку",
@@ -729,7 +768,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Пакет знань у Markdown, який ваші агенти читають на вимогу.",
       "howWeWriteAndFormatReleaseNotes": "Як ми пишемо й оформлюємо примітки до випуску",
       "searchPagesToAttach": "Пошук сторінок для прикріплення…",
-      "deleteSkill2": "Видалити навичку?"
+      "deleteSkill2": "Видалити навичку?",
+      "content": "Вміст навички"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Керування особистими завданнями"
@@ -743,6 +783,18 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "Видалити {type}"
+    },
+    "collectionMap": {
+      "showingItems": "Показано {count} елемента",
+      "showingItems_one": "Показано {count} елемент",
+      "showingItems_other": "Показано {count} елемента",
+      "showingItems_few": "Показано {count} елементи",
+      "showingItems_many": "Показано {count} елементів",
+      "childItems": "{count} дочірнього елемента",
+      "childItems_one": "{count} дочірній елемент",
+      "childItems_other": "{count} дочірнього елемента",
+      "childItems_few": "{count} дочірні елементи",
+      "childItems_many": "{count} дочірніх елементів"
     }
   }
 };

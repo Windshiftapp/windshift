@@ -1,7 +1,25 @@
 export default {
   "migratedCopy": {
     "consentCard": {
-      "permissionsRequested": "Aangevraagde machtigingen"
+      "permissionsRequested": "Aangevraagde machtigingen",
+      "authorize": "Autoriseren",
+      "allow": "Toestaan",
+      "deny": "Weigeren",
+      "authorising": "Autoriseren…",
+      "approvalFailed": "Goedkeuring mislukt.",
+      "signingInAs": "Je meldt je aan als",
+      "review": "Bekijken",
+      "hideDetails": "Details verbergen",
+      "read": "lezen",
+      "write": "schrijven",
+      "delete": "verwijderen",
+      "other": "Overig",
+      "permissions": "{count} machtigingen",
+      "permissions_one": "{count} machtiging",
+      "permissions_other": "{count} machtigingen",
+      "summary": "{permissions} voor {count} onderdelen",
+      "summary_one": "{permissions} voor {count} onderdeel",
+      "summary_other": "{permissions} voor {count} onderdelen"
     },
     "customerPolicyEditor": {
       "customerAccess": "Klanttoegang",
@@ -26,7 +44,7 @@ export default {
     },
     "requestTypeFieldsBuilder": {
       "titleTemplateRequiredTitleFieldIsHidden": "Titelsjabloon (vereist — titelveld is verborgen)",
-      "supports": "Ondersteunt"
+      "supportedVariables": "Ondersteunt {type}, {requester}, {description} en {custom}."
     },
     "actionFlowEditor": {
       "theseSpecificUsersAreNotified": "Deze specifieke gebruikers worden op de hoogte gebracht.",
@@ -53,9 +71,9 @@ export default {
     "scriptConfigPanel": {
       "javascriptFunctionBody": "JavaScript (functielichaam)",
       "outputVariable": "Uitvoervariabele",
-      "downstreamNodesReadThisVariableReservedNamesSuchAs": "Stroomafwaartse nodes lezen deze variabele. Gereserveerde namen zoals",
       "timeoutMs": "Time-out (ms)",
-      "maxApiCalls": "Maximaal aantal API-aanroepen"
+      "maxApiCalls": "Maximaal aantal API-aanroepen",
+      "outputHint": "Volgende knooppunten lezen deze variabele. Gereserveerde namen zoals {reserved} zijn niet toegestaan."
     },
     "fieldMappingsEditor": {
       "removeMapping": "Toewijzing verwijderen"
@@ -109,7 +127,8 @@ export default {
       "noKnowledgeSources": "Geen kennisbronnen",
       "confirmWhatYouCanAccessAndSummarizeHowYouCanHelp": "Bevestig waar je toegang toe hebt en vat samen hoe je kunt helpen.",
       "noRunsYet": "Nog geen runs",
-      "archiveAgent": "Agent archiveren?"
+      "archiveAgent": "Agent archiveren?",
+      "identity": "Identiteit"
     },
     "agentRunnerSetup": {
       "authorizedRunner": "Geautoriseerde runner",
@@ -306,7 +325,7 @@ export default {
       "changeItemType": "Itemtype wijzigen"
     },
     "aiactionsDropdown": {
-      "catchMeUp": "Maak me bijgewerkt",
+      "catchMeUp": "Praat me bij",
       "findSimilarItems": "Vergelijkbare items zoeken",
       "breakDownIntoSubTasks": "Opsplitsen in subtaakjes",
       "aiActions": "AI-acties"
@@ -358,7 +377,8 @@ export default {
       "selectATagOrRelease": "Tag of release selecteren",
       "releaseTitle": "Releasetitel",
       "generateReleaseNotesWithAi": "Release-opmerkingen genereren met AI",
-      "describeTheChangesInThisRelease": "Beschrijf de wijzigingen in deze release…"
+      "describeTheChangesInThisRelease": "Beschrijf de wijzigingen in deze release…",
+      "targetBranch": "Doelbranch / commit"
     },
     "planMyDay": {
       "generateAPrioritizedDailyScheduleFromYourOpenWorkItems": "Genereer een geprioriteerde dagplanning op basis van je openstaande werkitems.",
@@ -373,8 +393,8 @@ export default {
     },
     "terminalPanel": {
       "dropToCreatePrompt": "Neerzetten om prompt te maken",
-      "setAProjectFolderFor": "Projectmap instellen voor",
-      "chooseFolder": "Map kiezen"
+      "chooseFolder": "Map kiezen",
+      "setProjectFolder": "Stel een projectmap in voor {workspace}"
     },
     "wsTomlProvisioner": {
       "configureWsToml": "ws.toml configureren",
@@ -412,19 +432,24 @@ export default {
       "approvalRequestsWhereYoureAnActiveApprover": "Goedkeuringsverzoeken waarin je een actieve goedkeurder bent."
     },
     "cliAuthorize": {
-      "thisPageIsMeantToBeOpenedByThe": "Deze pagina is bedoeld om te worden geopend door de",
-      "cliItCannotBeUsedDirectlySomeParametersAreMissing": "CLI. Het kan niet direct worden gebruikt — enkele parameters ontbreken.",
       "automaticSetupIsDisabledOnThisInstance": "Automatische installatie is uitgeschakeld op deze instantie",
       "youCanStillSetUpTheCliManually": "Je kunt de CLI nog steeds handmatig instellen:",
       "cancelThisFlowTheCliWillFallBackToManual": "Deze flow annuleren (de CLI valt terug op handmatig).",
-      "inTheCliRun": "Voer in de CLI uit",
       "createAPersonalApiTokenInYourProfileAndPasteItWhenPrompted": "Maak een persoonlijk API-token in je profiel en plak het wanneer daarom wordt gevraagd.",
       "pleaseAskYourAdministratorToEnableUserManagedAgentsOrApiTokenCreation": "Vraag je beheerder om door gebruikers beheerde agents of het aanmaken van API-tokens in te schakelen.",
-      "cliRunningOn": "CLI draait op",
       "agentThatWillBeCreatedReused": "Agent die wordt gemaakt / hergebruikt",
       "theCliWillActAsThisAgentUserOnYourBehalfYouCanRevokeItAnyTimeFromYourP": "De CLI handelt namens jou als deze agentgebruiker. Je kunt dit op elk moment intrekken via het tabblad Agents in je profiel.",
       "cliParametersMissing": "CLI-parameters ontbreken",
-      "authorizeWindshiftCli": "Windshift CLI autoriseren"
+      "authorizeWindshiftCli": "Windshift CLI autoriseren",
+      "connectionRequest": "De {cli}-CLI op {hostname} vraagt om verbinding te maken.",
+      "thisMachine": "deze computer",
+      "missingParameters": "Open deze pagina via de {cli}-CLI. Bij rechtstreeks openen ontbreken er parameters.",
+      "runCommand": "Voer {command} uit op de opdrachtregel.",
+      "agentsDisabled": "Je beheerder heeft door gebruikers beheerde agents niet ingeschakeld. De CLI kan daarom geen eigen token maken.",
+      "tokensDisabled": "Het aanmaken van API-tokens is op deze instantie uitgeschakeld.",
+      "setupUnavailable": "Automatische configuratie is niet beschikbaar.",
+      "invalidCallback": "De CLI heeft een ongeldige callback-URL opgegeven.",
+      "unreachable": "De server is niet bereikbaar. Probeer het opnieuw."
     },
     "licenses": {
       "dependencyCompliance": "Afhankelijkheidsnaleving",
@@ -463,7 +488,10 @@ export default {
       "windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT": "Windshift maakt een toegewijde agent voor deze app en geeft API-tokens uit waarmee de app Windshift alleen namens jou mag aanroepen. Andere gebruikers moeten de app met hun eigen Windshift-account autoriseren. Je kunt je toegang op elk moment intrekken via het tabblad Agents in je profiel.",
       "browserWillRedirectTo": "Browser verwijst door naar:",
       "cannotAuthorizeThisRequest": "Kan dit verzoek niet autoriseren",
-      "authorizeApp": "{name} autoriseren"
+      "authorizeApp": "{name} autoriseren",
+      "request": "{name} wil namens jou handelen in Windshift.",
+      "invalidRequest": "Ongeldig autorisatieverzoek",
+      "missingRedirect": "Het verzoek is goedgekeurd, maar de server heeft geen omleidings-URL teruggegeven."
     },
     "security": {
       "passkeyEnrollmentRequired": "Passkey-registratie vereist",
@@ -497,7 +525,8 @@ export default {
       "passwordMustBeAtLeast8CharactersLong": "Het wachtwoord moet minstens 8 tekens lang zijn.",
       "activateAccount": "Account activeren",
       "min8Characters": "Min. 8 tekens",
-      "repeatPassword": "Wachtwoord herhalen"
+      "repeatPassword": "Wachtwoord herhalen",
+      "welcome": "Welkom, {name}!"
     },
     "unauthorizedAccess": {
       "accessRestricted": "Toegang beperkt",
@@ -570,7 +599,8 @@ export default {
       "databaseBackedDeliveryHealthReplayRetriesATerminalFailureSkipRecordsAn": "Databasegestuurde levergezondheid. Opnieuw afspelen probeert een terminale fout opnieuw; overslaan registreert een expliciete uitzondering en deblokkeert latere gebeurtenissen voor dezelfde consument en aggregate.",
       "noDurableConsumersMatchThisFilter": "Geen duurzame consumenten voldoen aan dit filter.",
       "noTerminalDeliveryFailuresMatchThisFilter": "Geen terminale leveringsfouten voldoen aan dit filter.",
-      "requiredReason": "Vereiste reden"
+      "requiredReason": "Vereiste reden",
+      "skip": "Overslaan"
     },
     "emailIntakeSection": {
       "notCreatedAsWorkItemsRecordedForDiagnosticsOnly": "Niet als werkitems gemaakt; alleen voor diagnostiek vastgelegd.",
@@ -611,7 +641,10 @@ export default {
       "atCapacity": "Capaciteit bereikt",
       "recurrenceVolume": "Herhalingsvolume",
       "ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe": "Regelaantal per werkruimte en de actieve schedulerwachtrij. De harde limiet ligt vast op 100 regels per werkruimte; deze waarschuwingsdrempel bepaalt alleen wanneer beheerders worden gewaarschuwd.",
-      "noRecurrenceRulesConfigured": "Geen herhalingsregels geconfigureerd."
+      "noRecurrenceRulesConfigured": "Geen herhalingsregels geconfigureerd.",
+      "rules": "{count} regels",
+      "rules_one": "{count} regel",
+      "rules_other": "{count} regels"
     },
     "runnerPoolsSection": {
       "stalled": "Vastgelopen"
@@ -673,14 +706,14 @@ export default {
     "userManager": {
       "serviceUserAgent": "Servicegebruiker (agent)",
       "theAgentFlagIsImmutableOnceSetAtCreation": "De agentvlag is onveranderlijk zodra deze bij het aanmaken is ingesteld.",
-      "anInvitationEmailHasBeenSentTo": "Er is een uitnodigingsmail verzonden naar",
       "emailCouldNotBeSent": "E-mail kon niet worden verzonden.",
       "smtpMightNotBeConfiguredYouCanManuallyShareTheLinkBelowWithTheUser": "SMTP is mogelijk niet geconfigureerd. Je kunt de onderstaande link handmatig met de gebruiker delen.",
-      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Kopieer dit token nu — je kunt het niet opnieuw zien."
+      "copyThisTokenNowYouWontBeAbleToSeeItAgain": "Kopieer dit token nu — je kunt het niet opnieuw zien.",
+      "invitationSent": "Er is een uitnodiging verzonden naar {email}."
     },
     "workspaceAgentBindings": {
       "addBinding": "Koppeling toevoegen",
-      "actingIdentity": "Handeldende identiteit",
+      "actingIdentity": "Handelende identiteit",
       "runsOn": "Draait op",
       "repo": "Repo",
       "scm": "SCM",
@@ -729,7 +762,8 @@ export default {
       "aMarkdownKnowledgePackYourAgentsReadOnDemand": "Een Markdown-kennisbundel die je agents op aanvraag lezen.",
       "howWeWriteAndFormatReleaseNotes": "Hoe we release-opmerkingen schrijven en opmaken",
       "searchPagesToAttach": "Pagina's zoeken om te koppelen…",
-      "deleteSkill2": "Vaardigheid verwijderen?"
+      "deleteSkill2": "Vaardigheid verwijderen?",
+      "content": "Inhoud van de vaardigheid"
     },
     "workspaceDetail": {
       "personalTaskManagement": "Persoonlijk taakbeheer"
@@ -743,6 +777,14 @@ export default {
     },
     "attachmentSettings": {
       "removeMimeType": "{type} verwijderen"
+    },
+    "collectionMap": {
+      "showingItems": "{count} items weergegeven",
+      "showingItems_one": "{count} item weergegeven",
+      "showingItems_other": "{count} items weergegeven",
+      "childItems": "{count} onderliggende items",
+      "childItems_one": "{count} onderliggend item",
+      "childItems_other": "{count} onderliggende items"
     }
   }
 };

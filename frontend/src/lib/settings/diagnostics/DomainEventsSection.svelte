@@ -172,7 +172,7 @@
               style="border-color: var(--ds-border-danger); color: var(--ds-text-danger);"
               disabled={performing[deliveryKey(row)]}
               onclick={() => changeDelivery(row, 'skip')}
-            >{t('testing.skip')}</button>
+            >{t('migratedCopy.domainEventsSection.skip')}</button>
           </div>
         {/snippet}
       </DataTable>
