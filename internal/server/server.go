@@ -2412,6 +2412,7 @@ func (s *Server) initialize() error {
 		MaxHeaderBytes:      1 << 20,
 		MaxHeaderValueCount: maxRequestHeaderValueCount,
 	}
+	s.httpServer.RegisterOnShutdown(sseHub.Close)
 	if err := services.DeactivateRetiredConsumers(context.Background(), s.eventEngine.Store()); err != nil {
 		return fmt.Errorf("deactivate retired domain event consumers: %w", err)
 	}
@@ -2692,6 +2693,15 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		}
 	}
 
+	if s.httpServer != nil {
+		s.httpServer.SetKeepAlivesEnabled(false)
+		slog.Info("shutting down HTTP server")
+		if err := s.httpServer.Shutdown(ctx); err != nil {
+			slog.Warn("HTTP server shutdown timed out, forcing close", "error", err)
+			_ = s.httpServer.Close()
+		}
+	}
+
 	if s.actionService != nil {
 		slog.Info("stopping action service")
 		s.actionService.Stop()
@@ -2772,22 +2782,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 	if s.notificationService != nil {
 		slog.Info("stopping notification service")
-		_ = s.notificationService.Close()
+		_ = s.notificationService.CloseContext(ctx)
 	}
 
 	if s.ldapHandler != nil {
 		slog.Info("draining LDAP sync goroutines")
 		s.ldapHandler.Stop(ctx)
-	}
-
-	// Stop HTTP server
-	if s.httpServer != nil {
-		s.httpServer.SetKeepAlivesEnabled(false)
-		slog.Info("shutting down HTTP server")
-		if err := s.httpServer.Shutdown(ctx); err != nil {
-			slog.Warn("HTTP server shutdown timed out, forcing close", "error", err)
-			_ = s.httpServer.Close()
-		}
 	}
 
 	if s.webhookSender != nil {

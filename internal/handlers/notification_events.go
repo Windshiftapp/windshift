@@ -59,6 +59,8 @@ func (nh *NotificationHandler) NotificationEvents(w http.ResponseWriter, r *http
 			flusher.Flush()
 		case <-r.Context().Done():
 			return
+		case <-nh.sseHub.Done():
+			return
 		}
 	}
 }
