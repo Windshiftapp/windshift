@@ -1497,7 +1497,7 @@ func (s *CommentService) GetByItemID(itemID int) ([]models.Comment, error) {
 	return comments, nil
 }
 
-// GetByItemIDPaginated retrieves one offset-based page for the public v1 API.
+// GetByItemIDPaginated retrieves one offset-based public API page.
 func (s *CommentService) GetByItemIDPaginated(itemID, limit, offset int, sortAsc bool) ([]models.Comment, int, error) {
 	order := "DESC"
 	if sortAsc {

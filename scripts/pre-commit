@@ -25,16 +25,15 @@ RUN_SVELTE=0
 # instead of stopping at the first match.
 while IFS= read -r path; do
     case "$path" in *.go|*.sql|go.mod|go.sum|.golangci*) RUN_GO=1 ;; esac
-    # v1 spec: swag annotations in internal/restapi, internal/metrics,
-    # internal/health. v2 checks: route inventory in internal/restapi/v2,
-    # specs in api/, and the guard scripts themselves. Annotation-unrelated
-    # Go changes elsewhere are caught by CI instead of every local commit.
-    case "$path" in internal/restapi/*|internal/metrics/*|internal/health/*|api/*|scripts/openapi-*|scripts/check-frontend-v2-fields.mjs) RUN_OPENAPI=1 ;; esac
+    # v2 checks: route inventory in internal/restapi/v2, specs in api/, and
+    # the guard/generator scripts themselves. Unrelated Go changes elsewhere
+    # are caught by CI instead of every local commit.
+    case "$path" in internal/restapi/v2/*|api/*|scripts/openapi-v2-*|scripts/check-frontend-v2-fields.mjs) RUN_OPENAPI=1 ;; esac
     case "$path" in frontend/*)  RUN_FRONTEND=1 ;; esac
     case "$path" in frontend/*.svelte) RUN_SVELTE=1 ;; esac
     case "$path" in internal/database/*) RUN_SCHEMA=1 ;; esac
-    # The v1 API guard scans first-party source roots; it is cheap, so run it
-    # for any of them rather than only for Go changes.
+    # The removed-v1 guard scans first-party source roots; it is cheap, so run
+    # it for any of them rather than only for Go changes.
     case "$path" in internal/*|cmd/*|windshift-runner/*|frontend/*|scripts/*) RUN_API_VERSION=1 ;; esac
 done <<< "$STAGED"
 
@@ -100,24 +99,22 @@ else
     SKIPPED+=("Go lint/guards")
 fi
 
-# --- Deprecated v1 API ---
-# Blocks new integrations, clients, and tooling from being built on the frozen
-# v1 surface (see scripts/check-deprecated-v1-api.sh).
+# --- Removed v1 API ---
+# Blocks new work from depending on the retired v1 surface.
 if [[ "$RUN_API_VERSION" -eq 1 ]]; then
-    echo "  Running deprecated v1 API guard..."
+    echo "  Running removed v1 API guard..."
     if ! "$REPO_ROOT/scripts/check-deprecated-v1-api.sh"; then
         FAILED=1
     fi
 else
-    SKIPPED+=("deprecated v1 API guard")
+    SKIPPED+=("removed v1 API guard")
 fi
 
-# --- OpenAPI spec freshness ---
-# Uses the swag version pinned by go.mod through `go tool swag`.
+# --- OpenAPI v2 contract ---
 if [[ "$RUN_OPENAPI" -eq 1 ]]; then
-    echo "  Validating OpenAPI generation..."
+    echo "  Validating OpenAPI v2 contract..."
     if ! (cd "$REPO_ROOT" && make -s openapi-check); then
-        echo "FAIL: OpenAPI annotations do not generate a valid specification."
+        echo "FAIL: the v2 route metadata and OpenAPI specification are out of sync."
         FAILED=1
     fi
 else

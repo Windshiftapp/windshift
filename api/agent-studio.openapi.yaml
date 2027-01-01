@@ -4,7 +4,7 @@ info:
   version: 0.8.5
   description: |
     Browser and trusted-client API used by Agent Studio. This contract is
-    intentionally separate from the bearer-token `/rest/api/v1` API: these
+    intentionally separate from the bearer-token `/rest/api/v2` API: these
     routes use a Windshift user session and continue to enforce workspace
     membership, workspace permissions, acting-user permissions, and resource
     ownership in their handlers.

@@ -344,7 +344,7 @@ var DefaultCodingAgentRunScopes = []string{
 	// each tool's required token scopes at dispatch, so this narrowed set
 	// holds on the MCP surface too — e.g. a run token (no pages:delete,
 	// no items:delete, no actions:*) is refused page deletion, item deletion,
-	// and automation tools there just like on the v1 REST surface.
+	// and automation tools there just like on the v2 REST surface.
 	ScopeMCPAccess,
 }
 

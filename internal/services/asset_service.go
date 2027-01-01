@@ -144,7 +144,7 @@ func IsAssetValidationError(err error) (*AssetValidationError, bool) {
 
 // AssetService owns the asset mutation pipeline: repo writes, audit
 // emission, automation-event emission, and custom-field schema
-// validation. Both /api/assets (cookie auth) and /rest/api/v1/assets
+// validation. Both /api/assets (cookie auth) and /rest/api/v2 asset routes
 // (bearer auth) flow through here so a single audit row + a single
 // automation event is produced per mutation, regardless of which
 // surface drove it.

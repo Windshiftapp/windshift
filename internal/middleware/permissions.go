@@ -231,7 +231,7 @@ func (pm *PermissionMiddleware) getUserFromContext(r *http.Request) *models.User
 
 // isSystemAdmin / hasGlobalPermission delegate to PermissionService so the
 // cookie-auth middleware shares the cached check used by every other surface
-// (handlers, v1 API, internal/authz). The previous in-middleware SQL queries
+// (handlers, REST API, internal/authz). The previous in-middleware SQL queries
 // drifted from the service version (no cache, no consistent slog labels).
 func (pm *PermissionMiddleware) isSystemAdmin(userID int) bool {
 	isAdmin, err := pm.permissionService.IsSystemAdmin(userID)

@@ -21,7 +21,7 @@ type getItemApprovalsArgs struct {
 }
 
 // itemApprovalScopes gate item-scoped approval content like other item reads;
-// approvals have no dedicated v1 route to mirror.
+// approvals have no dedicated REST route to mirror.
 var itemApprovalScopes = []string{auth.ScopeItemsRead}
 
 type approvalStepOut struct {

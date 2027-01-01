@@ -26,7 +26,6 @@
   let loadError = $state(null);
   /** @type {string | null} */
   let selectedId = $state(null);
-  let selectedVersion = $state(API_SPEC_VERSIONS[0].value);
   let query = $state('');
   let loadSequence = 0;
   /** @type {HTMLElement | null} */
@@ -97,31 +96,21 @@
     updateSidebarBounds
   );
 
-  function versionFromLocation() {
-    if (typeof window === 'undefined') return API_SPEC_VERSIONS[0].value;
-    const requested = new URLSearchParams(window.location.search).get('version');
-    return API_SPEC_VERSIONS.find((entry) => entry.value === requested)?.value
-      ?? API_SPEC_VERSIONS[0].value;
-  }
-
   function replaceBrowserLocation() {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (selectedVersion === API_SPEC_VERSIONS[0].value) url.searchParams.delete('version');
-    else url.searchParams.set('version', selectedVersion);
+    url.searchParams.delete('version');
     url.hash = selectedId || '';
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }
 
-  /** @param {string} version @param {boolean} preserveHash */
-  async function loadVersion(version, preserveHash = false) {
-    const source = API_SPEC_VERSIONS.find((entry) => entry.value === version);
-    if (!source) return;
+  /** @param {boolean} preserveHash */
+  async function loadDocument(preserveHash = false) {
     const sequence = ++loadSequence;
     loading = true;
     loadError = null;
     try {
-      const doc = await loadSpec(source.url);
+      const doc = await loadSpec(API_SPEC_VERSIONS[0].url);
       if (sequence !== loadSequence) return;
       spec = doc;
       groups = groupOperationsByTag(doc);
@@ -147,8 +136,7 @@
     } catch {
       // Use the default when storage is unavailable.
     }
-    selectedVersion = versionFromLocation();
-    void loadVersion(selectedVersion, true);
+    void loadDocument(true);
     void import('../features/api-docs/ApiOperation.svelte')
       .then((operationModule) => {
         ApiOperation = operationModule.default;
@@ -159,15 +147,6 @@
         loading = false;
       });
   });
-
-  /** @param {string} version */
-  function handleVersionChange(version) {
-    selectedVersion = version;
-    selectedId = null;
-    replaceBrowserLocation();
-    if (mainPanel) mainPanel.scrollTop = 0;
-    void loadVersion(version);
-  }
 
   /** @param {{ id: string }} entry */
   function handleSelect(entry) {
@@ -195,10 +174,7 @@
         {groups}
         bind:query
         selectedId={selectedEntry?.id}
-        version={selectedVersion}
-        versions={API_SPEC_VERSIONS}
         onselect={handleSelect}
-        onversionchange={handleVersionChange}
       />
       <SidebarResizeHandle
         width={sidebarWidth}

@@ -238,7 +238,7 @@ func init() {
 		Access:      AccessRead,
 		Risk:        RiskLow,
 		Description: "List milestones the user can see, with optional workspace, status and global-include filters.",
-		Scopes:      []string{auth.ScopeMilestonesRead}, // cross-workspace list — matches v1 GET /milestones
+		Scopes:      []string{auth.ScopeMilestonesRead},
 		Run: func(_ context.Context, env *Env, args listMilestonesArgs) (any, error) {
 			includeGlobal := true
 			if args.IncludeGlobal != nil {
@@ -368,7 +368,7 @@ func init() {
 		Access:      AccessRead,
 		Risk:        RiskLow,
 		Description: "List iterations (sprints, PIs, releases) the user can see.",
-		Scopes:      []string{auth.ScopeIterationsRead}, // cross-workspace list — matches v1 GET /iterations
+		Scopes:      []string{auth.ScopeIterationsRead},
 		Run: func(_ context.Context, env *Env, args listIterationsArgs) (any, error) {
 			includeGlobal := true
 			if args.IncludeGlobal != nil {
@@ -445,7 +445,7 @@ func init() {
 		Access:      AccessRead,
 		Risk:        RiskLow,
 		Description: "List recent changes and comments across accessible workspaces. Useful for understanding what happened recently.",
-		Scopes:      []string{auth.ScopeItemsRead}, // activity is item history — matches v1 GET /items/{id}/history
+		Scopes:      []string{auth.ScopeItemsRead},
 		Run: func(_ context.Context, env *Env, args listRecentActivityArgs) (any, error) {
 			sinceDate := args.SinceDate
 			if sinceDate == "" {

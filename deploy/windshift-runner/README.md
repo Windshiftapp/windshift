@@ -155,7 +155,7 @@ All config is environment-only, in `/etc/windshift-runner/runner.env`
 
 | Variable | Req | Default | Purpose |
 |----------|-----|---------|---------|
-| `WS_API_URL` | ✅ | — | orchestrator base URL ending in **`/api`** (e.g. `https://host/api`) — the runner control plane + brokers live there (`/api/runner/register`, `/api/git-proxy/...`). **Not** the v1 REST API (`/rest/api/v1`) and not the bare host. |
+| `WS_API_URL` | ✅ | — | orchestrator base URL ending in **`/api`** (e.g. `https://host/api`) — the runner control plane + brokers live there (`/api/runner/register`, `/api/git-proxy/...`). **Not** a REST API base and not the bare host. |
 | `WSRUNNER_REGISTRATION_TOKEN` | ✅ | — | pool registration token (`wsrt_…`); exchanged for a per-instance credential on first start |
 | `WSRUNNER_IMAGE` | ✅ | — | `ghcr.io/windshiftapp/windshift-agent` image to spawn per coding-agent job |
 | `WSRUNNER_ALLOWED_IMAGES` | — | — | Comma-separated exact image references permitted as per-run overrides; the default image is always allowed |

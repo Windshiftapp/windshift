@@ -229,7 +229,7 @@ func preflightAPIURL(ctx context.Context, logger *log.Logger, baseURL string) {
 	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &doc) != nil || doc.Version == "" {
 		logger.Fatalf("WS_API_URL preflight: GET %s returned %q, not the Windshift version document. "+
 			"WS_API_URL must be the orchestrator base URL INCLUDING the /api suffix "+
-			"(e.g. https://windshift.example.com/api) — not the bare host and not the /rest/api/v1 REST base. Got %q.",
+			"(e.g. https://windshift.example.com/api) — not the bare host and not a REST API base. Got %q.",
 			versionURL, resp.Status, baseURL)
 	}
 	logger.Printf("control plane ok: %s (server version %s)", baseURL, doc.Version)

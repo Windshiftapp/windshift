@@ -19,12 +19,9 @@ LDFLAGS=-ldflags="-s -w"
 # Directories
 FRONTEND_DIR=frontend
 
-.PHONY: all build build-linux build-windows build-windows-arm64 clean deps frontend help hooks lint vulncheck dev-build release openapi openapi-v2 openapi-check openapi-v2-check openapi-v2-client-smoke coding-agent-image dev-tools install-golangci-lint install-govulncheck install-deadcode ci-tools-check ci-go ci-frontend ci
+.PHONY: all build build-linux build-windows build-windows-arm64 clean deps frontend help hooks lint vulncheck dev-build release openapi-v2 openapi-check openapi-v2-check openapi-v2-client-smoke coding-agent-image dev-tools install-golangci-lint install-govulncheck install-deadcode ci-tools-check ci-go ci-frontend ci
 
-# Tooling. swag is a tool dependency tracked in go.mod (see `tool` directive),
-# so the version is pinned and CI / dev installs always agree. `go tool swag`
-# builds-and-runs from the pinned source.
-SWAG := go tool swag
+# Tooling.
 OPENAPI_DIR = api
 GOLANGCI_LINT_VERSION := 2.14.0
 GOVULNCHECK_VERSION := 1.3.0
@@ -85,8 +82,6 @@ deps:
 	$(GOMOD) download
 
 # Install the same Go tools and versions used by .github/workflows/go.yml.
-# swag is pinned via the `tool` directive in go.mod and runs through
-# `go tool swag`, so it needs no separate install.
 dev-tools: install-golangci-lint install-govulncheck install-deadcode
 	@echo "Development tools match CI."
 
@@ -133,46 +128,19 @@ ci-frontend: ci-tools-check
 
 ci: ci-go ci-frontend
 
-# Regenerate the OpenAPI v1 spec from handler annotations.
-# Pipeline: swag emits Swagger 2.0 (JSON) -> openapi-convert produces
-# OpenAPI 3.0 JSON -> intermediate Swagger 2.0 file is removed.
-# Only api/openapi.json is committed.
-openapi:
-	@echo "Regenerating OpenAPI spec..."
-	@$(SWAG) init -g internal/restapi/v1/doc.go -d ./,internal/restapi --parseInternal -o $(OPENAPI_DIR) --outputTypes json -q
-	@go run ./scripts/openapi-convert -in $(OPENAPI_DIR)/swagger.json \
-		-out-json $(OPENAPI_DIR)/openapi.json
-	@rm -f $(OPENAPI_DIR)/swagger.json
-	@echo "Spec written to $(OPENAPI_DIR)/openapi.json"
-
 # Regenerate the public v2 schemas and shared responses from canonical route
 # request, response, media-type, envelope, and success-status metadata.
 openapi-v2:
 	@go run ./scripts/openapi-v2-generate -spec $(OPENAPI_DIR)/openapi-v2.json
 
-# Verify that handler annotations parse cleanly under swag and the generated
-# spec is valid OpenAPI 3.0. Does NOT compare against the committed
-# api/openapi.json — that byte-equality check was a continuous source
-# of host-environment-dependent CI noise (swag's output differed between CI
-# and local in ways we couldn't isolate over multiple cycles).
-#
-# The canonical contract test is core-tests/TestAPIOpenAPIContract, which runs
-# the actual server and validates response shapes against the spec. The
-# committed api/openapi.json is best-effort up-to-date; run
-# `make openapi` locally to refresh it (e.g., before a release).
-#
-# This target writes to a tempdir so it doesn't touch the committed spec.
 coding-agent-image:
 	@echo "Building ws-carrier image (WS_IMAGE source for windshift-agent)..."
 	docker build -f deploy/coding-agent/Dockerfile -t windshift/ws-carrier:local .
 
+# Validate the canonical v2 contract: route metadata, generated spec, schema
+# checks, client smoke test, and frontend field usage.
 openapi-check:
-	@echo "Validating OpenAPI generation..."
-	@tmpdir=$$(mktemp -d) && trap "rm -rf $$tmpdir" EXIT && \
-		$(SWAG) init -g internal/restapi/v1/doc.go -d ./,internal/restapi --parseInternal -o $$tmpdir --outputTypes json -q && \
-		go run ./scripts/openapi-convert -in $$tmpdir/swagger.json \
-			-out-json $$tmpdir/openapi.json && \
-		echo "OpenAPI spec generates cleanly and validates as OpenAPI 3.0."
+	@echo "Validating OpenAPI v2 contract..."
 	@$(MAKE) --no-print-directory openapi-v2-check
 
 openapi-v2-check:
@@ -254,9 +222,8 @@ help:
 	@echo "  make clean          - Clean build artifacts"
 	@echo "  make dev-tools      - Install pinned Go tools used by CI"
 	@echo "  make hooks          - Install git pre-commit hook"
-	@echo "  make openapi        - Regenerate api/openapi.json from handler annotations"
 	@echo "  make openapi-v2     - Regenerate typed v2 schemas from canonical route metadata"
 	@echo "  make openapi-v2-client-smoke - Generate and compile a pinned Go v2 client"
-	@echo "  make openapi-check  - Validate v1 generation and v2 route/spec parity (used by hooks/CI)"
+	@echo "  make openapi-check  - Validate v2 route/spec parity (used by hooks/CI)"
 	@echo "  make coding-agent-image - Build the thin ws-carrier image (WS_IMAGE for windshift-agent)"
 	@echo "  make help           - Show this help message"

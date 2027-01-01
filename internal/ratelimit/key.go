@@ -1,5 +1,5 @@
 // Package ratelimit provides the single rate-limiting engine used by every
-// HTTP surface (the core /api routes, /rest/api/v1, and the v2 APIs).
+// HTTP surface (the core /api routes and the v2 APIs).
 //
 // The engine is a token bucket (golang.org/x/time/rate) stored per key in a
 // sharded map, so a limiter hit takes a short shard read lock plus the bucket's
@@ -91,7 +91,7 @@ func ByUserOrIP(extractor *utils.IPExtractor) KeyFunc {
 }
 
 // ByTokenOrIP keys authenticated requests by token ID and everything else by
-// IP. Used by the v1 API, whose unauthenticated discovery routes still need a
+// IP. Used by public discovery routes that still need a
 // limit.
 func ByTokenOrIP(extractor *utils.IPExtractor) KeyFunc {
 	token := ByToken()

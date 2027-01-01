@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"windshift/internal/models"
 	"windshift/internal/repository"
@@ -241,7 +242,9 @@ func patchMilestone(planning planningApplication) jsonOperation[models.Milestone
 		if err := requirePlanningWorkspace(r, existing.IsGlobal, existing.WorkspaceID); err != nil {
 			return models.Milestone{}, err
 		}
-		merged := patch.Apply(milestoneModel(existing))
+		existingModel := milestoneModel(existing)
+		existingModel.TargetDate = normalizedPlanningDatePtr(existing.TargetDate)
+		merged := patch.Apply(existingModel)
 		result, err := planning.UpdateMilestone(user.ID, auditActor(r, user), services.UpdateMilestoneParams{
 			ID: id, Name: merged.Name, Description: merged.Description, TargetDate: merged.TargetDate,
 			Status: merged.Status, CategoryID: merged.CategoryID,
@@ -402,7 +405,10 @@ func patchIteration(planning planningApplication) jsonOperation[models.Iteration
 		if err := requirePlanningWorkspace(r, existing.IsGlobal, existing.WorkspaceID); err != nil {
 			return models.Iteration{}, err
 		}
-		merged := patch.Apply(iterationModel(existing))
+		existingModel := iterationModel(existing)
+		existingModel.StartDate = normalizedPlanningDate(existing.StartDate)
+		existingModel.EndDate = normalizedPlanningDate(existing.EndDate)
+		merged := patch.Apply(existingModel)
 		result, err := planning.UpdateIteration(user.ID, auditActor(r, user), services.UpdateIterationParams{
 			ID: id, Name: merged.Name, Description: merged.Description, StartDate: merged.StartDate,
 			EndDate: merged.EndDate, Status: merged.Status, TypeID: merged.TypeID,
@@ -606,4 +612,25 @@ func requirePlanningWorkspace(r *http.Request, global bool, workspaceID *int) er
 		return planningError(services.ErrPlanningForbidden)
 	}
 	return nil
+}
+
+func normalizedPlanningDate(stored string) string {
+	if stored == "" {
+		return ""
+	}
+	if parsed, err := time.Parse(time.RFC3339, stored); err == nil {
+		return parsed.Format("2006-01-02")
+	}
+	if len(stored) >= 10 {
+		return stored[:10]
+	}
+	return stored
+}
+
+func normalizedPlanningDatePtr(stored string) *string {
+	normalized := normalizedPlanningDate(stored)
+	if normalized == "" {
+		return nil
+	}
+	return &normalized
 }

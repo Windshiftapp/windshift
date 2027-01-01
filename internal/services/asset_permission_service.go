@@ -7,7 +7,7 @@ import (
 
 // AssetPermissionKey* are the permission-key strings the asset role system
 // checks against. Canonical home — both internal/handlers (cookie auth) and
-// internal/restapi/v1 (bearer auth) reference these.
+// bearer REST endpoints reference these.
 const (
 	AssetPermissionKeyView   = "asset.view"
 	AssetPermissionKeyCreate = "asset.create"

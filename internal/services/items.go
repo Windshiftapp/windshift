@@ -171,7 +171,7 @@ type ItemCreationParams struct {
 	PermService      *PermissionService
 	// MandatoryTemplateOut, when non-nil, is populated by CreateItem with the
 	// mandatory work item template (WI-438) the resolved item type enforces, if
-	// any — and whether its body was applied. Lets non-UI callers (v1 REST, the
+	// any — and whether its body was applied. Lets non-UI callers (REST API, the
 	// ws CLI) echo the enforced structure even when they supplied their own
 	// description. TemplateID == 0 after the call means the type enforces none.
 	MandatoryTemplateOut *MandatoryTemplateInfo

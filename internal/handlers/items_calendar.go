@@ -188,7 +188,7 @@ func (h *ItemHandler) UnscheduleItem(w http.ResponseWriter, r *http.Request) {
 
 // excludePersonalQuery reports whether the caller opted out of
 // personal-workspace items via the exclude_personal query parameter — same
-// contract as the bearer-token v1 API (restapi/v1/handlers.ExcludePersonal).
+// contract as the bearer-token v2 API.
 func excludePersonalQuery(r *http.Request) bool {
 	v := r.URL.Query().Get("exclude_personal")
 	return v == "true" || v == "1"

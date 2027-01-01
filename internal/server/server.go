@@ -50,7 +50,6 @@ import (
 	"windshift/internal/reporting"
 	"windshift/internal/repository"
 	"windshift/internal/restapi"
-	v1 "windshift/internal/restapi/v1"
 	v2 "windshift/internal/restapi/v2"
 	"windshift/internal/router"
 	"windshift/internal/routes"
@@ -1105,10 +1104,6 @@ func (s *Server) initialize() error {
 	runnerBrokerHandler := handlers.NewRunnerBrokerHandler(tokenManager, repository.NewAgentRunRepository(s.db), actionCredentialService, llmManager, &scmCredsAdapter{cr: scmCredResolver})
 	runnerBrokerHandler.SetUsageRepository(repository.NewLLMUsageRepository(s.db)) // meter LLM token/cost at the broker (WI-493)
 	if bindingSvc != nil {
-		// Registers the coding-agent assignee trigger inside the item
-		// create/update services, so every surface that sets an assignee
-		// (cookie handlers, REST v1, MCP/AI tools, automation actions,
-		// recurrence) starts runs — not just the cookie update handler.
 		services.SetItemAssigneeTrigger(bindingSvc)
 		s.actionService.SetCodingAgentReviewDispatcher(bindingSvc)
 	}
@@ -1951,11 +1946,6 @@ func (s *Server) initialize() error {
 		pluginRouter.RegisterRoutes(mux)
 	}
 
-	// Workspace creation wiring: the v2 application service, the v1 and
-	// session create handlers, and the pack apply service share one
-	// create-from-template-pack provisioner. PackApplyService depends on the
-	// application service for name-based workspace creation, so it is wired
-	// after construction.
 	v2Access := authz.New(s.db, permService)
 	workspaceAppService := services.NewWorkspaceApplicationService(s.db, v2Access, authorizationCacheInvalidator)
 	setupHandler.SetWorkspaceCreator(workspaceAppService)
@@ -1982,32 +1972,6 @@ func (s *Server) initialize() error {
 	)
 	workspaceAppService.SetPackProvisioner(packApplyService)
 
-	// REST API v1
-	restapi.SetupRoutes(restapi.Deps{
-		Mux:                            mux,
-		DB:                             s.db,
-		TokenManager:                   tokenManager,
-		PermissionService:              permService,
-		ActionService:                  s.actionService,
-		Storage:                        attachmentStorage,
-		ItemLinkService:                itemLinkService,
-		AssetPermissionService:         assetHandler.AssetPermissionService(),
-		AssetService:                   assetHandler.AssetService(),
-		CommentService:                 commentService,
-		ItemCreationService:            itemHandler.ItemCreationService(),
-		ItemUpdateApplicationService:   itemHandler.ItemUpdateApplicationService(),
-		ItemDeletionApplicationService: itemHandler.ItemDeletionApplicationService(),
-		ApprovalService:                approvalService,
-		PageApplicationService:         pageApplication,
-		PageDiagramService:             pageDiagramService,
-		ObjectTranslationService:       objectTranslationService,
-		AuthorizationCacheInvalidator:  authorizationCacheInvalidator,
-		PackProvisioner:                packApplyService,
-		AI:                             aiHandler,
-		AIRateLimiter:                  s.aiRateLimiter,
-		IPExtractor:                    ipExtractor,
-		UserDeactivationService:        userDeactivationService,
-	}, v1.RegisterRoutes)
 	v2CSRF := middleware.NewDisabledCSRFValidator()
 	if !cfg.DisableCSRF {
 		v2CSRF = middleware.NewCSRFValidator(csrfOrigins)
