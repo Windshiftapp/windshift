@@ -142,19 +142,19 @@
 </script>
 
 <Modal bind:isOpen maxWidth="max-w-5xl" maxHeight="80vh" onclose={() => isOpen = false}>
-  <ModalHeader title="Relationship Graph" onClose={() => isOpen = false} />
+  <ModalHeader title={t('migratedCopy.assetBrowser.relationshipGraph')} onClose={() => isOpen = false} />
   <div class="graph-container">
     {#if loading}
       <div class="graph-state">{t('common.loading')}</div>
     {:else if error}
       <div class="graph-state" style="color: var(--ds-text-danger, #ef4444);">{error}</div>
     {:else if nodes.length === 0}
-      <div class="graph-state" style="color: var(--ds-text-subtle);">No relationships found</div>
+      <div class="graph-state" style="color: var(--ds-text-subtle);">{t('migratedCopy.assetRelationshipGraph.noRelationshipsFound')}</div>
     {:else}
       {#if truncated}
         <div class="truncation-banner">
           <IconAlertTriangle size={14} />
-          Graph limited to 100 nodes. Some relationships may not be shown.
+          {t('migratedCopy.assetRelationshipGraph.graphLimitedTo100NodesSomeRelationshipsMayNotBeShown')}
         </div>
       {/if}
       <div class="flow-wrapper relationship-flow" style="height: {truncated ? 'calc(100% - 36px)' : '100%'};">

@@ -145,7 +145,7 @@
               </div>
             {/if}
             <div class="footer">
-              <span class="trigger">Trigger: <code>{tmpl.trigger_type}</code></span>
+              <span class="trigger">{t('migratedCopy.actionTemplatePicker.trigger')} <code>{tmpl.trigger_type}</code></span>
               <Button
                 variant="primary"
                 size="sm"

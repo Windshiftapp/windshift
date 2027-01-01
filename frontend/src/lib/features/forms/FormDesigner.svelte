@@ -259,10 +259,10 @@
                 onclick={() => toggleFieldExpanded(fieldKey)}
                 data-testid={`form-field-edit-${index}`}
                 class="flex items-center gap-1 rounded px-2 py-1 text-xs transition-colors {isExpanded ? 'text-ds-interactive' : 'text-ds-text-disabled'}"
-                title="Edit label and help text"
+                title={t('migratedCopy.formDesigner.editLabelAndHelpText')}
               >
                 <IconPencil class="w-4 h-4" />
-                Edit
+                {t('common.edit')}
               </button>
 
               <button
@@ -304,12 +304,12 @@
                   />
                   <div>
                     <FormField class="contents">
-                    <Label color="default" class="mb-1">Help text</Label>
+                    <Label color="default" class="mb-1">{t('migratedCopy.formDesigner.helpText')}</Label>
                     <Textarea
                       value={field.description ?? ''}
                       oninput={(e) => controller.updateFieldProperty(index, 'description', e.currentTarget.value)}
                       rows={2}
-                      placeholder="Optional instructions shown below the field"
+                      placeholder={t('migratedCopy.formDesigner.optionalInstructionsShownBelowTheField')}
                       size="small"
                     />
                     </FormField>
@@ -339,14 +339,14 @@
                 {/if}
 
                 {#if isVirtualSelect}
-                <div class="text-xs font-medium text-ds-text-subtle">Options</div>
+                <div class="text-xs font-medium text-ds-text-subtle">{t('common.options')}</div>
                 {#each options as opt, optIdx (optIdx)}
                   <div class="flex items-center gap-2">
                     <Input
                       type="text"
                       value={opt.label ?? ''}
                       oninput={(e) => updateOptionLabel(index, optIdx, e.currentTarget.value)}
-                      placeholder="Label"
+                      placeholder={t('actions.preview.label')}
                       class="flex-1"
                       size="small"
                     />
@@ -371,7 +371,7 @@
                   onclick={() => addOption(index)}
                   class="text-xs flex items-center gap-1 text-ds-interactive"
                 >
-                  <IconPlus class="w-3.5 h-3.5" /> Add option
+                  <IconPlus class="w-3.5 h-3.5" /> {t('requestTypeFields.addOption')}
                 </button>
                 {/if}
               </div>

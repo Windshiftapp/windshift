@@ -798,7 +798,7 @@
           {#snippet actions(row)}
             {#if isSetAdmin}
               <div class="flex gap-1">
-                <Button variant="ghost" size="sm" dataTestid={`asset-manager-type-fields-${row.id}`} onclick={() => showFieldsForm(row)} title="Configure Fields">
+                <Button variant="ghost" size="sm" dataTestid={`asset-manager-type-fields-${row.id}`} onclick={() => showFieldsForm(row)} title={t('requestTypeFields.configureFields')}>
                   <IconSettings class="w-4 h-4" />
                 </Button>
                 <Button variant="ghost" size="sm" title={`${t('common.edit')}: ${row.name}`} dataTestid={`asset-manager-edit-type-${row.id}`} onclick={() => showEditTypeForm(row)}>
@@ -873,7 +873,7 @@
               </div>
               {#if canEditSet}
                 <div class="flex gap-1">
-                  <Button variant="ghost" size="sm" onclick={() => showAddCategoryForm(category.id)} title="Add subcategory">
+                  <Button variant="ghost" size="sm" onclick={() => showAddCategoryForm(category.id)} title={t('migratedCopy.assetManager.addSubcategory')}>
                     <IconPlus class="w-4 h-4" />
                   </Button>
                   <Button variant="ghost" size="sm" title={`${t('common.edit')}: ${category.name}`} dataTestid={`asset-manager-edit-category-${category.id}`} onclick={() => showEditCategoryForm(category)}>
@@ -1201,7 +1201,7 @@
 <!-- Field Assignment Modal -->
 <FieldLayoutEditor
   bind:isOpen={showFieldsModal}
-  title="Configure Fields"
+  title={t('requestTypeFields.configureFields')}
   subtitle={editingTypeForFields?.name || ''}
   {availableFields}
   bind:selectedFields={typeFields}

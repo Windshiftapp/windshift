@@ -61,13 +61,13 @@
 
 {#snippet sidebarHeader()}
   <header class="sidebar-head">
-    <h1 class="sidebar-title">API reference</h1>
+    <h1 class="sidebar-title">{t('footer.apiReference')}</h1>
     <div class="sidebar-meta">
       <span>{countOperations(groups)} operations</span>
       <span class="group-controls">
-        <button type="button" onclick={collapseAll}>Collapse all</button>
+        <button type="button" onclick={collapseAll}>{t('pages.collapseAllAria')}</button>
         <span aria-hidden="true">·</span>
-        <button type="button" onclick={expandAll}>Expand all</button>
+        <button type="button" onclick={expandAll}>{t('pages.expandAllAria')}</button>
       </span>
     </div>
     <NativeSelect
@@ -84,7 +84,7 @@
     <Input
       type="search"
       bind:value={query}
-      placeholder="Search method, path, tag, or summary…"
+      placeholder={t('migratedCopy.apiDocsSidebar.searchMethodPathTagOrSummary')}
       class="filter-input"
       dataTestid="api-docs-filter"
       ariaLabel="Filter operations"

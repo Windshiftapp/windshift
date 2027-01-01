@@ -357,7 +357,7 @@
           variant="ghost"
           size="small"
           icon={IconArchive}
-          title="Archive this chat"
+          title={t('migratedCopy.chatPanel.archiveThisChat')}
           onclick={() => chatStore.archiveCurrentSession()}
           disabled={busy}
           dataTestid="agent-chat-archive"
@@ -456,7 +456,7 @@
                       class="retry-btn mt-1.5 flex items-center gap-1 text-xs px-2 py-1 rounded transition-colors"
                     >
                       <IconRefresh size={12} stroke={ICON_STROKE.tabler} />
-                      Retry
+                      {t('common.retry')}
                     </button>
                   {/if}
                 {:else}
@@ -483,7 +483,7 @@
           <div class="flex justify-start">
             <div class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm" style="background-color: var(--ds-surface-sunken); color: var(--ds-text-subtle);">
               <Spinner size="sm" />
-              Thinking...
+              {t('migratedCopy.chatPanel.thinking')}
             </div>
           </div>
         {/if}
@@ -505,7 +505,7 @@
           bind:value={() => composerText, setComposerText}
           oninput={autoResize}
           onkeydown={handleTextareaKeydown}
-          placeholder="Ask a question..."
+          placeholder={t('migratedCopy.chatPanel.askAQuestion')}
           aria-label={t('aiChat.message')}
           rows={1}
           class="flex-1 resize-none rounded-lg px-3 py-2 text-sm border focus:outline-none focus:ring-1"
@@ -518,7 +518,7 @@
           variant="primary"
           size="small"
           icon={IconSend}
-          title="Send message"
+          title={t('migratedCopy.chatPanel.sendMessage')}
           dataTestid="chat-send"
           class="!px-2.5 !py-2"
         />

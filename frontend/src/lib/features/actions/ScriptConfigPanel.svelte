@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import Input from '../../components/Input.svelte';
   import Textarea from '../../components/Textarea.svelte';
 
@@ -22,7 +23,7 @@ return { comment_id: res.body?.id ?? null };`;
 
 <div class="script-panel">
   <div>
-    <label for="execute-script-source" class="block text-xs mb-1">JavaScript (function body)</label>
+    <label for="execute-script-source" class="block text-xs mb-1">{t('migratedCopy.scriptConfigPanel.javascriptFunctionBody')}</label>
     <Textarea
       id="execute-script-source"
       data-testid="execute-script-source"
@@ -41,7 +42,7 @@ return { comment_id: res.body?.id ?? null };`;
   </div>
 
   <div>
-    <label for="execute-script-output-variable" class="block text-xs mb-1">Output variable</label>
+    <label for="execute-script-output-variable" class="block text-xs mb-1">{t('migratedCopy.scriptConfigPanel.outputVariable')}</label>
     <Input
       id="execute-script-output-variable"
       dataTestid="execute-script-output-variable"
@@ -51,13 +52,13 @@ return { comment_id: res.body?.id ?? null };`;
       placeholder="script_result"
       oninput={(e) => flowStore.updateNodeConfig(selectedNode.id, { output_variable: e.currentTarget.value })}
     />
-    <p class="hint">Downstream nodes read this variable. Reserved names such as
+    <p class="hint">{t('migratedCopy.scriptConfigPanel.downstreamNodesReadThisVariableReservedNamesSuchAs')}
       <code>actor_user_id</code> are rejected.</p>
   </div>
 
   <div class="script-grid">
     <div>
-      <label for="execute-script-timeout" class="block text-xs mb-1">Timeout (ms)</label>
+      <label for="execute-script-timeout" class="block text-xs mb-1">{t('migratedCopy.scriptConfigPanel.timeoutMs')}</label>
       <Input
         id="execute-script-timeout"
         dataTestid="execute-script-timeout"
@@ -69,7 +70,7 @@ return { comment_id: res.body?.id ?? null };`;
       />
     </div>
     <div>
-      <label for="execute-script-max-calls" class="block text-xs mb-1">Max API calls</label>
+      <label for="execute-script-max-calls" class="block text-xs mb-1">{t('migratedCopy.scriptConfigPanel.maxApiCalls')}</label>
       <Input
         id="execute-script-max-calls"
         dataTestid="execute-script-max-calls"

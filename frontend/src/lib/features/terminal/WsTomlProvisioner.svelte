@@ -58,7 +58,7 @@
   <div class="provisioner-card w-96 rounded-lg p-5" style="background-color: #1f2335; border: 1px solid #292e42;">
     <!-- Header -->
     <div class="flex items-center justify-between mb-4">
-      <h3 class="text-sm font-medium" style="color: #c0caf5;">Configure ws.toml</h3>
+      <h3 class="text-sm font-medium" style="color: #c0caf5;">{t('migratedCopy.wsTomlProvisioner.configureWsToml')}</h3>
       <button
         class="p-1 rounded hover:bg-white/10 cursor-pointer"
         onclick={() => onCancel?.()}
@@ -70,7 +70,7 @@
 
     <!-- Server URL (read-only) -->
     <div class="mb-3">
-      <div class="block text-xs mb-1" style="color: #565f89;">Server URL</div>
+      <div class="block text-xs mb-1" style="color: #565f89;">{t('migratedCopy.wsTomlProvisioner.serverUrl')}</div>
       <div class="px-3 py-1.5 rounded text-xs" style="background-color: #16161e; color: #7aa2f7; border: 1px solid #292e42;">
         {serverUrl}
       </div>
@@ -78,7 +78,7 @@
 
     <!-- Workspace key (read-only) -->
     <div class="mb-3">
-      <div class="block text-xs mb-1" style="color: #565f89;">Workspace Key</div>
+      <div class="block text-xs mb-1" style="color: #565f89;">{t('workspaces.workspaceKey')}</div>
       <div class="px-3 py-1.5 rounded text-xs" style="background-color: #16161e; color: #7aa2f7; border: 1px solid #292e42;">
         {workspaceKey}
       </div>
@@ -86,7 +86,7 @@
 
     <!-- Token -->
     <div class="mb-4">
-      <label for="ws-toml-api-token" class="block text-xs mb-1" style="color: #565f89;">API Token</label>
+      <label for="ws-toml-api-token" class="block text-xs mb-1" style="color: #565f89;">{t('jiraImport.form.apiToken')}</label>
       <div class="flex gap-2">
         <Input
           id="ws-toml-api-token"
@@ -125,7 +125,7 @@
         style="color: #565f89;"
         onclick={() => onCancel?.()}
       >
-        Cancel
+        {t('common.cancel')}
       </button>
       <button
         class="flex items-center gap-1.5 px-4 py-1.5 rounded text-xs cursor-pointer transition-colors"

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import Modal from '../../dialogs/Modal.svelte';
   import ModalHeader from '../../dialogs/ModalHeader.svelte';
   import Button from '../../components/Button.svelte';
@@ -40,7 +41,7 @@
       {/if}
     </div>
     <div class="flex justify-end border-t px-6 py-4" style="border-color: var(--ds-border);">
-      <Button variant="default" onclick={close}>Close preview</Button>
+      <Button variant="default" onclick={close}>{t('migratedCopy.formPreviewModal.closePreview')}</Button>
     </div>
   {/snippet}
 </Modal>

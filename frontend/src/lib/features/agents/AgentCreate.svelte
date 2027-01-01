@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import Bolt from '@tabler/icons-svelte-runes/icons/bolt';
   import Code from '@tabler/icons-svelte-runes/icons/code';
@@ -381,8 +382,8 @@
 
     <PageHeader
       icon={AgentIcon}
-      title="Create an agent"
-      subtitle="Start from an approved specialist template and save it as a Draft"
+      title={t('migratedCopy.agentCreate.createAnAgent')}
+      subtitle={t('migratedCopy.agentCreate.startFromAnApprovedSpecialistTemplateAndSaveItAsADraft')}
     />
 
     {#if loading}
@@ -390,7 +391,7 @@
     {:else if error}
       <StateDisplay
         type="error"
-        title="Agent Studio unavailable"
+        title={t('migratedCopy.agentCreate.agentStudioUnavailable')}
         message={error}
         onRetry={load}
         class="py-20"
@@ -398,10 +399,10 @@
     {:else}
       <div>
         <h2 class="text-base font-medium" style="color: var(--ds-text);">
-          Choose a specialist
+          {t('migratedCopy.agentCreate.chooseASpecialist')}
         </h2>
         <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
-          Templates provide reviewed starting instructions; you can tailor them before saving.
+          {t('migratedCopy.agentCreate.templatesProvideReviewedStartingInstructionsYouCanTailorThemBeforeSavi')}
         </p>
         <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {#each templates as template (template.key)}
@@ -494,7 +495,7 @@
               id="agent-create-llm"
               bind:value={llmConnectionId}
               options={llmOptions}
-              placeholder="Select an LLM connection"
+              placeholder={t('migratedCopy.agentCreate.selectAnLlmConnection')}
               required
             />
           </FormField>
@@ -549,7 +550,7 @@
                 id="agent-create-repository"
                 bind:value={selectedRepository}
                 options={repositoryOptions}
-                placeholder="Select a centrally configured repository"
+                placeholder={t('migratedCopy.agentCreate.selectACentrallyConfiguredRepository')}
                 onchange={(value) => {
                   const selected = repositoryOptions.find((option) => option.value === value);
                   repoBaseRef = selected?.defaultBranch || '';
@@ -578,10 +579,10 @@
           {:else}
             <div class="md:col-span-2 mb-4">
               <h3 class="text-sm font-medium" style="color: var(--ds-text);">
-                Tools and access
+                {t('migratedCopy.agentCreate.toolsAndAccess')}
               </h3>
               <p class="mt-1 text-xs" style="color: var(--ds-text-subtle);">
-                Read and comment is mandatory. Optional groups come from the executable tool registry.
+                {t('migratedCopy.agentCreate.readAndCommentIsMandatoryOptionalGroupsComeFromTheExecutableToolRegist')}
               </p>
               <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {#each visibleCapabilityCatalog as group (group.key)}
@@ -623,7 +624,7 @@
         {/if}
 
         <div class="mt-6 flex justify-end gap-3">
-          <Button href={`/workspaces/${workspaceId}/agents`}>Cancel</Button>
+          <Button href={`/workspaces/${workspaceId}/agents`}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
             disabled={!canSubmit}
@@ -636,7 +637,7 @@
             }}
             dataTestid="agent-create-submit"
           >
-            Create draft
+            {t('migratedCopy.agentCreate.createDraft')}
           </Button>
         </div>
       </Card>

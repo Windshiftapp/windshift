@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import HelpCircle from '@lucide/svelte/icons/help-circle';
   import { actionFlowStore } from '../../stores/actionFlowStore.svelte.js';
   import Select from '../../components/Select.svelte';
@@ -41,11 +42,11 @@
 <div class="cm-panel">
   <div>
     <div class="flex items-center gap-1 mb-1">
-      <label for="cm-upsert-key" class="block text-xs">Upsert key (required)</label>
+      <label for="cm-upsert-key" class="block text-xs">{t('migratedCopy.createMilestoneConfigPanel.upsertKeyRequired')}</label>
       <button
         onclick={() => (showPlaceholderModal = true)}
         class="text-[var(--ds-text-subtlest)] hover:text-[var(--ds-interactive)] transition-colors"
-        title="Show placeholder reference"
+        title={t('actions.placeholders.showReference')}
       >
         <HelpCircle class="w-3.5 h-3.5" />
       </button>
@@ -63,7 +64,7 @@
   </div>
 
   <div>
-    <label for="cm-name" class="block text-xs mb-1">Milestone name template</label>
+    <label for="cm-name" class="block text-xs mb-1">{t('migratedCopy.createMilestoneConfigPanel.milestoneNameTemplate')}</label>
     <Input
       id="cm-name"
       type="text"
@@ -76,7 +77,7 @@
 
   <div class="cm-grid">
     <div>
-      <label for="cm-status-branch" class="block text-xs mb-1">Status on branch event</label>
+      <label for="cm-status-branch" class="block text-xs mb-1">{t('migratedCopy.createMilestoneConfigPanel.statusOnBranchEvent')}</label>
       <Select
         id="cm-status-branch"
         options={statusOptions}
@@ -86,7 +87,7 @@
       />
     </div>
     <div>
-      <label for="cm-status-tag" class="block text-xs mb-1">Status on tag event</label>
+      <label for="cm-status-tag" class="block text-xs mb-1">{t('migratedCopy.createMilestoneConfigPanel.statusOnTagEvent')}</label>
       <Select
         id="cm-status-tag"
         options={statusOptions}
@@ -112,7 +113,7 @@
   />
 
   <div>
-    <label for="cm-description" class="block text-xs mb-1">Description template (insert only)</label>
+    <label for="cm-description" class="block text-xs mb-1">{t('migratedCopy.createMilestoneConfigPanel.descriptionTemplateInsertOnly')}</label>
     <Textarea
       id="cm-description"
       rows={3}

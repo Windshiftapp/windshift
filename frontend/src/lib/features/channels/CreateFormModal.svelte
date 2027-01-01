@@ -139,7 +139,7 @@
           bind:value={formData.name}
         />
         <DescriptionText>
-          The public-facing name people use to choose this form.
+          {t('migratedCopy.createFormModal.thePublicFacingNamePeopleUseToChooseThisForm')}
         </DescriptionText>
       </div>
 
@@ -156,7 +156,7 @@
         />
         </FormField>
         <DescriptionText>
-          Every response to this form creates a work item in this workspace.
+          {t('migratedCopy.createFormModal.everyResponseToThisFormCreatesAWorkItemInThisWorkspace')}
         </DescriptionText>
       </div>
 
@@ -180,7 +180,7 @@
           </DescriptionText>
         {:else}
           <DescriptionText>
-            This determines the workflow, fields, and item type created by each response.
+            {t('migratedCopy.createFormModal.thisDeterminesTheWorkflowFieldsAndItemTypeCreatedByEachResponse')}
           </DescriptionText>
         {/if}
       </div>

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import ColorDot from '../../components/ColorDot.svelte';
   import { ai, llmProviders } from '../../api/ai.js';
@@ -135,8 +136,8 @@
 >
   <PageHeader
     icon={IconMessageChatbot}
-    title="Plan My Day"
-    subtitle="AI-powered daily planning based on your assigned items"
+    title={t('settings.aiFeatures.features.plan_my_day.name')}
+    subtitle={t('migratedCopy.planMyDay.aiPoweredDailyPlanningBasedOnYourAssignedItems')}
   />
 
   <div class="max-w-3xl space-y-6">
@@ -148,11 +149,11 @@
             <IconMessageChatbot size={32} style="color: var(--ds-text-subtle);" />
           </div>
           <p class="text-sm" style="color: var(--ds-text-subtle);">
-            Generate a prioritized daily schedule from your open work items.
+            {t('migratedCopy.planMyDay.generateAPrioritizedDailyScheduleFromYourOpenWorkItems')}
           </p>
           {#if connections.length > 0}
             <div class="flex items-center gap-2">
-              <label for="ai-model-select" class="text-xs" style="color: var(--ds-text-subtle);">AI Model:</label>
+              <label for="ai-model-select" class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.iterationDependencies.aiModel')}</label>
               <Select
                 id="ai-model-select"
                 options={connections.map(conn => ({ value: conn.id, label: conn.name }))}
@@ -162,7 +163,7 @@
             </div>
           {/if}
           <Button variant="primary" onclick={generate} dataTestid="plan-my-day-generate">
-            Generate Plan
+            {t('migratedCopy.planMyDay.generatePlan')}
           </Button>
         </div>
       </Card>
@@ -173,7 +174,7 @@
       <Card variant="raised" padding="default">
         <div class="flex flex-col items-center py-8 gap-3">
           <Spinner size="md" />
-          <p class="text-sm" style="color: var(--ds-text-subtle);">Generating your daily plan...</p>
+          <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.planMyDay.generatingYourDailyPlan')}</p>
         </div>
       </Card>
     {/if}
@@ -189,7 +190,7 @@
 
     {#if scheduleErrors.length > 0}
       <Card variant="outlined" padding="default">
-        <p class="text-sm mb-2" style="color: var(--ds-text-danger);">Some items failed to schedule:</p>
+        <p class="text-sm mb-2" style="color: var(--ds-text-danger);">{t('migratedCopy.planMyDay.someItemsFailedToSchedule')}</p>
         <ul class="text-sm space-y-1" style="color: var(--ds-text-danger);">
           {#each scheduleErrors as err}
             <li>• {err}</li>
@@ -268,15 +269,15 @@
             </Button>
           {/if}
           <Button variant="secondary" onclick={generate} icon={RotateCcw}>
-            Regenerate
+            {t('migratedCopy.planMyDay.regenerate')}
           </Button>
         </div>
       {:else}
         <Card variant="raised" padding="default">
-          <p class="text-sm" style="color: var(--ds-text-subtle);">No activities were generated. Try again or check that you have open items assigned to you.</p>
+          <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.planMyDay.noActivitiesWereGeneratedTryAgainOrCheckThatYouHaveOpenItemsAssignedTo')}</p>
         </Card>
         <Button variant="secondary" onclick={generate} icon={RotateCcw}>
-          Regenerate
+          {t('migratedCopy.planMyDay.regenerate')}
         </Button>
       {/if}
     {/if}
@@ -304,10 +305,10 @@
               icon={CalendarPlus}
               dataTestid="plan-my-day-view-calendar"
             >
-              View Calendar
+              {t('migratedCopy.planMyDay.viewCalendar')}
             </Button>
             <Button variant="secondary" onclick={generate} icon={RotateCcw}>
-              Plan Again
+              {t('migratedCopy.planMyDay.planAgain')}
             </Button>
           </div>
         </div>

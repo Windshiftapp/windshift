@@ -598,7 +598,7 @@
     {#if isDropTarget}
       <div class="drop-overlay absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
         <div class="drop-text px-4 py-2 rounded-lg text-sm" style="background-color: rgba(122, 162, 247, 0.2); color: #7aa2f7; border: 1px solid #7aa2f7;">
-          Drop to create prompt
+          {t('migratedCopy.terminalPanel.dropToCreatePrompt')}
         </div>
       </div>
     {/if}
@@ -614,7 +614,7 @@
       <div class="folder-picker-overlay absolute inset-0 z-15 flex flex-col items-center justify-center gap-4" style="background-color: rgba(26, 27, 38, 0.95);">
         <IconFolder class="w-10 h-10" style="color: #565f89;" />
         <p class="text-sm" style="color: #c0caf5;">
-          Set a project folder for <strong style="color: #7aa2f7;">{workspace?.name || 'this workspace'}</strong>
+          {t('migratedCopy.terminalPanel.setAProjectFolderFor')} <strong style="color: #7aa2f7;">{workspace?.name || 'this workspace'}</strong>
         </p>
         <button
           class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm cursor-pointer transition-colors"
@@ -622,7 +622,7 @@
           onclick={() => pickFolder(store.activeTabId)}
         >
           <IconFolder class="w-4 h-4" />
-          Choose Folder
+          {t('migratedCopy.terminalPanel.chooseFolder')}
         </button>
       </div>
     {/if}

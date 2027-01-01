@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import { successToast, errorToast } from '../../../stores/toasts.svelte.js';
   import Modal from '../../../dialogs/Modal.svelte';
@@ -159,7 +160,7 @@
 
       <div class="space-y-4">
         <div>
-          <label for="action-name" class="block text-sm mb-1 modal-label">Name</label>
+          <label for="action-name" class="block text-sm mb-1 modal-label">{t('common.name')}</label>
           <Input
             id="action-name"
             type="text"
@@ -170,7 +171,7 @@
         </div>
 
         <div>
-          <label for="action-description" class="block text-sm mb-1 modal-label">Description</label>
+          <label for="action-description" class="block text-sm mb-1 modal-label">{t('common.description')}</label>
           <Textarea
             id="action-description"
             rows={2}
@@ -181,7 +182,7 @@
 
       <div class="flex justify-end gap-3 mt-6">
         <Button variant="default" onclick={() => (showCreateModal = false)} keyboardHint="Esc">
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -189,7 +190,7 @@
           disabled={!newActionName.trim()}
           keyboardHint={submitHint}
         >
-          Create
+          {t('common.create')}
         </Button>
       </div>
     </div>

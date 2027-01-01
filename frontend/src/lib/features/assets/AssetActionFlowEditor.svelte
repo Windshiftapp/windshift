@@ -233,7 +233,7 @@
 >
   {#snippet triggerConfig(selectedNode, store)}
     <div>
-      <label for="trigger-type" class="block text-xs mb-1">Trigger Type</label>
+      <label for="trigger-type" class="block text-xs mb-1">{t('actions.config.triggerType')}</label>
       <Select
         id="trigger-type"
         options={triggerTypes}
@@ -248,7 +248,7 @@
 
     {#if store.triggerType === 'asset_status_changed'}
       <div>
-        <label for="asset-trigger-from-status" class="block text-xs mb-1">From Status (optional)</label>
+        <label for="asset-trigger-from-status" class="block text-xs mb-1">{t('migratedCopy.assetActionFlowEditor.fromStatusOptional')}</label>
         <Select
           id="asset-trigger-from-status"
           options={[{ value: '', label: 'Any status' }, ...assetStatuses.map(status => ({ value: status.id, label: status.name }))]}
@@ -260,7 +260,7 @@
         />
       </div>
       <div>
-        <label for="asset-trigger-to-status" class="block text-xs mb-1">To Status (optional)</label>
+        <label for="asset-trigger-to-status" class="block text-xs mb-1">{t('migratedCopy.assetActionFlowEditor.toStatusOptional')}</label>
         <Select
           id="asset-trigger-to-status"
           options={[{ value: '', label: 'Any status' }, ...assetStatuses.map(status => ({ value: status.id, label: status.name }))]}
@@ -294,7 +294,7 @@
       <CreateItemConfigPanel {selectedNode} flowStore={store} />
     {:else if selectedNode.type === 'set_field'}
       <div>
-        <div class="block text-xs mb-1">Field</div>
+        <div class="block text-xs mb-1">{t('actions.preview.field')}</div>
         <FieldSelector
           fieldGroups={assetFieldGroups}
           customFieldItems={assetCustomFields}
@@ -314,7 +314,7 @@
         />
       </div>
       <div>
-        <div class="block text-xs mb-1">Value</div>
+        <div class="block text-xs mb-1">{t('actions.preview.value')}</div>
         <Input
           type="text"
           value={selectedNode.data?.config?.value || ''}
@@ -325,7 +325,7 @@
       </div>
     {:else if selectedNode.type === 'set_status'}
       <div>
-        <label for="asset-action-set-status" class="block text-xs mb-1">Status</label>
+        <label for="asset-action-set-status" class="block text-xs mb-1">{t('common.status')}</label>
         <Select
           id="asset-action-set-status"
           options={[{ value: '', label: 'Select status' }, ...assetStatuses.map(status => ({ value: status.id, label: status.name }))]}
@@ -346,7 +346,7 @@
     {:else if selectedNode.type === 'notify_user'}
       {@const recipientIds = specificRecipientIds(selectedNode.data?.config)}
       <div>
-        <span class="block text-xs mb-1">Recipients</span>
+        <span class="block text-xs mb-1">{t('actions.preview.recipients')}</span>
         {#if recipientIds.length > 0}
           <div class="flex flex-wrap gap-1.5 mb-2">
             {#each recipientIds as id (id)}
@@ -368,7 +368,7 @@
           <UserPicker
             value={null}
             {users}
-            placeholder="Add recipient"
+            placeholder={t('migratedCopy.actionFlowEditor.addRecipient')}
             showSelectedInTrigger={false}
             allowClear={false}
             onSelect={(user) =>
@@ -376,11 +376,11 @@
           />
         </div>
         <p class="text-xs mt-1 sidebar-hints">
-          Recipients without access to this asset set are skipped.
+          {t('migratedCopy.assetActionFlowEditor.recipientsWithoutAccessToThisAssetSetAreSkipped')}
         </p>
       </div>
       <div>
-        <div class="block text-xs mb-1">Message</div>
+        <div class="block text-xs mb-1">{t('actions.preview.message')}</div>
         <Textarea
           rows={3}
           value={selectedNode.data?.config?.message || ''}
@@ -393,7 +393,7 @@
   {/snippet}
 
   {#snippet sidebarExtra()}
-    <h4 class="text-xs sidebar-subtitle mb-2 mt-4">Variables</h4>
+    <h4 class="text-xs sidebar-subtitle mb-2 mt-4">{t('migratedCopy.assetActionFlowEditor.variables')}</h4>
     <ul class="text-xs space-y-1 sidebar-hints">
       <li><code>{'{{asset.title}}'}</code>, <code>{'{{asset.tag}}'}</code></li>
       <li><code>{'{{asset.type_name}}'}</code>, <code>{'{{asset.status_name}}'}</code></li>

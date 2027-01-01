@@ -66,7 +66,7 @@
       class="rounded-md border p-3 text-sm"
       style="border-color: var(--ds-border-warning, #ca8a04); background: var(--ds-background-warning, #fef9c3); color: var(--ds-text-warning, #854d0e);"
     >
-      This channel has a sign-in-required form. Use the share link; embedded forms cannot pass along a Windshift sign-in.
+      {t('migratedCopy.formIntegrationPanel.thisChannelHasASignInRequiredFormUseTheShareLinkEmbeddedFormsCannotPas')}
     </div>
   {:else if embedModeCheckFailed}
     <div
@@ -74,7 +74,7 @@
       class="rounded-md border p-3 text-sm"
       style="border-color: var(--ds-border-warning, #ca8a04); background: var(--ds-background-warning, #fef9c3); color: var(--ds-text-warning, #854d0e);"
     >
-      Windshift could not check whether these forms require sign-in. Use the share link, or try again before embedding them.
+      {t('migratedCopy.formIntegrationPanel.windshiftCouldNotCheckWhetherTheseFormsRequireSignInUseTheShareLinkOrT')}
     </div>
   {/if}
 
