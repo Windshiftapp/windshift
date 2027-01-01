@@ -1,6 +1,7 @@
 <script>
 	// Shared CLI/OAuth consent shell for flow content, scopes, errors, and choices.
 
+	import { t } from '../stores/i18n.svelte.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Button from './Button.svelte';
@@ -154,7 +155,7 @@
 					<div class="flex items-start justify-between gap-3 px-4 pt-3">
 						<div class="min-w-0">
 							<div class="text-xs uppercase tracking-wide text-ds-text-subtle">
-								Permissions requested
+								{t('migratedCopy.consentCard.permissionsRequested')}
 							</div>
 							<div class="mt-1 flex flex-wrap items-center gap-1.5" data-testid="consent-scope-summary">
 								<span class="text-xs text-ds-text">

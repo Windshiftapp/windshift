@@ -518,7 +518,7 @@
                 for="request-form-attachment-input"
               >
                 <Paperclip class="w-4 h-4" aria-hidden="true" />
-                Attach files
+                {t('migratedCopy.requestFormModal.attachFiles')}
               </label>
               <input
                 id="request-form-attachment-input"
@@ -542,7 +542,7 @@
                         style="color: var(--ds-text-link);"
                         onclick={() => (stagedFiles = stagedFiles.filter((_, i) => i !== index))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     </li>
                   {/each}

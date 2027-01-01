@@ -80,7 +80,7 @@
             <BasePicker
               value={itemsPerPage}
               items={pageSizeOptions}
-              placeholder="Select"
+              placeholder={t('common.select')}
               getValue={(item) => item}
               getLabel={(item) => String(item)}
               onSelect={(item) => {

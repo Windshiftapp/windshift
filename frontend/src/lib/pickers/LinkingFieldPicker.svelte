@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import { onMount } from 'svelte';
   import { links as linksApi } from '../api/configuration.js';
   import X from '@lucide/svelte/icons/x';
@@ -165,7 +166,7 @@
 
 <div class="linking-field-picker">
   {#if loading}
-    <span class="text-xs" style="color: var(--ds-text-subtle);">Loading...</span>
+    <span class="text-xs" style="color: var(--ds-text-subtle);">{t('common.loading')}</span>
   {:else}
     <!-- Linked items -->
     <div class="flex flex-wrap gap-1.5">
@@ -198,7 +199,7 @@
             <button
               class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity cursor-pointer"
               onclick={() => removeLink(link.id)}
-              title="Remove link"
+              title={t('items.removeLink')}
             >
               <X class="w-3 h-3" style="color: var(--ds-text-subtle);" />
             </button>
@@ -213,13 +214,13 @@
           onclick={() => { showSearch = !showSearch; }}
         >
           <Plus class="w-3 h-3" />
-          Add
+          {t('common.add')}
         </button>
       {/if}
     </div>
 
     {#if links.length === 0 && (readonly || disabled)}
-      <span class="text-xs" style="color: var(--ds-text-subtle);">None</span>
+      <span class="text-xs" style="color: var(--ds-text-subtle);">{t('common.none')}</span>
     {/if}
 
     <!-- Search dropdown -->
@@ -231,7 +232,7 @@
             type="text"
             class="w-full bg-transparent text-sm outline-none"
             style="color: var(--ds-text);"
-            placeholder="Search items..."
+            placeholder={t('collections.searchItems')}
             value={searchQuery}
             oninput={handleSearch}
             autofocus
@@ -256,11 +257,11 @@
           </div>
         {:else if searchQuery && !searching}
           <div class="px-3 py-3 text-sm" style="color: var(--ds-text-subtle);">
-            No results found
+            {t('common.noResults')}
           </div>
         {:else if searching}
           <div class="px-3 py-3 text-sm" style="color: var(--ds-text-subtle);">
-            Searching...
+            {t('common.searching')}
           </div>
         {/if}
       </div>
