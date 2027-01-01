@@ -97,7 +97,7 @@ func NewItemApplicationService(
 	return &ItemApplicationService{
 		db:        db,
 		items:     repository.NewItemRepository(db),
-		crud:      NewItemCRUDService(db),
+		crud:      NewItemCRUDService(db).WithPermissionService(perm),
 		perm:      perm,
 		create:    create,
 		update:    update,

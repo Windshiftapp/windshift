@@ -16,6 +16,7 @@ import (
 	"windshift/internal/itemevents"
 	"windshift/internal/itemorder"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/validation"
 )
@@ -33,6 +34,7 @@ type ItemCRUDService struct {
 	workspaceRepo         *repository.WorkspaceRepository
 	integrationLinkGuards *IntegrationLinkGuards
 	itemCache             *ItemCacheService
+	permissions           *PermissionService
 }
 
 // NewItemCRUDService creates a new item CRUD service
@@ -51,6 +53,29 @@ func NewItemCRUDService(db database.Database) *ItemCRUDService {
 func (s *ItemCRUDService) WithCache(cache *ItemCacheService) *ItemCRUDService {
 	s.itemCache = cache
 	return s
+}
+
+// WithPermissionService supplies cached workspace-policy resolution for item
+// query compilation.
+func (s *ItemCRUDService) WithPermissionService(permissions *PermissionService) *ItemCRUDService {
+	s.permissions = permissions
+	return s
+}
+
+func (s *ItemCRUDService) resolveWorkspacePolicy(userID int) (*queryauth.WorkspacePolicy, error) {
+	if s.permissions == nil || userID <= 0 {
+		return nil, nil
+	}
+	for attempt := 0; attempt < 3; attempt++ {
+		policy, err := s.permissions.WorkspacePolicy(userID)
+		if err != nil {
+			return nil, err
+		}
+		if s.permissions.WorkspacePolicyCurrent(policy) {
+			return &policy, nil
+		}
+	}
+	return nil, fmt.Errorf("workspace policy changed while preparing query for user %d", userID)
 }
 
 // GetByID retrieves an item by ID with all details
@@ -567,7 +592,7 @@ func (s *ItemCRUDService) resolveCollectionQLContext(ctx context.Context, qlQuer
 	return "", true, collectionWorkspaceID, collectionSort, nil
 }
 
-func (s *ItemCRUDService) evaluateQLContext(requestCtx context.Context, qlQuery string, functionCtx cql.FunctionContext, workspaceIDs []int) (qlSQL string, qlArgs []any, err error) {
+func (s *ItemCRUDService) evaluateQLContext(requestCtx context.Context, qlQuery string, functionCtx cql.FunctionContext, workspaceIDs []int, policy *queryauth.WorkspacePolicy) (qlSQL string, qlArgs []any, err error) {
 	if qlQuery == "" {
 		return "", nil, nil
 	}
@@ -580,7 +605,12 @@ func (s *ItemCRUDService) evaluateQLContext(requestCtx context.Context, qlQuery 
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to build custom field map: %w", err)
 	}
-	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName()).WithVisibleWorkspaces(workspaceIDs)
+	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName())
+	if policy != nil {
+		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
+	} else {
+		evaluator = evaluator.WithVisibleWorkspaces(workspaceIDs)
+	}
 	qlSQL, qlArgs, err = evaluator.EvaluateToSQL(qlQuery)
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: %v", ErrQLQuery, err)
@@ -591,6 +621,7 @@ func (s *ItemCRUDService) evaluateQLContext(requestCtx context.Context, qlQuery 
 type resolvedItemListQL struct {
 	sql                   string
 	args                  []any
+	policy                *queryauth.WorkspacePolicy
 	collectionResolved    bool
 	collectionWorkspaceID int
 	defaultSort           itemorder.Sort
@@ -608,11 +639,15 @@ func (s *ItemCRUDService) resolveItemListQLContext(ctx context.Context, qlQuery 
 			qlQuery = "(" + qlQuery + ") AND (" + subQL + ")"
 		}
 	}
-	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, qlQuery, cql.UserContext(userID), workspaceIDs)
+	policy, err := s.resolveWorkspacePolicy(userID)
 	if err != nil {
 		return resolvedItemListQL{}, err
 	}
-	return resolvedItemListQL{sql: qlSQL, args: qlArgs, collectionResolved: collectionResolved, collectionWorkspaceID: collectionWorkspaceID, defaultSort: defaultSort}, nil
+	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, qlQuery, cql.UserContext(userID), workspaceIDs, policy)
+	if err != nil {
+		return resolvedItemListQL{}, err
+	}
+	return resolvedItemListQL{sql: qlSQL, args: qlArgs, policy: policy, collectionResolved: collectionResolved, collectionWorkspaceID: collectionWorkspaceID, defaultSort: defaultSort}, nil
 }
 
 // BacklogParams contains parameters for retrieving backlog items
@@ -677,6 +712,7 @@ func (s *ItemCRUDService) GetBacklogItemsContext(ctx context.Context, params Bac
 
 	return s.repo.FindAllWithDetailsContext(ctx, ItemListParams{
 		WorkspaceIDs:     params.WorkspaceIDs,
+		Policy:           resolvedQL.policy,
 		Filters:          filters,
 		Pagination:       params.Pagination,
 		OmitDescriptions: params.OmitDescriptions,
@@ -766,6 +802,7 @@ func (s *ItemCRUDService) resolveListParams(ctx context.Context, params ListWith
 
 	return ItemListParams{
 		WorkspaceIDs:     params.WorkspaceIDs,
+		Policy:           resolvedQL.policy,
 		Filters:          filters,
 		Pagination:       params.Pagination,
 		SortBy:           params.SortBy,
@@ -783,7 +820,11 @@ func (s *ItemCRUDService) ListIDsWithQLPageContext(ctx context.Context, params L
 	}
 
 	qlQuery := strings.TrimSpace(params.QLQuery)
-	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, qlQuery, cql.UserContext(params.UserID), params.WorkspaceIDs)
+	policy, err := s.resolveWorkspacePolicy(params.UserID)
+	if err != nil {
+		return repository.ItemIDPage{}, err
+	}
+	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, qlQuery, cql.UserContext(params.UserID), params.WorkspaceIDs, policy)
 	if err != nil {
 		return repository.ItemIDPage{}, err
 	}
@@ -797,6 +838,7 @@ func (s *ItemCRUDService) ListIDsWithQLPageContext(ctx context.Context, params L
 
 	return s.repo.FindIDPageContext(ctx, ItemListParams{
 		WorkspaceIDs: params.WorkspaceIDs,
+		Policy:       policy,
 		Filters:      filters,
 		Pagination:   params.Pagination,
 		SortBy:       params.SortBy,
@@ -818,12 +860,17 @@ func (s *ItemCRUDService) ListDistinctWorkspaceIDsWithQLContext(
 		return []int{}, nil
 	}
 
-	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, strings.TrimSpace(qlQuery), cql.UserContext(userID), workspaceIDs)
+	policy, err := s.resolveWorkspacePolicy(userID)
+	if err != nil {
+		return nil, err
+	}
+	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, strings.TrimSpace(qlQuery), cql.UserContext(userID), workspaceIDs, policy)
 	if err != nil {
 		return nil, err
 	}
 	return s.repo.FindDistinctWorkspaceIDsContext(ctx, ItemListParams{
 		WorkspaceIDs: workspaceIDs,
+		Policy:       policy,
 		Filters: ItemFilters{
 			QLQuery: qlSQL,
 			QLArgs:  qlArgs,
@@ -867,6 +914,7 @@ func (s *ItemCRUDService) HierarchyDescendantsContext(ctx context.Context, param
 	return s.repo.HierarchyDescendantsContext(ctx, repository.HierarchyReadParams{
 		RootIDs:          params.RootIDs,
 		WorkspaceIDs:     params.WorkspaceIDs,
+		Policy:           resolvedQL.policy,
 		Filters:          filters,
 		MaxDepth:         params.MaxDepth,
 		PerRootLimit:     params.PerRootLimit,
@@ -895,6 +943,7 @@ func (s *ItemCRUDService) LevelCountsContext(ctx context.Context, params ListWit
 	}
 	return s.repo.CountByHierarchyLevelContext(ctx, ItemListParams{
 		WorkspaceIDs: params.WorkspaceIDs,
+		Policy:       resolvedQL.policy,
 		Filters:      filters,
 	})
 }

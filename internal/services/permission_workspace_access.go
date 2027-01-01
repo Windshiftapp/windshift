@@ -9,6 +9,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -69,6 +70,44 @@ func (ps *PermissionService) AccessibleWorkspaceIDKeys(userID int) ([]repository
 		return nil, err
 	}
 	return append([]repository.IDKey(nil), pairs...), nil
+}
+
+// WorkspacePolicy returns an immutable workspace-policy snapshot derived from
+// the same effective-permission cache as AccessibleWorkspaceIDs. The
+// generation is captured with the snapshot so a prepared query can reject a
+// plan after a permission invalidation.
+func (ps *PermissionService) WorkspacePolicy(userID int) (queryauth.WorkspacePolicy, error) {
+	for attempt := 0; attempt < 3; attempt++ {
+		generation := ps.cacheGeneration.Load()
+		permissions, err := ps.effectivePermissionSnapshot(userID)
+		if err != nil {
+			return queryauth.WorkspacePolicy{}, fmt.Errorf("load workspace policy for user %d: %w", userID, err)
+		}
+		activePairs, err := ps.activeWorkspacePairs()
+		if err != nil {
+			return queryauth.WorkspacePolicy{}, fmt.Errorf("load active workspaces for policy: %w", err)
+		}
+		table := ps.everyoneTableFor(permissions)
+		if ps.cacheGeneration.Load() != generation {
+			continue
+		}
+		ids := make([]int, 0, len(activePairs))
+		if !permissions.IsSystemAdmin {
+			for _, pair := range activePairs {
+				if workspacePermissionResolved(permissions, table, pair.ID, models.PermissionItemView) {
+					ids = append(ids, pair.ID)
+				}
+			}
+		}
+		return queryauth.NewWorkspacePolicy(ids, permissions.IsSystemAdmin, generation), nil
+	}
+	return queryauth.WorkspacePolicy{}, fmt.Errorf("workspace policy changed while resolving user %d", userID)
+}
+
+// WorkspacePolicyCurrent reports whether the cache generation still matches a
+// previously resolved workspace-policy snapshot.
+func (ps *PermissionService) WorkspacePolicyCurrent(policy queryauth.WorkspacePolicy) bool {
+	return policy.Generation() == ps.cacheGeneration.Load()
 }
 
 func (ps *PermissionService) accessibleWorkspacePairs(userID int) ([]repository.IDKey, error) {

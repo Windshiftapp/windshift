@@ -21,6 +21,7 @@ import (
 	"windshift/internal/middleware"
 	"windshift/internal/models"
 	"windshift/internal/plugins"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/restapi"
 	"windshift/internal/sanitize"
@@ -54,6 +55,7 @@ type PortalHandler struct {
 	publication          *services.KnowledgePublicationService
 	kbSignals            *services.KBSignalService
 	channelService       *services.ChannelService
+	permissionService    *services.PermissionService
 }
 
 // SetKnowledgePublicationService wires the resolver for workspace pages
@@ -120,6 +122,12 @@ func (h *PortalHandler) SetEventCoordinator(ec *services.EventCoordinator) {
 // report whether the viewer may customize this portal.
 func (h *PortalHandler) SetChannelService(s *services.ChannelService) {
 	h.channelService = s
+}
+
+// SetPermissionService wires workspace access lookups for portal CQL nested
+// item queries.
+func (h *PortalHandler) SetPermissionService(s *services.PermissionService) {
+	h.permissionService = s
 }
 
 // getClientIP extracts the client IP with proxy validation
@@ -228,6 +236,43 @@ func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Sessio
 		return nil
 	}
 	return session
+}
+
+// portalCQLAssetPolicy resolves the independent portal set boundary for the
+// checked report/field and the opener's cached workspace-policy snapshot for
+// nested item predicates.
+func (h *PortalHandler) portalCQLAssetPolicy(ctx context.Context, setID int) (*queryauth.AssetPolicy, error) {
+	var workspacePolicy queryauth.WorkspacePolicy
+	var userID *int
+	if session, ok := ctx.Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil {
+		id := session.UserID
+		userID = &id
+	} else if customerID, ok := ctx.Value(middleware.ContextKeyPortalCustomerID).(int); ok && customerID > 0 {
+		linked, err := repository.NewPortalCustomerRepository(h.db).UserID(ctx, customerID)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return nil, err
+		}
+		userID = linked
+	}
+	if userID != nil && h.permissionService != nil {
+		resolved := false
+		for attempt := 0; attempt < 3; attempt++ {
+			policy, err := h.permissionService.WorkspacePolicy(*userID)
+			if err != nil {
+				return nil, err
+			}
+			if h.permissionService.WorkspacePolicyCurrent(policy) {
+				workspacePolicy = policy
+				resolved = true
+				break
+			}
+		}
+		if !resolved {
+			return nil, fmt.Errorf("workspace policy changed while preparing portal query for user %d", *userID)
+		}
+	}
+	policy := queryauth.NewAssetPolicy([]int{setID}, workspacePolicy)
+	return &policy, nil
 }
 
 // getAuthFromContext extracts auth info from context (set by RequirePortalAuth middleware)

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 )
 
 const defaultHierarchyPerRootLimit = 100
@@ -22,6 +23,7 @@ type HierarchyLevelCount struct {
 type HierarchyReadParams struct {
 	RootIDs          []int
 	WorkspaceIDs     []int
+	Policy           *queryauth.WorkspacePolicy
 	Filters          ItemFilters
 	MaxDepth         int // 0 = unlimited
 	PerRootLimit     int // <=0 = default 100
@@ -98,12 +100,14 @@ func (r *ItemRepository) HasChildrenByItemIDContext(ctx context.Context, itemIDs
 // CountByHierarchyLevelContext returns the filtered item count per item-type
 // hierarchy level. Levels with no matches are omitted.
 func (r *ItemRepository) CountByHierarchyLevelContext(ctx context.Context, params ItemListParams) ([]HierarchyLevelCount, error) {
-	whereClause, args := r.buildWhereClause(params)
-	query := `SELECT COALESCE(it.hierarchy_level, 0) AS level, COALESCE(hl.name, '') AS name, COUNT(*) AS total ` +
-		ItemListFilterFromClause() +
-		` LEFT JOIN hierarchy_levels hl ON hl.level = COALESCE(it.hierarchy_level, 0) ` +
-		whereClause +
-		` GROUP BY COALESCE(it.hierarchy_level, 0), hl.name ORDER BY level`
+	whereClause, whereArgs := r.buildWhereClause(params)
+	policyDefs, policyArgs := policyCTEDefs(params.Policy, nil, r.db.GetDriverName())
+	query := withPolicyCTE(policyDefs, `SELECT COALESCE(it.hierarchy_level, 0) AS level, COALESCE(hl.name, '') AS name, COUNT(*) AS total `+
+		ItemListFilterFromClause()+
+		` LEFT JOIN hierarchy_levels hl ON hl.level = COALESCE(it.hierarchy_level, 0) `+
+		whereClause+
+		` GROUP BY COALESCE(it.hierarchy_level, 0), hl.name ORDER BY level`)
+	args := prependPolicyCTEArgs(policyArgs, whereArgs)
 	rows, err := r.db.QueryReadContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count hierarchy levels: %w", err)
@@ -188,6 +192,9 @@ func (r *ItemRepository) HierarchyDescendantsContext(ctx context.Context, params
 		" FROM ranked WHERE rn > ? AND rn <= ?)" +
 		hydrateItemPage(r.groupPageContext(), params.OmitDescriptions, ", hierarchy_root_id, hierarchy_depth, hierarchy_root_total") +
 		" ORDER BY hierarchy_root_id, hierarchy_depth, i.frac_index"
+	policyDefs, policyArgs := policyCTEDefs(params.Policy, nil, r.db.GetDriverName())
+	query = withPolicyCTE(policyDefs, query)
+	args = prependPolicyCTEArgs(policyArgs, args)
 
 	rows, err := r.db.QueryReadContext(ctx, query, args...)
 	if err != nil {

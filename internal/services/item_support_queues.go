@@ -355,6 +355,7 @@ func (s *ItemApplicationService) fillQueueCounts(ctx context.Context, userID int
 		}
 		queries = append(queries, repository.QueueCountQuery{
 			Key:     strconv.Itoa(i),
+			Policy:  resolved.policy,
 			Filters: repository.ItemFilters{QLQuery: resolved.sql, QLArgs: resolved.args},
 		})
 	}

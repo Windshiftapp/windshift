@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"windshift/internal/queryauth"
 )
 
 // SQLGenerator converts QL AST to SQL WHERE clause
@@ -23,6 +25,9 @@ type SQLGenerator struct {
 	evaluationTime        time.Time      // Captured once per top-level SQL generation
 	itemWorkspaceScope    []int
 	itemWorkspaceScoped   bool
+	itemWorkspaceRelation queryauth.RelationRef
+	assetSetRelation      queryauth.RelationRef
+	assetSetScoped        bool
 }
 
 // NewSQLGenerator creates an outer work-item query generator. A nil field map
@@ -70,6 +75,64 @@ func (g *SQLGenerator) EnableLegacyCustomFieldNameFallback() {
 	g.legacyNameKeyFallback = true
 }
 
+// WithItemWorkspaceScope restricts nested item queries and parent lookups to
+// the given workspaces. An empty scope permits no items.
+func (g *SQLGenerator) WithItemWorkspaceScope(workspaceIDs []int) *SQLGenerator {
+	local := *g
+	local.itemWorkspaceScope = append([]int{}, workspaceIDs...)
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceRelation = queryauth.RelationRef{}
+	return &local
+}
+
+// WithItemWorkspaceRelation restricts item queries and parent lookups to a
+// repository-supplied workspace-policy relation.
+func (g *SQLGenerator) WithItemWorkspaceRelation(relation queryauth.RelationRef) *SQLGenerator {
+	local := *g
+	local.itemWorkspaceRelation = relation
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceScope = nil
+	return &local
+}
+
+// WithAssetSetRelation restricts asset queries to a repository-supplied
+// asset-set-policy relation.
+func (g *SQLGenerator) WithAssetSetRelation(relation queryauth.RelationRef) *SQLGenerator {
+	local := *g
+	local.assetSetRelation = relation
+	local.assetSetScoped = true
+	return &local
+}
+
+func (g *SQLGenerator) workspacePredicate(column string) (predicate string, args []any, ok bool) {
+	if g.itemWorkspaceRelation.Valid() {
+		return fmt.Sprintf("%s IN (SELECT id FROM %s)", column, g.itemWorkspaceRelation.Name()), nil, true
+	}
+	if !g.itemWorkspaceScoped && g.itemWorkspaceScope == nil {
+		return "", nil, false
+	}
+	if len(g.itemWorkspaceScope) == 0 {
+		return "1 = 0", nil, true
+	}
+	placeholders := make([]string, len(g.itemWorkspaceScope))
+	args = make([]any, 0, len(g.itemWorkspaceScope))
+	for i, id := range g.itemWorkspaceScope {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	return fmt.Sprintf("%s IN (%s)", column, strings.Join(placeholders, ",")), args, true
+}
+
+func (g *SQLGenerator) assetSetPredicate(column string) (string, bool) {
+	if !g.assetSetScoped {
+		return "", false
+	}
+	if g.assetSetRelation.Valid() {
+		return fmt.Sprintf("%s IN (SELECT id FROM %s)", column, g.assetSetRelation.Name()), true
+	}
+	return "1 = 0", true
+}
+
 // jsonExtract returns a DB-specific JSON expression for the named field.
 // PostgreSQL binds the name as a parameter, but SQLite has no bind point in
 // the JSON path and inlines it, so callers must pass a name that already
@@ -111,27 +174,51 @@ func (g *SQLGenerator) GenerateSQLAt(ast *ASTNode, evaluationTime time.Time) (sq
 	local := *g
 	local.evaluationTime = evaluationTime.UTC()
 	clause, args, err := local.generateNode(ast)
-	if err != nil || !local.itemWorkspaceScoped || local.entityType != EntityTypeItem {
+	if err != nil {
 		return clause, args, err
 	}
-	if len(local.itemWorkspaceScope) == 0 {
-		return "1 = 0", nil, nil
+	switch local.entityType {
+	case EntityTypeItem:
+		if !local.itemWorkspaceScoped && !local.itemWorkspaceRelation.Valid() {
+			return clause, args, nil
+		}
+		predicate, scopeArgs, ok := local.workspacePredicate(local.aliasPrefix + "i.workspace_id")
+		if !ok {
+			return clause, args, nil
+		}
+		if predicate == "1 = 0" {
+			if clause == "" {
+				return "1 = 0", nil, nil
+			}
+			return fmt.Sprintf("(%s) AND 1 = 0", clause), args, nil
+		}
+		args = append(args, scopeArgs...)
+		return fmt.Sprintf("(%s) AND %s", clause, predicate), args, nil
+	case EntityTypeAsset:
+		predicate, ok := local.assetSetPredicate("a.set_id")
+		if !ok {
+			return clause, args, nil
+		}
+		if predicate == "1 = 0" {
+			if clause == "" {
+				return "1 = 0", nil, nil
+			}
+			return fmt.Sprintf("(%s) AND 1 = 0", clause), args, nil
+		}
+		return fmt.Sprintf("(%s) AND %s", clause, predicate), args, nil
+	default:
+		return clause, args, nil
 	}
-	placeholders := make([]string, len(local.itemWorkspaceScope))
-	for i, id := range local.itemWorkspaceScope {
-		placeholders[i] = "?"
-		args = append(args, id)
-	}
-	return fmt.Sprintf("(%s) AND %si.workspace_id IN (%s)", clause, local.aliasPrefix, strings.Join(placeholders, ",")), args, nil
 }
 
 // innerGenerator builds the generator for a nested item query. Nested queries
-// have no permission filter of their own, so they always apply a known scope.
+// have no permission filter of their own, so an omitted scope fails closed.
 func (g *SQLGenerator) innerGenerator(fields CustomFieldMap) *SQLGenerator {
 	inner := NewInnerSQLGenerator(g.workspaceMap, fields, g.dbDriver)
 	inner.legacyNameKeyFallback = g.legacyNameKeyFallback
-	inner.itemWorkspaceScope = g.itemWorkspaceScope
-	inner.itemWorkspaceScoped = g.itemWorkspaceScoped || g.itemWorkspaceScope != nil
+	inner.itemWorkspaceScope = append([]int{}, g.itemWorkspaceScope...)
+	inner.itemWorkspaceRelation = g.itemWorkspaceRelation
+	inner.itemWorkspaceScoped = true
 	return inner
 }
 
@@ -191,15 +278,16 @@ func (g *SQLGenerator) generateNullCheck(node *ASTNode) (sql string, args []any,
 				}
 				return "NOT " + expr, nil, nil
 			case CFKindLinking:
-				sourceID := g.aliasPrefix + "i.id"
+				currentSide, otherSide, currentType, otherType := g.linkingSides(info)
+				endpoint, endpointArgs := g.linkingEndpointFilter(otherType, otherSide)
 				expr := fmt.Sprintf(
-					"EXISTS (SELECT 1 FROM item_links il WHERE il.source_type = 'item' AND il.source_id = %s AND il.custom_field_id = %d)",
-					sourceID, info.ID,
+					"EXISTS (SELECT 1 FROM item_links il WHERE il.%s = 'item' AND il.%s = %si.id AND il.custom_field_id = %d AND %s)",
+					currentType, currentSide, g.aliasPrefix, info.ID, endpoint,
 				)
 				if negated {
-					return expr, nil, nil
+					return expr, endpointArgs, nil
 				}
-				return "NOT " + expr, nil, nil
+				return "NOT " + expr, endpointArgs, nil
 			case CFKindReference:
 				column := g.customFieldColumn()
 				directExprs, nestedExprs := g.referenceExtractExpressionsForInfo(column, info)
@@ -1304,6 +1392,9 @@ func (g *SQLGenerator) generateFunction(node *ASTNode) (sql string, args []any, 
 
 	case "childrenof":
 		// childrenOf("ql query") - Find all descendants of items matching the inner query
+		if g.entityType == EntityTypeAsset {
+			return "", nil, fmt.Errorf("childrenOf() is only supported inside item expressions")
+		}
 		if len(node.Arguments) != 1 {
 			return "", nil, fmt.Errorf("childrenOf() requires exactly 1 argument (QL query string)")
 		}
@@ -1336,6 +1427,17 @@ func (g *SQLGenerator) generateFunction(node *ASTNode) (sql string, args []any, 
 		// Base case: find direct children of items matching the inner query
 		// Recursive case: find children of those children
 		// Note: Uses inner_ prefix for all table aliases to avoid collision with outer query's aliases
+		workspaceFilter := ""
+		recursiveWorkspaceFilter := ""
+		var childScopeArgs, recursiveScopeArgs []any
+		if predicate, predicateArgs, ok := g.workspacePredicate("child.workspace_id"); ok {
+			workspaceFilter = " AND " + predicate
+			childScopeArgs = predicateArgs
+		}
+		if predicate, predicateArgs, ok := g.workspacePredicate("rec_i.workspace_id"); ok {
+			recursiveWorkspaceFilter = " WHERE " + predicate
+			recursiveScopeArgs = predicateArgs
+		}
 		sql := fmt.Sprintf(`%si.id IN (
 			WITH RECURSIVE descendants AS (
 				-- Base case: direct children of items matching the inner query
@@ -1354,16 +1456,19 @@ func (g *SQLGenerator) generateFunction(node *ASTNode) (sql string, args []any, 
 					LEFT JOIN status_categories inner_sc ON inner_st.category_id = inner_sc.id
 					LEFT JOIN priorities inner_pri ON inner_i.priority_id = inner_pri.id
 					WHERE %s
-				)
+				)%s
 				UNION ALL
 				-- Recursive case: children of descendants
 				SELECT rec_i.id FROM items rec_i
-				JOIN descendants d ON rec_i.parent_id = d.id
+				JOIN descendants d ON rec_i.parent_id = d.id%s
 			)
 			SELECT id FROM descendants
-		)`, g.aliasPrefix, innerSQL)
+		)`, g.aliasPrefix, innerSQL, workspaceFilter, recursiveWorkspaceFilter)
 
-		return sql, innerArgs, nil
+		args := append([]any{}, innerArgs...)
+		args = append(args, childScopeArgs...)
+		args = append(args, recursiveScopeArgs...)
+		return sql, args, nil
 
 	case "linkedof":
 		// Dispatch based on entity type
@@ -2049,7 +2154,33 @@ func (g *SQLGenerator) generateMultiselectCustomFieldInExpression(node *ASTNode,
 // mirror fields (link rows live under MirrorOfFieldID with source/target
 // swapped). AllowedTargetTypes, when present, constrains the type column on
 // the opposite side to prevent cross-entity target_id collisions.
-func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders string) string {
+func (g *SQLGenerator) linkingSides(info CustomFieldInfo) (currentSide, otherSide, currentType, otherType string) {
+	currentSide, otherSide, currentType, otherType = "source_id", "target_id", "source_type", "target_type"
+	if info.MirrorOfFieldID > 0 {
+		currentSide, otherSide = otherSide, currentSide
+		currentType, otherType = otherType, currentType
+	}
+	return currentSide, otherSide, currentType, otherType
+}
+
+func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string) (filter string, args []any) {
+	itemScope, itemArgs, ok := g.workspacePredicate("li.workspace_id")
+	if !ok {
+		itemScope, itemArgs = "1 = 0", nil
+	}
+	clauses := []string{
+		fmt.Sprintf("(il.%s = 'item' AND il.%s IN (SELECT li.id FROM items li WHERE %s))", otherType, otherSide, itemScope),
+	}
+	if g.assetSetRelation.Valid() {
+		clauses = append(clauses, fmt.Sprintf(
+			"(il.%s = 'asset' AND il.%s IN (SELECT la.id FROM assets la WHERE la.set_id IN (SELECT id FROM %s)))",
+			otherType, otherSide, g.assetSetRelation.Name(),
+		))
+	}
+	return "(" + strings.Join(clauses, " OR ") + ")", itemArgs
+}
+
+func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders string) (expr string, args []any) {
 	currentItemID := g.aliasPrefix + "i.id"
 	customFieldID := info.ID
 	if info.MirrorOfFieldID > 0 {
@@ -2058,11 +2189,7 @@ func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders s
 	// Primary: current item is the SOURCE; user-supplied value matches target_id.
 	// Mirror: current item is the TARGET; user-supplied value matches source_id.
 	// The non-current side gets the type constraint when AllowedTargetTypes is set.
-	currentSide, otherSide, currentType, otherType := "source_id", "target_id", "source_type", "target_type"
-	if info.MirrorOfFieldID > 0 {
-		currentSide, otherSide = otherSide, currentSide
-		currentType, otherType = otherType, currentType
-	}
+	currentSide, otherSide, currentType, otherType := g.linkingSides(info)
 	clauses := []string{
 		fmt.Sprintf("il.%s = 'item'", currentType),
 		fmt.Sprintf("il.%s = %s", currentSide, currentItemID),
@@ -2072,7 +2199,9 @@ func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders s
 	if typeFilter := linkingTargetTypeFilter(otherType, info.AllowedTargetTypes); typeFilter != "" {
 		clauses = append(clauses, typeFilter)
 	}
-	return "EXISTS (SELECT 1 FROM item_links il WHERE " + strings.Join(clauses, " AND ") + ")"
+	endpoint, endpointArgs := g.linkingEndpointFilter(otherType, otherSide)
+	clauses = append(clauses, endpoint)
+	return "EXISTS (SELECT 1 FROM item_links il WHERE " + strings.Join(clauses, " AND ") + ")", endpointArgs
 }
 
 // linkingTargetTypeFilter returns a SQL clause constraining the link's type
@@ -2133,7 +2262,8 @@ func (g *SQLGenerator) generateLinkingCustomFieldComparison(node *ASTNode, info 
 	if len(rightArgs) == 0 {
 		return "", nil, errors.New("linking custom field comparison requires a bound value")
 	}
-	expr := g.linkingSubquery(info, "?")
+	expr, endpointArgs := g.linkingSubquery(info, "?")
+	rightArgs = append(rightArgs, endpointArgs...)
 	switch node.Operator {
 	case "=":
 		return expr, rightArgs, nil
@@ -2155,7 +2285,8 @@ func (g *SQLGenerator) generateLinkingCustomFieldInExpression(node *ASTNode, inf
 		placeholders = append(placeholders, "?")
 		args = append(args, g.convertLiteral(v))
 	}
-	expr := g.linkingSubquery(info, strings.Join(placeholders, ", "))
+	expr, endpointArgs := g.linkingSubquery(info, strings.Join(placeholders, ", "))
+	args = append(args, endpointArgs...)
 	if strings.EqualFold(node.Operator, "NOT IN") {
 		return "NOT " + expr, args, nil
 	}

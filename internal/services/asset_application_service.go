@@ -13,6 +13,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/sanitize"
 )
@@ -960,6 +961,27 @@ func (s *AssetApplicationService) ListAssets(userID, setID int, filter repositor
 		return nil, 0, err
 	}
 	filter.SetID = setID
+	if s.permissions == nil {
+		return nil, 0, fmt.Errorf("workspace policy resolver unavailable")
+	}
+	var workspacePolicy queryauth.WorkspacePolicy
+	resolvedPolicy := false
+	for attempt := 0; attempt < 3; attempt++ {
+		policy, err := s.permissions.WorkspacePolicy(userID)
+		if err != nil {
+			return nil, 0, err
+		}
+		if s.permissions.WorkspacePolicyCurrent(policy) {
+			workspacePolicy = policy
+			resolvedPolicy = true
+			break
+		}
+	}
+	if !resolvedPolicy {
+		return nil, 0, fmt.Errorf("workspace policy changed while preparing asset query for user %d", userID)
+	}
+	assetPolicy := queryauth.NewAssetPolicy([]int{setID}, workspacePolicy)
+	filter.Policy = &assetPolicy
 	if ql != "" {
 		setMap, err := s.repo.GetCQLSetMap()
 		if err != nil {
@@ -977,11 +999,8 @@ func (s *AssetApplicationService) ListAssets(userID, setID int, filter repositor
 		if err != nil {
 			return nil, 0, err
 		}
-		workspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(userID)
-		if err != nil {
-			return nil, 0, err
-		}
-		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, assetFields, itemFields, s.db.GetDriverName()).WithItemWorkspaceScope(workspaceIDs)
+		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, assetFields, itemFields, s.db.GetDriverName()).
+			WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
 		resolved := cql.SubstituteFunctions(ql, cql.UserContext(userID))
 		filter.CQLSQL, filter.CQLArgs, err = evaluator.EvaluateToSQL(resolved)
 		if err != nil {

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"windshift/internal/cql"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/services"
 )
@@ -120,6 +122,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 
 	var filterSQL string
 	var filterArgs []any
+	var statsPolicy *queryauth.WorkspacePolicy
 	if strings.TrimSpace(vqlQuery) != "" {
 		workspaceMap, err := h.buildWorkspaceMap()
 		if err != nil {
@@ -137,6 +140,28 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithVisibleWorkspaces(visibleWorkspaceIDs)
+		if h.permissionService != nil {
+			var policy queryauth.WorkspacePolicy
+			resolvedPolicy := false
+			for attempt := 0; attempt < 3; attempt++ {
+				candidate, policyErr := h.permissionService.WorkspacePolicy(authUser.ID)
+				if policyErr != nil {
+					respondInternalError(w, r, policyErr)
+					return
+				}
+				if h.permissionService.WorkspacePolicyCurrent(candidate) {
+					policy = candidate
+					resolvedPolicy = true
+					break
+				}
+			}
+			if !resolvedPolicy {
+				respondInternalError(w, r, fmt.Errorf("workspace policy changed while preparing stats query"))
+				return
+			}
+			evaluator = cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithWorkspaceRelation(queryauth.WorkspacesRelation())
+			statsPolicy = &policy
+		}
 		resolvedQuery := cql.SubstituteFunctions(vqlQuery, cql.UserContext(authUser.ID))
 		filterSQL, filterArgs, err = evaluator.EvaluateToSQL(resolvedQuery)
 		if err != nil {
@@ -165,7 +190,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	// for NULL handling, filter composition, and since-window lives in one
 	// place.
 	sinceCutoff := time.Now().AddDate(0, 0, -30)
-	itemStats, err := repository.NewItemRepository(h.db).ComputeWorkspaceItemStats(workspaceID, filterSQL, filterArgs, sinceCutoff)
+	itemStats, err := repository.NewItemRepository(h.db).ComputeWorkspaceItemStats(workspaceID, filterSQL, filterArgs, sinceCutoff, statsPolicy)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -221,7 +246,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7. Load milestone progress for active milestones referenced in this workspace
-	if repoProgress, mpErr := repository.NewPlanningRepository(h.db).GetWorkspaceMilestoneProgress(workspaceID, filterSQL, filterArgs); mpErr == nil {
+	if repoProgress, mpErr := repository.NewPlanningRepository(h.db).GetWorkspaceMilestoneProgress(workspaceID, filterSQL, filterArgs, statsPolicy); mpErr == nil {
 		milestoneProgress := make([]MilestoneStatusProgress, len(repoProgress))
 		for i, rp := range repoProgress {
 			breakdowns := make([]MilestoneStatusBreakdown, len(rp.StatusBreakdown))

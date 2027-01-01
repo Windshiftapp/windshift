@@ -46,7 +46,11 @@ func (s *ItemLinkService) ListBatch(ctx context.Context, userID int, params Batc
 		if err != nil {
 			return nil, 0, err
 		}
-		page, err := NewItemCRUDService(s.db).ListIDsWithQLPageContext(ctx, ListWithQLParams{
+		crud := NewItemCRUDService(s.db)
+		if permissions, ok := s.perm.(*PermissionService); ok {
+			crud = crud.WithPermissionService(permissions)
+		}
+		page, err := crud.ListIDsWithQLPageContext(ctx, ListWithQLParams{
 			QLQuery: params.QLQuery, WorkspaceIDs: workspaceIDs, UserID: userID,
 			Pagination: params.Page, SortBy: params.SortBy, SortAsc: params.SortAsc,
 		})

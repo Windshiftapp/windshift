@@ -57,7 +57,9 @@ func (g *SQLGenerator) resolveReference(field *ASTNode, semantics fieldSemantics
 
 func (g *SQLGenerator) matchVisibleParent(predicate string, args []any) (sql string, values []any, err error) {
 	scope := "rp.workspace_id = " + g.aliasPrefix + "i.workspace_id"
-	if g.itemWorkspaceScoped || g.itemWorkspaceScope != nil {
+	if g.itemWorkspaceRelation.Valid() {
+		scope = "rp.workspace_id IN (SELECT id FROM " + g.itemWorkspaceRelation.Name() + ")"
+	} else if g.itemWorkspaceScoped || g.itemWorkspaceScope != nil {
 		if len(g.itemWorkspaceScope) == 0 {
 			return "1 = 0", nil, nil
 		}

@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"windshift/internal/queryauth"
 )
 
 // --- Workspace statistics aggregations --------------------------------------
@@ -43,7 +45,17 @@ type WorkspaceItemStats struct {
 // distribution over `since`, project statistics over `since`, priority
 // breakdown over `since`). All five share the workspace-id filter and the
 // optional VQL-derived `filterSQL` + `filterArgs`.
-func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL string, filterArgs []any, since time.Time) (*WorkspaceItemStats, error) {
+func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL string, filterArgs []any, since time.Time, policies ...*queryauth.WorkspacePolicy) (*WorkspaceItemStats, error) {
+	var policy *queryauth.WorkspacePolicy
+	if len(policies) > 0 {
+		policy = policies[0]
+	}
+	applyPolicy := func(query string, args []any) (string, []any) {
+		if policy == nil {
+			return query, args
+		}
+		return ApplyWorkspacePolicyCTE(query, args, *policy, r.db.GetDriverName())
+	}
 	stats := &WorkspaceItemStats{
 		ItemsByStatusCategory:  make(map[string]int),
 		AssignmentDistribution: []WorkspaceStatsAssignment{},
@@ -61,6 +73,7 @@ func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL st
 		totalQuery += " AND (" + filterSQL + ")"
 		totalArgs = append(totalArgs, filterArgs...)
 	}
+	totalQuery, totalArgs = applyPolicy(totalQuery, totalArgs)
 	if err := r.db.QueryRow(totalQuery, totalArgs...).Scan(&stats.TotalItems); err != nil {
 		return nil, fmt.Errorf("count workspace items: %w", err)
 	}
@@ -76,6 +89,7 @@ func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL st
 		statusArgs = append(statusArgs, filterArgs...)
 	}
 	statusQuery += ` GROUP BY sc.name`
+	statusQuery, statusArgs = applyPolicy(statusQuery, statusArgs)
 	rows, err := r.db.Query(statusQuery, statusArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("status category breakdown: %w", err)
@@ -118,6 +132,7 @@ func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL st
 		GROUP BY i.assignee_id, u.username, u.first_name, u.last_name
 		ORDER BY item_count DESC
 		LIMIT 10`
+	assignmentQuery, assignmentArgs = applyPolicy(assignmentQuery, assignmentArgs)
 	assignRows, err := r.db.Query(assignmentQuery, assignmentArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("assignment distribution: %w", err)
@@ -159,6 +174,7 @@ func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL st
 		GROUP BY tp.id, tp.name, tp.color
 		ORDER BY item_count DESC
 		LIMIT 10`
+	projectQuery, projectArgs = applyPolicy(projectQuery, projectArgs)
 	projectRows, err := r.db.Query(projectQuery, projectArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("project statistics: %w", err)
@@ -195,6 +211,7 @@ func (r *ItemRepository) ComputeWorkspaceItemStats(workspaceID int, filterSQL st
 		priorityArgs = append(priorityArgs, filterArgs...)
 	}
 	priorityQuery += ` GROUP BY pri.name`
+	priorityQuery, priorityArgs = applyPolicy(priorityQuery, priorityArgs)
 	priorityRows, err := r.db.Query(priorityQuery, priorityArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("priority breakdown: %w", err)

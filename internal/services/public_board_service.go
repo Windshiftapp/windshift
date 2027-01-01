@@ -32,7 +32,7 @@ func NewPublicBoardService(db database.Database, permissions *PermissionService)
 	return &PublicBoardService{
 		boards: repository.NewPublicBoardRepository(db), configs: repository.NewBoardConfigurationRepository(db),
 		items: repository.NewItemRepository(db), labels: repository.NewLabelRepository(db),
-		milestones: repository.NewMilestoneAttachRepository(db), crud: NewItemCRUDService(db),
+		milestones: repository.NewMilestoneAttachRepository(db), crud: NewItemCRUDService(db).WithPermissionService(permissions),
 		scope: NewPublicBoardScopeService(db, permissions), permissions: permissions,
 	}
 }

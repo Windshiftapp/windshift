@@ -11,6 +11,7 @@ import (
 	"windshift/internal/cql"
 	"windshift/internal/itemevents"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 )
 
 type statusInfo struct {
@@ -152,7 +153,7 @@ func (e *Engine) loadConfig(ctx context.Context, workspaceID, generation int) (*
 	if workspaceKey != "" {
 		workspaceMap[strings.ToLower(workspaceKey)] = workspaceID
 	}
-	generator := cql.NewSQLGenerator(workspaceMap, customFields, e.db.GetDriverName())
+	generator := cql.NewSQLGenerator(workspaceMap, customFields, e.db.GetDriverName()).WithItemWorkspaceRelation(queryauth.WorkspacesRelation())
 	generator.EnableLegacyCustomFieldNameFallback()
 
 	config := &compiledConfig{

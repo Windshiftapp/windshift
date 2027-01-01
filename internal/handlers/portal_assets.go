@@ -15,6 +15,7 @@ import (
 
 	"windshift/internal/cql"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/restapi"
 	"windshift/internal/sanitize"
@@ -305,6 +306,12 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 	}
 	cqlQuery = cql.SubstituteFunctions(cqlQuery, fnCtx)
 
+	reportPolicy, policyErr := h.portalCQLAssetPolicy(ctx, report.AssetSetID)
+	if policyErr != nil {
+		respondInternalError(w, r, fmt.Errorf("failed to resolve portal query policy: %w", policyErr))
+		return
+	}
+
 	// Evaluate CQL (if any) to a SQL fragment against the assets table.
 	var cqlSQL string
 	var cqlArgs []any
@@ -330,7 +337,8 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 			respondInternalError(w, r, fmt.Errorf("failed to load item custom field mapping: %w", icErr))
 			return
 		}
-		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName())
+		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName()).
+			WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
 		var evalErr error
 		cqlSQL, cqlArgs, evalErr = evaluator.EvaluateToSQL(cqlQuery)
 		if evalErr != nil {
@@ -366,12 +374,12 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 	allowedCustomFieldKeys := allowedPortalCustomFieldKeys(columns)
 
 	assetRepo := repository.NewAssetRepository(h.db)
-	assets, err := assetRepo.ListPortalReportAssets(ctx, report.AssetSetID, cqlSQL, cqlArgs, perPage, offset, allowedCustomFieldKeys)
+	assets, err := assetRepo.ListPortalReportAssets(ctx, report.AssetSetID, cqlSQL, cqlArgs, reportPolicy, perPage, offset, allowedCustomFieldKeys)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
-	total, err := assetRepo.CountPortalReportAssets(ctx, report.AssetSetID, cqlSQL, cqlArgs)
+	total, err := assetRepo.CountPortalReportAssets(ctx, report.AssetSetID, cqlSQL, cqlArgs, reportPolicy)
 	if err != nil {
 		slog.Warn("failed to get asset count", slog.Any("error", err))
 	}
@@ -452,16 +460,20 @@ func (h *PortalHandler) portalAssetCQLSQL(
 	setID int,
 	query string,
 	portalCustomerID, customerOrgID *int,
-) (cqlSQL string, arguments []any, err error) {
+) (cqlSQL string, arguments []any, policy *queryauth.AssetPolicy, err error) {
+	policy, err = h.portalCQLAssetPolicy(ctx, setID)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("failed to resolve portal query policy: %w", err)
+	}
 	if strings.TrimSpace(query) == "" {
-		return "", nil, nil
+		return "", nil, policy, nil
 	}
 
 	fnCtx := cql.FunctionContext{CustomerID: portalCustomerID, OrganisationID: customerOrgID}
 	if portalCustomerID != nil {
-		userID, err := repository.NewPortalCustomerRepository(h.db).UserID(ctx, *portalCustomerID)
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
-			return "", nil, err
+		userID, userErr := repository.NewPortalCustomerRepository(h.db).UserID(ctx, *portalCustomerID)
+		if userErr != nil && !errors.Is(userErr, repository.ErrNotFound) {
+			return "", nil, nil, userErr
 		}
 		if userID != nil {
 			fnCtx.UserID = userID
@@ -474,22 +486,27 @@ func (h *PortalHandler) portalAssetCQLSQL(
 	assetRepo := repository.NewAssetRepository(h.db)
 	setMap, err := assetRepo.GetCQLSetMap()
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to load set mapping: %w", err)
+		return "", nil, nil, fmt.Errorf("failed to load set mapping: %w", err)
 	}
 	workspaceMap, err := repository.NewWorkspaceRepository(h.db).ListNameKeyToIDMap()
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to load workspace mapping: %w", err)
+		return "", nil, nil, fmt.Errorf("failed to load workspace mapping: %w", err)
 	}
 	customFieldMap, err := assetRepo.GetCQLCustomFieldMap(setID)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to load custom field mapping: %w", err)
+		return "", nil, nil, fmt.Errorf("failed to load custom field mapping: %w", err)
 	}
 	itemCustomFieldMap, err := repository.NewItemRepository(h.db).GetCQLCustomFieldMap()
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to load item custom field mapping: %w", err)
+		return "", nil, nil, fmt.Errorf("failed to load item custom field mapping: %w", err)
 	}
-	evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName())
-	return evaluator.EvaluateToSQL(query)
+	evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName()).
+		WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
+	cqlSQL, arguments, err = evaluator.EvaluateToSQL(query)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return cqlSQL, arguments, policy, nil
 }
 
 // portalReportCQLSQL evaluates a report's CQL against its own set.
@@ -497,7 +514,7 @@ func (h *PortalHandler) portalReportCQLSQL(
 	ctx context.Context,
 	report *models.AssetReport,
 	portalCustomerID, customerOrgID *int,
-) (cqlSQL string, arguments []any, err error) {
+) (cqlSQL string, arguments []any, policy *queryauth.AssetPolicy, err error) {
 	return h.portalAssetCQLSQL(ctx, report.AssetSetID, report.CQLQuery, portalCustomerID, customerOrgID)
 }
 
@@ -520,7 +537,7 @@ func (h *PortalHandler) resolvePortalAsset(
 	reports := reportsBySet[assetSetID]
 	for i := range reports {
 		report := &reports[i]
-		cqlSQL, cqlArgs, err := h.portalReportCQLSQL(ctx, report, portalCustomerID, customerOrgID)
+		cqlSQL, cqlArgs, policy, err := h.portalReportCQLSQL(ctx, report, portalCustomerID, customerOrgID)
 		if err != nil {
 			return nil, err
 		}
@@ -532,7 +549,7 @@ func (h *PortalHandler) resolvePortalAsset(
 			query = "a.id = ?"
 		}
 		args = append(args, assetID)
-		assets, err := repository.NewAssetRepository(h.db).ListPortalReportAssets(ctx, report.AssetSetID, query, args, 1, 0, allowedPortalCustomFieldKeys(report.ColumnConfig))
+		assets, err := repository.NewAssetRepository(h.db).ListPortalReportAssets(ctx, report.AssetSetID, query, args, policy, 1, 0, allowedPortalCustomFieldKeys(report.ColumnConfig))
 		if err != nil {
 			return nil, err
 		}
@@ -682,7 +699,7 @@ func (h *PortalHandler) validatePortalAssetCustomFields(ctx context.Context, por
 		if err != nil {
 			return fmt.Errorf("field %s: %w", key, err)
 		}
-		cqlSQL, cqlArgs, err := h.portalAssetCQLSQL(ctx, opts.AssetSetID, opts.query(), portalCustomerID, customerOrgID)
+		cqlSQL, cqlArgs, policy, err := h.portalAssetCQLSQL(ctx, opts.AssetSetID, opts.query(), portalCustomerID, customerOrgID)
 		if err != nil {
 			return fmt.Errorf("resolve asset field %s filter: %w", key, err)
 		}
@@ -702,7 +719,7 @@ func (h *PortalHandler) validatePortalAssetCustomFields(ctx context.Context, por
 			}
 			filterSQL := cqlSQL + " AND a.id = ?"
 			filterArgs := append(append([]any{}, cqlArgs...), assetID)
-			matches, err := assetRepo.ListPortalReportAssets(ctx, opts.AssetSetID, filterSQL, filterArgs, 1, 0, nil)
+			matches, err := assetRepo.ListPortalReportAssets(ctx, opts.AssetSetID, filterSQL, filterArgs, policy, 1, 0, nil)
 			if err != nil {
 				return fmt.Errorf("resolve asset field %s: %w", key, err)
 			}
@@ -955,13 +972,13 @@ func (h *PortalHandler) searchPortalAssetField(w http.ResponseWriter, r *http.Re
 	}
 
 	portalCustomerID, customerOrgID := h.portalAssetFilterIdentity(ctx, r, channel.ID)
-	cqlSQL, cqlArgs, err := h.portalAssetCQLSQL(ctx, options.AssetSetID, options.query(), portalCustomerID, customerOrgID)
+	cqlSQL, cqlArgs, policy, err := h.portalAssetCQLSQL(ctx, options.AssetSetID, options.query(), portalCustomerID, customerOrgID)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
 	}
 	filterSQL, filterArgs := portalAssetTextFilter(cqlSQL, cqlArgs, query)
-	assets, err := assetRepo.ListPortalReportAssets(ctx, options.AssetSetID, filterSQL, filterArgs, limit, 0, nil)
+	assets, err := assetRepo.ListPortalReportAssets(ctx, options.AssetSetID, filterSQL, filterArgs, policy, limit, 0, nil)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return

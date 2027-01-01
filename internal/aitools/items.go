@@ -13,6 +13,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/sanitize"
 	"windshift/internal/services"
@@ -189,13 +190,36 @@ func init() {
 					args.Filter = "(" + args.Filter + ") AND " + clause
 				}
 			}
+			var workspacePolicy *queryauth.WorkspacePolicy
+			if env.PermService != nil && env.UserID > 0 {
+				resolvedPolicy := false
+				for attempt := 0; attempt < 3; attempt++ {
+					candidate, policyErr := env.PermService.WorkspacePolicy(env.UserID)
+					if policyErr != nil {
+						return nil, policyErr
+					}
+					if env.PermService.WorkspacePolicyCurrent(candidate) {
+						workspacePolicy = &candidate
+						resolvedPolicy = true
+						break
+					}
+				}
+				if !resolvedPolicy {
+					return nil, errors.New("workspace policy changed while preparing query")
+				}
+			}
 			if args.Filter != "" {
 				wsMap := workspaceLookupMap(env.DB)
 				customFieldMap, cfErr := repository.NewItemRepository(env.DB).GetCQLCustomFieldMap()
 				if cfErr != nil {
 					return map[string]string{"error": fmt.Sprintf("failed to build custom field map: %s", cfErr.Error())}, nil
 				}
-				evaluator := cql.NewEvaluator(wsMap, customFieldMap, env.DB.GetDriverName()).WithVisibleWorkspaces(env.AccessibleWorkspaceIDs)
+				evaluator := cql.NewEvaluator(wsMap, customFieldMap, env.DB.GetDriverName())
+				if workspacePolicy != nil {
+					evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
+				} else {
+					evaluator = evaluator.WithVisibleWorkspaces(env.AccessibleWorkspaceIDs)
+				}
 				resolved := cql.SubstituteFunctions(args.Filter, cql.UserContext(env.UserID))
 				cqlSQL, cqlArgs, err := evaluator.EvaluateToSQL(resolved)
 				if err != nil {
@@ -221,6 +245,7 @@ func init() {
 			}
 			items, total, err := services.NewItemCRUDService(env.DB).List(services.ItemListParams{
 				WorkspaceIDs: wsIDs,
+				Policy:       workspacePolicy,
 				Filters:      filters,
 				SortBy:       args.SortBy,
 				SortAsc:      args.Ascending,

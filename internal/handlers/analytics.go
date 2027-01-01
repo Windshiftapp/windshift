@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/services"
 )
 
@@ -98,6 +99,24 @@ func (h *AnalyticsHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) 
 		respondInternalError(w, r, err)
 		return
 	}
+	var workspacePolicy queryauth.WorkspacePolicy
+	resolvedPolicy := false
+	for attempt := 0; attempt < 3; attempt++ {
+		policy, policyErr := h.permissionService.WorkspacePolicy(user.ID)
+		if policyErr != nil {
+			respondInternalError(w, r, policyErr)
+			return
+		}
+		if h.permissionService.WorkspacePolicyCurrent(policy) {
+			workspacePolicy = policy
+			resolvedPolicy = true
+			break
+		}
+	}
+	if !resolvedPolicy {
+		respondInternalError(w, r, fmt.Errorf("workspace policy changed while preparing analytics query"))
+		return
+	}
 
 	result, err := h.analyticsService.GetAnalyticsContext(r.Context(), services.ResolveDatasetParams{
 		WorkspaceID:         workspaceID,
@@ -105,6 +124,7 @@ func (h *AnalyticsHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) 
 		QLQuery:             qlQuery,
 		UserID:              user.ID,
 		VisibleWorkspaceIDs: visibleWorkspaceIDs,
+		WorkspacePolicy:     &workspacePolicy,
 		StartDate:           startDate,
 		EndDate:             endDate,
 	})

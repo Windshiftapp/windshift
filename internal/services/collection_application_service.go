@@ -124,7 +124,7 @@ func NewCollectionApplicationService(db database.Database, permissions *Permissi
 		publicScope: NewPublicBoardScopeService(db, permissions),
 		categories:  NewEnumService(db, NewCollectionCategoryConfig()),
 		boards:      repository.NewBoardConfigurationRepository(db),
-		items:       NewItemCRUDService(db),
+		items:       NewItemCRUDService(db).WithPermissionService(permissions),
 		workspaces:  NewWorkspaceService(db),
 	}
 	if len(availability) > 0 {

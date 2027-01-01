@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"windshift/internal/queryauth"
 )
 
 // Evaluator evaluates QL queries against SQL database
@@ -66,6 +68,17 @@ func (e *Evaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) { //no
 func (e *Evaluator) WithVisibleWorkspaces(workspaceIDs []int) *Evaluator {
 	local := *e.sqlGenerator
 	local.itemWorkspaceScope = append([]int{}, workspaceIDs...)
+	local.itemWorkspaceRelation = queryauth.RelationRef{}
+	return &Evaluator{sqlGenerator: &local}
+}
+
+// WithWorkspaceRelation limits outer, nested, recursive and parent item reads
+// to a repository-supplied workspace-policy relation.
+func (e *Evaluator) WithWorkspaceRelation(relation queryauth.RelationRef) *Evaluator {
+	local := *e.sqlGenerator
+	local.itemWorkspaceRelation = relation
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceScope = nil
 	return &Evaluator{sqlGenerator: &local}
 }
 
@@ -81,6 +94,19 @@ func (e *AssetEvaluator) WithItemWorkspaceScope(workspaceIDs []int) *AssetEvalua
 	local := *e.sqlGenerator
 	local.itemWorkspaceScoped = true
 	local.itemWorkspaceScope = slices.Clone(workspaceIDs)
+	local.itemWorkspaceRelation = queryauth.RelationRef{}
+	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
+}
+
+// WithRelationPolicy limits nested item reads to workspaceRelation and outer
+// asset reads to assetSetRelation.
+func (e *AssetEvaluator) WithRelationPolicy(workspaceRelation, assetSetRelation queryauth.RelationRef) *AssetEvaluator {
+	local := *e.sqlGenerator
+	local.itemWorkspaceRelation = workspaceRelation
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceScope = nil
+	local.assetSetRelation = assetSetRelation
+	local.assetSetScoped = true
 	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
 }
 

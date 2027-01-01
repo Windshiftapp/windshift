@@ -272,7 +272,7 @@ func (r *ItemRepository) ItemGroups(ctx context.Context, params ItemListParams, 
 	for _, field := range report.Sum {
 		columns = append(columns, field.projection(plan.groupPageContext))
 	}
-	query := "SELECT " + strings.Join(columns, ", ") + " " + plan.pageFromClause + plan.pageWhereClause + order
+	query := withPolicyCTE(plan.policyCTEDefs, "SELECT "+strings.Join(columns, ", ")+" "+plan.pageFromClause+plan.pageWhereClause+order)
 	var tx database.Tx
 	var err error
 	if plan.groupPageContext {
@@ -315,7 +315,7 @@ func (r *ItemRepository) ItemGroups(ctx context.Context, params ItemListParams, 
 // sorting or transferring the other groups again.
 func (r *ItemRepository) systemGroupItems(ctx context.Context, tx database.Tx, plan itemListPagePlan, order string, report ItemReportParams, groupOffset int) (ItemGroupPage, error) {
 	page := ItemGroupPage{Groups: []ItemGroup{}, Sums: map[string][]ItemSum{}}
-	count := "SELECT COUNT(*) " + plan.pageFromClause + plan.pageWhereClause
+	count := withPolicyCTE(plan.policyCTEDefs, "SELECT COUNT(*) "+plan.pageFromClause+plan.pageWhereClause)
 	if err := tx.QueryRowContext(ctx, count, plan.pageArgs...).Scan(&page.Total); err != nil || page.Total == 0 {
 		return page, err
 	}
