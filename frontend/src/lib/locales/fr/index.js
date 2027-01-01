@@ -26,6 +26,7 @@ import dashboard from './dashboard.js';
 import mobile from './mobile.js';
 import tooltips from './tooltips.js';
 import backfill from './backfill.js';
+import migratedCopy from './migratedCopy.js';
 
 export default createLocale({
   common,
@@ -51,4 +52,5 @@ export default createLocale({
   mobile,
   backfill,
   tooltips,
+  migratedCopy,
 });

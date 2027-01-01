@@ -27,6 +27,7 @@ import dashboard from './dashboard.js';
 import zammad from './zammad.js';
 import mobile from './mobile.js';
 import tooltips from './tooltips.js';
+import migratedCopy from './migratedCopy.js';
 
 export default createLocale({
   common,
@@ -52,4 +53,5 @@ export default createLocale({
   zammad,
   mobile,
   tooltips,
+  migratedCopy,
 });
