@@ -5,6 +5,9 @@
 export default {
   // Common UI elements
   common: {
+    signIn: 'Se connecter',
+    signOut: 'Se déconnecter',
+    poweredBy: 'Propulsé par {name}',
     save: 'Enregistrer',
     saveChanges: 'Enregistrer les modifications',
     cancel: 'Annuler',

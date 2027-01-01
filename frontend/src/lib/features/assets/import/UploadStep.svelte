@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { assetImportStore } from './AssetImportStore.svelte.js';
   import Select from '../../../components/Select.svelte';
   import Input from '../../../components/Input.svelte';
@@ -64,7 +65,7 @@
 <div class="space-y-6">
   <!-- Asset Type Selection -->
   <div>
-    <div class="block text-sm mb-1.5" style="color: var(--ds-text);">Asset Type <span class="text-ds-text-danger">*</span></div>
+    <div class="block text-sm mb-1.5" style="color: var(--ds-text);">{t('assets.assetType')} <span class="text-ds-text-danger">*</span></div>
     <div class="flex items-center gap-2">
       <div class="flex-1">
         <Select
@@ -73,14 +74,14 @@
           onchange={(v) => handleTypeChange({ target: { value: v } })}
           size="small"
           disabled={ct.isOpen}
-          placeholder="Select asset type..."
+          placeholder={t('actions.config.selectAssetType')}
           options={[{ value: '', label: 'Select asset type...' }, ...target.types.map(t => ({ value: t.id, label: t.name }))]}
         />
       </div>
       {#if !ct.isOpen}
         <Button variant="ghost" size="small" onclick={() => assetImportStore.toggleCreateType()}>
           <IconPlus class="w-4 h-4" />
-          Create New Type
+          {t('migratedCopy.uploadStep.createNewType')}
         </Button>
       {/if}
     </div>
@@ -90,7 +91,7 @@
   {#if ct.isOpen}
     <div class="rounded-lg border p-4 space-y-4" style="border-color: var(--ds-border); background: var(--ds-surface-raised);">
       <div class="flex items-center justify-between">
-        <h4 class="text-sm font-medium" style="color: var(--ds-text);">Create New Asset Type</h4>
+        <h4 class="text-sm font-medium" style="color: var(--ds-text);">{t('migratedCopy.uploadStep.createNewAssetType')}</h4>
         <button
           class="p-1 rounded hover:bg-ds-background-neutral-hovered"
           onclick={() => assetImportStore.toggleCreateType()}
@@ -101,7 +102,7 @@
 
       <!-- Type Name -->
       <div>
-        <div class="block text-xs mb-1" style="color: var(--ds-text-subtle);">Type Name <span class="text-ds-text-danger">*</span></div>
+        <div class="block text-xs mb-1" style="color: var(--ds-text-subtle);">{t('itemTypes.typeName')} <span class="text-ds-text-danger">*</span></div>
         <Input
           size="small"
           placeholder="e.g. Laptop, Vehicle, License..."
@@ -119,17 +120,17 @@
           loading={ct.isLoadingSuggestions}
           onclick={() => assetImportStore.suggestFields()}
         >
-          Suggest Fields from CSV
+          {t('migratedCopy.uploadStep.suggestFieldsFromCsv')}
         </Button>
         {#if !upload.uploadId}
-          <DescriptionText>Upload a CSV file first to enable field suggestions</DescriptionText>
+          <DescriptionText>{t('migratedCopy.uploadStep.uploadACsvFileFirstToEnableFieldSuggestions')}</DescriptionText>
         {/if}
       </div>
 
       <!-- Custom Fields -->
       {#if ct.editedFields.length > 0}
         <div>
-          <p class="text-xs mb-2" style="color: var(--ds-text-subtle);">Custom Fields</p>
+          <p class="text-xs mb-2" style="color: var(--ds-text-subtle);">{t('pickers.customFields')}</p>
           <div class="space-y-2">
             {#each ct.editedFields as field, idx}
               <div class="flex items-start gap-2 p-2 rounded border" style="border-color: var(--ds-border); background: var(--ds-background-input);">
@@ -179,7 +180,7 @@
       <!-- Actions -->
       <div class="flex items-center justify-end gap-2 pt-2">
         <Button variant="default" size="small" onclick={() => assetImportStore.toggleCreateType()}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -188,7 +189,7 @@
           loading={ct.isCreating}
           onclick={() => assetImportStore.createTypeFromImport()}
         >
-          Create Type
+          {t('assets.createType')}
         </Button>
       </div>
     </div>
@@ -197,7 +198,7 @@
   <!-- File Upload -->
   {#if !upload.uploadId}
     <div>
-      <div class="block text-sm mb-1.5" style="color: var(--ds-text);">CSV File <span class="text-ds-text-danger">*</span></div>
+      <div class="block text-sm mb-1.5" style="color: var(--ds-text);">{t('migratedCopy.uploadStep.csvFile')} <span class="text-ds-text-danger">*</span></div>
 
       <!-- Drop zone -->
       <button
@@ -211,14 +212,14 @@
       >
         {#if upload.isUploading}
           <Spinner size="md" />
-          <p class="mt-2 text-sm" style="color: var(--ds-text-subtle);">Uploading...</p>
+          <p class="mt-2 text-sm" style="color: var(--ds-text-subtle);">{t('common.uploading')}</p>
         {:else}
           <IconUpload class="w-8 h-8 mx-auto mb-2" style="color: var(--ds-text-subtle);" />
           <p class="text-sm" style="color: var(--ds-text);">
-            Drop your CSV file here or click to browse
+            {t('migratedCopy.uploadStep.dropYourCsvFileHereOrClickToBrowse')}
           </p>
           <DescriptionText>
-            Supports .csv, .tsv files
+            {t('migratedCopy.uploadStep.supportsCsvTsvFiles')}
           </DescriptionText>
         {/if}
       </button>
@@ -257,14 +258,14 @@
           upload.previewRows = [];
         }}
       >
-        Change
+        {t('migratedCopy.uploadStep.change')}
       </button>
     </div>
 
     <!-- CSV Preview -->
     {#if upload.previewRows.length > 0}
       <div>
-        <p class="text-sm mb-2" style="color: var(--ds-text);">Preview</p>
+        <p class="text-sm mb-2" style="color: var(--ds-text);">{t('common.preview')}</p>
         <div class="overflow-x-auto rounded border" style="border-color: var(--ds-border);">
           <table class="w-full text-xs">
             <thead>

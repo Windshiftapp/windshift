@@ -98,7 +98,7 @@
           <button
             onclick={() => removeMapping(index)}
             class="p-1 hover-danger rounded transition-colors flex-shrink-0" style="color: var(--ds-icon-danger);"
-            title="Remove mapping"
+            title={t('migratedCopy.fieldMappingsEditor.removeMapping')}
           >
             <Trash2 size={14} />
           </button>

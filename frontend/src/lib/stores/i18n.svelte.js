@@ -3,31 +3,17 @@
 
 import { CATALOG_ALIASES } from '../locales/dateFormats.js';
 import { setAppLocale } from './appLocale.svelte.js';
-import { getPluralCategory, negotiateLocale } from './i18n-utils.js';
+import {
+  getPluralCategory,
+  interpolate,
+  negotiateLocale,
+  SUPPORTED_LOCALES,
+} from './i18n-utils.js';
+
+export { SUPPORTED_LOCALES };
 
 const STORAGE_KEY = 'windshift-locale';
 const DEFAULT_LOCALE = 'en';
-
-// Supported locale metadata.
-export const SUPPORTED_LOCALES = [
-  { code: 'en', name: 'English', direction: 'ltr' },
-  { code: 'en-AU', name: 'English (Australia)', direction: 'ltr' },
-  { code: 'de', name: 'Deutsch', direction: 'ltr' },
-  { code: 'es', name: 'Español', direction: 'ltr' },
-  { code: 'ar', name: 'العربية', direction: 'rtl' },
-  { code: 'fa', name: 'فارسی', direction: 'rtl' },
-  { code: 'pt-BR', name: 'Português (Brasil)', direction: 'ltr' },
-  { code: 'ru', name: 'Русский', direction: 'ltr' },
-  { code: 'zh-CN', name: '简体中文', direction: 'ltr' },
-  { code: 'fr', name: 'Français', direction: 'ltr' },
-  { code: 'ko', name: '한국어', direction: 'ltr' },
-  { code: 'it', name: 'Italiano', direction: 'ltr' },
-  { code: 'pl', name: 'Polski', direction: 'ltr' },
-  { code: 'nl', name: 'Nederlands', direction: 'ltr' },
-  { code: 'uk', name: 'Українська', direction: 'ltr' },
-  { code: 'ja', name: '日本語', direction: 'ltr' },
-  { code: 'tr', name: 'Türkçe', direction: 'ltr' },
-];
 
 // Reactive locale state.
 let locale = $state(DEFAULT_LOCALE);
@@ -45,15 +31,6 @@ function getNestedValue(obj, path) {
   return path.split('.').reduce((current, key) => {
     return current && typeof current === 'object' ? current[key] : undefined;
   }, obj);
-}
-
-/** Interpolate {param} placeholders. */
-function interpolate(str, params = {}) {
-  if (!str || typeof str !== 'string') return str;
-
-  return str.replace(/\{(\w+)\}/g, (match, key) => {
-    return params[key] !== undefined ? String(params[key]) : match;
-  });
 }
 
 function getTranslationValue(source, key, params = {}) {

@@ -773,7 +773,7 @@
             id="field-type"
             value={formData.field_type}
             items={fieldTypes}
-            placeholder="Select type..."
+            placeholder={t('iterations.selectType')}
             ariaLabel={t('fields.fieldType')}
             disabled={!!editingField}
             getValue={(type) => type.value}
@@ -785,7 +785,7 @@
           />
           {#if editingField}
             <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">
-              Field type cannot be changed after creation.
+              {t('migratedCopy.customFields.fieldTypeCannotBeChangedAfterCreation')}
             </p>
           {/if}
           {#if isMilestoneField}
@@ -832,7 +832,7 @@
       {#if !hideAppliesToSection}
         <!-- Applies To Section -->
         <div class="col-span-2 mt-4">
-          <Label class="mb-3">Applies To</Label>
+          <Label class="mb-3">{t('migratedCopy.customFields.appliesTo')}</Label>
           <div class="flex flex-col gap-3">
             <Toggle
               bind:checked={formData.applies_to_portal_customers}
@@ -846,7 +846,7 @@
             />
           </div>
           <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-            Note: Work items use screen-based field configuration
+            {t('migratedCopy.customFields.noteWorkItemsUseScreenBasedFieldConfiguration')}
           </p>
         </div>
       {/if}
@@ -858,7 +858,7 @@
             id="field-max-length"
             type="number"
             min={1}
-            placeholder="Leave empty for no limit"
+            placeholder={t('migratedCopy.customFields.leaveEmptyForNoLimit')}
             bind:value={formData.field_config.max_length}
           />
         </div>
@@ -887,7 +887,7 @@
           </div>
         {/snippet}
         <div class="mt-6" data-testid="custom-field-options">
-          <Label required class="mb-2">Options</Label>
+          <Label required class="mb-2">{t('common.options')}</Label>
           <div class="flex flex-col gap-3">
             {#each topLevelOptionItems as parent (parent.id)}
               <div class="flex flex-col gap-2" data-testid={isCascadingField ? `cascading-option-${parent.id}` : undefined}>
@@ -904,7 +904,7 @@
                       dataTestid={`cascading-add-child-${parent.id}`}
                       onclick={() => addOption(parent.id)}
                     >
-                      Add Child Option
+                      {t('migratedCopy.customFields.addChildOption')}
                     </Button>
                   </div>
                 {/if}
@@ -919,7 +919,7 @@
             dataTestid="custom-field-add-option"
             onclick={() => addOption()}
           >
-            Add Option
+            {t('migratedCopy.customFields.addOption')}
           </Button>
           {#if isCascadingField}
             <div class="mt-4">
@@ -962,7 +962,7 @@
             bind:value={assetQlQuery}
           />
           <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-            Optional: Filter assets shown to users. Leave empty to show all assets in the set.
+            {t('migratedCopy.customFields.optionalFilterAssetsShownToUsersLeaveEmptyToShowAllAssetsInTheSet')}
           </p>
         </div>
       {/if}
@@ -980,7 +980,7 @@
             searchable
           />
           <DescriptionText>
-            Pin the field to one currency, or let each value choose. Amounts render with their own currency, so money fields work on items, assets, and customer records alike.
+            {t('migratedCopy.customFields.pinTheFieldToOneCurrencyOrLetEachValueChooseAmountsRenderWithTheirOwnC')}
           </DescriptionText>
         </div>
       {/if}
@@ -989,7 +989,7 @@
         <div class="mt-6 space-y-4">
           {#if isLinkingMirror}
             <p class="text-sm p-3 rounded" style="color: var(--ds-text); background: var(--ds-surface); border: 1px solid var(--ds-border);">
-              This is a mirror field. Configuration is managed through its primary field.
+              {t('migratedCopy.customFields.thisIsAMirrorFieldConfigurationIsManagedThroughItsPrimaryField')}
             </p>
           {:else}
             <div>
@@ -1004,12 +1004,12 @@
 
             <div>
               <FormField class="contents">
-              <Label class="mb-2">Allowed Entity Types</Label>
+              <Label class="mb-2">{t('migratedCopy.customFields.allowedEntityTypes')}</Label>
               <BasePicker
                 bind:value={linkingAllowedEntityTypes}
                 items={entityTypeOptions}
                 multiple={true}
-                placeholder="Select entity types..."
+                placeholder={t('migratedCopy.customFields.selectEntityTypes')}
                 getValue={(item) => item.id}
                 getLabel={(item) => item.name}
                 disabled={linkTypeConstrainsEntities}
@@ -1023,17 +1023,17 @@
             {#if linkingAllowedEntityTypes.includes('item')}
               <div>
                 <FormField class="contents">
-                <Label class="mb-2">Allowed Item Types (optional)</Label>
+                <Label class="mb-2">{t('migratedCopy.customFields.allowedItemTypesOptional')}</Label>
                 <BasePicker
                   bind:value={linkingAllowedItemTypeIds}
                   items={itemTypes}
                   multiple={true}
-                  placeholder="All item types"
+                  placeholder={t('workspaceTemplates.allItemTypes')}
                   getValue={(item) => item.id}
                   getLabel={(item) => item.name}
                 />
                 </FormField>
-                <DescriptionText>Leave empty to allow all item types</DescriptionText>
+                <DescriptionText>{t('migratedCopy.customFields.leaveEmptyToAllowAllItemTypes')}</DescriptionText>
               </div>
             {/if}
 
@@ -1053,18 +1053,18 @@
                 bind:value={linkingMirrorName}
               />
               <DescriptionText>
-                Creates a reverse field that shows the other side of the relationship. Leave empty for no mirror.
+                {t('migratedCopy.customFields.createsAReverseFieldThatShowsTheOtherSideOfTheRelationshipLeaveEmptyFo')}
               </DescriptionText>
 
               {#if linkingMirrorName.trim() && linkingAllowedEntityTypes.includes('item')}
                 <div class="mt-3">
                   <FormField class="contents">
-                  <Label class="mb-2">Mirror Allowed Item Types (optional)</Label>
+                  <Label class="mb-2">{t('migratedCopy.customFields.mirrorAllowedItemTypesOptional')}</Label>
                   <BasePicker
                     bind:value={linkingMirrorAllowedItemTypeIds}
                     items={itemTypes}
                     multiple={true}
-                    placeholder="All item types"
+                    placeholder={t('workspaceTemplates.allItemTypes')}
                     getValue={(item) => item.id}
                     getLabel={(item) => item.name}
                   />
@@ -1078,7 +1078,7 @@
 
       {#if showIndexingSection}
         <div class="mt-6 p-4 rounded-lg" style="background: var(--ds-surface); border: 1px solid var(--ds-border);">
-          <Label class="mb-3">Database Indexing</Label>
+          <Label class="mb-3">{t('migratedCopy.customFields.databaseIndexing')}</Label>
           <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <Toggle
@@ -1102,7 +1102,7 @@
             </div>
           </div>
           <p class="text-xs mt-3" style="color: var(--ds-text-subtle);">
-            Indexing improves sort and filter performance but adds overhead to every write operation on this table.
+            {t('migratedCopy.customFields.indexingImprovesSortAndFilterPerformanceButAddsOverheadToEveryWriteOpe')}
           </p>
         </div>
       {/if}

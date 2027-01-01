@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import { customerAccess } from '../api/customerAccess.js';
   import CustomerOrganisationPicker from '../pickers/CustomerOrganisationPicker.svelte';
   import Button from '../components/Button.svelte';
@@ -44,8 +45,8 @@
 </script>
 
 <section class="space-y-3 border-t border-ds-border pt-4" data-testid="customer-policy-editor">
-  <h3>Customer access</h3>
-  <p class="text-sm text-ds-text-subtle">Restrict admission independently of request types and content visibility. Backend sign-in does not grant customer access.</p>
+  <h3>{t('migratedCopy.customerPolicyEditor.customerAccess')}</h3>
+  <p class="text-sm text-ds-text-subtle">{t('migratedCopy.customerPolicyEditor.restrictAdmissionIndependentlyOfRequestTypesAndContentVisibilityBacken')}</p>
   {#if error}
     <StateDisplay type="error" message={error} onRetry={() => refresh++} />
   {:else if !loading}
@@ -57,14 +58,14 @@
       {#each organisationIds as id, index (index)}
         <div class="flex gap-2 items-center">
           <div class="flex-1"><CustomerOrganisationPicker id={`customer-policy-organisation-${index}`} value={id} disabled={saving} onSelect={item => { organisationIds[index] = item?.id ?? null; saved = false; }} /></div>
-          <Button variant="danger-ghost" disabled={saving} dataTestid={`customer-policy-remove-${index}`} onclick={() => { organisationIds = organisationIds.filter((_, i) => i !== index); saved = false; }}>Remove</Button>
+          <Button variant="danger-ghost" disabled={saving} dataTestid={`customer-policy-remove-${index}`} onclick={() => { organisationIds = organisationIds.filter((_, i) => i !== index); saved = false; }}>{t('common.remove')}</Button>
         </div>
       {/each}
       <!-- shortcut-guard-exempt: Repeatable allowlist row inside another settings screen or dialog; avoid claiming its global Add shortcut. -->
-      <Button variant="ghost" disabled={saving} dataTestid="customer-policy-add" onclick={() => { organisationIds = [...organisationIds, null]; saved = false; }}>Add organisation</Button>
-      {#if organisationIds.length === 0}<AlertBox type="warning">No organisations selected: nobody can access this resource.</AlertBox>{/if}
+      <Button variant="ghost" disabled={saving} dataTestid="customer-policy-add" onclick={() => { organisationIds = [...organisationIds, null]; saved = false; }}>{t('migratedCopy.customerPolicyEditor.addOrganisation')}</Button>
+      {#if organisationIds.length === 0}<AlertBox type="warning">{t('migratedCopy.customerPolicyEditor.noOrganisationsSelectedNobodyCanAccessThisResource')}</AlertBox>{/if}
     {/if}
     <Button variant="secondary" dataTestid="customer-policy-save" disabled={saving || (mode === 'organisations' && organisationIds.some(id => !id))} onclick={save}>{saving ? 'Saving…' : 'Save customer access'}</Button>
-    {#if saved}<p role="status" data-testid="customer-policy-saved">Customer access saved.</p>{/if}
+    {#if saved}<p role="status" data-testid="customer-policy-saved">{t('migratedCopy.customerPolicyEditor.customerAccessSaved')}</p>{/if}
   {/if}
 </section>

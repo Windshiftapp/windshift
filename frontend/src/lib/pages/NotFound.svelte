@@ -17,7 +17,7 @@
         <Telescope class="w-12 h-12" />
       </div>
       <h1 class="text-6xl font-semibold text-ds-text-subtlest mb-2">404</h1>
-      <h2 class="text-2xl font-medium text-ds-text mb-2">Page Not Found</h2>
+      <h2 class="text-2xl font-medium text-ds-text mb-2">{t('migratedCopy.notFound.pageNotFound')}</h2>
       <p class="text-ds-text-subtle">
         {t('errors.NOT_FOUND')}
       </p>

@@ -323,7 +323,7 @@
 	{:else if groupedHistory.length === 0}
 		<EmptyState
 			icon={Clock}
-			title="No history available for this item yet."
+			title={t('migratedCopy.itemHistory.noHistoryAvailableForThisItemYet')}
 			description="Changes will be tracked automatically."
 		/>
 	{:else}

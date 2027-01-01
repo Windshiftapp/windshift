@@ -264,7 +264,7 @@
               label={t('channel.clientId')}
               required
               labelColor="default"
-              placeholder="Application (client) ID"
+              placeholder={t('migratedCopy.channelEmailConfig.applicationClientId')}
               bind:value={formData.oauth_client_id}
             />
           </div>
@@ -405,7 +405,7 @@
               required
               labelColor="default"
               type="password"
-              placeholder="Enter password to update"
+              placeholder={t('migratedCopy.channelEmailConfig.enterPasswordToUpdate')}
               bind:value={formData.imap_password}
             />
             <DescriptionText>{t('channel.leaveBlankPassword')}</DescriptionText>

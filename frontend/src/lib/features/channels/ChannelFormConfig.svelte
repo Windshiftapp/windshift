@@ -98,7 +98,7 @@
 <div class="pt-6 border-t" style="border-color: var(--ds-border);">
   <h4 class="text-sm font-medium mb-4" style="color: var(--ds-text);">{t('channel.formConfiguration')}</h4>
   <DescriptionText>
-    Set the shared public URL and optional appearance for this channel.
+    {t('migratedCopy.channelFormConfig.setTheSharedPublicUrlAndOptionalAppearanceForThisChannel')}
   </DescriptionText>
 
   <div class="mt-4 space-y-4">

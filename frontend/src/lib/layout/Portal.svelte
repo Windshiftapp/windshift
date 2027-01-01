@@ -543,9 +543,9 @@
             data-testid="portal-editing-bar"
           >
             <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-full">
-              <span class="text-sm font-medium" style="color: #92400e;">Editing portal</span>
+              <span class="text-sm font-medium" style="color: #92400e;">{t('migratedCopy.portal.editingPortal')}</span>
               <Button variant="primary" size="small" icon={Check} onclick={() => portalStore.toggleEditing()}>
-                Done
+                {t('common.done')}
               </Button>
             </div>
           </div>
@@ -699,7 +699,7 @@
                     ? 'rgba(255,255,255,0.78)'
                     : 'var(--ds-text-subtle)'};"
                 >
-                  Customer portal
+                  {t('migratedCopy.portal.customerPortal')}
                 </div>
                 <h1
                   class="text-4xl sm:text-5xl font-medium tracking-tight mb-5"
@@ -722,7 +722,7 @@
               </div>
 
               <CustomerSignInCard
-                title="Access your requests"
+                title={t('migratedCopy.portal.accessYourRequests')}
                 description={t('portal.signInToAccess')}
                 actionLabel={t('auth.signIn')}
                 hint="No password required for customer access."

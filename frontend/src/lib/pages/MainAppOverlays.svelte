@@ -176,8 +176,8 @@
   <!-- shortcut-guard-exempt: retrying a failed lazy import is a recovery action, not a form submission. -->
   <ModalBackdrop show={true} ariaLabel="Failed to load Search" opacity={0.4} zIndex={60} closeOnClick={false} onclose={onclosecommand}>
     <div class="rounded-lg p-6 text-center" role="alert" style="background-color: var(--ds-surface-raised); color: var(--ds-text);">
-      <p class="font-medium">Failed to load Search</p>
-      <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">Check your connection, then try again.</p>
+      <p class="font-medium">{t('migratedCopy.mainAppOverlays.failedToLoadSearch')}</p>
+      <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.mainAppOverlays.checkYourConnectionThenTryAgain')}</p>
       <div class="mt-4 flex justify-center gap-2">
         <Button variant="secondary" onclick={onclosecommand}>{t('common.close')}</Button>
         <Button variant="primary" onclick={() => lazyComponents.retry('command-palette')}>{t('nav.retry')}</Button>
@@ -209,8 +209,8 @@
   <!-- shortcut-guard-exempt: retrying a failed lazy import is a recovery action, not a form submission. -->
   <ModalBackdrop show={true} ariaLabel="Failed to load Create Form" opacity={0.4} closeOnClick={false} onclose={onclosecreate}>
     <div class="rounded-lg p-6 text-center" role="alert" data-testid="create-modal-load-error" style="background-color: var(--ds-surface-raised); color: var(--ds-text);">
-      <p class="font-medium">Failed to load Create Form</p>
-      <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">Check your connection, then try again.</p>
+      <p class="font-medium">{t('migratedCopy.mainAppOverlays.failedToLoadCreateForm')}</p>
+      <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.mainAppOverlays.checkYourConnectionThenTryAgain')}</p>
       <div class="mt-4 flex justify-center gap-2">
         <Button variant="secondary" onclick={onclosecreate}>{t('common.close')}</Button>
         <Button variant="primary" onclick={() => lazyComponents.retry('create-modal')}>{t('nav.retry')}</Button>

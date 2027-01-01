@@ -1,13 +1,14 @@
 <script>
 	// Shared CLI/OAuth consent shell for flow content, scopes, errors, and choices.
 
+	import { t } from '../stores/i18n.svelte.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Button from './Button.svelte';
 
 	let {
 		icon: Icon = null,
-		title = 'Authorize',
+		title = null,
 		// Plain text is escaped; use subtitleSnippet for rich markup.
 		subtitle = '',
 		subtitleSnippet = null,
@@ -21,8 +22,8 @@
 		onDeny = () => {},
 		loading = false,
 		disabled = false,
-		denyLabel = 'Deny',
-		allowLabel = 'Allow',
+		denyLabel = null,
+		allowLabel = null,
 		children = null,
 	} = $props();
 
@@ -41,7 +42,7 @@
 	function humanizeResource(key) {
 		const words = key.replace(/:.*$/, '').split(/[-_]/).filter(Boolean);
 		if (words.length === 0) {
-			return 'Other';
+			return t('migratedCopy.consentCard.other');
 		}
 		const label = words.join(' ');
 		return label.charAt(0).toUpperCase() + label.slice(1);
@@ -115,6 +116,10 @@
 	function actionClass(action) {
 		return ACTION_CLASSES[action] || OTHER_ACTION_CLASS;
 	}
+
+	function actionLabel(action) {
+		return Object.hasOwn(ACTION_ORDER, action) ? t(`migratedCopy.consentCard.${action}`) : action;
+	}
 </script>
 
 <div
@@ -130,7 +135,7 @@
 			{/if}
 			<div>
 				<h1 class="text-lg font-medium text-ds-text">
-					{title}
+					{title ?? t('migratedCopy.consentCard.authorize')}
 				</h1>
 				{#if subtitleSnippet}
 					<p class="text-sm text-ds-text-subtle">
@@ -154,21 +159,20 @@
 					<div class="flex items-start justify-between gap-3 px-4 pt-3">
 						<div class="min-w-0">
 							<div class="text-xs uppercase tracking-wide text-ds-text-subtle">
-								Permissions requested
+								{t('migratedCopy.consentCard.permissionsRequested')}
 							</div>
 							<div class="mt-1 flex flex-wrap items-center gap-1.5" data-testid="consent-scope-summary">
 								<span class="text-xs text-ds-text">
-									{scopes.length}
-									{scopes.length === 1 ? 'permission' : 'permissions'}
-									across
-									{groups.length}
-									{groups.length === 1 ? 'area' : 'areas'}
+									{t('migratedCopy.consentCard.summary', {
+										permissions: t('migratedCopy.consentCard.permissions', { count: scopes.length }),
+										count: groups.length,
+									})}
 								</span>
 								{#each actionSummary as action}
 									<span
 										class="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide {actionClass(action)}"
 									>
-										{action}
+										{actionLabel(action)}
 									</span>
 								{/each}
 							</div>
@@ -181,7 +185,7 @@
 							aria-controls="consent-scope-detail"
 							data-testid="consent-scopes-toggle"
 						>
-							{detailOpen ? 'Hide details' : 'Review'}
+							{detailOpen ? t('migratedCopy.consentCard.hideDetails') : t('migratedCopy.consentCard.review')}
 						</button>
 					</div>
 
@@ -196,7 +200,7 @@
 										aria-expanded={allGroupsOpen}
 										data-testid="consent-scope-expand-all"
 									>
-										{allGroupsOpen ? 'Collapse all' : 'Expand all'}
+										{allGroupsOpen ? t('pages.collapseAllAria') : t('pages.expandAllAria')}
 									</button>
 								</div>
 							{/if}
@@ -227,7 +231,7 @@
 															action
 														)}"
 													>
-														{action}
+														{actionLabel(action)}
 													</span>
 												{/each}
 											</span>
@@ -270,10 +274,10 @@
 
 			<div class="flex items-center justify-end gap-2 pt-2">
 				<Button variant="default" dataTestid="consent-deny" onclick={onDeny} disabled={loading || disabled}>
-					{denyLabel}
+					{denyLabel ?? t('migratedCopy.consentCard.deny')}
 				</Button>
 				<Button variant="primary" dataTestid="consent-allow" onclick={onAllow} disabled={loading || disabled}>
-					{#if loading}Authorising…{:else}{allowLabel}{/if}
+					{loading ? t('migratedCopy.consentCard.authorising') : allowLabel ?? t('migratedCopy.consentCard.allow')}
 				</Button>
 			</div>
 		</div>

@@ -159,11 +159,11 @@
 
 <div class="api-docs">
   {#if loading}
-    <div class="state">Loading API reference…</div>
+    <div class="state">{t('migratedCopy.apiDocs.loadingApiReference')}</div>
   {:else if loadError}
     <div class="state state--error" data-testid="api-docs-error">{loadError}</div>
   {:else if !spec || groups.length === 0}
-    <div class="state">No operations are documented in the OpenAPI spec.</div>
+    <div class="state">{t('migratedCopy.apiDocs.noOperationsAreDocumentedInTheOpenapiSpec')}</div>
   {:else}
     <div
       class="sidebar-pane"
@@ -198,7 +198,7 @@
             data-testid="api-docs-previous-operation"
             onclick={() => previousEntry && handleSelect(previousEntry)}
           >
-            Previous
+            {t('common.previous')}
           </button>
           <span data-testid="api-docs-operation-position">
             {selectedNavigationIndex >= 0
@@ -212,7 +212,7 @@
             data-testid="api-docs-next-operation"
             onclick={() => nextEntry && handleSelect(nextEntry)}
           >
-            Next
+            {t('common.next')}
           </button>
         </nav>
         {#if ApiOperation}

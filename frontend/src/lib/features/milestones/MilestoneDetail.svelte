@@ -270,10 +270,10 @@
               <span style="color: var(--ds-text-subtle);">{release.name}</span>
             {/if}
             {#if release.is_draft}
-              <Lozenge color="grey" size="sm">Draft</Lozenge>
+              <Lozenge color="grey" size="sm">{t('testing.draft')}</Lozenge>
             {/if}
             {#if release.is_prerelease}
-              <Lozenge color="yellow" size="sm">Pre-release</Lozenge>
+              <Lozenge color="yellow" size="sm">{t('migratedCopy.milestoneDetail.preRelease')}</Lozenge>
             {/if}
             {#if release.release_status && release.release_status !== 'released'}
               <Lozenge color={release.release_status === 'missing' ? 'red' : 'blue'} size="sm">
@@ -310,7 +310,7 @@
           class="hover:underline"
           style="color: var(--ds-link);"
         >
-          View release
+          {t('migratedCopy.milestoneDetail.viewRelease')}
         </a>
       </div>
     {/if}

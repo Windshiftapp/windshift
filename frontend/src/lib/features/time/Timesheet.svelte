@@ -436,7 +436,7 @@
 <Card rounded="xl" shadow padding="none" class="overflow-hidden">
   {#if loading}
     <div class="p-12 text-center" style="color: var(--ds-text-subtle);">
-      Loading...
+      {t('common.loading')}
     </div>
   {:else if gridRows.length === 0}
     <div class="p-12 text-center" style="color: var(--ds-text-subtle);">

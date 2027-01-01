@@ -2,11 +2,13 @@
 	// Generic OAuth consent: approve redirects with a fresh code; denial returns
 	// error=access_denied.
 
+	import { t } from '../stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import Lock from '@lucide/svelte/icons/lock';
 	import { oauth } from '../api/oauth.js';
 	import { currentRoute } from '../router.js';
 	import ConsentCard from '../components/ConsentCard.svelte';
+	import InlineMessage from '../components/InlineMessage.svelte';
 	import ConsentIdentityCard from '../components/ConsentIdentityCard.svelte';
 	import AuthorizeErrorScreen from '../components/AuthorizeErrorScreen.svelte';
 	import Spinner from '../components/Spinner.svelte';
@@ -50,7 +52,7 @@
 			});
 		} catch (err) {
 			console.error('OAuth /info failed', err);
-			infoError = err?.data?.error || err?.message || 'Invalid authorization request';
+			infoError = err?.data?.error || err?.message || t('migratedCopy.oauthAuthorize.invalidRequest');
 		} finally {
 			infoLoading = false;
 		}
@@ -79,10 +81,10 @@
 				window.location.replace(resp.redirect_to);
 				return;
 			}
-			actionError = 'Approval succeeded but the server did not return a redirect URL.';
+			actionError = t('migratedCopy.oauthAuthorize.missingRedirect');
 		} catch (err) {
 			console.error('OAuth approve failed', err);
-			actionError = err?.data?.error_description || err?.data?.error || err?.message || 'Approval failed.';
+			actionError = err?.data?.error_description || err?.data?.error || err?.message || t('migratedCopy.consentCard.approvalFailed');
 		} finally {
 			working = false;
 		}
@@ -114,16 +116,16 @@
 		<Spinner />
 	</div>
 {:else if infoError}
-	<AuthorizeErrorScreen testId="oauth-authorize-error" title="Cannot authorize this request">
+	<AuthorizeErrorScreen testId="oauth-authorize-error" title={t('migratedCopy.oauthAuthorize.cannotAuthorizeThisRequest')}>
 		<p class="text-sm" style="color: var(--ds-text);">{infoError}</p>
 		<p class="text-xs mt-3" style="color: var(--ds-text-subtle);">
-			This usually means the redirecting app's request is malformed (unknown client_id, mismatched redirect_uri, or invalid scope). Contact the app's administrator.
+			{t('migratedCopy.oauthAuthorize.thisUsuallyMeansTheRedirectingAppsRequestIsMalformedUnknownClientIdMis')}
 		</p>
 	</AuthorizeErrorScreen>
 {:else if info}
 	<ConsentCard
 		icon={Lock}
-		title="Authorize {info.client_display_name}"
+		title={t('migratedCopy.oauthAuthorize.authorizeApp', { name: info.client_display_name })}
 		scopes={info.granted_scopes}
 		{scopeMeta}
 		error={actionError}
@@ -132,7 +134,7 @@
 		loading={working}
 	>
 		{#snippet subtitleSnippet()}
-			<strong>{info.client_display_name}</strong> wants to act on your behalf in Windshift.
+			<InlineMessage message={t('migratedCopy.oauthAuthorize.request')} strong={{ name: info.client_display_name }} />
 		{/snippet}
 		<ConsentIdentityCard />
 
@@ -141,13 +143,13 @@
 			style="border-color: var(--ds-border); background-color: var(--ds-surface);"
 		>
 			<div class="text-xs uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">
-				After you approve
+				{t('migratedCopy.oauthAuthorize.afterYouApprove')}
 			</div>
 			<p class="text-sm" style="color: var(--ds-text);">
-				Windshift will create a dedicated agent for this app and issue API tokens it can use to call Windshift on your behalf only. Other users must authorize the app with their own Windshift accounts. You can revoke your access any time from your profile's Agents tab.
+				{t('migratedCopy.oauthAuthorize.windshiftWillCreateADedicatedAgentForThisAppAndIssueApiTokensItCanUseT')}
 			</p>
 			<p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-				Browser will redirect to: <code class="break-all">{info.redirect_uri}</code>
+				{t('migratedCopy.oauthAuthorize.browserWillRedirectTo')} <code class="break-all">{info.redirect_uri}</code>
 			</p>
 		</div>
 	</ConsentCard>

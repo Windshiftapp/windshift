@@ -603,7 +603,7 @@
             <button
               class="hover-bg p-2 rounded-lg transition-colors"
               onclick={() => { showRelationshipGraph = true; }}
-              title="Relationship Graph"
+              title={t('migratedCopy.assetBrowser.relationshipGraph')}
             >
               <IconShare class="w-4 h-4" style="color: var(--ds-icon);" />
             </button>
@@ -745,11 +745,11 @@
             <Input
               dataTestid="asset-search"
               type="text"
-              placeholder="Search by name..."
+              placeholder={t('migratedCopy.assetBrowser.searchByName')}
               bind:value={searchInput}
               class="pl-9"
               size="small"
-              title="Search by title or description"
+              title={t('migratedCopy.assetBrowser.searchByTitleOrDescription')}
             />
           {/if}
         </div>
@@ -780,7 +780,7 @@
         {#if isAdmin}
           <Button dataTestid="asset-import-open" onclick={() => { showImportWizard = true; }} variant="default" class="whitespace-nowrap">
             <IconUpload class="w-4 h-4 mr-1" />
-            Import
+            {t('common.import')}
           </Button>
         {/if}
         {#if canEdit}
@@ -794,7 +794,7 @@
         <button
           onclick={() => navigate('/assets/settings')}
           class="p-2 rounded-lg transition-colors hover:bg-[var(--ds-background-input)]"
-          title="Asset Settings"
+          title={t('migratedCopy.assetBrowser.assetSettings')}
         >
           <IconSettings class="w-4 h-4" style="color: var(--ds-icon);" />
         </button>
@@ -806,7 +806,7 @@
       {#snippet createAssetAction()}
         <Button onclick={showAddAssetForm}>
           <IconPlus class="w-4 h-4 mr-1" />
-          Create Asset
+          {t('actions.nodes.createAsset')}
         </Button>
       {/snippet}
 
@@ -899,7 +899,7 @@
         defaultWidth={320}
         edge="left"
         label="Resize asset details"
-        title="Drag to resize, double-click to reset"
+        title={t('migratedCopy.assetBrowser.dragToResizeDoubleClickToReset')}
         onresize={(width) => assetPanelWidth = width}
       />
       <div class="p-4 flex items-center justify-between" style="border-bottom: 1px solid var(--ds-border);">
@@ -908,7 +908,7 @@
           <button
             class="hover-bg p-1 rounded"
             onclick={() => { showRelationshipGraph = true; }}
-            title="Relationship Graph"
+            title={t('migratedCopy.assetBrowser.relationshipGraph')}
           >
             <IconShare class="w-4 h-4" style="color: var(--ds-icon);" />
           </button>
@@ -1007,7 +1007,7 @@
       </div>
       {#if selectedTypeFields.length > 0}
         <div class="border-t pt-4 mt-4" style="border-color: var(--ds-border);">
-          <h4 class="text-sm mb-3" style="color: var(--ds-text-subtle);">Custom Fields</h4>
+          <h4 class="text-sm mb-3" style="color: var(--ds-text-subtle);">{t('pickers.customFields')}</h4>
           {#each selectedTypeFields as field}
             <div class="mb-4">
               <Label color="default" class="mb-1">

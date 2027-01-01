@@ -144,12 +144,7 @@ func (h *PermissionSetHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	userID := h.getSessionUserID(r)
 
-	if err := h.repo.UpdateMetadata(id, req.Name, req.Description); err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-
-	if err := h.repo.ReplacePermissions(id, req.PermissionIDs, userID); err != nil {
+	if err := h.repo.Update(id, req.Name, req.Description, req.PermissionIDs, userID); err != nil {
 		respondInternalError(w, r, err)
 		return
 	}

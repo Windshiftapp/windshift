@@ -77,12 +77,12 @@
               value={hubStore.editableTitle}
               oninput={(e) => { hubStore.editableTitle = e.currentTarget.value; hubStore.saveCustomizations(); }}
               class="mb-2"
-              placeholder="Hub title"
+              placeholder={t('migratedCopy.hubCustomizePanel.hubTitle')}
             />
             <Textarea
               value={hubStore.editableDescription}
               oninput={(e) => { hubStore.editableDescription = e.currentTarget.value; hubStore.saveCustomizations(); }}
-              placeholder="Hub description (optional)"
+              placeholder={t('migratedCopy.hubCustomizePanel.hubDescriptionOptional')}
               rows={2}
               size="small"
             />
@@ -128,13 +128,13 @@
               value={hubStore.editableSearchPlaceholder}
               oninput={(e) => { hubStore.editableSearchPlaceholder = e.currentTarget.value; hubStore.saveCustomizations(); }}
               class="mb-2"
-              placeholder="Search placeholder"
+              placeholder={t('migratedCopy.hubCustomizePanel.searchPlaceholder')}
             />
             <Input
               type="text"
               value={hubStore.editableSearchHint}
               oninput={(e) => { hubStore.editableSearchHint = e.currentTarget.value; hubStore.saveCustomizations(); }}
-              placeholder="Search hint text"
+              placeholder={t('portal.shell.searchHintInput')}
             />
           </div>
 
@@ -172,7 +172,7 @@
                   oninput={(e) => hubStore.updateSection(section.id, 'title', e.currentTarget.value)}
                   class="flex-1"
                   size="small"
-                  placeholder="Section title"
+                  placeholder={t('dashboard.sections.titlePlaceholder')}
                 />
                 <button
                   onclick={() => hubStore.deleteSection(section.id)}

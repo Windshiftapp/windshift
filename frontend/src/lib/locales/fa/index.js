@@ -27,6 +27,7 @@ import zammad from './zammad.js';
 import mobile from './mobile.js';
 import tooltips from './tooltips.js';
 import email from './email.js';
+import migratedCopy from './migratedCopy.js';
 
 export default createLocale({
   common,
@@ -52,4 +53,5 @@ export default createLocale({
   mobile,
   email,
   tooltips,
+  migratedCopy,
 });

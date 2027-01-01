@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { portalBoards } from '../../api/portalBoards.js';
   import Button from '../../components/Button.svelte';
   import Pagination from '../../components/Pagination.svelte';
@@ -77,7 +78,7 @@
 
 <section class="space-y-3 rounded border border-ds-border p-4" data-testid="portal-board-picker">
   <div>
-    <h5>Add board</h5>
+    <h5>{t('migratedCopy.portalBoardPicker.addBoard')}</h5>
     <p class="text-sm text-ds-text-subtle">
       Only boards you can already share are listed. Adding one here does not change its
       standalone sharing or audience.
@@ -93,7 +94,7 @@
   {#if error}
     <StateDisplay
       type="error"
-      title="Could not load boards"
+      title={t('migratedCopy.portalBoardPicker.couldNotLoadBoards')}
       message={error}
       onRetry={() => load(query, page)}
       dataTestid="portal-board-candidates-error"
@@ -103,7 +104,7 @@
   {:else if !instanceEnabled}
     <StateDisplay
       type="empty"
-      title="Board sharing is paused"
+      title={t('migratedCopy.portalBoardPicker.boardSharingIsPaused')}
       description="An administrator must enable public board sharing on this instance before boards can be added to a portal."
       dataTestid="portal-board-candidates-paused"
     />
@@ -117,7 +118,7 @@
       dataTestid="portal-board-candidates-empty"
     />
   {:else}
-    <ul class="space-y-2" aria-label="Eligible boards">
+    <ul class="space-y-2" aria-label={t('migratedCopy.portalBoardPicker.eligibleBoards')}>
       {#each items as candidate (candidate.collection_id)}
         <li>
           <Button
@@ -145,6 +146,6 @@
     />
   {/if}
   <div class="flex justify-end">
-    <Button dataTestid="portal-board-picker-cancel" onclick={oncancel}>Cancel</Button>
+    <Button dataTestid="portal-board-picker-cancel" onclick={oncancel}>{t('common.cancel')}</Button>
   </div>
 </section>

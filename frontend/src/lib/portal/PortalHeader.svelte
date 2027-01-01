@@ -23,6 +23,7 @@
   } from '../stores/portalActivity.svelte.js';
   import { portalAuthStore } from '../stores/portalAuth.svelte.js';
   import { t } from '../stores/i18n.svelte.js';
+  import { APP_NAME } from '../constants.js';
   import { navigate, currentRoute } from '../router.js';
   import Input from '../components/Input.svelte';
 
@@ -47,8 +48,7 @@
       return {
         name:
           $portalAuthStore.customer.name ||
-          t('portal.portalCustomer') ||
-          'Portal customer',
+          t('portal.portalCustomer'),
         email: $portalAuthStore.customer.email,
         avatar: null,
         canManageProfile: true,
@@ -56,7 +56,7 @@
     }
     if ($portalAuthStore.isAuthenticated && $portalAuthStore.user) {
       return {
-        name: $portalAuthStore.user.name || 'Windshift user',
+        name: $portalAuthStore.user.name || t('portal.shell.userFallback', { name: APP_NAME }),
         email: $portalAuthStore.user.email,
         avatar: internalAvatar,
         canManageProfile: false,
@@ -149,7 +149,7 @@
       type="button"
       onclick={goHome}
       class="min-w-0 flex items-center gap-3 text-left"
-      title={t('portal.backToPortal') || 'Back to portal'}
+      title={t('portal.backToPortal')}
     >
       {#if portalStore.effectiveLogoUrl}
         <img
@@ -167,7 +167,7 @@
           onclick={(event) => event.stopPropagation()}
           class="min-w-0 w-full max-w-md bg-transparent text-base font-medium focus:outline-none"
           style="color: {shellText};"
-          placeholder="Portal title"
+          placeholder={t('portal.shell.portalTitlePlaceholder')}
         />
       {:else}
         <span
@@ -209,11 +209,11 @@
             onclick={goToKnowledgeBase}
             class="hidden sm:inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm transition-colors"
             style="color: {shellText}; background-color: {isKBRoute ? shellControl : 'transparent'};"
-            title="Knowledge base"
+            title={t('portal.activity.knowledgeBase')}
             data-testid="portal-kb-nav"
           >
             <BookOpen class="w-4 h-4" />
-            <span>Knowledge base</span>
+            <span>{t('portal.activity.knowledgeBase')}</span>
           </button>
         {/if}
 
@@ -225,10 +225,10 @@
             style="color: {shellText}; background-color: {portalApprovalsStore.visible
               ? shellControl
               : 'transparent'};"
-            title="My approvals"
+            title={t('portal.activity.myApprovals')}
           >
             <ShieldCheck class="w-4 h-4" />
-            <span>Approvals</span>
+            <span>{t('items.approvals.title')}</span>
             <span
               class="min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-medium"
               style="background-color: var(--ds-warning-subtle, #fffbeb); color: var(--ds-text-warning, #92400e);"
@@ -417,7 +417,7 @@
 
             <button type="button" onclick={goHome} class="portal-menu-item sm:hidden">
               <Home class="w-4 h-4" />
-              <span>Portal home</span>
+              <span>{t('portal.shell.portalHome')}</span>
             </button>
             <button
               type="button"
@@ -448,7 +448,7 @@
               class:portal-menu-active={portalApprovalsStore.visible}
             >
               <CheckSquare class="w-4 h-4" />
-              <span class="flex-1">My approvals</span>
+              <span class="flex-1">{t('portal.activity.myApprovals')}</span>
               {#if portalApprovalsStore.pendingCount > 0}
                 <span class="portal-menu-count">{portalApprovalsStore.pendingCount}</span>
               {/if}
@@ -461,7 +461,7 @@
                 class="portal-menu-item"
               >
                 <KeyRound class="w-4 h-4" />
-                <span>{t('portal.profileAndSecurity') || 'Profile & security'}</span>
+                <span>{t('portal.profileAndSecurity')}</span>
               </button>
             {/if}
             <div class="my-1 border-t" style="border-color: var(--ds-border);"></div>

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../stores/i18n.svelte.js';
   import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
   import Download from '@lucide/svelte/icons/download';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -110,31 +111,31 @@
       <div>
         <div class="mb-3 flex items-center gap-2 text-sm license-kicker">
           <ShieldCheck class="h-4 w-4" />
-          Dependency compliance
+          {t('migratedCopy.licenses.dependencyCompliance')}
         </div>
-        <h1 class="text-3xl font-medium tracking-normal license-title">License review</h1>
+        <h1 class="text-3xl font-medium tracking-normal license-title">{t('migratedCopy.licenses.licenseReview')}</h1>
         <p class="mt-2 max-w-3xl text-sm license-subtitle">
-          Third-party dependency license metadata for the Go module, app frontend, and demo plugin frontend.
+          {t('migratedCopy.licenses.thirdPartyDependencyLicenseMetadataForTheGoModuleAppFrontendAndDemoPlu')}
         </p>
       </div>
-      <Button variant="default" icon={Download} onclick={exportCsv}>Export CSV</Button>
+      <Button variant="default" icon={Download} onclick={exportCsv}>{t('time.reports.exportCSV')}</Button>
     </header>
 
     <section class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div class="summary-tile">
-        <div class="summary-label">Dependencies</div>
+        <div class="summary-label">{t('migratedCopy.licenses.dependencies')}</div>
         <div class="summary-value">{dependencies.length}</div>
       </div>
       <div class="summary-tile">
-        <div class="summary-label">License expressions</div>
+        <div class="summary-label">{t('migratedCopy.licenses.licenseExpressions')}</div>
         <div class="summary-value">{licenseCount}</div>
       </div>
       <div class="summary-tile">
-        <div class="summary-label">Projects</div>
+        <div class="summary-label">{t('time.projects.title')}</div>
         <div class="summary-value">{projects.length}</div>
       </div>
       <div class="summary-tile" class:summary-tile-warning={unknownCount > 0}>
-        <div class="summary-label">Unknown licenses</div>
+        <div class="summary-label">{t('migratedCopy.licenses.unknownLicenses')}</div>
         <div class="summary-value">{unknownCount}</div>
       </div>
     </section>
@@ -142,7 +143,7 @@
     <section class="filters mb-6">
       <label class="search-box">
         <Search class="h-4 w-4" />
-        <Input bind:value={search} type="search" placeholder="Search dependencies, licenses, projects" class="license-search" size="small" />
+        <Input bind:value={search} type="search" placeholder={t('migratedCopy.licenses.searchDependenciesLicensesProjects')} class="license-search" size="small" />
       </label>
 
       <NativeSelect bind:value={ecosystem} ariaLabel="Ecosystem filter" class="license-filter" size="small" options={[{ value: allOption, label: 'All ecosystems' }, ...ecosystems.map((option) => ({ value: option, label: option }))]} />
@@ -169,12 +170,12 @@
         <table>
           <thead>
             <tr>
-              <th>Dependency</th>
-              <th>License</th>
-              <th>Project</th>
-              <th>Scope</th>
-              <th>Source</th>
-              <th>License file</th>
+              <th>{t('migratedCopy.licenses.dependency')}</th>
+              <th>{t('migratedCopy.licenses.license')}</th>
+              <th>{t('common.project')}</th>
+              <th>{t('actions.preview.scope')}</th>
+              <th>{t('actions.preview.source')}</th>
+              <th>{t('migratedCopy.licenses.licenseFile')}</th>
             </tr>
           </thead>
           <tbody>
@@ -204,17 +205,17 @@
                 <td>
                   {#if url}
                     <a class="source-link" href={url} target="_blank" rel="noreferrer">
-                      Open <ExternalLink class="h-3.5 w-3.5" />
+                      {t('common.open')} <ExternalLink class="h-3.5 w-3.5" />
                     </a>
                   {:else}
-                    <span class="muted">None</span>
+                    <span class="muted">{t('common.none')}</span>
                   {/if}
                 </td>
                 <td>
                   {#if entry.licenseFile}
                     <span class="license-file"><FileText class="h-3.5 w-3.5" /> {entry.licenseFile}</span>
                   {:else}
-                    <span class="muted">Not found</span>
+                    <span class="muted">{t('migratedCopy.licenses.notFound')}</span>
                   {/if}
                 </td>
               </tr>

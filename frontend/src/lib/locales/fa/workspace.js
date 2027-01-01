@@ -648,6 +648,22 @@ export default {
     "workspaceNotFound": "فضای کاری پیدا نشد."
   },
   "collections": {
+    "publicBoardView": {
+      "loading": "در حال بارگیری برد...",
+      "notFound": "برد پیدا نشد",
+      "notFoundDescription": "این برد وجود ندارد یا دیگر عمومی نیست.",
+      "denied": "دسترسی رد شد",
+      "deniedDescription": "حساب شما به این برد دسترسی ندارد.",
+      "signInTitle": "برای مشاهده این برد وارد شوید",
+      "signInDescription": "برای ادامه از حساب مشتری خود استفاده کنید.",
+      "loadFailed": "بارگیری برد ناموفق بود. لطفاً بعداً دوباره تلاش کنید.",
+      "truncated": "نمایش {loaded} مورد جدیدتر از {total} مورد مطابق. شمارش ستون‌ها ناقص است، زیرا این برد عمومی به {limit} کارت محدود است.",
+      "wipLimit": "حد WIP: {limit}",
+      "itemNotFound": "مورد پیدا نشد",
+      "itemNotFoundDescription": "این مورد وجود ندارد یا جزو این برد نیست.",
+      "itemLoadFailed": "بارگیری مورد ناموفق بود",
+      "points": "امتیاز",
+    },
     "title": "مجموعه ها",
     "subtitle": "پرس و جوها و فیلترهای ذخیره شده",
     "allGlobal": "همه جهانی",

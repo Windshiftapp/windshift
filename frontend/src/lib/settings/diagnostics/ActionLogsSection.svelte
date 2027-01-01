@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import DataTable from '../../components/DataTable.svelte';
   import { getActionLogs } from '../../api/diagnostics.js';
   import DiagnosticsSection from './DiagnosticsSection.svelte';
@@ -41,8 +42,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Action executions (last 24h)"
-  subtitle="Recent failures and slowest completed runs across all workspaces. Auto-refreshes every 30s."
+  title={t('migratedCopy.actionLogsSection.actionExecutionsLast24h')}
+  subtitle={t('migratedCopy.actionLogsSection.recentFailuresAndSlowestCompletedRunsAcrossAllWorkspacesAutoRefreshesE')}
   dataTestId="diagnostics-action-logs"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -51,12 +52,12 @@
 >
   {#snippet children()}
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Recent failures</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.actionLogsSection.recentFailures')}</h4>
       <DataTable
         columns={failedColumns}
         data={view.failed}
         keyField="id"
-        emptyMessage="No failed action executions in the last 24h."
+        emptyMessage={t('migratedCopy.actionLogsSection.noFailedActionExecutionsInTheLast24h')}
       >
         {#snippet error(log)}
           <span style="color: var(--ds-text);" title={log.error_message}>
@@ -67,12 +68,12 @@
     </div>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Slowest completed runs</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.actionLogsSection.slowestCompletedRuns')}</h4>
       <DataTable
         columns={slowestColumns}
         data={view.slowest}
         keyField="id"
-        emptyMessage="No completed action executions in the last 24h."
+        emptyMessage={t('migratedCopy.actionLogsSection.noCompletedActionExecutionsInTheLast24h')}
       />
     </div>
 

@@ -214,7 +214,7 @@
           {#if errorCode === 'user_scm_not_connected'}
             <GitBranch class="w-8 h-8 mx-auto mb-2" style="color: var(--ds-text-subtlest);" />
             <p class="text-sm mb-3" style="color: var(--ds-text-subtle);">
-              Connect your account to browse repositories
+              {t('migratedCopy.repositorySelector.connectYourAccountToBrowseRepositories')}
             </p>
             <Button size="sm" variant="primary" onclick={startOAuthConnect}>
               Connect {getProviderLabel(connection.provider_type)} Account

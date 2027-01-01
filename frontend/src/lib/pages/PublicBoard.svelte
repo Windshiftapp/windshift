@@ -1,5 +1,7 @@
 <script>
   import { untrack } from 'svelte';
+  import { t } from '../stores/i18n.svelte.js';
+  import { APP_NAME } from '../constants.js';
   import { publicBoard } from '../api/publicBoard.js';
   import { customerAccess } from '../api/customerAccess.js';
   import { themeStore } from '../stores/theme.svelte.js';
@@ -131,7 +133,7 @@
     if (unassignedCount > 0) {
       lanes.push({
         key: SWIMLANE_NONE_KEY,
-        title: 'Unassigned',
+        title: t('common.unassigned'),
         milestone: null,
         count: unassignedCount,
         columns: board.columns.map((column, columnIndex) => ({
@@ -226,7 +228,7 @@
   {#if !embedded}
     <CustomerHeader title={board?.collection.name || ''} description={board?.collection.description || ''} logo="windshift-3.svg">
       {#snippet actions()}
-        {#if authenticated}<Button variant="ghost" dataTestid="customer-board-logout" onclick={signOut}>Sign out</Button>{/if}
+        {#if authenticated}<Button variant="ghost" dataTestid="customer-board-logout" onclick={signOut}>{t('common.signOut')}</Button>{/if}
       {/snippet}
     </CustomerHeader>
   {/if}
@@ -237,23 +239,23 @@
       <div data-testid="public-board-loading" style="display: flex; align-items: center; justify-content: center; height: 60vh;">
         <div style="text-align: center;">
           <div class="spinner" style="width: 32px; height: 32px; border: 3px solid var(--ds-border); border-top-color: #2874BB; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px;"></div>
-          <p style="color: var(--ds-text-subtle); font-size: 14px;">Loading board...</p>
+          <p style="color: var(--ds-text-subtle); font-size: 14px;">{t('collections.publicBoardView.loading')}</p>
         </div>
       </div>
     {:else if error === 'not_found'}
       <div data-testid="public-board-not-found" style="display: flex; align-items: center; justify-content: center; height: 60vh;">
         <div style="text-align: center;">
           <IconClipboardList class="w-10 h-10 mx-auto mb-4" style="color: var(--ds-icon-disabled);" />
-          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">Board not found</h2>
-          <p style="color: var(--ds-text-subtle); font-size: 14px;">This board doesn't exist or is no longer public.</p>
+          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">{t('collections.publicBoardView.notFound')}</h2>
+          <p style="color: var(--ds-text-subtle); font-size: 14px;">{t('collections.publicBoardView.notFoundDescription')}</p>
         </div>
       </div>
     {:else if error === 'denied'}
       <div data-testid="public-board-denied" style="display: flex; align-items: center; justify-content: center; height: 60vh;">
         <div style="text-align: center; max-width: 360px;">
           <IconAlertTriangle class="w-10 h-10 mx-auto mb-4" style="color: var(--ds-icon-danger);" />
-          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">Access denied</h2>
-          <p style="color: var(--ds-text-subtle); font-size: 14px;">Your account does not have access to this board.</p>
+          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">{t('collections.publicBoardView.denied')}</h2>
+          <p style="color: var(--ds-text-subtle); font-size: 14px;">{t('collections.publicBoardView.deniedDescription')}</p>
         </div>
       </div>
     {:else if error === 'login_required'}
@@ -263,9 +265,9 @@
             <div data-testid="customer-login-error" style="margin-bottom: 12px;"><AlertBox variant="error" message={authError} /></div>
           {/if}
           <CustomerSignInCard
-            title="Sign in to view this board"
-            description="Use your customer account to continue."
-            actionLabel="Sign in"
+            title={t('collections.publicBoardView.signInTitle')}
+            description={t('collections.publicBoardView.signInDescription')}
+            actionLabel={t('common.signIn')}
             onaction={requireAuth}
           />
         </div>
@@ -274,8 +276,8 @@
       <div data-testid="public-board-error" style="display: flex; align-items: center; justify-content: center; height: 60vh;">
         <div style="text-align: center;">
           <IconAlertTriangle class="w-10 h-10 mx-auto mb-4" style="color: var(--ds-icon-danger);" />
-          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">Something went wrong</h2>
-          <p style="color: var(--ds-text-subtle); font-size: 14px;">Failed to load the board. Please try again later.</p>
+          <h2 style="font-size: 20px; font-weight: var(--ds-weight-medium); margin: 0 0 8px;">{t('components.errorState.title')}</h2>
+          <p style="color: var(--ds-text-subtle); font-size: 14px;">{t('collections.publicBoardView.loadFailed')}</p>
         </div>
       </div>
     {:else if board}
@@ -284,7 +286,7 @@
           data-testid="public-board-truncated"
           style="margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--ds-border-warning, #ca8a04); border-radius: 6px; background: var(--ds-background-warning, #fef9c3); color: var(--ds-text-warning, #854d0e); font-size: 13px;"
         >
-          Showing the newest {board.loaded_items} of {board.total_items} matching items. Column counts are partial because this public board is limited to {board.item_limit} cards.
+          {t('collections.publicBoardView.truncated', { loaded: board.loaded_items, total: board.total_items, limit: board.item_limit })}
         </div>
       {/if}
 
@@ -328,7 +330,7 @@
               {/if}
 
               {#if showField('story_points') && card.story_points != null}
-                <Badge size="xs" title="Story Points">{card.story_points} SP</Badge>
+                <Badge size="xs" title={t('items.storyPoints')}>{card.story_points} SP</Badge>
               {/if}
 
               {#if showField('due_date') && card.due_date}
@@ -369,7 +371,7 @@
                   <Badge
                     size="xs"
                     variant={items.length > column.wip_limit ? 'danger' : 'neutral'}
-                    title="WIP limit: {column.wip_limit}"
+                    title={t('collections.publicBoardView.wipLimit', { limit: column.wip_limit })}
                   >
                     {items.length}/{column.wip_limit}
                   </Badge>
@@ -384,7 +386,7 @@
 
               {#if items.length === 0}
                 <div style="padding: 24px 12px; text-align: center; color: var(--ds-text-disabled); font-size: 13px;">
-                  No items
+                  {t('common.noItems')}
                 </div>
               {/if}
             </div>
@@ -441,7 +443,7 @@
   <footer style="padding: 12px 24px; text-align: center; border-top: 1px solid var(--ds-border); background-color: var(--ds-surface-raised);">
     <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
       <img src="windshift-3.svg" alt="Windshift" style="width: 16px; height: 16px; opacity: 0.5;" />
-      <span style="font-size: 12px; color: var(--ds-text-subtle);">Powered by Windshift</span>
+      <span style="font-size: 12px; color: var(--ds-text-subtle);">{t('common.poweredBy', { name: APP_NAME })}</span>
     </div>
   </footer>
   {/if}

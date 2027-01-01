@@ -169,7 +169,7 @@ func (h *SCMItemLinksHandler) GetItemSCMLinks(w http.ResponseWriter, r *http.Req
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.item_id = ? AND wsc.workspace_id = ?
+		WHERE isl.item_id = ? AND wsc.workspace_id = ? AND `+repository.SCMNonPersonalWorkspaceSQL+`
 		ORDER BY isl.created_at DESC
 	`, itemID, itemWorkspaceID)
 	if err != nil {
@@ -306,7 +306,8 @@ func (h *SCMItemLinksHandler) CreateItemSCMLink(w http.ResponseWriter, r *http.R
 		SELECT wsc.workspace_id
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wr.id = ?
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND wr.is_active = true AND `+repository.SCMConnectionUsableSQL+`
 	`, req.WorkspaceRepositoryID).Scan(&repoWorkspaceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -433,7 +434,7 @@ func (h *SCMItemLinksHandler) RefreshItemSCMLink(w http.ResponseWriter, r *http.
 		FROM item_scm_links isl
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE isl.id = ?
+		WHERE isl.id = ? AND `+repository.SCMNonPersonalWorkspaceSQL+`
 	`, linkID).Scan(&linkWorkspaceID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			respondNotFound(w, r, "link")
@@ -458,7 +459,7 @@ func (h *SCMItemLinksHandler) RefreshItemSCMLink(w http.ResponseWriter, r *http.
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.id = ?
+		WHERE isl.id = ? AND `+repository.SCMNonPersonalWorkspaceSQL+`
 	`, linkID).Scan(&authMethod)
 
 	if authMethod == string(models.SCMAuthMethodOAuth) {
@@ -516,7 +517,8 @@ func (h *SCMItemLinksHandler) SyncWorkspaceRepository(w http.ResponseWriter, r *
 	err = h.db.QueryRow(`
 		SELECT wsc.workspace_id FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wr.workspace_scm_connection_id = wsc.id
-		WHERE wr.id = ?
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND wr.is_active = true AND `+repository.SCMConnectionUsableSQL+`
 	`, repoID).Scan(&workspaceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -571,7 +573,8 @@ func (h *SCMItemLinksHandler) ListReleaseCandidates(w http.ResponseWriter, r *ht
 	err := h.db.QueryRow(`
 		SELECT wsc.workspace_id FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wr.workspace_scm_connection_id = wsc.id
-		WHERE wr.id = ?
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND wr.is_active = true AND `+repository.SCMConnectionUsableSQL+`
 	`, repoID).Scan(&workspaceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		respondNotFound(w, r, "repository")
@@ -803,7 +806,7 @@ func (h *SCMItemLinksHandler) GetSCMConnectionStatus(w http.ResponseWriter, r *h
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		LEFT JOIN user_scm_oauth_tokens ut ON ut.scm_provider_id = sp.id AND ut.user_id = ?
-		WHERE wsc.workspace_id = ? AND wsc.enabled = true AND sp.enabled = true
+		WHERE wsc.workspace_id = ? AND `+repository.SCMConnectionUsableSQL+`
 		ORDER BY sp.name
 	`, user.ID, workspaceID)
 	if err != nil {
@@ -862,7 +865,8 @@ func (h *SCMItemLinksHandler) GetSCMConnectionStatus(w http.ResponseWriter, r *h
 	_ = h.db.QueryRow(`
 		SELECT COUNT(*) FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wsc.workspace_id = ? AND wr.is_active = true AND wsc.enabled = true
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wsc.workspace_id = ? AND wr.is_active = true AND `+repository.SCMConnectionUsableSQL+`
 	`, workspaceID).Scan(&repoCount)
 
 	// Extract provider info for the OAuth connect prompt

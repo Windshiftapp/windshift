@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { objectDisplayName } from '../../../utils/systemLabels.js';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Lozenge from '../../../components/Lozenge.svelte';
@@ -36,7 +37,7 @@
   {/if}
 
   {#if similarItems.length === 0}
-    <p class="text-sm py-4 text-center" style="color: var(--ds-text-subtle);">No similar items found.</p>
+    <p class="text-sm py-4 text-center" style="color: var(--ds-text-subtle);">{t('migratedCopy.findSimilarResults.noSimilarItemsFound')}</p>
   {:else}
     <div class="space-y-2">
       {#each similarItems as item}
@@ -63,7 +64,7 @@
             <button
               class="result-open flex-shrink-0 p-1.5 rounded transition-colors"
               onclick={() => handleNavigate(item)}
-              title="Open item"
+              title={t('migratedCopy.findSimilarResults.openItem')}
             >
               <ExternalLink class="w-4 h-4" />
             </button>

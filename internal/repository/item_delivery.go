@@ -110,9 +110,15 @@ func (r *ItemRepository) CompletedDuring(ctx context.Context, items []models.Ite
 }
 
 func (r *ItemRepository) ListSCMLinkSummaries(ctx context.Context, itemID, limit, offset int) ([]SCMLinkSummary, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT link_type, COALESCE(title, ''), COALESCE(external_url, ''),
-		COALESCE(state, ''), updated_at FROM item_scm_links WHERE item_id = ?
-		ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`, itemID, limit, offset)
+	rows, err := r.db.QueryContext(ctx, `SELECT isl.link_type, COALESCE(isl.title, ''), COALESCE(isl.external_url, ''),
+		COALESCE(isl.state, ''), isl.updated_at
+		FROM item_scm_links isl
+		JOIN items i ON i.id = isl.item_id
+		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE isl.item_id = ? AND wsc.workspace_id = i.workspace_id AND `+SCMWorkspaceEligibilitySQL+`
+		ORDER BY isl.updated_at DESC, isl.id DESC LIMIT ? OFFSET ?`, itemID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

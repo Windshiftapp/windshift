@@ -686,7 +686,7 @@
       </div>
 
       <div>
-        <Label color="default" class="mb-2">Type</Label>
+        <Label color="default" class="mb-2">{t('common.type')}</Label>
         <div class="flex flex-wrap gap-2">
           {#each channelTypeDefs as option (option.id)}
             <button
@@ -745,7 +745,7 @@
             id="channelDescription"
             labelColor="default"
             rows={3}
-            placeholder="Brief description of this channel's purpose"
+            placeholder={t('migratedCopy.channels.briefDescriptionOfThisChannelPurpose')}
             bind:value={channelFormData.description}
           />
         </div>
@@ -771,7 +771,7 @@
 <CategoryModal
   isOpen={showCategoryModal}
   onClose={() => showCategoryModal = false}
-  title="Manage Channel Categories"
+  title={t('migratedCopy.channels.manageChannelCategories')}
   categories={$channelCategoriesStore}
   onAdd={async (data) => await channelCategoriesStore.add(data)}
   onDelete={deleteCategory}

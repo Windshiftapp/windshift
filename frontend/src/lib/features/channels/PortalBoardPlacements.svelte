@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { portalBoards } from '../../api/portalBoards.js';
   import AlertBox from '../../components/AlertBox.svelte';
   import { errorToast, surfaceError } from '../../stores/toasts.svelte.js';
@@ -122,7 +123,7 @@
 </script>
 
 <section class="space-y-3 border-t border-ds-border pt-4" data-testid="portal-board-placements">
-  <h4 class="font-medium">Content / Navigation — boards</h4>
+  <h4 class="font-medium">{t('migratedCopy.portalBoardPlacements.contentNavigationBoards')}</h4>
   <DescriptionText>
     Link an existing publication without cloning its collection. Portal admission, the board
     audience, and this placement audience must all allow the visitor. Linking never changes
@@ -173,13 +174,13 @@
       </div>
       <div class="flex gap-2">
         <Button disabled={busy} dataTestid={`portal-board-edit-${placement.id}`} onclick={() => edit(placement)}
-          >Configure</Button
+          >{t('common.configure')}</Button
         >
         <Button
           variant="danger-ghost"
           disabled={busy}
           dataTestid={`portal-board-remove-${placement.id}`}
-          onclick={() => remove(placement)}>Unlink</Button
+          onclick={() => remove(placement)}>{t('migratedCopy.portalBoardPlacements.unlink')}</Button
         >
       </div>
     </div>
@@ -188,7 +189,7 @@
     <PortalBoardPicker {channelId} onselect={choose} oncancel={closePicker} />
   {:else if !draft}
     <!-- shortcut-guard-exempt: Opens a local unsaved placement draft within channel configuration, not a global create flow; accessible with normal button keyboard activation. -->
-    <Button dataTestid="portal-board-add" onclick={openPicker}>Add board</Button>
+    <Button dataTestid="portal-board-add" onclick={openPicker}>{t('migratedCopy.portalBoardPicker.addBoard')}</Button>
   {:else}
     <div class="space-y-3 rounded border border-ds-border p-4" data-testid="portal-board-editor">
       {#if !draft.id}
@@ -199,7 +200,7 @@
               {selected?.workspace_name || 'Global'} · {selected?.owner_name || 'Unknown owner'}
             </p>
           </div>
-          <Button disabled={busy} dataTestid="portal-board-change" onclick={openPicker}>Change board</Button>
+          <Button disabled={busy} dataTestid="portal-board-change" onclick={openPicker}>{t('migratedCopy.portalBoardPlacements.changeBoard')}</Button>
         </div>
       {/if}
       <TextField
@@ -224,13 +225,13 @@
       />
       <CustomerPolicyFields bind:policy={draft.policy} disabled={busy} />
       <div class="flex justify-end gap-2">
-        <Button disabled={busy} dataTestid="portal-board-cancel" onclick={cancelDraft}>Cancel</Button>
+        <Button disabled={busy} dataTestid="portal-board-cancel" onclick={cancelDraft}>{t('common.cancel')}</Button>
         <Button
           variant="primary"
           loading={busy}
           disabled={!draft.collection_id || !draft.label.trim()}
           dataTestid="portal-board-save"
-          onclick={save}>Save placement</Button
+          onclick={save}>{t('migratedCopy.portalBoardPlacements.savePlacement')}</Button
         >
       </div>
     </div>

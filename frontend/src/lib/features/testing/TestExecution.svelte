@@ -692,7 +692,7 @@ import { parseScenarioSpec, flattenExamples } from './bddSpec.js';
                   data-testid={`test-execution-step-${step.id}`}
                   class="step-seg flex-1 h-2 rounded transition cursor-pointer"
                   class:current={currentStepIndex === index}
-                  aria-label="Step {index + 1}"
+                  aria-label={t('migratedCopy.testExecution.stepNumber', { number: index + 1 })}
                 ></button>
               {/each}
             {:else}

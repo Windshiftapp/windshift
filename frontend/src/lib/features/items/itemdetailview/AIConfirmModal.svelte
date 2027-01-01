@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import Square from '@lucide/svelte/icons/square';
   import CheckSquare from '@lucide/svelte/icons/square-check';
   import Button from '../../../components/Button.svelte';
@@ -118,7 +119,7 @@
         {/each}
       </div>
     {:else}
-      <p class="text-sm py-4 text-center" style="color: var(--ds-text-subtle);">No sub-tasks suggested.</p>
+      <p class="text-sm py-4 text-center" style="color: var(--ds-text-subtle);">{t('migratedCopy.aiconfirmModal.noSubTasksSuggested')}</p>
     {/if}
   {/snippet}
 
@@ -129,7 +130,7 @@
           onclick={close}
           class="secondary-btn px-4 py-2 text-sm rounded-md transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
         <!-- shortcut-guard-exempt: rendered inside AIModalShell's ModalBackdrop, which lives in another file so the modal-range scan can't see it. -->
         <Button
@@ -147,7 +148,7 @@
           onclick={close}
           class="secondary-btn px-4 py-2 text-sm rounded-md transition-colors"
         >
-          Close
+          {t('common.close')}
         </button>
       </div>
     {/if}

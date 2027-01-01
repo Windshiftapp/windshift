@@ -1,4 +1,5 @@
 <script>
+  import InlineMessage from '../components/InlineMessage.svelte';
   import { createOwnedPopup } from '../utils/overlayScope.js';
   const ownedPopup = createOwnedPopup();
   import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
@@ -718,10 +719,13 @@
             {/if}
             <div class="flex-1">
               <label for="rtfb-title-template" class="block text-sm" style="color: var(--ds-text);">
-                Title template (required — title field is hidden)
+                {t('migratedCopy.requestTypeFieldsBuilder.titleTemplateRequiredTitleFieldIsHidden')}
               </label>
               <p class="text-xs mt-0.5" style="color: var(--ds-text-subtle);">
-                Supports <code>{'{{type.name}}'}</code>, <code>{'{{requester.name}}'}</code>, <code>{'{{description}}'}</code>, and <code>{'{{custom.<field_name>}}'}</code>.
+                <InlineMessage
+                  message={t('migratedCopy.requestTypeFieldsBuilder.supportedVariables')}
+                  code={{ type: '{{type.name}}', requester: '{{requester.name}}', description: '{{description}}', custom: '{{custom.<field_name>}}' }}
+                />
               </p>
             </div>
           </div>
@@ -737,7 +741,7 @@
           {#if titleTemplateError}
             <p class="text-xs mt-1" style="color: var(--ds-status-error);">{titleTemplateError}</p>
           {:else if titleTemplateSaving}
-            <p class="text-xs mt-1" style="color: var(--ds-text-subtle);">Saving…</p>
+            <p class="text-xs mt-1" style="color: var(--ds-text-subtle);">{t('pages.statusSaving')}</p>
           {/if}
         </div>
       {/if}

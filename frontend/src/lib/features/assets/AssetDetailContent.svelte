@@ -56,7 +56,7 @@
   {/if}
   {#if asset.asset_tag}
     <div>
-      <h4 class="text-xs font-medium uppercase mb-1" style="color: var(--ds-text-subtlest);">Asset Tag</h4>
+      <h4 class="text-xs font-medium uppercase mb-1" style="color: var(--ds-text-subtlest);">{t('assets.assetTag')}</h4>
       <span class="text-sm font-mono" style="color: var(--ds-text);">{asset.asset_tag}</span>
     </div>
   {/if}
@@ -76,7 +76,7 @@
   </div>
   {#if asset.linked_item_count > 0}
     <div>
-      <h4 class="text-xs font-medium uppercase mb-1" style="color: var(--ds-text-subtlest);">Linked Items</h4>
+      <h4 class="text-xs font-medium uppercase mb-1" style="color: var(--ds-text-subtlest);">{t('items.linkedItems')}</h4>
       <span class="text-sm" style="color: var(--ds-text);">{asset.linked_item_count}</span>
     </div>
   {/if}
@@ -85,7 +85,7 @@
 <FragmentSlot point="asset.detail.content" context={fragmentContext} />
 {#if asset.custom_field_values && Object.keys(asset.custom_field_values).length > 0}
   <div class="border-t pt-4 mt-4" style="border-color: var(--ds-border);">
-    <h4 class="text-xs font-medium uppercase mb-3" style="color: var(--ds-text-subtlest);">Custom Fields</h4>
+    <h4 class="text-xs font-medium uppercase mb-3" style="color: var(--ds-text-subtlest);">{t('pickers.customFields')}</h4>
     {#each Object.entries(asset.custom_field_values) as [fieldId, value]}
       {@const field = fieldDefinitions.find((definition) => String(definition.custom_field_id) === String(fieldId))}
       {#if field && value !== null && value !== ''}

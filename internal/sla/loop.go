@@ -187,6 +187,9 @@ func (l *Loop) Run(ctx context.Context) {
 			}
 			if err := l.RunOnce(ctx); err != nil {
 				slog.Warn("SLA loop job batch failed", slog.String("component", "sla"), slog.Any("error", err))
+				if !l.wait(ctx, baseBackoff) {
+					return
+				}
 			}
 			continue
 		}

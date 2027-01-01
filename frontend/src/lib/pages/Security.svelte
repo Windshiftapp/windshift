@@ -290,7 +290,7 @@
 					<AlertTriangle class="w-6 h-6 flex-shrink-0 mt-0.5" style="color: var(--ds-text-warning-inverse);" />
 					<div>
 						<h3 class="font-medium" style="color: var(--ds-text-warning-inverse);">
-							Passkey Enrollment Required
+							{t('migratedCopy.security.passkeyEnrollmentRequired')}
 						</h3>
 						<p class="text-sm mt-1" style="color: var(--ds-text-warning-inverse); opacity: 0.9;">
 							{#if enrollmentType === 'passkey'}
@@ -306,7 +306,7 @@
 								icon={Key}
 								onclick={() => { securityStore.credentialType = 'fido'; securityStore.showAddCredential = true; }}
 							>
-								Register Passkey Now
+								{t('migratedCopy.security.registerPasskeyNow')}
 							</Button>
 						</div>
 					</div>
@@ -372,7 +372,7 @@
 			{:else}
 				<EmptyState
 					icon={Shield}
-					title="No security credentials"
+					title={t('migratedCopy.security.noSecurityCredentials')}
 					description="Add a security key or authenticator app to secure your account."
 				/>
 			{/each}
@@ -382,15 +382,15 @@
 	{#if !enrollmentOnly}
 	<!-- Account Security -->
 	<div class="shadow rounded-lg border p-6" style="background-color: var(--ds-surface-raised); border-color: var(--ds-border);">
-		<h2 class="text-lg font-medium mb-4" style="color: var(--ds-text);">Account Security</h2>
+		<h2 class="text-lg font-medium mb-4" style="color: var(--ds-text);">{t('migratedCopy.security.accountSecurity')}</h2>
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
 				<div>
-					<div style="color: var(--ds-text);">Password</div>
-					<div class="text-sm" style="color: var(--ds-text-subtle);">Last updated: Unknown</div>
+					<div style="color: var(--ds-text);">{t('common.password')}</div>
+					<div class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.security.lastUpdatedUnknown')}</div>
 				</div>
 				<Button variant="link" onclick={() => securityStore.showChangePassword = true}>
-					Change Password
+					{t('auth.changePassword')}
 				</Button>
 			</div>
 		</div>
@@ -474,7 +474,7 @@
 			{:else}
 				<EmptyState
 					icon={Code}
-					title="No API tokens"
+					title={t('migratedCopy.security.noApiTokens')}
 					description="Generate your first API token to access your account programmatically."
 				/>
 			{/each}
@@ -563,13 +563,13 @@
 <Modal isOpen={showAddCredential} onclose={() => securityStore.resetCredentialForm()} maxWidth="max-w-lg" dataTestid="security-credential-modal">
 	<div class="p-6">
 		<h3 class="text-xl font-medium mb-6" style="color: var(--ds-text);">
-			Add Security Credential
+			{t('migratedCopy.security.addSecurityCredential')}
 		</h3>
 
 		<!-- Credential Type Selection -->
 		<div class="mb-6">
 			<fieldset>
-				<Label color="default" class="mb-2">Credential Type</Label>
+				<Label color="default" class="mb-2">{t('migratedCopy.security.credentialType')}</Label>
 				<div class="flex space-x-4">
 					<label class="flex items-center cursor-pointer">
 						<Radio
@@ -578,7 +578,7 @@
 							class="mr-2"
 						/>
 						<Key class="h-4 w-4 mr-2" />
-						<span style="color: var(--ds-text);">Security Key (FIDO2)</span>
+						<span style="color: var(--ds-text);">{t('security.securityKeyFido')}</span>
 					</label>
 					{#if sshAvailable && !enrollmentOnly}
 					<label class="flex items-center cursor-pointer">
@@ -588,7 +588,7 @@
 							class="mr-2"
 						/>
 						<Terminal class="h-4 w-4 mr-2" />
-						<span style="color: var(--ds-text);">SSH Key</span>
+						<span style="color: var(--ds-text);">{t('migratedCopy.security.sshKey')}</span>
 					</label>
 				{/if}
 				</div>
@@ -597,11 +597,11 @@
 
 		{#if credentialType === 'fido'}
 			<p class="text-sm mb-4" style="color: var(--ds-text-subtle);">
-				Security keys provide the strongest protection for your account. Use a hardware key like YubiKey or your device's built-in authenticator.
+				{t('migratedCopy.security.securityKeysProvideTheStrongestProtectionForYourAccountUseAHardwareKey')}
 			</p>
 		{:else if credentialType === 'ssh'}
 			<p class="text-sm mb-4" style="color: var(--ds-text-subtle);">
-				SSH keys allow secure command-line access to the server. Paste your public key (usually from ~/.ssh/id_rsa.pub or ~/.ssh/id_ed25519.pub).
+				{t('migratedCopy.security.sshKeysAllowSecureCommandLineAccessToTheServerPasteYourPublicKeyUsuall')}
 			</p>
 		{/if}
 
@@ -620,7 +620,7 @@
 
 			{#if credentialType === 'ssh'}
 				<div>
-					<Label for="ssh-public-key" color="default" class="mb-1">Public Key</Label>
+					<Label for="ssh-public-key" color="default" class="mb-1">{t('migratedCopy.security.publicKey')}</Label>
 					<Textarea
 						id="ssh-public-key"
 						value={newSSHPublicKey}
@@ -629,7 +629,7 @@
 						rows={4}
 						class="font-mono text-sm"
 					/>
-					<DescriptionText>Generate with: ssh-keygen -t ed25519 -C "your@email.com"</DescriptionText>
+					<DescriptionText>{t('migratedCopy.security.generateWithSshKeygenTEd25519CYourEmailCom')}</DescriptionText>
 				</div>
 			{/if}
 		</div>
@@ -683,15 +683,15 @@
 
 			<div>
 				<div class="flex items-center justify-between mb-2">
-					<Label color="default" class="mb-0">Permissions</Label>
+					<Label color="default" class="mb-0">{t('assets.permissions')}</Label>
 					<div class="flex gap-2">
-						<Button variant="link" size="small" dataTestid="token-scope-preset-agent-default" onclick={() => applyScopePreset(agentDefaultPreset)}>Agent default</Button>
-						<Button variant="link" size="small" dataTestid="token-scope-preset-read-only" onclick={() => applyScopePreset(readOnlyPreset)}>Read-only</Button>
-						<Button variant="link" size="small" dataTestid="token-scope-preset-clear" onclick={clearScopes}>Clear</Button>
+						<Button variant="link" size="small" dataTestid="token-scope-preset-agent-default" onclick={() => applyScopePreset(agentDefaultPreset)}>{t('migratedCopy.security.agentDefault')}</Button>
+						<Button variant="link" size="small" dataTestid="token-scope-preset-read-only" onclick={() => applyScopePreset(readOnlyPreset)}>{t('migratedCopy.security.readOnly')}</Button>
+						<Button variant="link" size="small" dataTestid="token-scope-preset-clear" onclick={clearScopes}>{t('common.clear')}</Button>
 					</div>
 				</div>
 				<DescriptionText>
-					Scopes limit what this token can do. The token also inherits your account's workspace permissions.
+					{t('migratedCopy.security.scopesLimitWhatThisTokenCanDoTheTokenAlsoInheritsYourAccountsWorkspace')}
 				</DescriptionText>
 
 				<div class="mt-3 rounded border overflow-hidden" style="border-color: var(--ds-border);" data-testid="token-scope-picker">
@@ -715,8 +715,8 @@
 
 				{#if isSystemAdmin}
 					<div class="mt-4">
-						<Label color="default" class="mb-2">Admin permissions</Label>
-						<DescriptionText>Require the system admin role. Use with care.</DescriptionText>
+						<Label color="default" class="mb-2">{t('migratedCopy.security.adminPermissions')}</Label>
+						<DescriptionText>{t('migratedCopy.security.requireTheSystemAdminRoleUseWithCare')}</DescriptionText>
 						<div class="mt-2 rounded border overflow-hidden" style="border-color: var(--ds-border);" data-testid="token-admin-scope-picker">
 							{#each adminScopeGroups as group (group.resource)}
 								<div class="border-t first:border-t-0 px-3 py-2" style="border-color: var(--ds-border);">
@@ -751,7 +751,7 @@
 					oninput={(e) => setNewTokenExpiry(/** @type {HTMLInputElement} */ (e.target).value)}
 					min={formatDate(new Date())}
 				/>
-				<DescriptionText>The token remains valid through this date in your configured timezone. Leave empty for no expiration.</DescriptionText>
+				<DescriptionText>{t('users.agents.tokenExpirationHint')}</DescriptionText>
 			</div>
 		</div>
 

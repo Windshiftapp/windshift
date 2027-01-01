@@ -232,14 +232,25 @@ func (e *Engine) retentionLoop(ctx context.Context) {
 	}
 }
 
+// pruneOnce repeats short bounded transactions so a large backlog drains in one
+// run without holding the write lock for long.
 func (e *Engine) pruneOnce(ctx context.Context) (PruneResult, error) {
 	now := e.now().UTC()
-	return e.store.Prune(
-		ctx,
-		now.Add(-e.config.CompletedDeliveryRetention),
-		now.Add(-e.config.EventRetention),
-		e.config.RetentionBatch,
-	)
+	batch := int64(e.config.RetentionBatch)
+	var total PruneResult
+	for {
+		result, err := e.store.Prune(
+			ctx,
+			now.Add(-e.config.CompletedDeliveryRetention),
+			now.Add(-e.config.EventRetention),
+			e.config.RetentionBatch,
+		)
+		total.Deliveries += result.Deliveries
+		total.Events += result.Events
+		if err != nil || (result.Deliveries < batch && result.Events < batch) {
+			return total, err
+		}
+	}
 }
 
 // Append writes through a source transaction and wakes the reconciler.

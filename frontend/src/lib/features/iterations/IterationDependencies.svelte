@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import { onMount, untrack } from 'svelte';
   import { ai, llmProviders } from '../../api/ai.js';
   import { iterations } from '../../api/planning.js';
@@ -206,7 +207,7 @@
   <div class="flex-1 max-w-5xl mx-auto p-6">
   <PageHeader
     icon={IconMessageChatbot}
-    title="Dependency Analysis"
+    title={t('settings.aiFeatures.features.dependency_analysis.name')}
     subtitle={iteration ? `Analyze dependencies for ${iteration.name}` : 'AI-powered dependency detection'}
   />
 
@@ -226,11 +227,11 @@
             <IconMessageChatbot size={32} style="color: var(--ds-text-subtle);" />
           </div>
           <p class="text-sm text-center max-w-md" style="color: var(--ds-text-subtle);">
-            Analyze items in this iteration to discover dependency relationships between work items across workspaces.
+            {t('migratedCopy.iterationDependencies.analyzeItemsInThisIterationToDiscoverDependencyRelationshipsBetweenWor')}
           </p>
           {#if connections.length > 0}
             <div class="flex items-center gap-2">
-              <label for="ai-model-select" class="text-xs" style="color: var(--ds-text-subtle);">AI Model:</label>
+              <label for="ai-model-select" class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.iterationDependencies.aiModel')}</label>
               <Select
                 id="ai-model-select"
                 options={connections.map(conn => ({ value: conn.id, label: conn.name }))}
@@ -241,20 +242,20 @@
           {/if}
           {#if availableIterations.length > 0}
             <div class="w-full max-w-sm">
-              <div class="text-xs block mb-1" style="color: var(--ds-text-subtle);">Compare with iterations (optional)</div>
+              <div class="text-xs block mb-1" style="color: var(--ds-text-subtle);">{t('migratedCopy.iterationDependencies.compareWithIterationsOptional')}</div>
               <ItemPicker
                 multiSelect={true}
                 bind:values={compareIterationIds}
                 maxSelections={4}
                 items={availableIterations}
                 config={iterationConfig}
-                placeholder="Select iterations to compare..."
+                placeholder={t('migratedCopy.iterationDependencies.selectIterationsToCompare')}
                 allowClear={true}
               />
             </div>
           {/if}
           <Button variant="primary" onclick={analyze}>
-            Analyze Dependencies
+            {t('migratedCopy.iterationDependencies.analyzeDependencies')}
           </Button>
         </div>
       </Card>
@@ -264,7 +265,7 @@
       <Card variant="raised" padding="default">
         <div class="flex flex-col items-center py-8 gap-3">
           <Spinner size="md" />
-          <p class="text-sm" style="color: var(--ds-text-subtle);">Analyzing dependencies...</p>
+          <p class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.iterationDependencies.analyzingDependencies')}</p>
         </div>
       </Card>
 
@@ -277,7 +278,7 @@
         </div>
       </Card>
       <Button variant="secondary" onclick={analyze} icon={IconRotate}>
-        Try Again
+        {t('migratedCopy.iterationDependencies.tryAgain')}
       </Button>
 
     {:else if accepted}
@@ -295,10 +296,10 @@
           </p>
           <div class="flex items-center gap-3">
             <Button variant="primary" href={`/iterations/${iterationId}`}>
-              Back to Iteration
+              {t('migratedCopy.iterationDependencies.backToIteration')}
             </Button>
             <Button variant="secondary" onclick={analyze} icon={IconRotate}>
-              Analyze Again
+              {t('migratedCopy.iterationDependencies.analyzeAgain')}
             </Button>
           </div>
         </div>
@@ -409,7 +410,7 @@
                   {/if}
                   {#if !acceptable}
                     <p class="text-xs text-ds-text-subtle">
-                      You do not have permission to create this dependency link.
+                      {t('migratedCopy.iterationDependencies.youDoNotHavePermissionToCreateThisDependencyLink')}
                     </p>
                   {/if}
                 </div>
@@ -426,11 +427,11 @@
             </Button>
           {:else}
             <p class="text-sm text-ds-text-subtle" data-testid="dependency-accept-unavailable">
-              You need edit permission on the source workspace to accept dependency links.
+              {t('migratedCopy.iterationDependencies.youNeedEditPermissionOnTheSourceWorkspaceToAcceptDependencyLinks')}
             </p>
           {/if}
           <Button variant="secondary" onclick={analyze} icon={IconRotate}>
-            Re-analyze
+            {t('migratedCopy.iterationDependencies.reAnalyze')}
           </Button>
         </div>
       {:else}
@@ -438,14 +439,14 @@
         <Card variant="raised" padding="default">
           <div class="flex flex-col items-center py-6 gap-3">
             <p class="text-sm" style="color: var(--ds-text-subtle);">
-              No dependencies detected between items in this iteration.
+              {t('migratedCopy.iterationDependencies.noDependenciesDetectedBetweenItemsInThisIteration')}
             </p>
             <div class="flex items-center gap-3">
               <Button variant="primary" href={`/iterations/${iterationId}`}>
-                Back to Iteration
+                {t('migratedCopy.iterationDependencies.backToIteration')}
               </Button>
               <Button variant="secondary" onclick={analyze} icon={IconRotate}>
-                Re-analyze
+                {t('migratedCopy.iterationDependencies.reAnalyze')}
               </Button>
             </div>
           </div>

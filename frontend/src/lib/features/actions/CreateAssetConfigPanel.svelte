@@ -123,7 +123,7 @@
           size="small"
           value={selectedNode.data?.config?.title || ''}
           oninput={handleTitleChange}
-          placeholder="Laptop for {'{{'}item.title{'}}'}"
+          placeholder={t('migratedCopy.createAssetConfigPanel.laptopForPlaceholder', { example: '{{item.title}}' })}
         />
         <p class="text-xs mt-1 hint-text">{t('actions.config.assetTitleHint')}</p>
       </div>
@@ -157,7 +157,7 @@
           size="small"
           value={selectedNode.data?.config?.asset_tag || ''}
           oninput={handleAssetTagChange}
-          placeholder="LAP-{'{{'}item.id{'}}'}"
+          placeholder={t('migratedCopy.createAssetConfigPanel.lapPlaceholder', { example: '{{item.id}}' })}
         />
       </div>
 

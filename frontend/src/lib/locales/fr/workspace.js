@@ -544,6 +544,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Chargement du tableau...',
+      notFound: 'Tableau introuvable',
+      notFoundDescription: "Ce tableau n'existe pas ou n'est plus public.",
+      denied: 'Accès refusé',
+      deniedDescription: "Votre compte n'a pas accès à ce tableau.",
+      signInTitle: 'Connectez-vous pour voir ce tableau',
+      signInDescription: 'Utilisez votre compte client pour continuer.',
+      loadFailed: 'Impossible de charger le tableau. Veuillez réessayer plus tard.',
+      truncated: 'Affichage des {loaded} éléments les plus récents sur {total}. Les totaux des colonnes sont partiels, car ce tableau public est limité à {limit} cartes.',
+      wipLimit: 'Limite WIP : {limit}',
+      itemNotFound: 'Élément introuvable',
+      itemNotFoundDescription: "Cet élément n'existe pas ou ne fait pas partie de ce tableau.",
+      itemLoadFailed: "Impossible de charger l'élément",
+      points: 'Points',
+    },
     itemTypeLaneHint: 'Couloir {type}',
     itemTypeLaneUnassignedHint: 'Éléments sans parent {type}',
     itemTypeLaneUnassignedVisibleHint: 'Éléments sans parent {type} visible',

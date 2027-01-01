@@ -153,6 +153,9 @@ type SSEHub struct {
 	mu             sync.Mutex
 	userStreams    map[int]int // userID -> live stream count across every stream type
 	maxUserStreams int
+
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 // DefaultMaxUserStreams caps concurrent SSE connections per authenticated user.
@@ -175,8 +178,16 @@ func NewSSEHub() *SSEHub {
 		users:          newSSETopic[UserSSEEvent](),
 		userStreams:    make(map[int]int),
 		maxUserStreams: DefaultMaxUserStreams,
+		done:           make(chan struct{}),
 	}
 }
+
+// Close ends every open stream. http.Server.Shutdown does not cancel active
+// requests, so without it each open stream holds shutdown until its deadline.
+func (h *SSEHub) Close() { h.closeOnce.Do(func() { close(h.done) }) }
+
+// Done is closed once the hub is closed.
+func (h *SSEHub) Done() <-chan struct{} { return h.done }
 
 // SetMaxUserStreams overrides the per-user stream cap; a non-positive value
 // disables the cap.

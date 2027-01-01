@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"windshift/internal/database"
+	"windshift/internal/repository"
 )
 
 // StageComment commits delivery intent with the local mutation. Edits can
@@ -20,9 +21,11 @@ func (s *IssueSyncService) StageComment(tx database.Tx, itemID, commentID int, c
 		SELECT m.id, cfg.id FROM issue_sync_items m
 		JOIN issue_sync_configs cfg ON cfg.id = m.issue_sync_config_id
 		JOIN workspace_repositories r ON r.id = cfg.workspace_repository_id
-		JOIN workspace_scm_connections conn ON conn.id = r.workspace_scm_connection_id
-		JOIN items i ON i.id = m.item_id AND i.workspace_id = conn.workspace_id
-		WHERE m.item_id = ? AND cfg.sync_enabled AND cfg.sync_comments AND r.is_active AND conn.enabled
+		JOIN workspace_scm_connections wsc ON wsc.id = r.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		JOIN items i ON i.id = m.item_id AND i.workspace_id = wsc.workspace_id
+		WHERE m.item_id = ? AND cfg.sync_enabled AND cfg.sync_comments AND r.is_active
+		AND wsc.enabled AND `+repository.SCMWorkspaceEligibilitySQL+`
 		AND (? OR EXISTS (SELECT 1 FROM issue_sync_comments WHERE issue_sync_item_id = m.id AND comment_id = ?)
 		       OR EXISTS (SELECT 1 FROM issue_comment_outbox WHERE issue_sync_item_id = m.id AND comment_id = ?))
 		ORDER BY m.id LIMIT 1`, itemID, create, commentID, commentID).Scan(&mappingID, &configID)
@@ -118,15 +121,17 @@ func (s *IssueSyncService) deliverComment(ctx context.Context, provider IssuePro
 	}()
 
 	err = s.db.QueryRowContext(ctx, `
-		SELECT m.github_issue_number, r.repository_name, conn.id, c.author_id, c.content, link.github_comment_id
+		SELECT m.github_issue_number, r.repository_name, wsc.id, c.author_id, c.content, link.github_comment_id
 		FROM issue_sync_items m
 		JOIN issue_sync_configs cfg ON cfg.id = m.issue_sync_config_id
 		JOIN workspace_repositories r ON r.id = cfg.workspace_repository_id
-		JOIN workspace_scm_connections conn ON conn.id = r.workspace_scm_connection_id
-		JOIN items i ON i.id = m.item_id AND i.workspace_id = conn.workspace_id
+		JOIN workspace_scm_connections wsc ON wsc.id = r.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		JOIN items i ON i.id = m.item_id AND i.workspace_id = wsc.workspace_id
 		JOIN comments c ON c.item_id = i.id AND c.id = ?
 		LEFT JOIN issue_sync_comments link ON link.issue_sync_item_id = m.id AND link.comment_id = c.id
-		WHERE m.id = ? AND cfg.id = ? AND cfg.sync_enabled AND cfg.sync_comments AND r.is_active AND conn.enabled
+		WHERE m.id = ? AND cfg.id = ? AND cfg.sync_enabled AND cfg.sync_comments AND r.is_active
+		AND wsc.enabled AND `+repository.SCMWorkspaceEligibilitySQL+`
 		AND NOT c.is_private AND c.author_id IS NOT NULL`, commentID, d.mappingID, configID).
 		Scan(&d.issue, &d.repo, &d.connectionID, &d.authorID, &d.content, &d.remoteID)
 	if errors.Is(err, sql.ErrNoRows) {

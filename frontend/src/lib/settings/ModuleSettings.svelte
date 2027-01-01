@@ -315,9 +315,9 @@
           <div class="flex items-center gap-3">
             <Bot class="w-5 h-5" style="color: var(--ds-text-subtle);" />
             <div>
-              <h3 class="text-lg font-medium" style="color: var(--ds-text);">Workspace-Managed Agents</h3>
+              <h3 class="text-lg font-medium" style="color: var(--ds-text);">{t('migratedCopy.moduleSettings.workspaceManagedAgents')}</h3>
               <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-                Allow workspace admins to create agent identities owned by their workspace. Existing agents remain available when disabled; new agents can instead use enabled centralized service identities.
+                {t('migratedCopy.moduleSettings.allowWorkspaceAdminsToCreateAgentIdentitiesOwnedByTheirWorkspaceExisti')}
               </p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import { assetImportStore } from './AssetImportStore.svelte.js';
   import Select from '../../../components/Select.svelte';
   import Button from '../../../components/Button.svelte';
@@ -48,16 +49,16 @@
   <!-- Mapping controls (left) -->
   <div class="flex-1 space-y-6 min-w-0">
     <div class="flex items-center justify-between">
-      <h3 class="text-sm font-medium" style="color: var(--ds-text);">Field Mapping</h3>
+      <h3 class="text-sm font-medium" style="color: var(--ds-text);">{t('migratedCopy.mappingStep.fieldMapping')}</h3>
       <Button dataTestid="asset-import-auto-map" variant="ghost" size="small" onclick={() => assetImportStore.autoMap()}>
         <IconWand class="w-3.5 h-3.5 mr-1" />
-        Auto-map
+        {t('jiraImport.mapping.autoMap')}
       </Button>
     </div>
 
     <!-- Standard fields -->
     <div class="space-y-3">
-      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Standard Fields</p>
+      <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.standardFields')}</p>
       {#each standardFields as field}
         <div class="flex items-center gap-3">
           <div class="w-32 flex-shrink-0 flex items-center gap-1.5">
@@ -74,7 +75,7 @@
     <!-- Custom fields -->
     {#if target.typeFields.length > 0}
       <div class="space-y-3">
-        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Custom Fields</p>
+        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('pickers.customFields')}</p>
         {#each target.typeFields as field}
           <div class="flex items-center gap-3">
             <div class="w-32 flex-shrink-0 flex items-center gap-1.5">
@@ -99,8 +100,8 @@
     <!-- Category value mapping -->
     {#if mapping.categoryId >= 0 && categoryValues.length > 0 && target.categories.length > 0}
       <div class="space-y-3">
-        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Category Value Mapping</p>
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Map CSV category values to existing categories</p>
+        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.categoryValueMapping')}</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.mapCsvCategoryValuesToExistingCategories')}</p>
         {#each categoryValues as value}
           <div class="flex items-center gap-3">
             <div class="w-32 flex-shrink-0">
@@ -121,8 +122,8 @@
     <!-- Status value mapping -->
     {#if mapping.statusId >= 0 && statusValues.length > 0 && target.statuses.length > 0}
       <div class="space-y-3">
-        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">Status Value Mapping</p>
-        <p class="text-xs" style="color: var(--ds-text-subtle);">Map CSV status values to existing statuses</p>
+        <p class="text-xs font-medium uppercase tracking-wide" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.statusValueMapping')}</p>
+        <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.mapCsvStatusValuesToExistingStatuses')}</p>
         {#each statusValues as value}
           <div class="flex items-center gap-3">
             <div class="w-32 flex-shrink-0">
@@ -144,7 +145,7 @@
   <!-- CSV preview (right) -->
   {#if upload.previewRows.length > 0}
     <div class="w-[40%] flex-shrink-0">
-      <p class="text-xs font-medium uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">CSV Data Preview</p>
+      <p class="text-xs font-medium uppercase tracking-wide mb-2" style="color: var(--ds-text-subtle);">{t('migratedCopy.mappingStep.csvDataPreview')}</p>
       <div class="overflow-x-auto rounded border" style="border-color: var(--ds-border);">
         <table class="w-full text-xs">
           <thead>

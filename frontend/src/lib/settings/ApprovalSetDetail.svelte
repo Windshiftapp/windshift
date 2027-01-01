@@ -532,7 +532,7 @@
       {#if formData.set_statuses.length === 0}
         <div class="border-2 border-dashed rounded p-6 text-center text-sm"
              style="border-color: var(--ds-border); color: var(--ds-text-subtle);">
-          No approval statuses yet.
+          {t('migratedCopy.approvalSetDetail.noApprovalStatusesYet')}
         </div>
       {/if}
 

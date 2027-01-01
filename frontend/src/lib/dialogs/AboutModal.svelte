@@ -44,7 +44,7 @@
     onclick={(e) => e.stopPropagation()}
   >
     <div class="flex items-center justify-between border-b px-6 py-4" style="border-color: var(--ds-border);">
-      <h2 id="{dialogId}-title" class="text-lg font-medium">About Windshift</h2>
+      <h2 id="{dialogId}-title" class="text-lg font-medium">{t('footer.aboutWindshift')}</h2>
       <Button variant="ghost" icon={X} onclick={close} title={t('common.close')} />
     </div>
 
@@ -52,25 +52,25 @@
       <div class="flex items-center gap-4">
         <img src="windshift-3.svg" alt="" class="h-14 w-14 shrink-0" />
         <div class="min-w-0">
-          <div class="text-xl font-medium">Windshift</div>
-          <div class="text-sm" style="color: var(--ds-text-subtle);">Desktop workspace companion</div>
+          <div class="text-xl font-medium">{t('migratedCopy.aboutModal.windshift')}</div>
+          <div class="text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.aboutModal.desktopWorkspaceCompanion')}</div>
         </div>
       </div>
 
       <dl class="mt-6 grid grid-cols-[9rem_1fr] gap-x-4 gap-y-3 text-sm">
-        <dt style="color: var(--ds-text-subtle);">Webapp version</dt>
+        <dt style="color: var(--ds-text-subtle);">{t('migratedCopy.aboutModal.webappVersion')}</dt>
         <dd>{versionLabel}</dd>
 
-        <dt style="color: var(--ds-text-subtle);">Desktop version</dt>
+        <dt style="color: var(--ds-text-subtle);">{t('migratedCopy.aboutModal.desktopVersion')}</dt>
         <dd>{shellVersion ?? 'Loading...'}</dd>
 
-        <dt style="color: var(--ds-text-subtle);">Copyright</dt>
-        <dd>Copyright 2026 Windshift</dd>
+        <dt style="color: var(--ds-text-subtle);">{t('migratedCopy.aboutModal.copyright')}</dt>
+        <dd>{t('migratedCopy.aboutModal.copyright2026Windshift')}</dd>
       </dl>
     </div>
 
     <div class="flex justify-end border-t px-6 py-4" style="border-color: var(--ds-border);">
-      <Button variant="primary" size="small" onclick={close}>Done</Button>
+      <Button variant="primary" size="small" onclick={close}>{t('common.done')}</Button>
     </div>
   </div>
 </ModalBackdrop>

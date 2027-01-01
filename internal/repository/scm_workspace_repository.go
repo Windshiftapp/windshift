@@ -20,12 +20,44 @@ type SCMWorkspaceRepository struct {
 	db database.Database
 }
 
-// SCMWorkspaceAccessSQL scopes the joined connection (wsc) and provider (sp) to one workspace.
-const SCMWorkspaceAccessSQL = `wsc.workspace_id = ? AND wsc.enabled AND sp.enabled AND (
+// SCMProviderWorkspaceAllowedSQL checks that the joined provider (sp) may be
+// used by the joined connection's workspace (wsc).
+const SCMProviderWorkspaceAllowedSQL = `(
 	COALESCE(sp.workspace_restriction_mode, 'unrestricted') = 'unrestricted'
 	OR EXISTS (SELECT 1 FROM scm_provider_workspace_allowlist allowed
 		WHERE allowed.provider_id = sp.id AND allowed.workspace_id = wsc.workspace_id)
 )`
+
+// SCMNonPersonalWorkspaceSQL restricts the joined connection (wsc) to shared
+// workspaces. Personal workspaces never use workspace SCM connections.
+const SCMNonPersonalWorkspaceSQL = `EXISTS (
+	SELECT 1 FROM workspaces scm_workspace
+	WHERE scm_workspace.id = wsc.workspace_id
+	  AND COALESCE(scm_workspace.is_personal, false) = false
+)`
+
+// SCMWorkspaceEligibilitySQL requires the joined connection's workspace to be
+// shared and its provider to permit that workspace, independent of enabled flags.
+const SCMWorkspaceEligibilitySQL = SCMProviderWorkspaceAllowedSQL + ` AND ` + SCMNonPersonalWorkspaceSQL
+
+// SCMConnectionUsableSQL requires the joined connection (wsc) and provider (sp)
+// to be enabled, permitted for the workspace, and owned by a shared workspace.
+const SCMConnectionUsableSQL = `wsc.enabled AND sp.enabled AND ` + SCMWorkspaceEligibilitySQL
+
+// SCMWorkspaceAccessSQL scopes the joined connection (wsc) and provider (sp) to one usable workspace.
+const SCMWorkspaceAccessSQL = `wsc.workspace_id = ? AND ` + SCMConnectionUsableSQL
+
+// WorkspaceSupportsSCM reports whether the workspace exists and is not personal.
+func (r *SCMWorkspaceRepository) WorkspaceSupportsSCM(workspaceID int) (bool, error) {
+	var supported bool
+	err := r.db.QueryRow(`
+		SELECT EXISTS(
+			SELECT 1 FROM workspaces
+			WHERE id = ? AND COALESCE(is_personal, false) = false
+		)
+	`, workspaceID).Scan(&supported)
+	return supported, err
+}
 
 func (r *SCMWorkspaceRepository) CanUseConnection(ctx context.Context, workspaceID, connectionID int) (bool, error) {
 	var allowed bool
@@ -59,7 +91,7 @@ func (r *SCMWorkspaceRepository) ListItemSCMLinkSummaries(itemID int) ([]ItemSCM
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN items i ON i.id = isl.item_id AND i.workspace_id = wsc.workspace_id
-		WHERE isl.item_id = ?
+		WHERE isl.item_id = ? AND `+SCMNonPersonalWorkspaceSQL+`
 		ORDER BY isl.id
 	`, itemID)
 	if err != nil {
@@ -100,7 +132,7 @@ func (r *SCMWorkspaceRepository) ListItemSCMLinks(ctx context.Context, itemID, w
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.item_id = ? AND wsc.workspace_id = ?
+		WHERE isl.item_id = ? AND wsc.workspace_id = ? AND `+SCMNonPersonalWorkspaceSQL+`
 		ORDER BY isl.created_at DESC, isl.id DESC
 	`, itemID, workspaceID)
 	if err != nil {
@@ -137,7 +169,7 @@ func (r *SCMWorkspaceRepository) GetItemSCMLink(ctx context.Context, linkID int)
 		JOIN workspace_repositories wr ON wr.id = isl.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE isl.id = ?
+		WHERE isl.id = ? AND `+SCMNonPersonalWorkspaceSQL+`
 	`, linkID)
 	link, err := scanItemSCMLink(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -192,7 +224,7 @@ func (r *SCMWorkspaceRepository) ListItemRepositories(ctx context.Context, works
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.workspace_id = ? AND wr.is_active = true AND wsc.enabled = true
+		WHERE wsc.workspace_id = ? AND wr.is_active = true AND `+SCMConnectionUsableSQL+`
 		ORDER BY wr.repository_name, wr.id
 	`, workspaceID)
 	if err != nil {
@@ -373,7 +405,8 @@ func scanSCMLinkedRepository(scanner scmWorkspaceScanner) (SCMLinkedRepository, 
 // ListConnections returns all SCM connections for a workspace.
 func (r *SCMWorkspaceRepository) ListConnections(workspaceID int) ([]SCMWorkspaceConnection, error) {
 	rows, err := r.db.Query(scmWorkspaceConnectionSelect+`
-		WHERE wsc.workspace_id = ?
+		WHERE wsc.workspace_id = ? AND COALESCE(w.is_personal, false) = false
+		  AND `+SCMProviderWorkspaceAllowedSQL+`
 		ORDER BY sp.name
 	`, workspaceID)
 	if err != nil {
@@ -407,6 +440,8 @@ func (r *SCMWorkspaceRepository) ListConnectionsForWorkspaces(workspaceIDs []int
 	}
 	rows, err := r.db.Query(scmWorkspaceConnectionSelect+`
 		WHERE wsc.workspace_id IN (`+strings.Join(placeholders, ",")+`)
+		  AND COALESCE(w.is_personal, false) = false
+		  AND `+SCMProviderWorkspaceAllowedSQL+`
 		ORDER BY w.name, sp.name
 	`, args...)
 	if err != nil {
@@ -596,7 +631,8 @@ func (r *SCMWorkspaceRepository) ListLinkedRepositoriesForWorkspace(workspaceID 
 		       wr.last_synced_at, wr.created_at, wr.updated_at
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wsc.workspace_id = ?
+		JOIN workspaces w ON w.id = wsc.workspace_id
+		WHERE wsc.workspace_id = ? AND COALESCE(w.is_personal, false) = false
 		ORDER BY wr.workspace_scm_connection_id, wr.repository_name
 	`, workspaceID)
 	if err != nil {
@@ -630,9 +666,10 @@ func (r *SCMWorkspaceRepository) ListConnectionAuthStatusesForWorkspace(workspac
 		       COALESCE(user_token.scm_username, '')
 		FROM workspace_scm_connections wsc
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		JOIN workspaces w ON w.id = wsc.workspace_id
 		LEFT JOIN user_scm_oauth_tokens user_token
 		  ON user_token.user_id = ? AND user_token.scm_provider_id = wsc.scm_provider_id
-		WHERE wsc.workspace_id = ?
+		WHERE wsc.workspace_id = ? AND COALESCE(w.is_personal, false) = false
 	`, userID, workspaceID)
 	if err != nil {
 		return nil, err
@@ -718,7 +755,7 @@ func (r *SCMWorkspaceRepository) GetRepositoryWorkspaceID(repoID int) (int, erro
 	err := r.db.QueryRow(`
 		SELECT wsc.workspace_id FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wr.id = ?
+		WHERE wr.id = ? AND `+SCMNonPersonalWorkspaceSQL+`
 	`, repoID).Scan(&workspaceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
@@ -727,15 +764,17 @@ func (r *SCMWorkspaceRepository) GetRepositoryWorkspaceID(repoID int) (int, erro
 }
 
 // GetActiveRepositoryWorkspaceID resolves the workspace of a repository that is
-// still actionable: active, on an enabled workspace connection. Missing,
-// inactive, and disabled-connection repositories all return ErrNotFound so
-// callers refuse to start provider work on them.
+// still actionable: active, on an enabled workspace connection permitted for its
+// workspace, in a shared workspace. Missing, inactive, disabled, restricted, and
+// personal-workspace repositories all return ErrNotFound so callers refuse to
+// start provider work on them.
 func (r *SCMWorkspaceRepository) GetActiveRepositoryWorkspaceID(repoID int) (int, error) {
 	var workspaceID int
 	err := r.db.QueryRow(`
 		SELECT wsc.workspace_id FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wr.id = ? AND wr.is_active = true AND wsc.enabled = true
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND wr.is_active = true AND `+SCMConnectionUsableSQL+`
 	`, repoID).Scan(&workspaceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
@@ -785,16 +824,22 @@ func (r *SCMWorkspaceRepository) ListAvailableProviders(workspaceID int) ([]Avai
 		LEFT JOIN workspace_scm_connections wsc
 			ON wsc.scm_provider_id = sp.id AND wsc.workspace_id = ?
 		WHERE sp.enabled = true
+		  AND EXISTS (
+			SELECT 1 FROM workspaces w
+			WHERE w.id = ? AND COALESCE(w.is_personal, false) = false
+		  )
 		  AND (
 			sp.workspace_restriction_mode = 'unrestricted'
 			OR sp.workspace_restriction_mode IS NULL
 			OR EXISTS (
 				SELECT 1 FROM scm_provider_workspace_allowlist al
+				JOIN workspaces aw ON aw.id = al.workspace_id
 				WHERE al.provider_id = sp.id AND al.workspace_id = ?
+				  AND COALESCE(aw.is_personal, false) = false
 			)
 		  )
 		ORDER BY sp.name
-	`, workspaceID, workspaceID)
+	`, workspaceID, workspaceID, workspaceID)
 	if err != nil {
 		return nil, err
 	}

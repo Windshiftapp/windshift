@@ -52,17 +52,17 @@
     {#if oncreate}
       <Button variant="primary" size="small" onclick={oncreate}>
         <Plus size={14} />
-        New Action
+        {t('actions.newAction')}
       </Button>
     {/if}
   </div>
 
   {#if loading}
-    <div class="loading">Loading actions...</div>
+    <div class="loading">{t('migratedCopy.genericActionListManager.loadingActions')}</div>
   {:else if actions.length === 0}
     <EmptyState
       icon={Zap}
-      title="No actions yet"
+      title={t('actions.noActions')}
       description={emptyStateDescription}
     />
   {:else}
@@ -88,7 +88,7 @@
           </div>
           <div class="action-controls">
             {#if onexecute}
-              <Button variant="ghost" size="small" title="Test" onclick={() => onexecute(action)}>
+              <Button variant="ghost" size="small" title={t('migratedCopy.genericActionListManager.test')} onclick={() => onexecute(action)}>
                 <Play size={14} />
               </Button>
             {/if}
@@ -97,7 +97,7 @@
                 dataTestid="action-view-logs"
                 variant="ghost"
                 size="small"
-                title="View Logs"
+                title={t('actions.viewLogs')}
                 onclick={() => onviewlogs(action)}
               >
                 <Eye size={14} />
@@ -118,11 +118,11 @@
               </Button>
             {/if}
             {#if onedit}
-              <Button variant="ghost" size="small" title="Edit" dataTestid={`action-edit-${action.id}`} onclick={() => onedit(action)}>
+              <Button variant="ghost" size="small" title={t('common.edit')} dataTestid={`action-edit-${action.id}`} onclick={() => onedit(action)}>
                 <Pencil size={14} />
               </Button>
             {/if}
-            <Button variant="danger-ghost" size="small" icon={Trash2} title="Delete" onclick={() => handleDelete(action)}></Button>
+            <Button variant="danger-ghost" size="small" icon={Trash2} title={t('common.delete')} onclick={() => handleDelete(action)}></Button>
           </div>
         </div>
       {/each}

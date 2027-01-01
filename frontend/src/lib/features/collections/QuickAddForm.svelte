@@ -268,11 +268,11 @@
         size="small"
         class={compact ? '!size-7 !p-0' : '!h-6 !px-1.5 !gap-1 !rounded-[3px]'}
         dataTestid="quick-add-type-loading"
-        title="Loading item types"
+        title={t('migratedCopy.quickAddForm.loadingItemTypes')}
         disabled
       >
         <LoaderCircle class="w-3.5 h-3.5 animate-spin" />
-        {#if !compact}<span class="text-xs">Loading types</span>{/if}
+        {#if !compact}<span class="text-xs">{t('migratedCopy.quickAddForm.loadingTypes')}</span>{/if}
       </Button>
     {:else if formState.availableTypes?.length > 0}
       <div class="relative" bind:this={itemTypeAnchor} data-quick-add-menu-anchor>

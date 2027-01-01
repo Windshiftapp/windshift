@@ -50,7 +50,7 @@ func (s *IssueSyncService) GetWebhookState(ctx context.Context, workspaceReposit
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.id = ?
+		WHERE wr.id = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
 	`, workspaceRepositoryID).Scan(&state.ConnectionID, &state.ProviderType)
 	if err != nil {
 		return IssueSyncWebhookState{}, fmt.Errorf("load repository provider: %w", err)

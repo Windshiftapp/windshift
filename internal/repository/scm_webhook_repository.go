@@ -51,17 +51,32 @@ func NewSCMWebhookRepository(db database.Database) *SCMWebhookRepository {
 	return &SCMWebhookRepository{db: db}
 }
 
-// GetRepositoryAccess returns workspace and provider metadata for a linked repository.
+// GetRepositoryAccess returns workspace and provider metadata for an operable
+// linked repository.
 func (r *SCMWebhookRepository) GetRepositoryAccess(ctx context.Context, repoID int) (SCMWebhookRepositoryAccess, error) {
+	return r.repositoryAccess(ctx, repoID, true)
+}
+
+// GetRepositoryAccessForCleanup returns workspace and provider metadata for a
+// linked repository regardless of its current operational eligibility, so
+// administrators can remove previously registered remote webhooks.
+func (r *SCMWebhookRepository) GetRepositoryAccessForCleanup(ctx context.Context, repoID int) (SCMWebhookRepositoryAccess, error) {
+	return r.repositoryAccess(ctx, repoID, false)
+}
+
+func (r *SCMWebhookRepository) repositoryAccess(ctx context.Context, repoID int, operationalOnly bool) (SCMWebhookRepositoryAccess, error) {
 	var access SCMWebhookRepositoryAccess
-	err := r.db.QueryRowContext(ctx, `
+	query := `
 		SELECT wsc.workspace_id, wr.id, wsc.id, sp.id, sp.provider_type,
 		       wr.repository_name, wr.repository_external_id
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.id = ?
-	`, repoID).Scan(&access.WorkspaceID, &access.WorkspaceRepositoryID, &access.ConnectionID, &access.ProviderID,
+		WHERE wr.id = ?`
+	if operationalOnly {
+		query += ` AND ` + SCMConnectionUsableSQL
+	}
+	err := r.db.QueryRowContext(ctx, query, repoID).Scan(&access.WorkspaceID, &access.WorkspaceRepositoryID, &access.ConnectionID, &access.ProviderID,
 		&access.ProviderType, &access.RepositoryName, &access.RepositoryExternalID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SCMWebhookRepositoryAccess{}, ErrNotFound
@@ -253,6 +268,7 @@ func (r *SCMWebhookRepository) GetTargetByKey(ctx context.Context, key string) (
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE sw.webhook_key = ? AND sw.is_active = true AND wr.is_active = true
+		  AND `+SCMConnectionUsableSQL+`
 	`, key).Scan(
 		&target.ID,
 		&target.WorkspaceRepositoryID,

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/repository"
 	"windshift/internal/utils"
 )
 
@@ -48,7 +49,7 @@ func (s *IssueSyncService) syncTarget(ctx context.Context, workspaceID, reposito
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wr.id = ? AND wsc.workspace_id = ? AND wr.is_active AND wsc.enabled AND sp.enabled
+		WHERE wr.id = ? AND wsc.workspace_id = ? AND wr.is_active AND `+repository.SCMConnectionUsableSQL+`
 	`, repositoryID, workspaceID).Scan(&target.name, &target.externalID, &target.connectionID, &kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return target, invalidSyncField("workspace_repository_id", "select an active repository and enabled connection in this workspace")

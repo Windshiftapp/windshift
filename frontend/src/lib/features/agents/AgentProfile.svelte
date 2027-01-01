@@ -678,7 +678,7 @@
     <StateDisplay
       type="empty"
       icon={Lock}
-      title="Administrator access required"
+      title={t('migratedCopy.agentProfile.administratorAccessRequired')}
       {description}
     />
   </Card>
@@ -701,7 +701,7 @@
     {:else if error}
       <StateDisplay
         type="error"
-        title="Agent unavailable"
+        title={t('migratedCopy.agentProfile.agentUnavailable')}
         message={error}
         onRetry={load}
         class="py-20"
@@ -726,7 +726,7 @@
                   onclick={restoreProfile}
                   dataTestid="agent-restore"
                 >
-                  Restore as Draft
+                  {t('migratedCopy.agentProfile.restoreAsDraft')}
                 </Button>
               {:else}
                 <DropdownMenu
@@ -764,7 +764,7 @@
             />
             <div class="min-w-0">
               <h2 class="text-lg font-medium" style="color: var(--ds-text);">
-                Identity
+                {t('migratedCopy.agentProfile.identity')}
               </h2>
               <p class="mt-1" style="color: var(--ds-text-subtle);">
                 @{agent.handle}
@@ -800,7 +800,7 @@
             <div class="rounded-lg border p-4" style="border-color: var(--ds-border);">
               <div class="flex items-center gap-2" style="color: var(--ds-text);">
                 <Message class="h-4 w-4" />
-                Ways to work
+                {t('migratedCopy.agentProfile.waysToWork')}
               </div>
               <p class="mt-2 text-sm" style="color: var(--ds-text-subtle);">
                 {agent.profile_type === 'standard'
@@ -819,7 +819,7 @@
         <Card variant="outlined" padding="spacious">
           <div class="flex items-center gap-2">
             <ShieldCheck class="h-5 w-5" style="color: var(--ds-icon);" />
-            <h2 class="font-medium" style="color: var(--ds-text);">Availability</h2>
+            <h2 class="font-medium" style="color: var(--ds-text);">{t('actions.preview.availability')}</h2>
           </div>
           <p class="mt-3 text-sm" style="color: var(--ds-text-subtle);">
             {agent.availability === 'offline'
@@ -839,10 +839,10 @@
       {#if canAdmin && agent.lifecycle !== 'archived'}
         <Card variant="outlined" padding="spacious" dataTestid="agent-overview-editor">
           <h2 class="text-lg font-medium" style="color: var(--ds-text);">
-            Profile details
+            {t('migratedCopy.agentProfile.profileDetails')}
           </h2>
           <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
-            Identity fields are editable only for workspace-managed agents. Type and identity class never change.
+            {t('migratedCopy.agentProfile.identityFieldsAreEditableOnlyForWorkspaceManagedAgentsTypeAndIdentityC')}
           </p>
           <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField
@@ -887,7 +887,7 @@
               onclick={saveOverview}
               dataTestid="agent-overview-save"
             >
-              Save profile details
+              {t('migratedCopy.agentProfile.saveProfileDetails')}
             </Button>
           </div>
           {@render saveFeedback(overviewSaved, 'Profile details saved as a new Draft version.')}
@@ -899,10 +899,10 @@
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 class="text-lg font-medium" style="color: var(--ds-text);">
-                Readiness
+                {t('migratedCopy.agentProfile.readiness')}
               </h2>
               <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
-                Validate live model, identity, permission, and runtime dependencies.
+                {t('migratedCopy.agentProfile.validateLiveModelIdentityPermissionAndRuntimeDependencies')}
               </p>
             </div>
             <Button
@@ -913,14 +913,14 @@
               onclick={checkReadiness}
               dataTestid="agent-readiness-check"
             >
-              Check again
+              {t('migratedCopy.agentProfile.checkAgain')}
             </Button>
           </div>
 
           {#if validation?.ready}
             <AlertBox variant="success" class="mt-4">
               <div class="flex items-center justify-between gap-4">
-                <span>All required dependencies are ready.</span>
+                <span>{t('migratedCopy.agentProfile.allRequiredDependenciesAreReady')}</span>
                 {#if adminProfile?.lifecycle !== 'ready'}
                   <Button
                     variant="primary"
@@ -930,7 +930,7 @@
                     onclick={activate}
                     dataTestid="agent-make-ready"
                   >
-                    Make Ready
+                    {t('migratedCopy.agentProfile.makeReady')}
                   </Button>
                 {/if}
               </div>
@@ -959,7 +959,7 @@
                         class="mt-2"
                         dataTestid="agent-readiness-grant-permission"
                       >
-                        Open workspace members
+                        {t('migratedCopy.agentProfile.openWorkspaceMembers')}
                       </Button>
                     {/if}
                   </div>
@@ -974,7 +974,7 @@
       {:else if activeTab === 'instructions'}
         {#if canAdmin}
           <Card variant="outlined" padding="spacious" dataTestid="agent-instructions">
-            <h2 class="text-lg font-medium" style="color: var(--ds-text);">Instructions</h2>
+            <h2 class="text-lg font-medium" style="color: var(--ds-text);">{t('settings.adminOperations.agentTemplates.instructions')}</h2>
             <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
               The effective prompt copied into profile version {agent.profile_version}.
             </p>
@@ -986,7 +986,7 @@
             />
             <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p class="text-sm" style="color: var(--ds-text-subtle);">
-                Saving instructions creates a new Draft profile version.
+                {t('migratedCopy.agentProfile.savingInstructionsCreatesANewDraftProfileVersion')}
               </p>
               <Button
                 variant="primary"
@@ -996,7 +996,7 @@
                 onclick={saveInstructions}
                 dataTestid="agent-instructions-save"
               >
-                Save instructions
+                {t('migratedCopy.agentProfile.saveInstructions')}
               </Button>
             </div>
             {@render saveFeedback(instructionsSaved, 'Instructions saved as a new Draft version.')}
@@ -1009,10 +1009,10 @@
           <Card variant="outlined" padding="spacious" dataTestid="agent-knowledge">
             <div class="flex items-center gap-2">
               <Notebook class="h-5 w-5" style="color: var(--ds-icon);" />
-              <h2 class="text-lg font-medium" style="color: var(--ds-text);">Knowledge</h2>
+              <h2 class="text-lg font-medium" style="color: var(--ds-text);">{t('migratedCopy.agentProfile.knowledge')}</h2>
             </div>
             <p class="mt-3 text-sm" style="color: var(--ds-text-subtle);">
-              Attach reusable workspace knowledge packs to this profile.
+              {t('migratedCopy.agentProfile.attachReusableWorkspaceKnowledgePacksToThisProfile')}
             </p>
             {#if workspaceSkills.length}
               <div class="mt-4 space-y-3">
@@ -1035,7 +1035,7 @@
             {:else}
               <StateDisplay
                 type="empty"
-                title="No knowledge sources"
+                title={t('migratedCopy.agentProfile.noKnowledgeSources')}
                 description="Create reusable agent skills in workspace settings first."
                 class="py-8"
               />
@@ -1049,7 +1049,7 @@
                 onclick={saveKnowledge}
                 dataTestid="agent-knowledge-save"
               >
-                Save knowledge
+                {t('migratedCopy.agentProfile.saveKnowledge')}
               </Button>
             </div>
             {@render saveFeedback(knowledgeSaved, 'Knowledge sources saved as a new Draft version.')}
@@ -1061,7 +1061,7 @@
         {#if canAdmin}
           <Card variant="outlined" padding="spacious" dataTestid="agent-tools-access">
             <h2 class="text-lg font-medium" style="color: var(--ds-text);">
-              Tools and access
+              {t('migratedCopy.agentCreate.toolsAndAccess')}
             </h2>
             <!-- Model connection: editable for every profile type. The runtime
                  keeps the selected model until an admin retargets it here. -->
@@ -1070,7 +1070,7 @@
               style="border-color: var(--ds-border);"
               data-testid="agent-model"
             >
-              <h3 class="text-base" style="color: var(--ds-text);">Model</h3>
+              <h3 class="text-base" style="color: var(--ds-text);">{t('actions.preview.model')}</h3>
               <p class="mt-1 text-sm" style="color: var(--ds-text-subtle);">
                 The LLM connection and model this agent runs on. Changing it returns the profile to
                 Draft so the new model is validated before it accepts work.
@@ -1100,7 +1100,7 @@
                   onclick={saveModel}
                   dataTestid="agent-model-save"
                 >
-                  Save model
+                  {t('migratedCopy.agentProfile.saveModel')}
                 </Button>
               </div>
               {#if modelSaved}
@@ -1146,7 +1146,7 @@
                   onclick={saveTools}
                   dataTestid="agent-tools-save"
                 >
-                  Save tools and access
+                  {t('migratedCopy.agentProfile.saveToolsAndAccess')}
                 </Button>
               </div>
               {@render saveFeedback(toolsSaved, 'Tools and access saved as a new Draft version.')}
@@ -1202,7 +1202,7 @@
             <StateDisplay
               type="empty"
               icon={Lock}
-              title="Administrator access required"
+              title={t('migratedCopy.agentProfile.administratorAccessRequired')}
               description="Grants, limits, and runtime security are restricted to workspace administrators."
             />
           </Card>
@@ -1212,10 +1212,10 @@
           <Card variant="outlined" padding="spacious" dataTestid="agent-test">
             <div class="flex items-center gap-2">
               <Flask class="h-5 w-5" style="color: var(--ds-icon);" />
-              <h2 class="text-lg font-medium" style="color: var(--ds-text);">Private test</h2>
+              <h2 class="text-lg font-medium" style="color: var(--ds-text);">{t('migratedCopy.agentProfile.privateTest')}</h2>
             </div>
             <p class="mt-3 text-sm" style="color: var(--ds-text-subtle);">
-              Testing is optional. Readiness remains based on current structural dependencies and permissions.
+              {t('migratedCopy.agentProfile.testingIsOptionalReadinessRemainsBasedOnCurrentStructuralDependenciesA')}
             </p>
             {#if agent.profile_type === 'standard'}
               <FormField
@@ -1226,7 +1226,7 @@
                 <Textarea
                   bind:value={testPrompt}
                   rows={5}
-                  placeholder="Confirm what you can access and summarize how you can help."
+                  placeholder={t('migratedCopy.agentProfile.confirmWhatYouCanAccessAndSummarizeHowYouCanHelp')}
                   data-testid="agent-test-prompt"
                 />
               </FormField>
@@ -1256,7 +1256,7 @@
                 onclick={checkReadiness}
                 dataTestid="agent-test-readiness"
               >
-                Run dependency check
+                {t('migratedCopy.agentProfile.runDependencyCheck')}
               </Button>
               {#if activeTestRunId}
                 <Button
@@ -1265,14 +1265,14 @@
                   onclick={cancelTestRun}
                   dataTestid="agent-test-cancel"
                 >
-                  Cancel verification
+                  {t('migratedCopy.agentProfile.cancelVerification')}
                 </Button>
               {/if}
             </div>
             {#if testResult}
               <AlertBox variant="success" class="mt-4">
                 <div data-testid="agent-test-answer">
-                  <p>Private response</p>
+                  <p>{t('migratedCopy.agentProfile.privateResponse')}</p>
                   <p class="mt-2 whitespace-pre-wrap">{testResult.answer}</p>
                   <p class="mt-2 text-xs" style="color: var(--ds-text-subtle);">
                     {testResult.iterations} iteration(s) · {testResult.tool_calls} read-only tool call(s)
@@ -1308,12 +1308,12 @@
         <Card variant="outlined" padding="spacious" dataTestid="agent-runs">
           <div class="flex items-center gap-2">
             <History class="h-5 w-5" style="color: var(--ds-icon);" />
-            <h2 class="text-lg font-medium" style="color: var(--ds-text);">Recent runs</h2>
+            <h2 class="text-lg font-medium" style="color: var(--ds-text);">{t('migratedCopy.agentProfile.recentRuns')}</h2>
           </div>
           {#if profileRuns.length === 0}
             <StateDisplay
               type="empty"
-              title="No runs yet"
+              title={t('migratedCopy.agentProfile.noRunsYet')}
               description="Activity will appear here after the agent is invoked."
               class="py-10"
             />
@@ -1357,7 +1357,7 @@
 <ConfirmDialog
   bind:show={archiveDialogOpen}
   variant="danger"
-  title="Archive agent?"
+  title={t('migratedCopy.agentProfile.archiveAgent')}
   message="The profile keeps its identity, attribution, sessions, and run history. New work stops and active work is canceled through the normal runtime path."
   confirmText="Archive agent"
   testIdPrefix="agent-archive-dialog"

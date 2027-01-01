@@ -177,6 +177,7 @@ func (r *UserSCMTokenRepository) ListAvailableOAuthProviders(userID int) ([]User
 			OR EXISTS (
 				SELECT 1
 				FROM scm_provider_workspace_allowlist al
+				JOIN workspaces aw ON aw.id = al.workspace_id AND COALESCE(aw.is_personal, false) = false
 				JOIN user_workspace_roles uwr
 				  ON uwr.workspace_id = al.workspace_id
 				 AND uwr.user_id = ?

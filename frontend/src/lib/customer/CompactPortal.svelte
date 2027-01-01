@@ -57,28 +57,28 @@
   <CustomerHeader title={experience.title} logo={experience.logo_url} {navigation}>
     {#snippet actions()}
       <!-- shortcut-guard-exempt: Customer navigation, not internal item creation; available by Tab and Enter without registering app-wide creation keys in a public shell. -->
-      {#if experience.modules.includes('forms') && active === 'requests'}<Button dataTestid="compact-new-request" onclick={() => navigate(`/portal/${slug}?module=forms`)}>New request</Button>{/if}
-      {#if experience.is_internal}<Button variant="ghost" href="/" dataTestid="compact-back-to-app">Back to app</Button>
-      {:else if !experience.authenticated}<Button variant="ghost" dataTestid="compact-sign-in" onclick={signIn}>Sign in</Button>
-      {:else}<Button variant="ghost" dataTestid="compact-sign-out" onclick={signOut}>Sign out</Button>{/if}
+      {#if experience.modules.includes('forms') && active === 'requests'}<Button dataTestid="compact-new-request" onclick={() => navigate(`/portal/${slug}?module=forms`)}>{t('portal.customer.newRequest')}</Button>{/if}
+      {#if experience.is_internal}<Button variant="ghost" href="/" dataTestid="compact-back-to-app">{t('portal.customer.backToApp')}</Button>
+      {:else if !experience.authenticated}<Button variant="ghost" dataTestid="compact-sign-in" onclick={signIn}>{t('common.signIn')}</Button>
+      {:else}<Button variant="ghost" dataTestid="compact-sign-out" onclick={signOut}>{t('common.signOut')}</Button>{/if}
     {/snippet}
   </CustomerHeader>
-  {#if accessError}<AlertBox variant="warning" message={accessError === 401 ? 'Sign in to view this board.' : 'Your account does not have access to this board.'} />{/if}
+  {#if accessError}<AlertBox variant="warning" message={accessError === 401 ? t('portal.customer.signInToViewBoard') : t('collections.publicBoardView.deniedDescription')} />{/if}
   <main class="min-w-0 flex-1" data-testid="compact-portal-content">
     {#if !active}
       {#if experience.authenticated}
-        <EmptyState title="No content available" description="There are no accessible modules in this portal." />
+        <EmptyState title={t('portal.customer.noContent')} description={t('portal.customer.noContentDescription')} />
       {:else}
         {@render signInCard()}
       {/if}
     {:else if !moduleEnabled}
-      <EmptyState title="Content unavailable" description="This module is not enabled for this portal." />
+      <EmptyState title={t('portal.customer.contentUnavailable')} description={t('portal.customer.moduleDisabled')} />
     {:else if placementId}
-      {#key `${slug}:${placementId}:${experience.identity_key}:${experience.revision}`}<LazyRootView loader={loadBoard} label="Board" componentProps={{ slug, client, embedded: true, initialItemKey: $currentRoute.params?.itemKey || null, onitemchange: selectItem, onrequireauth: signIn }} />{/key}
+      {#key `${slug}:${placementId}:${experience.identity_key}:${experience.revision}`}<LazyRootView loader={loadBoard} label={t('collections.board')} componentProps={{ slug, client, embedded: true, initialItemKey: $currentRoute.params?.itemKey || null, onitemchange: selectItem, onrequireauth: signIn }} />{/key}
     {:else if !experience.authenticated}
       {@render signInCard()}
     {:else}
-      {#key `${slug}:${active}:${target.formId || ''}:${target.articleId || ''}:${experience.identity_key}:${experience.revision}:${$currentRoute.path}:${$currentRoute.query?.id || ''}`}<LazyRootView loader={loadModule} label="Portal module" componentProps={{ slug, kind: active, formId: target.formId, articleId: target.articleId, draftsEnabled: experience.modules.includes('drafts'), ondefaultunavailable: !$currentRoute.params?.pageId && !$currentRoute.params?.requestTypeId && !$currentRoute.query?.['request-type'] ? () => { rejectedDefault = experience.default_module; } : null }} />{/key}
+      {#key `${slug}:${active}:${target.formId || ''}:${target.articleId || ''}:${experience.identity_key}:${experience.revision}:${$currentRoute.path}:${$currentRoute.query?.id || ''}`}<LazyRootView loader={loadModule} label={t('portal.customer.portalModule')} componentProps={{ slug, kind: active, formId: target.formId, articleId: target.articleId, draftsEnabled: experience.modules.includes('drafts'), ondefaultunavailable: !$currentRoute.params?.pageId && !$currentRoute.params?.requestTypeId && !$currentRoute.query?.['request-type'] ? () => { rejectedDefault = experience.default_module; } : null }} />{/key}
     {/if}
   </main>
   <PortalLoginModal kind="portal" {slug} open={showLogin} onclose={() => (showLogin = false)} onloginsuccess={identityChanged} />

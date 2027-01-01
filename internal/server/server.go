@@ -170,6 +170,7 @@ type Server struct {
 	emailTrackingRetention       *scheduler.EmailTrackingRetentionSweeper
 	portalAuthRetention          *scheduler.PortalAuthRetentionSweeper
 	kbEventsRetention            *scheduler.KBEventsRetentionSweeper
+	operationalRetention         *scheduler.OperationalRetentionSweeper
 	briefingScheduler            *scheduler.BriefingScheduler
 	pluginScheduleScheduler      *scheduler.PluginScheduleScheduler
 	activityTracker              *services.ActivityTracker
@@ -1177,6 +1178,9 @@ func (s *Server) initialize() error {
 	s.kbEventsRetention = scheduler.NewKBEventsRetentionSweeper(s.db)
 	s.kbEventsRetention.Start()
 
+	s.operationalRetention = scheduler.NewOperationalRetentionSweeper(s.db)
+	s.operationalRetention.Start()
+
 	integrationProviderHandler := handlers.NewIntegrationProviderHandler(repository.NewIntegrationProviderRepository(s.db), scmProviderHandler.GetEncryption(), logger.NewAuditor(s.db))
 	integrationOAuthHandler := handlers.NewIntegrationOAuthHandler(s.db, scmProviderHandler.GetEncryption(), baseURL, docmostService)
 	integrationItemLinksHandler := handlers.NewIntegrationItemLinksHandler(s.db, scmProviderHandler.GetEncryption(), permService)
@@ -1195,6 +1199,8 @@ func (s *Server) initialize() error {
 	issueSyncHandler := handlers.NewIssueSyncHandler(issueSyncService, permService, logger.NewAuditor(s.db))
 	issueSyncHandler.SetSyncConfigChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	issueSyncHandler.SetWebhookProvisioner(scmItemLinksHandler)
+	scmProviderHandler.SetWorkspaceAccessChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
+	scmWorkspaceHandler.SetWorkspaceAccessChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	s.refreshIssueSyncLoop(issueSyncService)
 
 	go s.runAuthCleanup(magicLinkService)
@@ -2373,6 +2379,7 @@ func (s *Server) initialize() error {
 		MaxHeaderBytes:      1 << 20,
 		MaxHeaderValueCount: maxRequestHeaderValueCount,
 	}
+	s.httpServer.RegisterOnShutdown(sseHub.Close)
 	if err := services.DeactivateRetiredConsumers(context.Background(), s.eventEngine.Store()); err != nil {
 		return fmt.Errorf("deactivate retired domain event consumers: %w", err)
 	}
@@ -2653,6 +2660,15 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		}
 	}
 
+	if s.httpServer != nil {
+		s.httpServer.SetKeepAlivesEnabled(false)
+		slog.Info("shutting down HTTP server")
+		if err := s.httpServer.Shutdown(ctx); err != nil {
+			slog.Warn("HTTP server shutdown timed out, forcing close", "error", err)
+			_ = s.httpServer.Close()
+		}
+	}
+
 	if s.actionService != nil {
 		slog.Info("stopping action service")
 		s.actionService.Stop()
@@ -2704,6 +2720,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.kbEventsRetention.Stop()
 	}
 
+	if s.operationalRetention != nil {
+		slog.Info("stopping operational retention sweeper")
+		s.operationalRetention.Stop()
+	}
+
 	if s.briefingScheduler != nil {
 		slog.Info("stopping briefing scheduler")
 		s.briefingScheduler.Stop()
@@ -2728,22 +2749,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 	if s.notificationService != nil {
 		slog.Info("stopping notification service")
-		_ = s.notificationService.Close()
+		_ = s.notificationService.CloseContext(ctx)
 	}
 
 	if s.ldapHandler != nil {
 		slog.Info("draining LDAP sync goroutines")
 		s.ldapHandler.Stop(ctx)
-	}
-
-	// Stop HTTP server
-	if s.httpServer != nil {
-		s.httpServer.SetKeepAlivesEnabled(false)
-		slog.Info("shutting down HTTP server")
-		if err := s.httpServer.Shutdown(ctx); err != nil {
-			slog.Warn("HTTP server shutdown timed out, forcing close", "error", err)
-			_ = s.httpServer.Close()
-		}
 	}
 
 	if s.webhookSender != nil {

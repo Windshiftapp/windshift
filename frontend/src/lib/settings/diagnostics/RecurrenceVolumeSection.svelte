@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconActivity from '@tabler/icons-svelte-runes/icons/activity';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconCalendarRepeat from '@tabler/icons-svelte-runes/icons/calendar-repeat';
@@ -60,8 +61,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Recurrence volume"
-  subtitle="Rule cardinality by workspace and the active scheduler queue. The hard limit is fixed at 100 rules per workspace; this warning threshold only controls when administrators are alerted."
+  title={t('migratedCopy.recurrenceVolumeSection.recurrenceVolume')}
+  subtitle={t('migratedCopy.recurrenceVolumeSection.ruleCardinalityByWorkspaceAndTheActiveSchedulerQueueTheHardLimitIsFixe')}
   dataTestId="diagnostics-recurrence-volume"
   onLoad={load}
   bind:loading={view.loading}
@@ -74,7 +75,7 @@
         <div class="flex items-start gap-3 p-3" style="color: var(--ds-accent-orange);" data-testid="recurrence-volume-alert">
           <IconAlertTriangle class="w-4 h-4 mt-0.5 shrink-0" />
           <span class="text-sm">
-            Recurrence volume needs attention. Review workspaces at the warning threshold and any due-rule backlog that exceeds one scheduler batch.
+            {t('migratedCopy.recurrenceVolumeSection.recurrenceVolumeNeedsAttentionReviewWorkspacesAtTheWarningThresholdAnd')}
           </span>
         </div>
       </Card>
@@ -119,14 +120,14 @@
             loading={saving}
             dataTestid="recurrence-volume-save"
           >
-            Save diagnostic settings
+            {t('migratedCopy.recurrenceVolumeSection.saveDiagnosticSettings')}
           </Button>
         </div>
       </Card>
 
       <Card variant="outlined" padding="compact">
         <div class="text-sm" style="color: var(--ds-text-subtle);">
-          Scheduler batch capacity: <strong style="color: var(--ds-text);">{view.data.scheduler_batch_size} rules</strong>.
+          {t('migratedCopy.recurrenceVolumeSection.schedulerBatchCapacity')} <strong style="color: var(--ds-text);">{t('migratedCopy.recurrenceVolumeSection.rules', { count: view.data.scheduler_batch_size })}</strong>
           {#if view.data.batch_backlogged}
             <span style="color: var(--ds-text-danger);">
               {view.data.due_rules - view.data.scheduler_batch_size} due rules exceed one batch.
@@ -141,15 +142,15 @@
         data={workspaces}
         {columns}
         keyField="workspace_id"
-        emptyMessage="No recurrence rules configured."
+        emptyMessage={t('migratedCopy.recurrenceVolumeSection.noRecurrenceRulesConfigured')}
       >
         {#snippet health(workspace)}
           {#if workspace.at_capacity}
-            <Lozenge appearance="error" size="sm">At capacity</Lozenge>
+            <Lozenge appearance="error" size="sm">{t('migratedCopy.recurrenceVolumeSection.atCapacity')}</Lozenge>
           {:else if workspace.warning}
-            <Lozenge appearance="warning" size="sm">Warning</Lozenge>
+            <Lozenge appearance="warning" size="sm">{t('toast.warning')}</Lozenge>
           {:else}
-            <Lozenge appearance="success" size="sm">Healthy</Lozenge>
+            <Lozenge appearance="success" size="sm">{t('migratedCopy.databasePoolsSection.healthy')}</Lozenge>
           {/if}
         {/snippet}
       </DataTable>

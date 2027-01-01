@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Search from '@lucide/svelte/icons/search';
   import GitBranch from '@lucide/svelte/icons/git-branch';
@@ -37,10 +38,10 @@
     data-testid="item-ai-actions"
     style="color: var(--ds-text-subtle);"
     onclick={(e) => { e.stopPropagation(); showMenu = !showMenu; }}
-    title="AI Actions"
+    title={t('migratedCopy.aiactionsDropdown.aiActions')}
   >
     <IconMessageChatbot class="w-4 h-4 flex-shrink-0" />
-    <span class="action-label">AI</span>
+    <span class="action-label">{t('items.aiSuggested')}</span>
     <ChevronDown class="w-3 h-3 ml-0.5" />
   </button>
 
@@ -52,7 +53,7 @@
         onclick={() => handleAction('catch-me-up')}
       >
         <BookOpen class="w-4 h-4 flex-shrink-0" style="color: var(--ds-interactive);" />
-        Catch me up
+        {t('migratedCopy.aiactionsDropdown.catchMeUp')}
       </button>
 
       <button
@@ -60,7 +61,7 @@
         onclick={() => handleAction('find-similar')}
       >
         <Search class="w-4 h-4 flex-shrink-0" style="color: var(--ds-interactive);" />
-        Find similar items
+        {t('migratedCopy.aiactionsDropdown.findSimilarItems')}
       </button>
 
       {#if showDecompose}
@@ -69,7 +70,7 @@
           onclick={() => handleAction('decompose')}
         >
           <GitBranch class="w-4 h-4 flex-shrink-0" style="color: var(--ds-interactive);" />
-          Break down into sub-tasks
+          {t('migratedCopy.aiactionsDropdown.breakDownIntoSubTasks')}
         </button>
       {/if}
     </div>

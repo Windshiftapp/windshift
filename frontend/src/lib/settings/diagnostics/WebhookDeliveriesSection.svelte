@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconActivity from '@tabler/icons-svelte-runes/icons/activity';
   import IconCheck from '@tabler/icons-svelte-runes/icons/check';
   import IconX from '@tabler/icons-svelte-runes/icons/x';
@@ -71,8 +72,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Outbound webhook deliveries (last 24h)"
-  subtitle="Every send attempt is recorded — HTTP and plugin transports, success and failure. Auto-refreshes every 30s."
+  title={t('migratedCopy.webhookDeliveriesSection.outboundWebhookDeliveriesLast24h')}
+  subtitle={t('migratedCopy.webhookDeliveriesSection.everySendAttemptIsRecordedHttpAndPluginTransportsSuccessAndFailureAuto')}
   dataTestId="diagnostics-webhook-deliveries"
   onLoad={load}
   lastRefreshed={lastRefreshed}
@@ -98,7 +99,7 @@
     />
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Dispatch pipeline</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.webhookDeliveriesSection.dispatchPipeline')}</h4>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={IconActivity}
@@ -135,22 +136,22 @@
     </div>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Per-channel summary</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.webhookDeliveriesSection.perChannelSummary')}</h4>
       <DataTable
         columns={statsColumns}
         data={view.stats}
         keyField="channel_id"
-        emptyMessage="No webhook deliveries in the last 24h."
+        emptyMessage={t('migratedCopy.webhookDeliveriesSection.noWebhookDeliveriesInTheLast24h')}
       >
       </DataTable>
     </div>
 
     <div>
-      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">Recent failures</h4>
+      <h4 class="text-sm font-medium mb-2" style="color: var(--ds-text);">{t('migratedCopy.actionLogsSection.recentFailures')}</h4>
       <DiagnosticsFailuresTable
         columns={failureColumns}
         rows={failuresOnly}
-        emptyMessage="No failed deliveries in the last 24h."
+        emptyMessage={t('migratedCopy.webhookDeliveriesSection.noFailedDeliveriesInTheLast24h')}
       />
     </div>
   {/snippet}

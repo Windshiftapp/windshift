@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import IconAlertTriangle from '@tabler/icons-svelte-runes/icons/alert-triangle';
   import IconActivity from '@tabler/icons-svelte-runes/icons/activity';
   import IconBrandDatabricks from '@tabler/icons-svelte-runes/icons/brand-databricks';
@@ -65,8 +66,8 @@
 </script>
 
 <DiagnosticsSection
-  title="Database pools"
-  subtitle="Process-local SQL pool occupancy and cumulative wait counters. Interval deltas and observed peaks reset when this tab moves to another replica or reloads. Pool saturation is diagnostic and does not fail readiness."
+  title={t('diagnostics.tabs.databasePools')}
+  subtitle={t('migratedCopy.databasePoolsSection.processLocalSqlPoolOccupancyAndCumulativeWaitCountersIntervalDeltasAnd')}
   dataTestId="diagnostics-database-pools"
   onLoad={load}
   bind:loading={view.loading}
@@ -79,7 +80,7 @@
         <div class="flex items-start gap-3 p-3" style="color: var(--ds-accent-red);" data-testid="database-pools-alert">
           <IconAlertTriangle class="w-4 h-4 mt-0.5 shrink-0" />
           <span class="text-sm">
-            Database capacity needs attention. Check current pool utilization, new wait deltas, and the declared PostgreSQL deployment budget below.
+            {t('migratedCopy.databasePoolsSection.databaseCapacityNeedsAttentionCheckCurrentPoolUtilizationNewWaitDeltas')}
           </span>
         </div>
       </Card>
@@ -95,25 +96,25 @@
 
       <Card>
         <div class="p-3 text-sm grid grid-cols-1 md:grid-cols-2 gap-2" style="color: var(--ds-text);">
-          <div><span style="color: var(--ds-text-subtle);">Instance:</span> <span class="font-mono">{view.data.instance}</span></div>
-          <div><span style="color: var(--ds-text-subtle);">Sample:</span> {formatAuthenticatedDateTime(view.data.sampled_at)}</div>
+          <div><span style="color: var(--ds-text-subtle);">{t('migratedCopy.databasePoolsSection.instance')}</span> <span class="font-mono">{view.data.instance}</span></div>
+          <div><span style="color: var(--ds-text-subtle);">{t('migratedCopy.databasePoolsSection.sample')}</span> {formatAuthenticatedDateTime(view.data.sampled_at)}</div>
           {#if capacity}
-            <div><span style="color: var(--ds-text-subtle);">Deployment budget:</span> {capacity.required_connections} / {capacity.server_max_connections} connections ({capacity.utilization_percent.toFixed(1)}%)</div>
-            <div><span style="color: var(--ds-text-subtle);">Formula:</span> {capacity.replica_count} × {capacity.connections_per_replica} + {capacity.headroom_connections} headroom</div>
+            <div><span style="color: var(--ds-text-subtle);">{t('migratedCopy.databasePoolsSection.deploymentBudget')}</span> {capacity.required_connections} / {capacity.server_max_connections} connections ({capacity.utilization_percent.toFixed(1)}%)</div>
+            <div><span style="color: var(--ds-text-subtle);">{t('migratedCopy.databasePoolsSection.formula')}</span> {capacity.replica_count} × {capacity.connections_per_replica} + {capacity.headroom_connections} headroom</div>
           {:else}
-            <div class="md:col-span-2" style="color: var(--ds-text-subtle);">Replica capacity budgeting applies to PostgreSQL deployments.</div>
+            <div class="md:col-span-2" style="color: var(--ds-text-subtle);">{t('migratedCopy.databasePoolsSection.replicaCapacityBudgetingAppliesToPostgresqlDeployments')}</div>
           {/if}
         </div>
       </Card>
 
-      <DataTable data={pools} {columns} keyField="name" emptyMessage="No database pools registered.">
+      <DataTable data={pools} {columns} keyField="name" emptyMessage={t('migratedCopy.databasePoolsSection.noDatabasePoolsRegistered')}>
         {#snippet health(pool)}
           {#if pool.saturated}
-            <Lozenge appearance="error" size="sm">Saturated</Lozenge>
+            <Lozenge appearance="error" size="sm">{t('migratedCopy.databasePoolsSection.saturated')}</Lozenge>
           {:else if pool.wait_count_delta > 0}
-            <Lozenge appearance="warning" size="sm">Waiting</Lozenge>
+            <Lozenge appearance="warning" size="sm">{t('migratedCopy.databasePoolsSection.waiting')}</Lozenge>
           {:else}
-            <Lozenge appearance="success" size="sm">Healthy</Lozenge>
+            <Lozenge appearance="success" size="sm">{t('migratedCopy.databasePoolsSection.healthy')}</Lozenge>
           {/if}
         {/snippet}
       </DataTable>

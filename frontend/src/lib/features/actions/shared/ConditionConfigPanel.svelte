@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import Select from '../../../components/Select.svelte';
   import Input from '../../../components/Input.svelte';
 
@@ -9,7 +10,7 @@
 </script>
 
 <div>
-  <label for="condition-field" class="block text-xs mb-1">Field</label>
+  <label for="condition-field" class="block text-xs mb-1">{t('actions.preview.field')}</label>
   <Select
     id="condition-field"
     options={fields}
@@ -20,7 +21,7 @@
   />
 </div>
 <div>
-  <label for="condition-operator" class="block text-xs mb-1">Operator</label>
+  <label for="condition-operator" class="block text-xs mb-1">{t('actions.preview.operator')}</label>
   <Select
     id="condition-operator"
     options={operators}
@@ -31,7 +32,7 @@
   />
 </div>
 <div>
-  <div class="block text-xs mb-1">Value</div>
+  <div class="block text-xs mb-1">{t('actions.preview.value')}</div>
   <Input
     type="text"
     size="small"

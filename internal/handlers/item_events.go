@@ -135,6 +135,8 @@ func (h *ItemHandler) Events(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		case <-ctx.Done():
 			return
+		case <-h.sseHub.Done():
+			return
 		}
 	}
 }

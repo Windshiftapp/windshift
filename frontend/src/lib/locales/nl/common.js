@@ -5,6 +5,9 @@
 export default {
   // Common UI elements
   common: {
+    signIn: 'Inloggen',
+    signOut: 'Uitloggen',
+    poweredBy: 'Mogelijk gemaakt door {name}',
     save: 'Opslaan',
     saveChanges: 'Wijzigingen opslaan',
     cancel: 'Annuleren',

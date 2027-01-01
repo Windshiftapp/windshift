@@ -129,65 +129,55 @@ func (r *PermissionSetRepository) CountConfigSetUsage(id int) (int, error) {
 }
 
 // Create inserts a new permission_set and the row→permission mappings in
-// permission_set_permissions for each ID in permissionIDs. createdBy is the
-// user the set was created on behalf of. Returns the new set ID.
+// permission_set_permissions for each ID in permissionIDs, in one transaction.
+// createdBy is the user the set was created on behalf of. Returns the new set ID.
 func (r *PermissionSetRepository) Create(name, description string, createdBy int, permissionIDs []int) (int64, error) {
-	now := time.Now()
-	var permSetID int64
-	err := r.db.QueryRowWrite(`
-		INSERT INTO permission_sets (name, description, is_system, created_by, created_at, updated_at)
-		VALUES (?, ?, false, ?, ?, ?) RETURNING id
-	`, name, description, createdBy, now, now).Scan(&permSetID)
-	if err != nil {
-		return 0, fmt.Errorf("create permission_set: %w", err)
-	}
-
-	for _, permID := range permissionIDs {
-		if _, err := r.db.ExecWrite(`
-			INSERT INTO permission_set_permissions (permission_set_id, permission_id, granted_by, granted_at)
-			VALUES (?, ?, ?, ?)
-		`, permSetID, permID, createdBy, now); err != nil {
-			// Mirrors the prior handler behavior: best-effort, individual
-			// permission inserts don't roll back the set creation.
-			return permSetID, fmt.Errorf("add permission %d to set %d: %w", permID, permSetID, err)
+	return database.WithTxResult(r.db, func(tx database.Tx) (int64, error) {
+		now := time.Now()
+		var permSetID int64
+		if err := tx.QueryRow(`
+			INSERT INTO permission_sets (name, description, is_system, created_by, created_at, updated_at)
+			VALUES (?, ?, false, ?, ?, ?) RETURNING id
+		`, name, description, createdBy, now, now).Scan(&permSetID); err != nil {
+			return 0, fmt.Errorf("create permission_set: %w", err)
 		}
-	}
-	return permSetID, nil
+		for _, permID := range permissionIDs {
+			if _, err := tx.Exec(`
+				INSERT INTO permission_set_permissions (permission_set_id, permission_id, granted_by, granted_at)
+				VALUES (?, ?, ?, ?)
+			`, permSetID, permID, createdBy, now); err != nil {
+				return 0, fmt.Errorf("add permission %d to set %d: %w", permID, permSetID, err)
+			}
+		}
+		return permSetID, nil
+	})
 }
 
-// UpdateMetadata updates name and description of an existing permission_set.
-func (r *PermissionSetRepository) UpdateMetadata(id int, name, description string) error {
-	if _, err := r.db.ExecWrite(`
-		UPDATE permission_sets
-		SET name = ?, description = ?, updated_at = ?
-		WHERE id = ?
-	`, name, description, time.Now(), id); err != nil {
-		return fmt.Errorf("update permission_set %d: %w", id, err)
-	}
-	return nil
-}
-
-// ReplacePermissions clears the permission_set_permissions rows for the set
-// and re-inserts the given permissionIDs. Not transactional — matches the
-// pre-existing behavior; repository.WithTx callers can wrap it if needed.
-func (r *PermissionSetRepository) ReplacePermissions(setID int, permissionIDs []int, grantedBy int) error {
-	if _, err := r.db.ExecWrite(
-		"DELETE FROM permission_set_permissions WHERE permission_set_id = ?",
-		setID,
-	); err != nil {
-		return fmt.Errorf("clear permissions for set %d: %w", setID, err)
-	}
-
-	now := time.Now()
-	for _, permID := range permissionIDs {
-		if _, err := r.db.ExecWrite(`
-			INSERT INTO permission_set_permissions (permission_set_id, permission_id, granted_by, granted_at)
-			VALUES (?, ?, ?, ?)
-		`, setID, permID, grantedBy, now); err != nil {
-			return fmt.Errorf("add permission %d to set %d: %w", permID, setID, err)
+// Update replaces the name, description and permissions of a permission_set
+// in one transaction, so a failed insert keeps the previous permissions.
+func (r *PermissionSetRepository) Update(id int, name, description string, permissionIDs []int, grantedBy int) error {
+	return database.WithTx(r.db, func(tx database.Tx) error {
+		now := time.Now()
+		if _, err := tx.Exec(`
+			UPDATE permission_sets
+			SET name = ?, description = ?, updated_at = ?
+			WHERE id = ?
+		`, name, description, now, id); err != nil {
+			return fmt.Errorf("update permission_set %d: %w", id, err)
 		}
-	}
-	return nil
+		if _, err := tx.Exec("DELETE FROM permission_set_permissions WHERE permission_set_id = ?", id); err != nil {
+			return fmt.Errorf("clear permissions for set %d: %w", id, err)
+		}
+		for _, permID := range permissionIDs {
+			if _, err := tx.Exec(`
+				INSERT INTO permission_set_permissions (permission_set_id, permission_id, granted_by, granted_at)
+				VALUES (?, ?, ?, ?)
+			`, id, permID, grantedBy, now); err != nil {
+				return fmt.Errorf("add permission %d to set %d: %w", permID, id, err)
+			}
+		}
+		return nil
+	})
 }
 
 // Delete removes a permission_set row. The permission_set_permissions and

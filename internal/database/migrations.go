@@ -227,7 +227,19 @@ var Catalog = []Migration{
 		Name:          "Generalize asset import jobs into a shared CSV import pipeline",
 		CheckSQLite:   sqliteTableCheck("import_jobs"),
 		CheckPostgres: pgTableCheck("import_jobs"),
+		// Databases from v0.8.5-v0.8.7 predate asset_import_uploads; create it
+		// so the rename succeeds on every supported starting schema.
+		Superseded: []string{
+			"f7a572dcead8daec0fa47efc9d4a2d22d59fa271cbb258a348191abc99d982fa",
+			"9d1f2006b696861812255d092eabdce279d821bb65937539a19ec540e964fc1b",
+		},
 		SQLite: `
+			CREATE TABLE IF NOT EXISTS asset_import_uploads (
+				id TEXT PRIMARY KEY,
+				set_id INTEGER NOT NULL,
+				created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+				created_at BIGINT NOT NULL
+			);
 			ALTER TABLE asset_import_jobs RENAME TO import_jobs;
 			ALTER TABLE asset_import_uploads RENAME TO import_uploads;
 			ALTER TABLE import_jobs RENAME COLUMN set_id TO scope_id;
@@ -242,6 +254,12 @@ var Catalog = []Migration{
 			CREATE INDEX IF NOT EXISTS idx_import_jobs_created_by ON import_jobs(created_by);
 		`,
 		Postgres: `
+			CREATE TABLE IF NOT EXISTS asset_import_uploads (
+				id TEXT PRIMARY KEY,
+				set_id INTEGER NOT NULL,
+				created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+				created_at BIGINT NOT NULL
+			);
 			ALTER TABLE asset_import_jobs RENAME TO import_jobs;
 			ALTER TABLE asset_import_uploads RENAME TO import_uploads;
 			ALTER TABLE import_jobs RENAME COLUMN set_id TO scope_id;

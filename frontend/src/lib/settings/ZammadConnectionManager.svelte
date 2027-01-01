@@ -471,7 +471,7 @@
       <FormField label={t('zammad.defaultGroup')} required>
         <div class="grid grid-cols-[8rem_1fr] gap-2">
           <Input bind:value={form.default_group_id} type="number" placeholder="7" dataTestid="zammad-connection-default-group-id" />
-          <Input bind:value={form.default_group_name} placeholder="Support" dataTestid="zammad-connection-default-group-name" />
+          <Input bind:value={form.default_group_name} placeholder={t('dashboard.customization.support.name')} dataTestid="zammad-connection-default-group-name" />
         </div>
       </FormField>
       <FormField label={t('zammad.allowedGroupIds')}>

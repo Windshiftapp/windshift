@@ -4,6 +4,9 @@
  */
 export default {
   common: {
+    signIn: 'Anmelden',
+    signOut: 'Abmelden',
+    poweredBy: 'Bereitgestellt von {name}',
     save: 'Speichern',
     saveChanges: 'Änderungen speichern',
     cancel: 'Abbrechen',

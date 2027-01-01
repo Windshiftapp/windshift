@@ -70,7 +70,7 @@
             </div>
             <div>
               <span style="color: var(--ds-text-subtle);">{t('about.developedBy')} </span>
-              <a href="https://realigned.io" target="_blank" rel="noopener noreferrer" class="hover:underline" style="color: var(--ds-interactive);">Realigned Technologies Ltd</a>
+              <a href="https://realigned.io" target="_blank" rel="noopener noreferrer" class="hover:underline" style="color: var(--ds-interactive);">{t('migratedCopy.about.realignedTechnologiesLtd')}</a>
             </div>
           </div>
         </div>
@@ -93,7 +93,7 @@
             size="medium"
             icon={Scale}
           >
-            Licenses
+            {t('footer.licenses')}
           </Button>
           <Button
             onclick={() => window.open('https://windshift.sh/docs/01-getting-started/01-introduction', '_blank')}
