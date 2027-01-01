@@ -85,6 +85,10 @@ func respondSyncConfigError(w http.ResponseWriter, r *http.Request, err error) {
 		respondTooManyRequests(w, r, "The provider rate limit was reached. Retry after the limit resets.")
 		return
 	}
+	if errors.Is(err, scm.ErrSyncTargetUnavailable) {
+		respondNotFound(w, r, "issue sync target")
+		return
+	}
 	var invalid *validation.ValidationError
 	if errors.As(err, &invalid) {
 		respondValidationError(w, r, invalid.Error())

@@ -171,7 +171,8 @@ func (m *MilestoneAttacher) loadRepoContext(ctx context.Context, workspaceRepoID
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
 		JOIN workspaces w ON w.id = wsc.workspace_id
-		WHERE wr.id = ?
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND `+repository.SCMConnectionUsableSQL+`
 	`, workspaceRepoID).Scan(&rc.workspaceID, &rc.workspaceKey, &rc.connectionID, &rc.repositoryName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("workspace_repository %d not found", workspaceRepoID)

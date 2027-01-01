@@ -91,7 +91,8 @@ func (s *IssueSyncService) HasEnabledSyncConfig(ctx context.Context) (bool, erro
 			FROM issue_sync_configs isc
 			JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 			JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-			WHERE isc.sync_enabled = ? AND wr.is_active = ? AND wsc.enabled = ?
+			JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+			WHERE isc.sync_enabled = ? AND wr.is_active = ? AND wsc.enabled = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
 		)
 	`, true, true, true).Scan(&enabled)
 	if err != nil {
@@ -107,9 +108,11 @@ func (s *IssueSyncService) SyncAll(ctx context.Context) error {
 		FROM issue_sync_configs isc
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE isc.sync_enabled = ?
 		  AND wr.is_active = ?
 		  AND wsc.enabled = ?
+		  AND `+repository.SCMWorkspaceEligibilitySQL+`
 		ORDER BY isc.id
 	`, true, true, true)
 	if err != nil {
@@ -219,8 +222,10 @@ func (s *IssueSyncService) loadConfigForRepository(ctx context.Context, workspac
 		FROM issue_sync_configs isc
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE isc.workspace_repository_id = ? AND isc.sync_enabled = ?
 		  AND wr.is_active = ? AND wsc.enabled = ?
+		  AND `+repository.SCMWorkspaceEligibilitySQL+`
 	`, workspaceRepositoryID, true, true, true).Scan(
 		&config.ID, &config.WorkspaceRepositoryID, &config.SyncEnabled,
 		&config.StatusMapping, &config.ReverseStatusMapping,
@@ -599,8 +604,9 @@ func (s *IssueSyncService) PushStatusToGitHub(ctx context.Context, itemID, newSt
 		JOIN issue_sync_configs isc ON isc.id = isi.issue_sync_config_id
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		JOIN items i ON i.id = isi.item_id AND i.workspace_id = wsc.workspace_id
-		WHERE isi.item_id = ? AND isc.sync_enabled = ?
+		WHERE isi.item_id = ? AND isc.sync_enabled = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
 	`, itemID, true).Scan(&syncItemID, &configID, &issueNumber, &repoName, &connectionID, &workspaceID,
 		&statusMapping, &reverseMapping, &defaultItemTypeID, &itemTypeStatusMappings, &itemTypeID)
 	if err != nil {
@@ -1086,8 +1092,9 @@ func (s *IssueSyncService) trackedSyncItems(ctx context.Context, configID int, n
 		JOIN issue_sync_configs isc ON isc.id = isi.issue_sync_config_id
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		JOIN items i ON i.id = isi.item_id AND i.workspace_id = wsc.workspace_id
-		WHERE isi.issue_sync_config_id = ? AND isi.github_issue_number IN (`+placeholders+`)
+		WHERE isi.issue_sync_config_id = ? AND isi.github_issue_number IN (`+placeholders+`) AND `+repository.SCMWorkspaceEligibilitySQL+`
 	`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("look up tracked issues: %w", err)
@@ -1155,7 +1162,7 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 		FROM issue_sync_configs isc
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE wsc.workspace_id = ?
+		WHERE wsc.workspace_id = ? AND `+repository.SCMNonPersonalWorkspaceSQL+`
 		LIMIT 1
 	`, workspaceID).Scan(
 		&config.ID, &config.WorkspaceRepositoryID, &config.SyncEnabled,
@@ -1424,7 +1431,9 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 		FROM issue_sync_configs isc
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		WHERE isc.id = ? AND (NOT ? OR (isc.sync_enabled AND wr.is_active AND wsc.enabled))
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE isc.id = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
+		  AND (NOT ? OR (isc.sync_enabled AND wr.is_active AND wsc.enabled))
 	`, configID, scheduled).Scan(
 		&config.ID, &config.WorkspaceRepositoryID,
 		&config.StatusMapping, &config.ReverseStatusMapping,
@@ -1435,6 +1444,9 @@ func (s *IssueSyncService) loadSyncJob(ctx context.Context, configID int, source
 		&lastSync, &lastWarning, &progress,
 		&target.name, &target.externalID, &target.connectionID, &config.WorkspaceID,
 	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("%w: %w", ErrSyncTargetUnavailable, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
@@ -1719,7 +1731,9 @@ func (s *IssueSyncService) resolveProviderForRepo(ctx context.Context, workspace
 	err := s.db.QueryRowContext(ctx, `
 		SELECT wr.repository_name, wr.workspace_scm_connection_id
 		FROM workspace_repositories wr
-		WHERE wr.id = ?
+		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
+		WHERE wr.id = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
 	`, workspaceRepoID).Scan(&repoName, &connectionID)
 	if err != nil {
 		return nil, "", fmt.Errorf("lookup repo: %w", err)

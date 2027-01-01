@@ -37,7 +37,9 @@ func (r *AgentRunRepository) PRContinuationOwner(ctx context.Context, workspaceI
 		FROM agent_pr_ownerships o
 		JOIN workspace_repositories wr ON wr.id = o.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE wsc.workspace_id = ? AND wr.repository_name = ? AND o.pr_number = ?
+		  AND `+SCMConnectionUsableSQL+`
 		ORDER BY o.updated_at DESC LIMIT 1
 	`, workspaceID, repoSlug, prNumber).Scan(&owner.ItemID, &owner.AgentRunID, &owner.BindingID, &owner.TriggeredByUserID, &owner.HeadRepo, &owner.HeadBranch)
 	if errors.Is(err, sql.ErrNoRows) {

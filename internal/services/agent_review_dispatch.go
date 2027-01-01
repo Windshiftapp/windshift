@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/repository"
 )
 
 var (
@@ -213,7 +214,9 @@ func (s *BindingService) workspaceRepositoryMatches(ctx context.Context, workspa
 		SELECT wr.repository_name
 		FROM workspace_repositories wr
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
+		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
 		WHERE wr.id = ? AND wsc.workspace_id = ? AND wr.workspace_scm_connection_id = ?
+		  AND `+repository.SCMConnectionUsableSQL+`
 	`, repositoryID, workspaceID, connectionID).Scan(&name)
 	return err == nil && strings.EqualFold(name, slug)
 }

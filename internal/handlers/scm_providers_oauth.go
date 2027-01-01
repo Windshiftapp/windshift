@@ -77,6 +77,7 @@ func (h *SCMProviderHandler) StartOAuth(w http.ResponseWriter, r *http.Request) 
 			SELECT EXISTS(
 				SELECT 1
 				FROM scm_provider_workspace_allowlist al
+				JOIN workspaces aw ON aw.id = al.workspace_id AND COALESCE(aw.is_personal, false) = false
 				JOIN user_workspace_roles uwr
 				  ON uwr.workspace_id = al.workspace_id
 				 AND uwr.user_id = ?
@@ -277,6 +278,19 @@ func (h *SCMProviderHandler) OAuthCallback(w http.ResponseWriter, r *http.Reques
 		slog.Error("failed to get provider", slog.String("component", "scm"), slog.Int("provider_id", providerID), slog.Any("error", err))
 		redirectOAuthOutcome(w, r, landing, "error", "", "Provider not found")
 		return
+	}
+
+	if workspaceID.Valid {
+		allowed, allowErr := h.IsWorkspaceAllowedForProvider(providerID, int(workspaceID.Int64))
+		if allowErr != nil {
+			slog.Error("failed to verify workspace SCM provider access", slog.String("component", "scm"), slog.Any("error", allowErr))
+			redirectOAuthOutcome(w, r, landing, "error", "", "Unable to verify workspace access")
+			return
+		}
+		if !allowed {
+			redirectOAuthOutcome(w, r, landing, "error", "", "This workspace cannot use this SCM provider")
+			return
+		}
 	}
 
 	// Decrypt client secret

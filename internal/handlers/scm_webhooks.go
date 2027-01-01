@@ -85,6 +85,37 @@ func (h *SCMItemLinksHandler) webhookRepoAdmin(w http.ResponseWriter, r *http.Re
 	return access, true
 }
 
+func (h *SCMItemLinksHandler) webhookRepoCleanupAdmin(w http.ResponseWriter, r *http.Request, repoID int) (repository.SCMWebhookRepositoryAccess, bool, bool) {
+	user, ok := RequireAuth(w, r)
+	if !ok {
+		return repository.SCMWebhookRepositoryAccess{}, false, false
+	}
+	access, err := h.webhookRepo.GetRepositoryAccess(r.Context(), repoID)
+	if err == nil {
+		if !RequireWorkspacePermission(w, r, user.ID, access.WorkspaceID, models.PermissionWorkspaceAdmin, h.permissionService) {
+			return repository.SCMWebhookRepositoryAccess{}, false, false
+		}
+		return access, false, true
+	}
+	if !errors.Is(err, repository.ErrNotFound) {
+		respondInternalError(w, r, err)
+		return repository.SCMWebhookRepositoryAccess{}, false, false
+	}
+	access, err = h.webhookRepo.GetRepositoryAccessForCleanup(r.Context(), repoID)
+	if errors.Is(err, repository.ErrNotFound) {
+		respondNotFound(w, r, "workspace_repository")
+		return repository.SCMWebhookRepositoryAccess{}, false, false
+	}
+	if err != nil {
+		respondInternalError(w, r, err)
+		return repository.SCMWebhookRepositoryAccess{}, false, false
+	}
+	if !RequireSystemAdmin(w, r, user.ID, h.permissionService) {
+		return repository.SCMWebhookRepositoryAccess{}, false, false
+	}
+	return access, true, true
+}
+
 func supportedWebhookProvider(providerType string) bool {
 	return providerType == string(models.SCMProviderTypeGitLab) || managedWebhookProvider(providerType)
 }
@@ -587,7 +618,7 @@ func (h *SCMItemLinksHandler) DeleteRepoWebhookConfig(w http.ResponseWriter, r *
 	if !ok {
 		return
 	}
-	_, ok = h.webhookRepoAdmin(w, r, repoID)
+	_, adminCleanup, ok := h.webhookRepoCleanupAdmin(w, r, repoID)
 	if !ok {
 		return
 	}
@@ -600,7 +631,11 @@ func (h *SCMItemLinksHandler) DeleteRepoWebhookConfig(w http.ResponseWriter, r *
 		return
 	}
 	if configErr == nil {
-		if err := removeManagedRepositoryWebhooks(r.Context(), h.webhookRepo, h.credResolver, repoID); err != nil {
+		resolver := h.credResolver
+		if adminCleanup && resolver != nil {
+			resolver = resolver.AdminCleanup()
+		}
+		if err := removeManagedRepositoryWebhooks(r.Context(), h.webhookRepo, resolver, repoID); err != nil {
 			respondServiceUnavailable(w, r, "Could not remove the webhook from the source provider. Retry the deletion.")
 			return
 		}
@@ -690,7 +725,7 @@ func (h *SCMItemLinksHandler) deleteManagedWebhook(ctx context.Context, access r
 // current hook and an outgoing hook whose deletion is still owed are removed,
 // and a provider 404 counts as already gone.
 func removeManagedRepositoryWebhooks(ctx context.Context, webhookRepo *repository.SCMWebhookRepository, resolver *scm.CredentialResolver, repoID int) error {
-	access, err := webhookRepo.GetRepositoryAccess(ctx, repoID)
+	access, err := webhookRepo.GetRepositoryAccessForCleanup(ctx, repoID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil
 	}
