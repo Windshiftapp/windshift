@@ -44,7 +44,7 @@
   $effect(() => {
     if (workspaceId) {
       const _ = [workspaceId, searchQuery];
-      untrack(() => pages.load());
+      untrack(() => pages.reload());
     }
   });
 
