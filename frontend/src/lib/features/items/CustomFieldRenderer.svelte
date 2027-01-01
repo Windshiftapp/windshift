@@ -1203,7 +1203,7 @@
       {@const customerValue = value && typeof value === 'object' ? /** @type {any} */ (value).id : (value ?? null)}
       <PortalCustomerPicker
         value={customerValue}
-        placeholder="Select portal customer"
+        placeholder={t('migratedCopy.customFieldRenderer.selectPortalCustomer')}
         showUnassigned={true}
         class="w-full"
         {disabled}
@@ -1225,7 +1225,7 @@
       {@const orgValue = value && typeof value === 'object' ? /** @type {any} */ (value).id : (value ?? null)}
       <CustomerOrganisationPicker
         value={orgValue}
-        placeholder="Select organisation"
+        placeholder={t('migratedCopy.customFieldRenderer.selectOrganisation')}
         showUnassigned={true}
         class="w-full"
         {disabled}

@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../stores/i18n.svelte.js';
   import FormField from '../../components/FormField.svelte';
   import { onMount } from 'svelte';
   import Spinner from '../../components/Spinner.svelte';
@@ -220,7 +221,7 @@
 <div class="flex flex-col min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
   <div class="flex items-center gap-2 pb-2 border-b" style="border-color: var(--ds-border);">
     <Tag class="w-5 h-5" style="color: var(--ds-text-subtle);" />
-    <h2 class="text-base font-medium" style="color: var(--ds-text);">Release Milestone</h2>
+    <h2 class="text-base font-medium" style="color: var(--ds-text);">{t('migratedCopy.milestoneReleaseModal.releaseMilestone')}</h2>
   </div>
 
   {#if hasExistingRelease}
@@ -234,11 +235,11 @@
     {#if connections.length > 0}
       <div>
         <FormField class="contents">
-        <Label>SCM Connection <span style="color: var(--ds-text-subtle);">(optional)</span></Label>
+        <Label>{t('migratedCopy.milestoneReleaseModal.scmConnection')} <span style="color: var(--ds-text-subtle);">(optional)</span></Label>
         <BasePicker
           bind:value={selectedConnectionId}
           items={connections}
-          placeholder="Select a connection"
+          placeholder={t('migratedCopy.milestoneReleaseModal.selectAConnection')}
           allowClear={true}
           getValue={(c) => c.id}
           getLabel={getConnectionLabel}
@@ -250,16 +251,16 @@
       <!-- Repository -->
       {#if selectedConnectionId}
         <div>
-          <Label>Repository</Label>
+          <Label>{t('actions.preview.repository')}</Label>
           {#if loadingRepos}
             <StateDisplay type="loading" inline message="Loading repositories…" class="py-2 text-sm" />
           {:else if repositories.length === 0}
-            <p class="text-sm py-2" style="color: var(--ds-text-subtle);">No linked repositories found for this connection.</p>
+            <p class="text-sm py-2" style="color: var(--ds-text-subtle);">{t('migratedCopy.milestoneReleaseModal.noLinkedRepositoriesFoundForThisConnection')}</p>
           {:else}
             <BasePicker
               bind:value={selectedRepository}
               items={repositories}
-              placeholder="Select a repository"
+              placeholder={t('issueSync.selectRepository')}
               getValue={(r) => r.repository_name ?? ''}
               getLabel={(r) => r.repository_name ?? ''}
               onSelect={(repository) => loadReleaseCandidates(repository.repository_name)}
@@ -271,7 +272,7 @@
       {#if selectedConnectionId && selectedRepository}
         <div>
           <FormField class="contents">
-          <Label>Release action</Label>
+          <Label>{t('migratedCopy.milestoneReleaseModal.releaseAction')}</Label>
           <BasePicker
             bind:value={releaseMode}
             items={[
@@ -287,7 +288,7 @@
       {/if}
     {:else}
       <p class="text-sm" style="color: var(--ds-text-subtle);">
-        No SCM connections available. The milestone will be marked as completed without creating a release.
+        {t('migratedCopy.milestoneReleaseModal.noScmConnectionsAvailableTheMilestoneWillBeMarkedAsCompletedWithoutCre')}
       </p>
     {/if}
 
@@ -298,12 +299,12 @@
         {#if loadingCandidates}
           <StateDisplay type="loading" inline message="Loading tags and releases…" class="py-2 text-sm" />
         {:else if releaseCandidates.length === 0}
-          <p class="text-sm py-2" style="color: var(--ds-text-subtle);">No tags or releases were found in this repository.</p>
+          <p class="text-sm py-2" style="color: var(--ds-text-subtle);">{t('migratedCopy.milestoneReleaseModal.noTagsOrReleasesWereFoundInThisRepository')}</p>
         {:else}
           <BasePicker
             bind:value={tagName}
             items={releaseCandidates}
-            placeholder="Select a tag or release"
+            placeholder={t('migratedCopy.milestoneReleaseModal.selectATagOrRelease')}
             getValue={(candidate) => candidate.tag_name}
             getLabel={(candidate) => `${candidate.tag_name} · ${candidate.release ? 'release' : 'tag'}`}
           />
@@ -324,7 +325,7 @@
       <TextField
         label={"Release Title"}
         type="text"
-        placeholder="Release title"
+        placeholder={t('migratedCopy.milestoneReleaseModal.releaseTitle')}
         size="small"
         bind:value={releaseName}
       />
@@ -333,7 +334,7 @@
     <!-- Release Notes -->
     <div>
       <div class="flex items-center gap-2 mb-1">
-        <Label class="mb-0">Release Notes</Label>
+        <Label class="mb-0">{t('settings.aiFeatures.features.release_notes.name')}</Label>
         {#if aiAvailable}
           <button
             type="button"
@@ -341,7 +342,7 @@
             disabled={generatingNotes}
             class="flex items-center gap-1 px-2 py-0.5 text-xs rounded border transition-opacity"
             style="color: var(--ds-text-subtle); border-color: var(--ds-border); background: var(--ds-background); opacity: {generatingNotes ? 0.5 : 1};"
-            title="Generate release notes with AI"
+            title={t('migratedCopy.milestoneReleaseModal.generateReleaseNotesWithAi')}
           >
             {#if generatingNotes}
               <Spinner size="sm" />
@@ -357,7 +358,7 @@
       {/if}
       <Textarea
         bind:value={releaseBody}
-        placeholder="Describe the changes in this release…"
+        placeholder={t('migratedCopy.milestoneReleaseModal.describeTheChangesInThisRelease')}
         rows={20}
       />
     </div>
@@ -376,7 +377,7 @@
 
     <!-- Draft / Pre-release checkboxes -->
     {#if selectedProviderType === 'gitlab'}
-      <p class="text-xs" style="color: var(--ds-text-subtle);">GitLab Releases are published directly and do not expose draft or pre-release states.</p>
+      <p class="text-xs" style="color: var(--ds-text-subtle);">{t('migratedCopy.milestoneReleaseModal.gitlabReleasesArePublishedDirectlyAndDoNotExposeDraftOrPreReleaseState')}</p>
     {:else}
       <div class="flex items-center gap-6">
         <Checkbox bind:checked={isDraft} label="Draft" size="small" />
@@ -391,7 +392,7 @@
   onCancel={cancel}
   onConfirm={submit}
   confirmLabel={submitting ? 'Releasing…' : 'Release'}
-  cancelLabel="Cancel"
+  cancelLabel={t('common.cancel')}
   loading={submitting}
   disabled={!canSubmit || loading}
 />

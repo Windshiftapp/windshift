@@ -750,7 +750,7 @@
             {#if currentBreadcrumb.isCurrent}
               <div class="mt-3 flex items-center gap-3 text-xs" style="color: var(--ctx-text-subtle, var(--ds-text-subtle));">
                 <span>
-                  Showing <strong>{backboneItems.length}</strong> {objectDisplayName(currentBreadcrumb.itemType, 'item_type') || 'item'}{backboneItems.length !== 1 ? 's' : ''}
+                  {t('hub.showingResults')} <strong>{backboneItems.length}</strong> {objectDisplayName(currentBreadcrumb.itemType, 'item_type') || 'item'}{backboneItems.length !== 1 ? 's' : ''}
                 </span>
                 <span>•</span>
                 <span>

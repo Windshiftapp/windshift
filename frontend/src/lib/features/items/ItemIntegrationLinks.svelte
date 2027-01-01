@@ -231,7 +231,7 @@
               <button
                 class="p-1 rounded hover:bg-[var(--ds-background-neutral-hovered)]"
                 onclick={() => refreshLink(link.id)}
-                title="Refresh"
+                title={t('common.refresh')}
                 disabled={refreshingId === link.id}
               >
                 {#if refreshingId === link.id}

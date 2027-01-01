@@ -277,7 +277,7 @@
     <div data-testid={testIdPrefix ? `${testIdPrefix}-field` : undefined} class={compact ? "flex-1" : ""}>
       <FieldSelector
         selectedField={pickerField}
-        placeholder="Choose field..."
+        placeholder={t('migratedCopy.dynamicFieldFilter.chooseField')}
         {fieldGroups}
         context={fieldGroups ? 'all' : 'ql-filter'}
         {customFieldItems}
@@ -332,7 +332,7 @@
       <!-- Value Input -->
       <div data-testid={testIdPrefix ? `${testIdPrefix}-value` : undefined} class={compact ? "flex-1 min-w-0" : "flex-1"} style={compact ? "" : "min-width: 200px;"}>
       {#if isNullOperator(filter.operator)}
-        <div class="px-3 py-2 text-sm" style="color: var(--ds-text-subtle);">No value required</div>
+        <div class="px-3 py-2 text-sm" style="color: var(--ds-text-subtle);">{t('migratedCopy.dynamicFieldFilter.noValueRequired')}</div>
       {:else if isMultiValueOperator(filter.operator)}
         <!-- Multi-value selector for IN/NOT IN -->
         {#if (loadingOptions && fieldCanHaveValueHelp(filter.field)) || hasValuePicker}
@@ -344,7 +344,7 @@
             items={valueOptions}
             loading={loadingOptions}
             multiple={true}
-            placeholder="Search values..."
+            placeholder={t('migratedCopy.dynamicFieldFilter.searchValues')}
             ariaLabel="Search values"
             serverSearch={Boolean(serverValueHelp)}
             onSearchChange={searchValueOptions}
@@ -371,7 +371,7 @@
                 onclick={(e) => { e.stopPropagation(); clearTextValue(); }}
                 class="p-0.5 rounded transition-colors flex-shrink-0"
                 style="color: var(--ds-text-subtle);"
-                title="Clear value"
+                title={t('actions.preview.clearValue')}
               >
                 <X class="w-3 h-3" />
               </button>
@@ -389,7 +389,7 @@
           resolveMissingLabel={(value) => String(value)}
           items={valueOptions}
           loading={loadingOptions}
-          placeholder="Search values..."
+          placeholder={t('migratedCopy.dynamicFieldFilter.searchValues')}
           ariaLabel="Search values"
           showUnassigned={true}
           unassignedLabel="Select value..."
@@ -418,7 +418,7 @@
         <!-- Number input -->
         <Input
           type="number"
-          placeholder="Enter number..."
+          placeholder={t('migratedCopy.dynamicFieldFilter.enterNumber')}
           value={filter.value}
           oninput={handleValueChange}
           onkeydown={handleValueKeydown}
@@ -429,7 +429,7 @@
         <BasePicker
           value={filter.value}
           items={booleanOptions}
-          placeholder="Select value..."
+          placeholder={t('migratedCopy.dynamicFieldFilter.selectValue')}
           showUnassigned={true}
           unassignedLabel="Select value..."
           getValue={(item) => item.value}
@@ -455,12 +455,12 @@
               onclick={(e) => { e.stopPropagation(); clearTextValue(); }}
               class="p-0.5 rounded transition-colors flex-shrink-0"
               style="color: var(--ds-text-subtle);"
-              title="Clear value"
+              title={t('actions.preview.clearValue')}
             >
               <X class="w-3 h-3" />
             </button>
           {:else}
-            <span style="color: var(--ds-text-subtle);">Enter value...</span>
+            <span style="color: var(--ds-text-subtle);">{t('migratedCopy.dynamicFieldFilter.enterValue')}</span>
             <Pencil class="w-3 h-3 flex-shrink-0 ml-auto" style="color: var(--ds-text-subtle);" />
           {/if}
         </div>
@@ -476,7 +476,7 @@
       onclick={handleRemove}
       class="p-2 rounded transition-colors"
       style="color: var(--ds-text-subtle);"
-      title="Remove filter"
+      title={t('migratedCopy.dynamicFieldFilter.removeFilter')}
     >
       <X class="w-5 h-5" />
     </button>
@@ -493,13 +493,13 @@
       dataTestid={testIdPrefix ? `${testIdPrefix}-value-input` : undefined}
       type="text"
       bind:value={tempTextValue}
-      placeholder="Enter value..."
+      placeholder={t('migratedCopy.dynamicFieldFilter.enterValue')}
       size="small"
     />
     <div class="flex justify-end gap-2 mt-4">
-      <Button variant="ghost" size="sm" onclick={clearTextValue}>Clear</Button>
-      <Button variant="ghost" size="sm" onclick={closeTextModal}>Cancel</Button>
-      <Button dataTestid={testIdPrefix ? `${testIdPrefix}-apply-value` : undefined} variant="primary" size="sm" onclick={applyTextValue}>Apply</Button>
+      <Button variant="ghost" size="sm" onclick={clearTextValue}>{t('common.clear')}</Button>
+      <Button variant="ghost" size="sm" onclick={closeTextModal}>{t('common.cancel')}</Button>
+      <Button dataTestid={testIdPrefix ? `${testIdPrefix}-apply-value` : undefined} variant="primary" size="sm" onclick={applyTextValue}>{t('common.apply')}</Button>
     </div>
   </div>
 </Modal>

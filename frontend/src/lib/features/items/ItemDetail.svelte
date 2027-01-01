@@ -1506,7 +1506,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
               <Button
                 variant="primary"
                 icon={ExternalLink}
-                title="Open full details (⇧F)"
+                title={t('migratedCopy.itemDetail.openFullDetailsF')}
                 keyboardHint="⇧F"
                 onclick={openFullDetails}
               >
@@ -1515,7 +1515,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
               <button
                 onclick={closeModal}
                 class="modal-close p-2 rounded transition-colors"
-                title="Close"
+                title={t('common.close')}
               >
                 <X class="w-5 h-5" />
               </button>
@@ -1600,7 +1600,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
   <Modal isOpen={showTypeChangeModal} maxWidth="max-w-lg" onclose={closeTypeChangeModal}>
     <div class="p-6 space-y-5" style="background-color: var(--ds-surface); color: var(--ds-text);">
       <div>
-        <h2 class="text-lg font-medium">Map status for item type change</h2>
+        <h2 class="text-lg font-medium">{t('migratedCopy.itemDetail.mapStatusForItemTypeChange')}</h2>
         <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
           Changing from {objectDisplayName({ id: typeChangeAnalysis.current_item_type_id, name: typeChangeAnalysis.current_item_type_name }, 'item_type') || 'current type'} to {objectDisplayName({ id: typeChangeAnalysis.target_item_type_id, name: typeChangeAnalysis.target_item_type_name }, 'item_type')} requires choosing a status in the target workflow.
         </p>
@@ -1608,23 +1608,23 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 
       <div class="rounded p-3" style="background-color: var(--ds-surface-raised);">
         <div class="text-sm mb-2" style="color: var(--ds-text-subtle);">
-          Current status: <span style="color: var(--ds-text);">{objectDisplayName({ id: typeChangeAnalysis.current_status_id, name: typeChangeAnalysis.current_status_name }, 'status') || 'None'}</span>
+          {t('migratedCopy.itemDetail.currentStatus')} <span style="color: var(--ds-text);">{objectDisplayName({ id: typeChangeAnalysis.current_status_id, name: typeChangeAnalysis.current_status_name }, 'status') || 'None'}</span>
         </div>
-        <label class="block text-sm mb-1" for="type-change-status">Target status</label>
+        <label class="block text-sm mb-1" for="type-change-status">{t('migratedCopy.itemDetail.targetStatus')}</label>
         <NativeSelect
           id="type-change-status"
           bind:value={selectedTypeChangeStatusId}
           options={(typeChangeAnalysis.available_statuses || []).map((status) => ({ value: status.id, label: objectDisplayName(status, 'status') }))}
-          placeholder="Select target status…"
+          placeholder={t('migratedCopy.itemDetail.selectTargetStatus')}
           size="small"
         />
         <p class="text-xs mt-2" style="color: var(--ds-text-subtle);">
-          The change is blocked if the selected status would bypass a condition-gated transition or an approval-bound status.
+          {t('migratedCopy.itemDetail.theChangeIsBlockedIfTheSelectedStatusWouldBypassAConditionGatedTransit')}
         </p>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
-        <Button variant="secondary" onclick={closeTypeChangeModal} disabled={changingItemType}>Cancel</Button>
+        <Button variant="secondary" onclick={closeTypeChangeModal} disabled={changingItemType}>{t('common.cancel')}</Button>
         <Button
           variant="primary"
           onclick={() => executeItemTypeChange(typeChangeAnalysis.target_item_type_id, selectedTypeChangeStatusId ? Number(selectedTypeChangeStatusId) : null)}
@@ -1682,7 +1682,7 @@ import NativeSelect from '../../components/NativeSelect.svelte';
 {#if aiModalType === 'decompose'}
   <AIConfirmModal
     show={aiModalType === 'decompose'}
-    title="Break Down Into Sub-Tasks"
+    title={t('migratedCopy.itemDetail.breakDownIntoSubTasks')}
     icon={GitBranch}
     loading={aiLoading}
     error={aiError}

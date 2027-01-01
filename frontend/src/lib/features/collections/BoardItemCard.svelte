@@ -338,7 +338,7 @@
           <span
             class="inline-flex items-center gap-1 text-[0.6875rem] leading-4"
             style="color: var(--ds-text-subtle);"
-            title="Due date"
+            title={t('workspaceSettings.serviceLevels.displayFormats.dueDate')}
           >
             <CalendarDays class="h-3 w-3 shrink-0" />
             {formatDateOnly(item.due_date)}

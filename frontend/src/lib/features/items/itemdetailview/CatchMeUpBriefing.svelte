@@ -1,4 +1,5 @@
 <script>
+  import { t } from '../../../stores/i18n.svelte.js';
   import MilkdownEditor from '../../../editors/LazyMilkdownEditor.svelte';
   import CopyButton from '../../../components/CopyButton.svelte';
 
@@ -10,7 +11,7 @@
     <span class="text-xs px-2 py-1 rounded" style="background-color: var(--ds-background-neutral); color: var(--ds-text-subtle);">
       {itemKey}
     </span>
-    <CopyButton getText={() => briefing} label="Copy" copiedLabel="Copied" size="sm" title="Copy briefing" />
+    <CopyButton getText={() => briefing} label="Copy" copiedLabel="Copied" size="sm" title={t('migratedCopy.catchMeUpBriefing.copyBriefing')} />
   </div>
 
   <div class="prose-sm max-w-none text-sm leading-relaxed" style="color: var(--ds-text);">

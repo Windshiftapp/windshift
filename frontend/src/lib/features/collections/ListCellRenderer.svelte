@@ -235,7 +235,7 @@
         items={editorOptions.priorities}
         loading={editorOptions.loading.priorities}
         config={priorityConfig}
-        placeholder="Select priority"
+        placeholder={t('pickers.selectPriority')}
         showUnassigned={true}
         unassignedLabel="No priority"
         allowClear={true}
@@ -284,7 +284,7 @@
     {#if canEdit}
       <UserPicker
         value={item.assignee_id}
-        placeholder="Assign"
+        placeholder={t('common.assign')}
         showUnassigned={true}
         users={editorOptions.users}
         loading={editorOptions.loading.users}
@@ -373,7 +373,7 @@
     <ListDateCell
       {item}
       field="due_date"
-      placeholder="Set due date"
+      placeholder={t('personal.setDueDate')}
       {canEdit}
       {onitemUpdated}
       {onupdateError}
@@ -459,7 +459,7 @@
         items={editorOptions.projects}
         loading={editorOptions.loading.projects}
         config={projectConfig}
-        placeholder="Set project"
+        placeholder={t('migratedCopy.listCellRenderer.setProject')}
         showUnassigned={true}
         unassignedLabel="No project"
         allowClear={true}

@@ -68,46 +68,46 @@
   {#if cardField.field_identifier === 'priority' && item.priority_id}
     {@const prio = priorities.find(p => p.id === item.priority_id)}
     {#if prio}
-      <Chip appearance="metadata" dotColor={prio.color} title="Priority">
+      <Chip appearance="metadata" dotColor={prio.color} title={t('common.priority')}>
         {objectDisplayName(prio, 'priority')}
       </Chip>
     {/if}
   {:else if cardField.field_identifier === 'due_date' && item.due_date}
-    <Chip appearance="metadata" icon={CalendarDays} title="Due date">
+    <Chip appearance="metadata" icon={CalendarDays} title={t('workspaceSettings.serviceLevels.displayFormats.dueDate')}>
       {formatDateOnly(item.due_date)}
     </Chip>
   {:else if cardField.field_identifier === 'start_date' && item.start_date}
-    <Chip appearance="metadata" icon={CalendarDays} title="Start date">
+    <Chip appearance="metadata" icon={CalendarDays} title={t('recurrence.startDate')}>
       Start: {formatDateOnly(item.start_date)}
     </Chip>
   {:else if cardField.field_identifier === 'end_date' && item.end_date}
-    <Chip appearance="metadata" icon={CalendarDays} title="End date">
+    <Chip appearance="metadata" icon={CalendarDays} title={t('migratedCopy.cardFieldChip.endDate')}>
       End: {formatDateOnly(item.end_date)}
     </Chip>
   {:else if cardField.field_identifier === 'story_points' && item.story_points != null}
-    <Chip appearance="metadata" title="Story points">
+    <Chip appearance="metadata" title={t('migratedCopy.cardFieldChip.storyPoints')}>
       {item.story_points} pts
     </Chip>
   {:else if cardField.field_identifier === 'estimate' && item.estimate_minutes != null}
-    <Chip appearance="metadata" title="Estimate">
+    <Chip appearance="metadata" title={t('items.estimate')}>
       {durationToString(item.estimate_minutes, { withDays: true })}
     </Chip>
   {:else if cardField.field_identifier === 'milestone' && (item.milestones?.length ?? 0) > 0}
     {#each item.milestones as ms (ms.id)}
-      <Chip appearance="metadata" dotColor={ms.category_color || '#6b7280'} title="Milestone">
+      <Chip appearance="metadata" dotColor={ms.category_color || '#6b7280'} title={t('common.milestone')}>
         {ms.name}
       </Chip>
     {/each}
   {:else if cardField.field_identifier === 'iteration' && item.iteration_id}
     {@const iter = iterations.find(i => i.id === item.iteration_id)}
     {#if iter}
-      <Chip appearance="metadata" title="Iteration">
+      <Chip appearance="metadata" title={t('common.iteration')}>
         {iter.name}
       </Chip>
     {/if}
   {:else if cardField.field_identifier === 'labels' && itemLabels.length > 0}
     {#each itemLabels.slice(0, 3) as label (label.id)}
-      <Chip appearance="metadata" dotColor={label.color || '#6b7280'} title="Label">
+      <Chip appearance="metadata" dotColor={label.color || '#6b7280'} title={t('actions.preview.label')}>
         {label.name}
       </Chip>
     {/each}
@@ -122,18 +122,18 @@
   {:else if cardField.field_identifier === 'status' && item.status_id}
     {@const st = statuses.find(s => s.id === item.status_id)}
     {#if st}
-      <Chip appearance="metadata" dotColor={st.color || st.category_color || '#6b7280'} title="Status">
+      <Chip appearance="metadata" dotColor={st.color || st.category_color || '#6b7280'} title={t('common.status')}>
         {objectDisplayName(st, 'status')}
       </Chip>
     {/if}
   {:else if cardField.field_identifier === 'created_at' && item.created_at}
-    <Chip appearance="metadata" icon={CalendarDays} title="Created">
+    <Chip appearance="metadata" icon={CalendarDays} title={t('common.created')}>
       {formatDateShort(item.created_at)}
     </Chip>
   {:else if cardField.field_identifier === 'project' && item.project_id}
     {@const proj = projects.find(p => p.id === item.project_id)}
     {#if proj}
-      <Chip appearance="metadata" title="Project">
+      <Chip appearance="metadata" title={t('common.project')}>
         {proj.name}
       </Chip>
     {/if}
@@ -145,7 +145,7 @@
       <Chip
         appearance="metadata"
         icon={Clock}
-        title="In current status since {formatDateShort(item.status_since)}"
+        title={t('migratedCopy.cardFieldChip.inCurrentStatusSince', { date: formatDateShort(item.status_since) })}
       >
         {age}
       </Chip>
