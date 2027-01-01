@@ -58,7 +58,7 @@ type TriggerTypeMetadata struct {
 }
 
 // Catalog is the resolved, validated registry. Build it once at startup
-// via Build(); both the v1 handler and the MCP tools share a single
+// via Build(); both the REST API and the MCP tools share a single
 // instance.
 type Catalog struct {
 	nodes    map[models.ActionNodeType]*NodeTypeMetadata

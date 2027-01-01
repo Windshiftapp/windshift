@@ -12,7 +12,7 @@ import (
 )
 
 // RenderMarkdown renders the shared test-run markdown summary used by both the
-// legacy cookie-auth surface and REST v1.
+// legacy cookie-auth surface and the REST API.
 func RenderMarkdown(header *repository.MarkdownRunHeader, results []repository.MarkdownResult) string {
 	stats := map[string]int{"total": 0, "passed": 0, "failed": 0, "blocked": 0, "skipped": 0, "not_run": 0}
 	for _, res := range results {

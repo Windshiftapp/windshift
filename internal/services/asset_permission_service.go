@@ -19,7 +19,7 @@ const (
 // AssetPermissionService owns the per-set asset role check (Viewer / Editor /
 // Administrator with asset.view / create / edit / delete / admin keys) plus
 // the system-admin bypass. Both the cookie-auth handler and the bearer-auth
-// v1 handler depend on this service so the policy lives in one place.
+// REST handlers depend on this service so the policy lives in one place.
 type AssetPermissionService struct {
 	repo  *repository.AssetRepository
 	perms *PermissionService

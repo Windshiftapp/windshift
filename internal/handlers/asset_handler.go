@@ -13,9 +13,9 @@ import (
 // AssetHandler handles asset management operations on the cookie-auth
 // surface. Per-set role check lives on services.AssetPermissionService;
 // asset mutations (create / update / delete / CSV import) plus their
-// audit + automation event emission live on services.AssetService. Both
-// the cookie-auth and the bearer-auth v1 handler share one instance of
-// each so the two surfaces produce identical audit rows.
+// audit + automation event emission live on services.AssetService. The
+// cookie-auth handler and the bearer-auth REST surface share one instance
+// of each so the surfaces produce identical audit rows.
 type AssetHandler struct {
 	db                database.Database
 	repo              *repository.AssetRepository
@@ -39,7 +39,7 @@ func NewAssetHandler(db database.Database, permissionService *services.Permissio
 }
 
 // AssetPermissionService returns the per-set permission service this handler
-// delegates to, so callers wiring up the v1 surface can share the same
+// delegates to, so callers wiring up other API surfaces can share the same
 // instance instead of constructing a parallel one.
 func (h *AssetHandler) AssetPermissionService() *services.AssetPermissionService {
 	return h.assetPerm
