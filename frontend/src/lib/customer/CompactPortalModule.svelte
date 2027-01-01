@@ -10,6 +10,7 @@
   import Spinner from '../components/Spinner.svelte';
   import AlertBox from '../components/AlertBox.svelte';
   import GlobalConfirmDialog from '../dialogs/GlobalConfirmDialog.svelte';
+  import { t } from '../stores/i18n.svelte.js';
 
   let { slug, kind, formId = null, articleId = null, draftsEnabled = true, ondefaultunavailable = null } = $props();
   let ready = $state(false);
@@ -56,7 +57,7 @@
           // report the missing form rather than leave the spinner up. Only an
           // unavailable *default* module falls back to another module.
           if (ondefaultunavailable) ondefaultunavailable();
-          else error = 'This request form is unavailable.';
+          else error = t('portal.customer.formUnavailable');
           if (!disposed) ready = true;
           return;
         }
@@ -76,10 +77,10 @@
   {#if error}<AlertBox variant="error" message={error} />{/if}
   {#if !ready}<Spinner />{:else if $portalAuthStore.isAuthenticated}
     {#if kind === 'forms'}
-      <h2 class="mb-4 text-lg font-medium">New request</h2>
+      <h2 class="mb-4 text-lg font-medium">{t('portal.customer.newRequest')}</h2>
       <div class="flex flex-col items-start gap-2">{#each portalCatalogStore.requestTypes as form (form.id)}<Button dataTestid={`compact-request-type-${form.id}`} onclick={() => navigate(`/portal/${slug}/request/${form.id}`)}>{form.name}</Button>{/each}</div>
     {:else if loaders[kind]}
-      <LazyRootView loader={kind === 'knowledge-base' && articleId ? loaders.article : loaders[kind]} label="Portal module" componentProps={kind === 'knowledge-base' && articleId ? { pageId: articleId, onunavailable: ondefaultunavailable } : kind === 'drafts' ? { onresume: ({ requestType }) => navigate(`/portal/${slug}/request/${requestType.id}`) } : kind === 'asset-reports' ? { onOpenAssetReportForm: report => selectedReport = report, onOpenRequestForm: form => navigate(`/portal/${slug}/request/${form.id}`) } : {}} />
+      <LazyRootView loader={kind === 'knowledge-base' && articleId ? loaders.article : loaders[kind]} label={t('portal.customer.portalModule')} componentProps={kind === 'knowledge-base' && articleId ? { pageId: articleId, onunavailable: ondefaultunavailable } : kind === 'drafts' ? { onresume: ({ requestType }) => navigate(`/portal/${slug}/request/${requestType.id}`) } : kind === 'asset-reports' ? { onOpenAssetReportForm: report => selectedReport = report, onOpenRequestForm: form => navigate(`/portal/${slug}/request/${form.id}`) } : {}} />
     {/if}
   {/if}
   {#if selectedForm}

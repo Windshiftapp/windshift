@@ -673,6 +673,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Bord laden...',
+      notFound: 'Bord niet gevonden',
+      notFoundDescription: 'Dit bord bestaat niet of is niet meer openbaar.',
+      denied: 'Toegang geweigerd',
+      deniedDescription: 'Je account heeft geen toegang tot dit bord.',
+      signInTitle: 'Log in om dit bord te bekijken',
+      signInDescription: 'Gebruik je klantaccount om verder te gaan.',
+      loadFailed: 'Het bord kon niet worden geladen. Probeer het later opnieuw.',
+      truncated: 'De nieuwste {loaded} van {total} overeenkomende items worden getoond. De kolomtellingen zijn onvolledig, omdat dit openbare bord beperkt is tot {limit} kaarten.',
+      wipLimit: 'WIP-limiet: {limit}',
+      itemNotFound: 'Item niet gevonden',
+      itemNotFoundDescription: 'Dit item bestaat niet of hoort niet bij dit bord.',
+      itemLoadFailed: 'Item kon niet worden geladen',
+      points: 'Punten',
+    },
     // Page titles and headers
     title: 'Collecties',
     subtitle: "Opgeslagen query's en filters",

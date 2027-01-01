@@ -5,6 +5,7 @@
   import Check from '@lucide/svelte/icons/check';
   import MessageSquare from '@lucide/svelte/icons/message-square';
   import X from '@lucide/svelte/icons/x';
+  import { t } from '../stores/i18n.svelte.js';
   import StateDisplay from '../components/StateDisplay.svelte';
   import Badge from '../components/Badge.svelte';
   import Textarea from '../components/Textarea.svelte';
@@ -32,35 +33,41 @@
     }
   }
 
+  function statusLabel(status) {
+    return ['pending', 'approved', 'rejected', 'cancelled'].includes(status)
+      ? t(`items.approvals.statuses.${status}`)
+      : status;
+  }
+
   function decisionLabel(d) {
     switch (d.decision) {
       case 'approve':
-        return 'approved';
+        return t('items.approvals.decisions.approve');
       case 'reject':
-        return 'rejected';
+        return t('items.approvals.decisions.reject');
       case 'comment':
-        return 'commented';
+        return t('items.approvals.decisions.comment');
       case 'cancel':
-        return 'cancelled the request';
+        return t('items.approvals.decisions.cancel');
       case 'requested':
-        return 'opened the request';
+        return t('items.approvals.decisions.requested');
       case 'completed':
-        return 'finalized the request';
+        return t('items.approvals.decisions.completed');
       case 'reassign':
-        return 'reassigned approvers';
+        return t('items.approvals.decisions.reassign');
       case 'escalate':
-        return 'was escalated';
+        return t('items.approvals.decisions.escalate');
       case 'substitute':
-        return 'used a substitute';
+        return t('items.approvals.decisions.substitute');
       default:
         return d.decision;
     }
   }
 
   function actorLabel(d) {
-    if (d.actor_portal_customer_id) return `Customer #${d.actor_portal_customer_id}`;
-    if (d.actor_user_id) return `User #${d.actor_user_id}`;
-    return 'System';
+    if (d.actor_portal_customer_id) return t('portal.activity.customerNumber', { id: d.actor_portal_customer_id });
+    if (d.actor_user_id) return t('items.approvals.userNumber', { id: d.actor_user_id });
+    return t('items.approvals.system');
   }
 </script>
 
@@ -80,7 +87,7 @@
         id="portal-approval-close"
       >
         <ArrowLeft class="w-4 h-4" />
-        Back to approvals
+        {t('portal.activity.backToApprovals')}
       </button>
 
       <div class="pb-6 border-b" style="border-color: var(--ds-border);">
@@ -88,15 +95,15 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-2">
               <span class="text-sm font-mono" style="color: var(--ds-text-subtle);">
-                Approval #{req.id}
+                {t('items.approvals.requestNumber', { id: req.id })}
               </span>
               <Badge size="sm" variant={statusVariant(req.status)}>
-                {req.status}
+                {statusLabel(req.status)}
               </Badge>
             </div>
             <div class="text-sm" style="color: var(--ds-text-subtle);">
-              Opened {formatDateTimeLocale(req.created_at, timezone)}
-              {#if req.completed_at} · Closed {formatDateTimeLocale(req.completed_at, timezone)}{/if}
+              {t('items.approvals.opened', { date: formatDateTimeLocale(req.created_at, timezone) })}
+              {#if req.completed_at} · {t('items.approvals.closed', { date: formatDateTimeLocale(req.completed_at, timezone) })}{/if}
             </div>
           </div>
         </div>
@@ -127,7 +134,7 @@
 
       <!-- Step list -->
       <div class="p-6 rounded" style="background-color: var(--ds-surface-card); border: 1px solid var(--ds-border);">
-        <h4 class="text-lg font-medium mb-4" style="color: var(--ds-text);">Steps</h4>
+        <h4 class="text-lg font-medium mb-4" style="color: var(--ds-text);">{t('approvalSets.steps')}</h4>
         <div class="space-y-2">
           {#each req.step_instances ?? [] as si, index (si.id)}
             <div class="flex items-start gap-3 p-3 rounded" style="background-color: var(--ds-surface-raised);">
@@ -137,14 +144,14 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm" style="color: var(--ds-text);">
-                    Step {index + 1}
+                    {t('items.approvals.stepNumber', { number: index + 1 })}
                   </span>
-                  <Badge size="xs" variant={statusVariant(si.status)}>{si.status}</Badge>
+                  <Badge size="xs" variant={statusVariant(si.status)}>{statusLabel(si.status)}</Badge>
                 </div>
                 {#if si.escalation_due_at && si.status === 'pending'}
                   <div class="text-xs mt-1 flex items-center gap-1" style="color: var(--ds-text-subtle);">
                     <Clock class="w-3 h-3" />
-                    Escalates {formatDateTimeLocale(si.escalation_due_at, timezone)}
+                    {t('items.approvals.escalates', { date: formatDateTimeLocale(si.escalation_due_at, timezone) })}
                   </div>
                 {/if}
               </div>
@@ -164,13 +171,13 @@
           <div class="flex items-center gap-2">
             <ShieldCheck class="w-5 h-5" style="color: var(--ds-text);" />
             <span class="text-base font-medium" style="color: var(--ds-text);">
-              Your decision is required
+              {t('items.approvals.decisionRequired')}
             </span>
           </div>
           <Textarea
             value={portalApprovalsStore.comment}
             oninput={(e) => (portalApprovalsStore.comment = e.target.value)}
-            placeholder="Optional comment…"
+            placeholder={t('items.approvals.commentPlaceholder')}
             rows={3}
             data-testid="portal-approval-comment"
           />
@@ -183,7 +190,7 @@
               onclick={() => portalApprovalsStore.decide('approve')}
               dataTestid="portal-approval-approve"
             >
-              Approve
+              {t('items.approvals.approve')}
             </Button>
             <Button
               variant="danger"
@@ -192,7 +199,7 @@
               onclick={() => portalApprovalsStore.decide('reject')}
               dataTestid="portal-approval-reject"
             >
-              Reject
+              {t('items.approvals.reject')}
             </Button>
             <Button
               variant="default"
@@ -201,7 +208,7 @@
               onclick={() => portalApprovalsStore.decide('comment')}
               dataTestid="portal-approval-comment-submit"
             >
-              Comment
+              {t('items.approvals.comment')}
             </Button>
           </div>
         </div>
@@ -214,7 +221,7 @@
           style="background-color: var(--ds-surface-card); border: 1px solid var(--ds-border);"
           data-testid="portal-approval-audit"
         >
-          <h4 class="text-sm font-medium mb-3" style="color: var(--ds-text-subtle);">Audit log</h4>
+          <h4 class="text-sm font-medium mb-3" style="color: var(--ds-text-subtle);">{t('items.approvals.auditLog')}</h4>
           <ul class="space-y-2 text-sm">
             {#each req.decisions as d (d.id)}
               <li style="color: var(--ds-text-subtle);">
@@ -233,8 +240,8 @@
   {:else}
     <!-- Inbox List -->
     <PageHeader
-      title="My approvals"
-      subtitle="Review requests that are waiting for your decision."
+      title={t('portal.activity.myApprovals')}
+      subtitle={t('portal.activity.myApprovalsSubtitle')}
     />
     {#if portalApprovalsStore.loading}
       <StateDisplay type="loading" size="lg" />
@@ -243,9 +250,9 @@
         <div class="flex items-start gap-3">
           <ShieldCheck class="w-5 h-5 mt-0.5" style="color: var(--ds-text-subtle);" />
           <div>
-            <h2 class="text-base" style="color: var(--ds-text);">Nothing to approve</h2>
+            <h2 class="text-base" style="color: var(--ds-text);">{t('portal.activity.nothingToApprove')}</h2>
             <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-              No approval requests are waiting for your decision.
+              {t('portal.activity.nothingToApproveDescription')}
             </p>
           </div>
         </div>
@@ -264,14 +271,14 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2 mb-1">
                   <span class="text-sm" style="color: var(--ds-text);">
-                    Approval #{approval.id}
+                    {t('items.approvals.requestNumber', { id: approval.id })}
                   </span>
                   <Badge size="sm" variant={statusVariant(approval.status)}>
-                    {approval.status}
+                    {statusLabel(approval.status)}
                   </Badge>
                 </div>
                 <div class="text-xs" style="color: var(--ds-text-subtle);">
-                  Item #{approval.item_id} · Opened {formatDateTimeLocale(approval.created_at, timezone)}
+                  {t('portal.activity.itemNumber', { id: approval.item_id })} · {t('items.approvals.opened', { date: formatDateTimeLocale(approval.created_at, timezone) })}
                 </div>
               </div>
             </div>

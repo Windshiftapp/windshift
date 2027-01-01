@@ -673,6 +673,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Loading board...',
+      notFound: 'Board not found',
+      notFoundDescription: "This board doesn't exist or is no longer public.",
+      denied: 'Access denied',
+      deniedDescription: 'Your account does not have access to this board.',
+      signInTitle: 'Sign in to view this board',
+      signInDescription: 'Use your customer account to continue.',
+      loadFailed: 'Failed to load the board. Please try again later.',
+      truncated: 'Showing the newest {loaded} of {total} matching items. Column counts are partial because this public board is limited to {limit} cards.',
+      wipLimit: 'WIP limit: {limit}',
+      itemNotFound: 'Item not found',
+      itemNotFoundDescription: "This item doesn't exist or isn't part of this board.",
+      itemLoadFailed: 'Failed to load item',
+      points: 'Points',
+    },
     // Page titles and headers
     title: 'Collections',
     subtitle: 'Saved queries and filters',

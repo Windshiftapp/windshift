@@ -77,7 +77,7 @@
       await i18n.setLocale(savedLanguage);
       languageSaved = true;
     } catch (err) {
-      languageError = err?.message || 'Failed to save language';
+      languageError = err?.message || t('portal.shell.languageSaveFailed');
     } finally {
       savingLanguage = false;
     }
@@ -96,7 +96,7 @@
       credentials = Array.isArray(result) ? result : [];
       portalAuthStore.setPasskeyCount(credentials.length);
     } catch (err) {
-      listError = err?.message || 'Failed to load passkeys';
+      listError = err?.message || t('portal.shell.passkeysLoadFailed');
     } finally {
       loadingCredentials = false;
     }
@@ -151,8 +151,8 @@
 
   async function handleRemove(credential) {
     const ok = await confirm({
-      message: `Remove passkey "${credential.credential_name}"? You won't be able to sign in with this device anymore.`,
-      confirmText: 'Remove',
+      message: t('portal.shell.removePasskeyConfirm', { name: credential.credential_name }),
+      confirmText: t('common.remove'),
     });
     if (!ok) return;
     removingId = credential.id;
@@ -161,7 +161,7 @@
       await portalPasskey.remove(slug, credential.id);
       await loadCredentials();
     } catch (err) {
-      actionError = err?.message || 'Failed to remove passkey';
+      actionError = err?.message || t('portal.shell.passkeyRemoveFailed');
     } finally {
       removingId = null;
     }
@@ -183,12 +183,12 @@
     style="color: var(--ds-text-link);"
   >
     <ArrowLeft class="w-4 h-4" />
-    {t('portal.backToPortal') || 'Back to portal'}
+    {t('portal.backToPortal')}
   </button>
 
   <PageHeader
-    title={t('portal.profileTitle') || 'Profile'}
-    subtitle={t('portal.profileSubtitle') || 'Manage how you sign in to this portal.'}
+    title={t('portal.profileTitle')}
+    subtitle={t('portal.profileSubtitle')}
   />
 
   <!-- Profile section -->
@@ -197,22 +197,22 @@
     style="border-color: var(--ds-border);"
   >
     <h2 class="text-lg font-medium mb-4" style="color: var(--ds-text);">
-      {t('portal.profileSection') || 'Account'}
+      {t('portal.profileSection')}
     </h2>
     {#if $portalAuthStore.customer}
       <dl class="grid grid-cols-1 sm:grid-cols-3 gap-y-3 text-sm">
-        <dt style="color: var(--ds-text-subtle);">{t('common.name') || 'Name'}</dt>
+        <dt style="color: var(--ds-text-subtle);">{t('common.name')}</dt>
         <dd class="sm:col-span-2" style="color: var(--ds-text);">
           {$portalAuthStore.customer.name || '—'}
         </dd>
-        <dt style="color: var(--ds-text-subtle);">{t('common.email') || 'Email'}</dt>
+        <dt style="color: var(--ds-text-subtle);">{t('common.email')}</dt>
         <dd class="sm:col-span-2" style="color: var(--ds-text);">
           {$portalAuthStore.customer.email}
         </dd>
       </dl>
     {:else}
       <p class="text-sm" style="color: var(--ds-text-subtle);">
-        {t('portal.notSignedIn') || 'Not signed in.'}
+        {t('portal.notSignedIn')}
       </p>
     {/if}
   </section>
@@ -224,11 +224,10 @@
   >
     <h2 class="text-lg font-medium flex items-center gap-2 mb-1" style="color: var(--ds-text);">
       <Globe class="w-5 h-5" />
-      {t('portal.languageTitle') || 'Language'}
+      {t('portal.languageTitle')}
     </h2>
     <p class="text-sm mb-4" style="color: var(--ds-text-subtle);">
-      {t('portal.languageSubtitle') ||
-        'Choose the language for this portal and the emails you receive.'}
+      {t('portal.languageSubtitle')}
     </p>
 
     {#if languageError}
@@ -236,12 +235,12 @@
     {/if}
 
     <div class="max-w-sm">
-      <FormField label={t('portal.languageLabel') || 'Language'} id="portal-language">
+      <FormField label={t('portal.languageLabel')} id="portal-language">
         <BasePicker
           id="portal-language"
           bind:value={selectedLanguage}
           items={languages}
-          placeholder={t('portal.languageLabel') || 'Language'}
+          placeholder={t('portal.languageLabel')}
           disabled={!$portalAuthStore.customer || savingLanguage}
           getValue={(item) => item.value}
           getLabel={(item) => item.label}
@@ -259,7 +258,7 @@
         {savingLanguage ? t('common.saving') : t('common.save')}
       </Button>
       {#if languageSaved}
-        <AlertBox variant="success" message={t('portal.languageSaved') || 'Language updated'} />
+        <AlertBox variant="success" message={t('portal.languageSaved')} />
       {/if}
     </div>
   </section>
@@ -273,11 +272,10 @@
       <div>
         <h2 class="text-lg font-medium flex items-center gap-2" style="color: var(--ds-text);">
           <ShieldCheck class="w-5 h-5" />
-          {t('portal.passkeysTitle') || 'Passkeys'}
+          {t('portal.passkeysTitle')}
         </h2>
         <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-          {t('portal.passkeysSubtitle') ||
-            'Sign in faster and more securely without an email link.'}
+          {t('portal.passkeysSubtitle')}
         </p>
       </div>
       {#if passkeySupported}
@@ -288,7 +286,7 @@
           disabled={loadingCredentials}
           dataTestid="portal-add-passkey"
         >
-          {t('portal.addPasskey') || 'Add a passkey'}
+          {t('portal.addPasskey')}
         </Button>
       {/if}
     </div>
@@ -297,8 +295,7 @@
       <AlertBox
         variant="warning"
         class="mt-4"
-        message={t('portal.passkeysUnsupported') ||
-          'Your browser does not support passkeys. Use a recent version of Chrome, Safari, Edge, or Firefox.'}
+        message={t('portal.passkeysUnsupported')}
       />
     {/if}
 
@@ -311,15 +308,15 @@
 
     {#if loadingCredentials}
       <p class="text-sm mt-4" style="color: var(--ds-text-subtle);">
-        {t('common.loading') || 'Loading…'}
+        {t('common.loading')}
       </p>
     {:else if credentials.length === 0}
       <div class="mt-6 py-5 flex items-start gap-3">
         <KeyRound class="w-5 h-5 mt-0.5" style="color: var(--ds-text-subtle);" />
         <div>
-          <h3 style="color: var(--ds-text);">No passkeys yet</h3>
+          <h3 style="color: var(--ds-text);">{t('portal.noPasskeys')}</h3>
           <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-            Add a passkey to sign in without waiting for an email link.
+            {t('portal.shell.noPasskeysHint')}
           </p>
         </div>
       </div>
@@ -332,10 +329,10 @@
                 {cred.credential_name}
               </div>
               <div class="text-xs" style="color: var(--ds-text-subtle);">
-                {t('portal.passkeyAdded') || 'Added'}
+                {t('portal.passkeyAdded')}
                 {formatDate(cred.created_at)}
                 {#if cred.last_used_at}
-                  · {t('portal.passkeyLastUsed') || 'last used'}
+                  · {t('portal.passkeyLastUsed')}
                   {formatDate(cred.last_used_at)}
                 {/if}
               </div>
@@ -346,7 +343,7 @@
               style="color: var(--ds-text-danger, #b91c1c);"
               disabled={removingId === cred.id}
               onclick={() => handleRemove(cred)}
-              aria-label={t('common.remove') || 'Remove'}
+              aria-label={t('common.remove')}
             >
               <Trash2 class="w-4 h-4" />
             </button>
@@ -379,11 +376,10 @@
     </button>
     <form onsubmit={handleRegister} class="p-6">
       <h3 class="text-lg font-medium mb-1" style="color: var(--ds-text);">
-        {t('portal.addPasskeyTitle') || 'Add a passkey'}
+        {t('portal.addPasskeyTitle')}
       </h3>
       <p class="text-sm mb-4" style="color: var(--ds-text-subtle);">
-        {t('portal.addPasskeyHint') ||
-          'Give this device a name so you can recognise it later.'}
+        {t('portal.addPasskeyHint')}
       </p>
 
       {#if actionError}
@@ -391,13 +387,13 @@
       {/if}
 
       <label for="passkey-name" class="block text-sm mb-2" style="color: var(--ds-text);">
-        {t('portal.passkeyName') || 'Passkey name'}
+        {t('portal.passkeyName')}
       </label>
       <Input
         id="passkey-name"
         type="text"
         bind:value={newCredentialName}
-        placeholder="e.g. Personal MacBook"
+        placeholder={t('portal.shell.passkeyNamePlaceholder')}
         maxlength={100}
         autocomplete="off"
         disabled={registering}
@@ -406,7 +402,7 @@
 
       <div class="mt-6 flex items-center justify-end gap-2">
         <Button variant="secondary" type="button" onclick={closeAddModal} disabled={registering}>
-          {t('common.cancel') || 'Cancel'}
+          {t('common.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -416,7 +412,7 @@
           dataTestid="portal-passkey-register-submit"
         >
           <KeyRound class="w-4 h-4 mr-2" />
-          {t('portal.addPasskey') || 'Add a passkey'}
+          {t('portal.addPasskey')}
         </Button>
       </div>
     </form>

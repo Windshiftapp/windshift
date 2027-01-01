@@ -691,6 +691,22 @@ export default {
   },
 
   collections: {
+    publicBoardView: {
+      loading: 'Wczytywanie tablicy...',
+      notFound: 'Nie znaleziono tablicy',
+      notFoundDescription: 'Ta tablica nie istnieje lub nie jest już publiczna.',
+      denied: 'Odmowa dostępu',
+      deniedDescription: 'Twoje konto nie ma dostępu do tej tablicy.',
+      signInTitle: 'Zaloguj się, aby wyświetlić tę tablicę',
+      signInDescription: 'Aby kontynuować, użyj konta klienta.',
+      loadFailed: 'Nie udało się wczytać tablicy. Spróbuj ponownie później.',
+      truncated: 'Wyświetlono {loaded} najnowszych z {total} pasujących elementów. Liczniki kolumn są niepełne, ponieważ ta publiczna tablica jest ograniczona do {limit} kart.',
+      wipLimit: 'Limit WIP: {limit}',
+      itemNotFound: 'Nie znaleziono elementu',
+      itemNotFoundDescription: 'Ten element nie istnieje lub nie należy do tej tablicy.',
+      itemLoadFailed: 'Nie udało się wczytać elementu',
+      points: 'Punkty',
+    },
     // Tytuły stron i nagłówki
     title: 'Kolekcje',
     subtitle: 'Zapisane zapytania i filtry',

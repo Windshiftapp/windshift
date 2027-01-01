@@ -44,7 +44,7 @@
       const result = await portal.listKnowledgeBasePages(slug);
       pages = Array.isArray(result) ? result : (result?.data ?? []);
     } catch (err) {
-      error = err?.message || 'Failed to load the knowledge base.';
+      error = err?.message || t('portal.activity.kbLoadFailed');
       pages = [];
     } finally {
       loading = false;
@@ -59,25 +59,25 @@
     <div>
       <h1 class="kb-browse__title">
         <BookOpen class="kb-browse__title-icon" />
-        Knowledge base
+        {t('portal.activity.knowledgeBase')}
       </h1>
       {#if !loading && !error}
         <p class="kb-browse__count" data-testid="portal-kb-browse-count">
-          {totalArticles} article{totalArticles === 1 ? '' : 's'}
+          {t('portal.activity.articleCount', { count: totalArticles })}
         </p>
       {/if}
     </div>
   </div>
 
   {#if loading}
-    <StateDisplay type="loading" size="lg" message="Loading articles..." />
+    <StateDisplay type="loading" size="lg" message={t('portal.activity.loadingArticles')} />
   {:else if error}
-    <StateDisplay type="error" title="Load Failed" message={error} />
+    <StateDisplay type="error" title={t('portal.activity.loadFailed')} message={error} />
   {:else if roots.length === 0}
     <EmptyState
       icon={FileText}
-      title="Nothing published yet"
-      message="No articles are available in this knowledge base right now."
+      title={t('portal.activity.nothingPublished')}
+      message={t('portal.activity.nothingPublishedDescription')}
     />
   {:else}
     <nav class="kb-tree" aria-label={t('aria.knowledgeBaseArticles')}>

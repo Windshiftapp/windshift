@@ -311,7 +311,7 @@
       "message": "Likely Add/Create/New button is missing a visible keyboard hint and hotkeyConfig."
     },
     {
-      "signature": "src/lib/portal/PortalProfile.svelte:add-create-button-without-shortcut:<Button variant=\"primary\" icon={Plus} onclick={openAddModal} disabled={loadingCredentials} dataTestid=\"portal-add-passkey\" > {t('portal.addPasskey') || 'Add a passkey'}",
+      "signature": "src/lib/portal/PortalProfile.svelte:add-create-button-without-shortcut:<Button variant=\"primary\" icon={Plus} onclick={openAddModal} disabled={loadingCredentials} dataTestid=\"portal-add-passkey\" > {t('portal.addPasskey')}",
       "count": 1,
       "file": "src/lib/portal/PortalProfile.svelte",
       "rule": "add-create-button-without-shortcut",

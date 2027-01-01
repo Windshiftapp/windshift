@@ -5,6 +5,9 @@
 export default {
   // Wspólne elementy interfejsu
   common: {
+    signIn: 'Zaloguj się',
+    signOut: 'Wyloguj się',
+    poweredBy: 'Obsługiwane przez {name}',
     save: 'Zapisz',
     saveChanges: 'Zapisz zmiany',
     cancel: 'Anuluj',

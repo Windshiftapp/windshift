@@ -566,7 +566,7 @@
       {#if portalStore.isEditing}
         <div class="flex items-center gap-2 px-3 py-2 mb-4 rounded text-xs" style="background-color: var(--ds-status-info-bg); color: var(--ds-status-info-text);">
           <Info class="w-4 h-4 flex-shrink-0" />
-          <span>Edit mode active — make changes directly on the portal</span>
+          <span>{t('portal.shell.editModeActive')}</span>
         </div>
       {/if}
       {#if portalStore.activeSection === 'hero-gradient'}
@@ -798,7 +798,7 @@
                           class="px-1.5 py-0.5 text-[10px] rounded"
                           style="background-color: {portalStore.isDarkMode ? 'rgba(156, 163, 175, 0.2)' : '#f3f4f6'}; color: {portalStore.isDarkMode ? '#9ca3af' : '#6b7280'};"
                         >
-                          INACTIVE
+                          {t('portal.shell.inactive')}
                         </span>
                       {/if}
                     </div>

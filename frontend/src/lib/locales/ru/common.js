@@ -4,6 +4,9 @@
 
 export default {
   common: {
+    signIn: 'Войти',
+    signOut: 'Выйти',
+    poweredBy: 'Работает на {name}',
     save: 'Сохранить',
     saveChanges: 'Сохранить изменения',
     cancel: 'Отмена',

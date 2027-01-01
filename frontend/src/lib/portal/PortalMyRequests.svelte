@@ -10,6 +10,7 @@
   import Paperclip from '@lucide/svelte/icons/paperclip';
   import Tag from '@lucide/svelte/icons/tag';
   import Users from '@lucide/svelte/icons/users';
+  import { t } from '../stores/i18n.svelte.js';
   import StateDisplay from '../components/StateDisplay.svelte';
   import Badge from '../components/Badge.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
@@ -38,7 +39,7 @@
       data-testid="portal-request-detail-back"
     >
       <ArrowLeft class="w-4 h-4" />
-      Back to requests
+      {t('portal.activity.backToRequests')}
     </button>
 
     <div class="request-detail-grid">
@@ -82,12 +83,12 @@
           <div class="flex flex-wrap gap-x-5 gap-y-2 mt-6 text-sm" style="color: var(--ds-text-subtle);">
             <div class="flex items-center gap-1.5">
               <Calendar class="w-4 h-4" />
-              Created {formatDateSimple(request.created_at, timezone)}
+              {t('portal.activity.createdOn', { date: formatDateSimple(request.created_at, timezone) })}
             </div>
             {#if request.comment_count > 0}
               <div class="flex items-center gap-1.5">
                 <MessageSquare class="w-4 h-4" />
-                {request.comment_count} {request.comment_count === 1 ? 'comment' : 'comments'}
+                {t('portal.activity.commentCount', { count: request.comment_count })}
               </div>
             {/if}
           </div>
@@ -95,7 +96,7 @@
 
         <section class="request-activity">
           <div class="flex items-center justify-between gap-3 mb-5">
-            <h2 class="text-lg font-medium" style="color: var(--ds-text);">Activity</h2>
+            <h2 class="text-lg font-medium" style="color: var(--ds-text);">{t('items.activity')}</h2>
             {#if portalRequestsStore.comments.length > 0}
               <Badge variant="neutral" size="sm">{portalRequestsStore.comments.length}</Badge>
             {/if}
@@ -127,14 +128,14 @@
               {:else}
                 <div class="request-empty-activity">
                   <MessageSquare class="w-5 h-5" style="color: var(--ds-icon-subtle);" />
-                  <p class="text-sm" style="color: var(--ds-text-subtle);">No comments yet.</p>
+                  <p class="text-sm" style="color: var(--ds-text-subtle);">{t('portal.activity.noCommentsYet')}</p>
                 </div>
               {/each}
             </div>
 
             {#if portalRequestsStore.attachments.length > 0}
               <div class="request-attachments mb-7" data-testid="portal-request-attachments">
-                <h3 class="text-sm mb-2" style="color: var(--ds-text);">Attachments</h3>
+                <h3 class="text-sm mb-2" style="color: var(--ds-text);">{t('common.attachments')}</h3>
                 <ul class="space-y-1.5">
                   {#each portalRequestsStore.attachments as attachment (attachment.id)}
                     <li>
@@ -159,13 +160,13 @@
 
             <div class="request-comment-form">
               <label class="block text-sm mb-2" style="color: var(--ds-text);" for="portal-request-comment">
-                Add a comment
+                {t('portal.activity.addCommentLabel')}
               </label>
               <Textarea
                 id="portal-request-comment"
                 value={portalRequestsStore.newComment}
                 oninput={(event) => (portalRequestsStore.newComment = event.target.value)}
-                placeholder="Write an update or question…"
+                placeholder={t('portal.activity.commentPlaceholder')}
                 rows={3}
               />
               <div class="flex items-center justify-between mt-3">
@@ -176,7 +177,7 @@
                   data-testid="portal-request-attach-button"
                 >
                   <Paperclip class="w-4 h-4" aria-hidden="true" />
-                  {portalRequestsStore.uploadingAttachment ? 'Uploading…' : 'Attach file'}
+                  {portalRequestsStore.uploadingAttachment ? t('portal.activity.uploading') : t('portal.activity.attachFile')}
                 </label>
                 <input
                   id="portal-request-attachment-input"
@@ -198,7 +199,7 @@
                   disabled={!portalRequestsStore.newComment.trim() || portalRequestsStore.addingComment}
                   loading={portalRequestsStore.addingComment}
                 >
-                  Add comment
+                  {t('portal.activity.addComment')}
                 </Button>
               </div>
             </div>
@@ -211,12 +212,12 @@
         <div class="request-details-card">
           <div class="flex items-center gap-2 pb-4 border-b" style="border-color: var(--ds-border);">
             <Info class="w-4 h-4" style="color: var(--ds-icon-subtle);" />
-            <h2 class="text-base font-medium" style="color: var(--ds-text);">Request details</h2>
+            <h2 class="text-base font-medium" style="color: var(--ds-text);">{t('portal.activity.requestDetails')}</h2>
           </div>
 
           <dl class="space-y-5 pt-5">
             <div data-testid="portal-request-detail-status">
-              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">Status</dt>
+              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">{t('common.status')}</dt>
               <dd>
                 <StatusBadge
                   status={{ label: request.status, categoryColor: request.status_category_color }}
@@ -226,28 +227,28 @@
             </div>
 
             <div data-testid="portal-request-detail-type">
-              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">Request type</dt>
+              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">{t('portal.rowActionRequestType')}</dt>
               <dd class="text-sm font-medium" style="color: var(--ds-text);">
-                {request.request_type_name || 'Not specified'}
+                {request.request_type_name || t('portal.activity.notSpecified')}
               </dd>
             </div>
 
             <div data-testid="portal-request-detail-service">
-              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">Service</dt>
+              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">{t('portal.activity.service')}</dt>
               <dd class="text-sm font-medium" style="color: var(--ds-text);">
-                {request.workspace_name || request.workspace_key || 'Not specified'}
+                {request.workspace_name || request.workspace_key || t('portal.activity.notSpecified')}
               </dd>
             </div>
 
             <div data-testid="portal-request-detail-priority">
-              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">Priority</dt>
+              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">{t('common.priority')}</dt>
               <dd class="text-sm font-medium" style="color: {request.priority ? 'var(--ds-text)' : 'var(--ds-text-subtle)'};">
-                {request.priority || 'Not specified'}
+                {request.priority || t('portal.activity.notSpecified')}
               </dd>
             </div>
 
             <div data-testid="portal-request-detail-created">
-              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">Created</dt>
+              <dt class="text-sm mb-1.5" style="color: var(--ds-text-subtle);">{t('common.created')}</dt>
               <dd class="text-sm font-medium" style="color: var(--ds-text);">
                 {formatDateSimple(request.created_at, timezone)}
               </dd>
@@ -260,8 +261,8 @@
 {:else}
   <div>
     <PageHeader
-      title="My requests"
-      subtitle="Track requests and continue conversations with the team."
+      title={t('portal.activity.myRequests')}
+      subtitle={t('portal.activity.myRequestsSubtitle')}
       count={!portalRequestsStore.loading && portalRequestsStore.requests.length > 0
         ? portalRequestsStore.requests.length
         : null}
@@ -274,9 +275,9 @@
         <div class="flex items-start gap-3">
           <List class="w-5 h-5 mt-0.5" style="color: var(--ds-text-subtle);" />
           <div>
-            <h2 class="text-base" style="color: var(--ds-text);">No requests yet</h2>
+            <h2 class="text-base" style="color: var(--ds-text);">{t('hub.noRequests')}</h2>
             <p class="text-sm mt-1" style="color: var(--ds-text-subtle);">
-              Requests submitted through this portal will appear here.
+              {t('portal.activity.noRequestsDescription')}
             </p>
           </div>
         </div>
@@ -319,7 +320,7 @@
                   {/if}
                   {#if request.shared}
                     <span class="flex items-center gap-1" data-testid="portal-request-shared">
-                      <Users class="w-3.5 h-3.5" />Shared with your organisation
+                      <Users class="w-3.5 h-3.5" />{t('portal.activity.sharedWithOrganisation')}
                     </span>
                   {/if}
                 </div>
