@@ -690,7 +690,7 @@ func (h *SCMItemLinksHandler) deleteManagedWebhook(ctx context.Context, access r
 // current hook and an outgoing hook whose deletion is still owed are removed,
 // and a provider 404 counts as already gone.
 func removeManagedRepositoryWebhooks(ctx context.Context, webhookRepo *repository.SCMWebhookRepository, resolver *scm.CredentialResolver, repoID int) error {
-	access, err := webhookRepo.GetRepositoryAccess(ctx, repoID)
+	access, err := webhookRepo.GetRepositoryAccessForCleanup(ctx, repoID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil
 	}

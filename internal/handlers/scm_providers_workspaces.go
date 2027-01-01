@@ -149,6 +149,7 @@ func (h *SCMProviderHandler) AddWorkspaceToProviderAllowlist(w http.ResponseWrit
 			"workspace_id": req.WorkspaceID,
 		})
 	}
+	h.notifyWorkspaceAccessChanged()
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -187,6 +188,7 @@ func (h *SCMProviderHandler) RemoveWorkspaceFromProviderAllowlist(w http.Respons
 			"workspace_id": workspaceID,
 		})
 	}
+	h.notifyWorkspaceAccessChanged()
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -281,6 +283,7 @@ func (h *SCMProviderHandler) UpdateProviderAllowedWorkspaces(w http.ResponseWrit
 			"count":         len(req.WorkspaceIDs),
 		})
 	}
+	h.notifyWorkspaceAccessChanged()
 
 	// Return the updated allowlist
 	h.GetProviderAllowedWorkspaces(w, r)

@@ -1162,8 +1162,7 @@ func (s *IssueSyncService) GetSyncConfigForWorkspace(ctx context.Context, worksp
 		FROM issue_sync_configs isc
 		JOIN workspace_repositories wr ON wr.id = isc.workspace_repository_id
 		JOIN workspace_scm_connections wsc ON wsc.id = wr.workspace_scm_connection_id
-		JOIN scm_providers sp ON sp.id = wsc.scm_provider_id
-		WHERE wsc.workspace_id = ? AND `+repository.SCMWorkspaceEligibilitySQL+`
+		WHERE wsc.workspace_id = ? AND `+repository.SCMNonPersonalWorkspaceSQL+`
 		LIMIT 1
 	`, workspaceID).Scan(
 		&config.ID, &config.WorkspaceRepositoryID, &config.SyncEnabled,

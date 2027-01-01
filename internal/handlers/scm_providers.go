@@ -22,17 +22,18 @@ import (
 
 // SCMProviderHandler handles SCM provider management endpoints
 type SCMProviderHandler struct {
-	httpClients      *scm.HTTPClientPool
-	db               database.Database
-	encryption       *sso.SecretEncryption
-	baseURL          string
-	githubAPIBaseURL string
-	githubWebBaseURL string
-	githubStateRepo  *repository.SCMGitHubAppStateRepository
-	githubRepo       *repository.SCMGitHubAppRepository
-	webhookRepo      *repository.SCMWebhookRepository
-	settings         *repository.SystemSettingRepository
-	permissions      *services.PermissionService
+	httpClients            *scm.HTTPClientPool
+	db                     database.Database
+	encryption             *sso.SecretEncryption
+	baseURL                string
+	githubAPIBaseURL       string
+	githubWebBaseURL       string
+	githubStateRepo        *repository.SCMGitHubAppStateRepository
+	githubRepo             *repository.SCMGitHubAppRepository
+	webhookRepo            *repository.SCMWebhookRepository
+	settings               *repository.SystemSettingRepository
+	permissions            *services.PermissionService
+	workspaceAccessChanged func()
 }
 
 // SCMProviderResponse represents a provider for API responses (without secrets)
@@ -96,6 +97,18 @@ func NewSCMProviderHandler(db database.Database, sessionSecret, baseURL string, 
 // admin rights on browser callbacks, where OptionalAuth cannot enforce them.
 func (h *SCMProviderHandler) SetPermissionService(permissions *services.PermissionService) {
 	h.permissions = permissions
+}
+
+// SetWorkspaceAccessChanged wires a callback for mutations that can change
+// whether issue-sync scheduler work is eligible.
+func (h *SCMProviderHandler) SetWorkspaceAccessChanged(callback func()) {
+	h.workspaceAccessChanged = callback
+}
+
+func (h *SCMProviderHandler) notifyWorkspaceAccessChanged() {
+	if h.workspaceAccessChanged != nil {
+		h.workspaceAccessChanged()
+	}
 }
 
 // GetEncryption returns the encryption service for use by other handlers
@@ -265,6 +278,7 @@ func (h *SCMProviderHandler) CreateProvider(w http.ResponseWriter, r *http.Reque
 		providerID := int(id)
 		logAudit(h.db, r, user, logger.ActionSCMProviderCreate, logger.ResourceSCMProvider, &providerID, provider.Name)
 	}
+	h.notifyWorkspaceAccessChanged()
 	respondJSONCreated(w, struct {
 		*SCMProviderResponse
 		Warnings []string `json:"warnings,omitempty"`
@@ -426,6 +440,7 @@ func (h *SCMProviderHandler) UpdateProvider(w http.ResponseWriter, r *http.Reque
 	if user := utils.GetCurrentUser(r); user != nil {
 		logAudit(h.db, r, user, logger.ActionSCMProviderUpdate, logger.ResourceSCMProvider, &id, provider.Name)
 	}
+	h.notifyWorkspaceAccessChanged()
 	respondJSONOK(w, struct {
 		*SCMProviderResponse
 		Warnings []string `json:"warnings,omitempty"`
@@ -469,6 +484,7 @@ func (h *SCMProviderHandler) DeleteProvider(w http.ResponseWriter, r *http.Reque
 	if user := utils.GetCurrentUser(r); user != nil {
 		logAudit(h.db, r, user, logger.ActionSCMProviderDelete, logger.ResourceSCMProvider, &id, "")
 	}
+	h.notifyWorkspaceAccessChanged()
 	w.WriteHeader(http.StatusNoContent)
 }
 

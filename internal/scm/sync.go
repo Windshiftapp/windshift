@@ -1882,16 +1882,16 @@ func (s *SyncService) CreateItemSCMLink(ctx context.Context, itemID, workspaceRe
 		return 0, fmt.Errorf("invalid link type: %s", linkType)
 	}
 
-	// Verify the item exists
-	exists, err := repository.NewItemRepository(s.db).Exists(itemID)
-	if err != nil || !exists {
+	itemWorkspaceID, err := repository.NewItemRepository(s.db).GetWorkspaceID(itemID)
+	if err != nil {
 		return 0, fmt.Errorf("item not found: %d", itemID)
 	}
-
-	// Verify the workspace repository exists
-	err = s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM workspace_repositories WHERE id = ?)", workspaceRepoID).Scan(&exists)
-	if err != nil || !exists {
+	repoWorkspaceID, err := repository.NewSCMWorkspaceRepository(s.db).GetActiveRepositoryWorkspaceID(workspaceRepoID)
+	if err != nil {
 		return 0, fmt.Errorf("workspace repository not found: %d", workspaceRepoID)
+	}
+	if itemWorkspaceID != repoWorkspaceID {
+		return 0, fmt.Errorf("workspace repository %d does not belong to item workspace", workspaceRepoID)
 	}
 
 	// Check if link already exists

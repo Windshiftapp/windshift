@@ -1200,6 +1200,7 @@ func (s *Server) initialize() error {
 	issueSyncHandler := handlers.NewIssueSyncHandler(issueSyncService, permService, logger.NewAuditor(s.db))
 	issueSyncHandler.SetSyncConfigChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	issueSyncHandler.SetWebhookProvisioner(scmItemLinksHandler)
+	scmProviderHandler.SetWorkspaceAccessChanged(func() { s.refreshIssueSyncLoop(issueSyncService) })
 	s.refreshIssueSyncLoop(issueSyncService)
 
 	go s.runAuthCleanup(magicLinkService)
