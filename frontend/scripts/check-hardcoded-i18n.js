@@ -242,7 +242,7 @@ for (const relativeFile of guardedFiles) {
   // Script blocks contain operators such as `=>` that look like HTML text to
   // the lightweight regex guard. UI copy lives in the component markup.
   const source = readFileSync(path.join(root, relativeFile), 'utf8')
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (script) =>
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, (script) =>
       '\n'.repeat(script.split('\n').length - 1)
     )
     .replace(/<!--[\s\S]*?-->/g, (comment) => '\n'.repeat(comment.split('\n').length - 1));
