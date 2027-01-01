@@ -86,6 +86,7 @@ const guardedFiles = [
   'src/lib/widgets/dashboard/WhatsNewWidget.svelte',
   'src/lib/widgets/dashboard/YourActivityWidget.svelte',
   'src/embed/FormsEmbed.svelte',
+  'src/test-fixtures/AppReadyStub.svelte',
   'src/lib/components/ConsentCard.svelte',
   'src/lib/components/Pagination.svelte',
   'src/lib/customer/CustomerPolicyEditor.svelte',
