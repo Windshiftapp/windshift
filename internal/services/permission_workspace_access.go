@@ -23,7 +23,7 @@ const activeWorkspaceCacheTTL = 5 * time.Second
 
 // LinkEndpointScopes keeps independent link permissions local to one query.
 // A portal customer or a workspace-only engine has no staff endpoint grants.
-func (ps *PermissionService) LinkEndpointScopes(ctx context.Context, userID int) cql.LinkEndpointScopes {
+func (ps *PermissionService) LinkEndpointScopes(ctx context.Context, userID int, items *queryauth.WorkspacePolicy) cql.LinkEndpointScopes {
 	if ps == nil || userID <= 0 {
 		return cql.LinkEndpointScopes{}
 	}
@@ -40,7 +40,18 @@ func (ps *PermissionService) LinkEndpointScopes(ctx context.Context, userID int)
 			return queryauth.NewAssetSetPolicy(ids), nil
 		}),
 		TestWorkspaces: sync.OnceValues(func() (queryauth.WorkspacePolicy, error) {
-			return ps.WorkspacePolicyForPermission(userID, models.PermissionTestView)
+			if items == nil || items.IsSystemAdmin() {
+				return ps.WorkspacePolicyForPermission(userID, models.PermissionTestView)
+			}
+			permissions, err := ps.effectivePermissionSnapshot(userID)
+			if err != nil {
+				return queryauth.WorkspacePolicy{}, err
+			}
+			table := ps.everyoneTableFor(permissions)
+			ids := slices.DeleteFunc(items.WorkspaceIDs(), func(id int) bool {
+				return !workspacePermissionResolved(permissions, table, id, models.PermissionTestView)
+			})
+			return queryauth.NewWorkspacePolicy(ids, false, items.Generation()), nil
 		}),
 	}
 }
@@ -150,6 +161,13 @@ func (ps *PermissionService) WorkspacePolicy(userID int) (queryauth.WorkspacePol
 // previously resolved workspace-policy snapshot.
 func (ps *PermissionService) WorkspacePolicyCurrent(policy queryauth.WorkspacePolicy) bool {
 	return policy.Generation() == ps.cacheGeneration.Load()
+}
+
+func (ps *PermissionService) itemPolicyAllowsWorkspace(policy queryauth.WorkspacePolicy, userID, workspaceID int) (bool, error) {
+	if policy.IsSystemAdmin() {
+		return ps.TargetedWorkspaceAllowed(userID, workspaceID, models.PermissionItemView, false)
+	}
+	return slices.Contains(policy.WorkspaceIDs(), workspaceID), nil
 }
 
 // FirstReadableWorkspaceID chooses a run context without building a workspace grant.

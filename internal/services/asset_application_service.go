@@ -989,7 +989,7 @@ func (s *AssetApplicationService) ListAssetsForReader(reader ReaderScope, setID 
 			return nil, 0, err
 		}
 		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, assetFields, itemFields, s.db.GetDriverName()).
-			WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(context.Background(), userID)).
+			WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(context.Background(), userID, nil)).
 			WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
 		resolved := cql.SubstituteFunctions(ql, cql.UserContext(userID))
 		compiled, err := evaluator.EvaluateCompiled(resolved)

@@ -145,7 +145,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation()).
-				WithLinkEndpointScopes(h.permissionService.LinkEndpointScopes(r.Context(), authUser.ID))
+				WithLinkEndpointScopes(h.permissionService.LinkEndpointScopes(r.Context(), authUser.ID, policy))
 			statsPolicy = policy
 		}
 		resolvedQuery := cql.SubstituteFunctions(vqlQuery, cql.UserContext(authUser.ID))

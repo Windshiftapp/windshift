@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 
 	"windshift/internal/aitools"
 	"windshift/internal/auth"
@@ -15,7 +16,7 @@ import (
 
 // Executor dispatches only the entries admitted when it was constructed.
 type Executor struct {
-	env     *aitools.Env
+	runner  entryRunner
 	allowed map[string]aitools.Entry
 }
 
@@ -27,7 +28,7 @@ func NewExecutor(env *aitools.Env, entries []aitools.Entry) *Executor {
 		}
 		allowed[entry.Name] = entry
 	}
-	return &Executor{env: env, allowed: allowed}
+	return &Executor{runner: newEntryRunner(env), allowed: allowed}
 }
 
 func (e *Executor) Execute(ctx context.Context, name, arguments string) (string, error) {
@@ -35,24 +36,39 @@ func (e *Executor) Execute(ctx context.Context, name, arguments string) (string,
 	if !ok {
 		return `{"error":"tool is not available to this agent"}`, nil
 	}
-	return runEntry(ctx, e.env, entry, arguments)
+	return e.runner.run(ctx, entry, arguments)
 }
 
-// runEntry parses the wire arguments and executes one admitted registry entry.
-func runEntry(ctx context.Context, env *aitools.Env, entry aitools.Entry, arguments string) (string, error) {
+type entryRunner struct {
+	env          *aitools.Env
+	workspaceIDs func() ([]int, error)
+}
+
+func newEntryRunner(env *aitools.Env) entryRunner {
+	runner := entryRunner{env: env}
+	if env.Source == aitools.SourceAIChat && env.AccessibleWorkspaceIDs == nil && env.PermService != nil {
+		runner.workspaceIDs = sync.OnceValues(func() ([]int, error) {
+			return env.PermService.AccessibleWorkspaceIDs(env.UserID)
+		})
+	}
+	return runner
+}
+
+func (r entryRunner) run(ctx context.Context, entry aitools.Entry, arguments string) (string, error) {
 	args := entry.NewArgs()
 	if arguments != "" {
 		if err := json.Unmarshal([]byte(arguments), args); err != nil {
 			return `{"error":"invalid arguments"}`, nil //nolint:nilerr // Preserve recoverable tool-result semantics.
 		}
 	}
-	if env != nil && env.Source == aitools.SourceAIChat && env.AccessibleWorkspaceIDs == nil && env.PermService != nil && !aitools.ResolvesWorkspaceAccess(entry.Name) {
-		ids, err := env.PermService.AccessibleWorkspaceIDs(env.UserID)
+	env := r.env
+	if r.workspaceIDs != nil && !aitools.ResolvesWorkspaceAccess(entry.Name) {
+		ids, err := r.workspaceIDs()
 		if err != nil {
 			return "", err
 		}
 		local := *env
-		local.AccessibleWorkspaceIDs = ids
+		local.AccessibleWorkspaceIDs = slices.Clone(ids)
 		env = &local
 	}
 	out, err := entry.Run(ctx, env, args)

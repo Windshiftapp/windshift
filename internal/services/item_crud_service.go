@@ -615,7 +615,7 @@ func (s *ItemCRUDService) compileQLFilterContext(requestCtx context.Context, qlQ
 	}
 	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName())
 	if functionCtx.UserID != nil {
-		evaluator = evaluator.WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(requestCtx, *functionCtx.UserID))
+		evaluator = evaluator.WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(requestCtx, *functionCtx.UserID, policy))
 	}
 	if policy != nil {
 		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
@@ -900,6 +900,13 @@ func (s *ItemCRUDService) ListDistinctWorkspaceIDsWithQLContext(
 	policy, err := s.resolveWorkspacePolicy(userID)
 	if err != nil {
 		return nil, err
+	}
+	return s.listDistinctWorkspaceIDsWithPolicy(ctx, qlQuery, workspaceIDs, userID, policy)
+}
+
+func (s *ItemCRUDService) listDistinctWorkspaceIDsWithPolicy(ctx context.Context, qlQuery string, workspaceIDs []int, userID int, policy *queryauth.WorkspacePolicy) ([]int, error) {
+	if policy != nil && policy.Empty() {
+		return []int{}, nil
 	}
 	qlSQL, qlArgs, err := s.evaluateQLContext(ctx, strings.TrimSpace(qlQuery), cql.UserContext(userID), workspaceIDs, policy)
 	if err != nil {

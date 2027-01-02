@@ -2198,10 +2198,10 @@ func (g *SQLGenerator) linkingCurrentEntity() (entityType, idColumn string) {
 }
 
 func (g *SQLGenerator) linkedAssetScope() (scope string, args []any, err error) {
-	if predicate, ok := g.assetSetPredicate("la.set_id"); ok {
-		return predicate, nil, nil
-	}
 	if g.linkScopes.AssetSets == nil {
+		if predicate, ok := g.assetSetPredicate("la.set_id"); ok {
+			return predicate, nil, nil
+		}
 		if g.itemWorkspaceRelation.Valid() || g.itemWorkspaceScope != nil {
 			return "1 = 0", nil, nil
 		}

@@ -683,11 +683,11 @@ func (s *CollectionApplicationService) GetBoardConfigurationBootstrap(ctx contex
 	if err != nil {
 		return nil, boardRepositoryError(err)
 	}
-	accessibleWorkspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(userID)
+	policy, err := s.permissions.WorkspacePolicy(userID)
 	if err != nil {
 		return nil, err
 	}
-	referencedWorkspaceIDs, err := s.items.ListDistinctWorkspaceIDsWithQLContext(ctx, collection.QLQuery, accessibleWorkspaceIDs, userID)
+	referencedWorkspaceIDs, err := s.items.listDistinctWorkspaceIDsWithPolicy(ctx, collection.QLQuery, nil, userID, &policy)
 	if err != nil {
 		slog.Warn("board configuration bootstrap: collection CQL workspace projection failed", "collection_id", collection.ID, "error", err)
 		referencedWorkspaceIDs = []int{}
@@ -697,8 +697,14 @@ func (s *CollectionApplicationService) GetBoardConfigurationBootstrap(ctx contex
 		if candidate == nil {
 			candidate = collection.WorkspaceID
 		}
-		if candidate != nil && slices.Contains(accessibleWorkspaceIDs, *candidate) {
-			referencedWorkspaceIDs = []int{*candidate}
+		if candidate != nil {
+			allowed, accessErr := s.permissions.itemPolicyAllowsWorkspace(policy, userID, *candidate)
+			if accessErr != nil {
+				return nil, accessErr
+			}
+			if allowed {
+				referencedWorkspaceIDs = []int{*candidate}
+			}
 		}
 	}
 	statuses, err := s.workspaces.GetStatusesForWorkspaces(referencedWorkspaceIDs)

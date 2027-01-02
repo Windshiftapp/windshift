@@ -149,14 +149,20 @@ func (s *ItemApplicationService) ListQueuesForReader(ctx context.Context, reader
 
 func (s *ItemApplicationService) queueSelection(ctx context.Context, reader ReaderScope, workspaceID int, collectionID *int) (ResolvedItemSelection, error) {
 	input := ItemSelectionInput{Reader: reader, QueueFilter: true, WorkspaceID: workspaceID}
-	if collectionID != nil {
+	switch {
+	case collectionID != nil:
 		if *collectionID <= 0 {
 			return ResolvedItemSelection{}, repository.ErrNotFound
 		}
 		input.CollectionID = *collectionID
 		input.WorkspaceID = 0
-	} else if workspaceID <= 0 {
+	case workspaceID <= 0:
 		return ResolvedItemSelection{}, queueValidation("workspace is required")
+	default:
+		if reader.WorkspaceIDs != nil && !slices.Contains(reader.WorkspaceIDs, workspaceID) {
+			return ResolvedItemSelection{}, repository.ErrNotFound
+		}
+		input.Reader.WorkspaceIDs = []int{workspaceID}
 	}
 	selection, err := s.ResolveItemSelection(ctx, input)
 	if errors.Is(err, ErrCollectionNotFound) {
@@ -165,24 +171,8 @@ func (s *ItemApplicationService) queueSelection(ctx context.Context, reader Read
 	if err != nil {
 		return ResolvedItemSelection{}, err
 	}
-	if collectionID != nil {
-		selection.WorkspaceID = selection.Plan.CollectionWorkspaceID
-	}
-	if selection.Policy == nil || (selection.Empty && (selection.WorkspaceID != 0 || selection.Plan.Reader.WorkspaceIDs != nil)) {
+	if selection.Policy == nil || (selection.Empty && (collectionID == nil || selection.Plan.Reader.WorkspaceIDs != nil)) {
 		return ResolvedItemSelection{}, repository.ErrNotFound
-	}
-	if id := selection.WorkspaceID; id > 0 {
-		allowed := slices.Contains(selection.Policy.WorkspaceIDs(), id)
-		if selection.Policy.IsSystemAdmin() {
-			allowed, err = s.perm.TargetedWorkspaceAllowed(reader.UserID, id, models.PermissionItemView, false)
-			if err != nil {
-				return ResolvedItemSelection{}, err
-			}
-		}
-		if !allowed {
-			return ResolvedItemSelection{}, repository.ErrNotFound
-		}
-		selection.WorkspaceIDs = []int{id}
 	}
 	return selection, nil
 }

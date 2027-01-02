@@ -147,12 +147,6 @@ func (s *ItemApplicationService) ClassifyItemSelection(ctx context.Context, inpu
 	if knownWorkspaceID == 0 && len(input.WorkspaceIDs) == 1 {
 		knownWorkspaceID = input.WorkspaceIDs[0]
 	}
-	if knownWorkspaceID == 0 && plan.CollectionWorkspaceID > 0 {
-		knownWorkspaceID = plan.CollectionWorkspaceID
-	}
-	if knownWorkspaceID == 0 && input.Reader.WorkspaceIDs != nil && len(input.Reader.WorkspaceIDs) == 1 {
-		knownWorkspaceID = input.Reader.WorkspaceIDs[0]
-	}
 	plan.KnownWorkspaceID = knownWorkspaceID
 
 	if hasActualQL || knownWorkspaceID <= 0 {
@@ -228,8 +222,14 @@ func (s *ItemApplicationService) ResolveItemSelection(ctx context.Context, input
 		if err != nil {
 			return ResolvedItemSelection{}, err
 		}
-		if plan.CollectionID > 0 && plan.CollectionWorkspaceID > 0 && !policy.IsSystemAdmin() && !slices.Contains(policy.WorkspaceIDs(), plan.CollectionWorkspaceID) {
-			return ResolvedItemSelection{}, fmt.Errorf("%w: %d", ErrCollectionNotFound, plan.CollectionID)
+		if home := plan.CollectionWorkspaceID; home > 0 {
+			allowed, accessErr := s.perm.itemPolicyAllowsWorkspace(*policy, plan.Reader.UserID, home)
+			if accessErr != nil {
+				return ResolvedItemSelection{}, accessErr
+			}
+			if !allowed {
+				return ResolvedItemSelection{}, fmt.Errorf("%w: %d", ErrCollectionNotFound, plan.CollectionID)
+			}
 		}
 		resolved.Policy = policy
 		if policy.Empty() {

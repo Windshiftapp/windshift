@@ -221,7 +221,7 @@ func (s *AnalyticsService) compileQLScope(
 
 	resolvedQuery := cql.SubstituteFunctions(query, cql.UserContext(userID))
 	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName()).
-		WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(ctx, userID))
+		WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(ctx, userID, policy))
 	if policy != nil {
 		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
 	} else {
