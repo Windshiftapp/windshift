@@ -18,7 +18,7 @@ import (
 // seed wrapper. The editor converts and replaces seeds on first save, avoiding
 // dual source/scene persistence.
 
-// diagramWriteScopes mirror v1 DELETE /diagrams/{id}: items:write, not
+// diagramWriteScopes mirror DELETE /rest/api/v2/item-diagrams/{id}: items:write, not
 // items:delete.
 var diagramWriteScopes = []string{auth.ScopeItemsWrite}
 

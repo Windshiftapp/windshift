@@ -9,10 +9,7 @@
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
 
-export const API_SPEC_VERSIONS = [
-  { value: 'v2', label: 'API v2', url: '/api/v2/openapi.json' },
-  { value: 'v1', label: 'API v1 (deprecated)', url: '/rest/api/v1/openapi.json' },
-];
+export const API_SPEC_VERSIONS = [{ value: 'v2', label: 'API v2', url: '/api/v2/openapi.json' }];
 
 /**
  * Fetch the public embedded OpenAPI spec.
@@ -110,10 +107,11 @@ export function resolveOperationParameters(spec, entry) {
 
 /**
  * Return the scopes a browser should show for an operation. V2 uses the
- * standards-safe extension; v1 keeps its historical security-array encoding.
- * A route may also accept one of several alternative scopes (for example an
- * attachment binary that belongs to either an item or a page); those are shown
- * alongside the required scopes so the documentation does not hide them.
+ * standards-safe extension and falls back to security-array entries for older
+ * specifications. A route may also accept one of several alternative scopes
+ * (for example an attachment binary that belongs to either an item or a page);
+ * those are shown alongside the required scopes so the documentation does not
+ * hide them.
  * @param {OpenAPIOperation} operation
  */
 export function operationRequiredScopes(operation) {

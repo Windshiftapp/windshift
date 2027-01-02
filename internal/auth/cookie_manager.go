@@ -190,7 +190,7 @@ func (cm *cookieManager) clearSessionCookie(w http.ResponseWriter, r *http.Reque
 }
 
 // getSessionFromRequest extracts a session token from the session cookie only.
-// Authorization: Bearer is reserved for scoped API tokens on /rest/api/v1/*;
+// Authorization: Bearer is reserved for scoped API tokens on /rest/api/v2/*;
 // web session tokens must not be accepted through that header.
 // last review: ser, 210426
 func (cm *cookieManager) getSessionFromRequest(r *http.Request, cookieName string) (string, error) {

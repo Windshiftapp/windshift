@@ -1037,7 +1037,7 @@ func (s *WorkflowService) GetInitialStatusID(workflowID int) (*int, error) {
 }
 
 // ========================================
-// Read Operations for V1 API
+// Read Operations for the REST API
 // ========================================
 
 // WorkflowResult represents a workflow for listing/reading.

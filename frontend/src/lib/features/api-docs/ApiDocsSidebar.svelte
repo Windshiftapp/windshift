@@ -2,21 +2,17 @@
   import { t } from '../../stores/i18n.svelte.js';
   import MethodBadge from './MethodBadge.svelte';
   import Input from '../../components/Input.svelte';
-  import NativeSelect from '../../components/NativeSelect.svelte';
   import { filterGroups } from './openapi-store.svelte.js';
   import ScrollableSidebar from '../../layout/ScrollableSidebar.svelte';
 
   /** @typedef {import('./openapi-store.svelte.js').OperationGroup} OperationGroup */
   /** @typedef {import('./openapi-store.svelte.js').OperationEntry} OperationEntry */
-  /** @type {{ groups: OperationGroup[], query?: string, selectedId?: string | null, version?: string, versions?: Array<{ value: string, label: string }>, onselect?: (entry: OperationEntry) => void, onversionchange?: (version: string) => void }} */
+  /** @type {{ groups: OperationGroup[], query?: string, selectedId?: string | null, onselect?: (entry: OperationEntry) => void }} */
   let {
     groups,
     query = $bindable(''),
     selectedId = null,
-    version = 'v2',
-    versions = [],
     onselect = () => {},
-    onversionchange = () => {},
   } = $props();
 
   let collapsedTags = $state(new Set());
@@ -70,14 +66,6 @@
         <button type="button" onclick={expandAll}>{t('pages.expandAllAria')}</button>
       </span>
     </div>
-    <NativeSelect
-      value={version}
-      options={versions}
-      size="small"
-      dataTestid="api-docs-version"
-      ariaLabel="API version"
-      onchange={onversionchange}
-    />
   </header>
 
   <div class="filter">

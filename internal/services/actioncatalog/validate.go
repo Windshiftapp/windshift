@@ -54,7 +54,7 @@ func (e ValidationError) Error() string {
 
 // ValidationErrors is the multi-error surface returned by Validate. It
 // implements error so callers can `return errs` cheaply; the JSON shape
-// matches the per-element ValidationError above for v1 API parity.
+// matches the per-element ValidationError above for API parity.
 type ValidationErrors []ValidationError
 
 // Error renders the first error's message — the structured list is what
@@ -74,7 +74,7 @@ func (e ValidationErrors) Error() string {
 	return strings.Join(parts, "; ")
 }
 
-// Codes used in ValidationError.Code. Stable across the v1 surface so
+// Codes used in ValidationError.Code. Stable across the API surface so
 // clients can dispatch on them.
 const (
 	CodeRequired           = "required"

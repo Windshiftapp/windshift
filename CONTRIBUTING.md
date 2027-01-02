@@ -158,7 +158,7 @@ PRs written with the help of AI tools are welcome, with two expectations:
   and a layering guard in CI enforces the import boundaries (see
   `scripts/check-layering.sh`). Match the existing layering rather than taking
   shortcuts (for example, handlers must not import `internal/database`, and the
-  REST v1 API must go through shared services, not the legacy cookie-auth
+  REST API must go through shared services, not the legacy cookie-auth
   handlers). PRs that break these boundaries will be asked to rework before
   merge.
 

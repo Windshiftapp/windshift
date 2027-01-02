@@ -23,7 +23,6 @@ import (
 	"windshift/internal/logger"
 	"windshift/internal/models"
 	"windshift/internal/repository"
-	"windshift/internal/restapi/v1/dto"
 	"windshift/internal/utils"
 )
 
@@ -590,10 +589,9 @@ func (w *WebhookSender) itemPayloadJSON(ctx context.Context, event string, item 
 		}
 		fullItem = item
 	}
-	itemResponse := dto.MapItemToResponse(fullItem, "")
-	itemJSON, err := json.Marshal(itemResponse)
+	itemJSON, err := marshalWebhookItemPayload(fullItem)
 	if err != nil {
-		return nil, fmt.Errorf("serialize webhook item: %w", err)
+		return nil, err
 	}
 	return itemJSON, nil
 }
@@ -878,9 +876,9 @@ func (w *WebhookSender) TriggerManually(ctx context.Context, webhookID, itemID i
 	}
 
 	// Send synchronously for manual triggers
-	itemJSON, err := json.Marshal(dto.MapItemToResponse(item, ""))
+	itemJSON, err := marshalWebhookItemPayload(item)
 	if err != nil {
-		return fmt.Errorf("serialize webhook item: %w", err)
+		return err
 	}
 	if err := w.sendWebhookPayload(ctx, webhook, "manual", item.ID, itemJSON); err != nil {
 		return fmt.Errorf("webhook delivery failed: %w", err)

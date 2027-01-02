@@ -367,10 +367,6 @@ func init() {
 			}
 			title := sanitize.PlainTextField.Sanitize(args.Title)
 			desc := sanitize.Comment.Sanitize(args.Description)
-			// Centralized creation validation (parent hierarchy and cross-workspace
-			// parent visibility) mirrors the cookie-auth and v1
-			// create paths. Permission-shaped parent failures surface as "Parent
-			// item not found" so existence isn't leaked.
 			validationResult := services.ValidateItemCreation(env.DB, services.ItemValidationParams{
 				WorkspaceID: args.WorkspaceID,
 				Title:       title,

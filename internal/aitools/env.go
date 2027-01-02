@@ -54,7 +54,7 @@ type Env struct {
 	CommentService  *services.CommentService
 	ApprovalService *services.ApprovalService
 	// ItemDeletionService is the fully wired user-facing destructive pipeline.
-	// MCP receives the instance shared with cookie and REST v1; chat embeddings
+	// MCP receives the instance shared with cookie and REST v2; chat embeddings
 	// may leave it nil and tools construct a side-effect-light fallback.
 	ItemDeletionService *services.ItemDeletionApplicationService
 	// PageApplicationService is the shared permission-aware page mutation

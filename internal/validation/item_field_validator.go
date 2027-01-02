@@ -150,7 +150,7 @@ func (e *ValidationError) Error() string {
 
 // applyDateField applies one date field from updateData onto dst. Accepted
 // values: nil (clear), a YYYY-MM-DD string (web handlers decode bodies as raw
-// maps), or a time.Time (the REST v1 handlers decode typed DTOs). Any other
+// maps), or a time.Time (typed REST handlers decode typed DTOs). Any other
 // type is a validation error — a recognized key must never be silently
 // dropped.
 func applyDateField(updateData map[string]any, field string, dst **time.Time) error {

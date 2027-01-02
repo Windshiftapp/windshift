@@ -89,7 +89,7 @@ jobs:
         run: bash scripts/check-vulnerabilities.sh
 
   openapi:
-    name: OpenAPI Spec Freshness
+    name: OpenAPI v2 Spec Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -106,14 +106,10 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - name: Verify handler annotations parse and produce valid OpenAPI 3.0
+      - name: Verify the canonical OpenAPI v2 contract
         run: make openapi-check
-        # Fails when swag can't parse an annotation, or when the resulting
-        # spec isn't valid OpenAPI 3.0. Does NOT byte-compare against the
-        # committed api/openapi.{json,yaml} — that comparison turned out to
-        # depend on host environment in ways we couldn't pin down. The
-        # canonical contract is core-tests/TestAPIOpenAPIContract, which
-        # runs from the core-tests repo via overlay.sh.
+        # Checks route metadata, generated v2 spec parity, schema validation,
+        # the pinned client smoke test, and frontend field usage.
 
   build:
     name: Build

@@ -1,15 +1,14 @@
-// Package authz provides shared authorization primitives used by both
-// the cookie-auth API (internal/handlers, internal/middleware) and the
-// bearer-token v1 API (internal/restapi/v1/handlers).
+// Package authz provides shared authorization primitives used by the
+// cookie-auth API (internal/handlers, internal/middleware), the bearer-token
+// v2 API, and shared services.
 //
 // The intent is single-source-of-truth for "can this user act on this
 // workspace" — adding a check in one surface cannot be missed in the
 // other because both surfaces call the same primitive.
 //
 // Token-scope checks (the bearer-token "can this token do <category>"
-// gate) are NOT in scope here — they live in
-// internal/restapi/v1/middleware/auth.go and are intentionally
-// orthogonal to user/workspace permissions.
+// gate) are NOT in scope here — they live in the v2 router and are
+// intentionally orthogonal to user/workspace permissions.
 package authz
 
 import (
@@ -138,7 +137,7 @@ func (a *Authz) IsSystemAdmin(userID int) (bool, error) {
 // GetAccessibleWorkspaceIDs returns the IDs of active workspaces the user can
 // view. It is gated-aware: a workspace flipped into gated mode (by any explicit
 // role assignment) is hidden from non-members, matching the cookie-API
-// handlers.GetAccessibleWorkspaceIDs path. The bearer-token v1 API relies on
+// handlers.GetAccessibleWorkspaceIDs path. Bearer REST endpoints rely on
 // this list as the sole workspace filter when listing/searching items, so it
 // MUST honor gated mode — the ungated repository.GetAccessibleWorkspaceIDs is
 // only used as a fallback when the permission service is unavailable (test paths).

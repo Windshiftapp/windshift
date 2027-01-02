@@ -712,9 +712,6 @@ func (p *Processor) createItemFromEmail(
 		return nil, err
 	}
 
-	// Verify the item type is allowed in this workspace's configuration set.
-	// This mirrors the REST handler (restapi/v1/handlers/items.go) so email-
-	// created items go through the same validation as API-created ones.
 	allowed, err := services.IsItemTypeAllowedInWorkspace(p.db, workspaceID, *itemTypeID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check item type restriction: %w", err)

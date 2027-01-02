@@ -8,7 +8,6 @@ cd "$REPO_ROOT"
 
 HANDLER_DIRS=(
     "internal/handlers"
-    "internal/restapi/v1/handlers"
 )
 
 # Match direct DB methods while avoiding URL query parsing (`r.URL.Query()`).
@@ -23,7 +22,6 @@ trap 'rm -f "$tmp"' EXIT
 
 surface_for_file() {
     case "$1" in
-        internal/restapi/v1/handlers/*) echo "restapi/v1" ;;
         internal/handlers/*) echo "legacy" ;;
         *) echo "unknown" ;;
     esac
