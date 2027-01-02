@@ -1225,6 +1225,12 @@ func applyParameterCorrections(route *Route) {
 		upsertParameter(route, integerQuery("page_size", "Maximum number of resources to return.", maxPageSize, defaultPageSize))
 	}
 	switch route.Method + " " + route.Path {
+	case "POST /configuration-sets/{configuration_set_id}/clone":
+		route.Tag = "Workspace configuration"
+		route.Summary = "Clone configuration set"
+		route.Description = "Creates a non-default copy of the configuration set, including its workflows, condition sets, approval sets, screens, item types, priorities and notification-setting assignment. The default configuration set can be cloned as a source. Requires system administrator permission."
+		route.DocumentedErrors = append(route.DocumentedErrors, http.StatusConflict, http.StatusUnprocessableEntity)
+		slices.Sort(route.DocumentedErrors)
 	case "POST /admin/users/{user_id}/logout":
 		route.Tag = "Administration"
 		route.Summary = "Sign a user out of all Windshift sessions"

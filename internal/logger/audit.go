@@ -547,6 +547,7 @@ const (
 	ActionConfigSetDelete               = "config_set.delete"
 	ActionConfigSetExport               = "config_set.export"
 	ActionConfigSetImport               = "config_set.import"
+	ActionConfigSetClone                = "config_set.clone"
 	ActionConfigSetConformanceCheck     = "config_set.conformance_check"
 	ActionWorkspaceBundleExport         = "workspace.bundle_export"
 	ActionWorkspaceBundleImport         = "workspace.bundle_import"

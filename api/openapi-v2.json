@@ -75743,6 +75743,446 @@
         ],
         "type": "object"
       },
+      "PostConfigurationSetsConfigurationSetIdClonePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The name value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PostConfigurationSetsConfigurationSetIdCloneResult": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "configuration_set": {
+                "additionalProperties": false,
+                "description": "The configuration set value.",
+                "nullable": true,
+                "properties": {
+                  "approval_set_id": {
+                    "description": "The approval set id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "approval_set_name": {
+                    "description": "The approval set name value.",
+                    "type": "string"
+                  },
+                  "builtin_key": {
+                    "description": "The builtin key value.",
+                    "type": "string"
+                  },
+                  "condition_set_id": {
+                    "description": "The condition set id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "condition_set_name": {
+                    "description": "The condition set name value.",
+                    "type": "string"
+                  },
+                  "create_screen_builtin_key": {
+                    "description": "The create screen builtin key value.",
+                    "type": "string"
+                  },
+                  "create_screen_id": {
+                    "description": "The create screen id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "create_screen_name": {
+                    "description": "The create screen name value.",
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "description": "The created at value.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "default_item_type_builtin_key": {
+                    "description": "The default item type builtin key value.",
+                    "type": "string"
+                  },
+                  "default_item_type_id": {
+                    "description": "The default item type id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "default_item_type_name": {
+                    "description": "The default item type name value.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "The description value.",
+                    "type": "string"
+                  },
+                  "differentiate_by_item_type": {
+                    "description": "The differentiate by item type value.",
+                    "type": "boolean"
+                  },
+                  "display_description": {
+                    "description": "The display description value.",
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "description": "The display name value.",
+                    "type": "string"
+                  },
+                  "edit_screen_builtin_key": {
+                    "description": "The edit screen builtin key value.",
+                    "type": "string"
+                  },
+                  "edit_screen_id": {
+                    "description": "The edit screen id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "edit_screen_name": {
+                    "description": "The edit screen name value.",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "The id value.",
+                    "type": "integer"
+                  },
+                  "is_default": {
+                    "description": "The is default value.",
+                    "type": "boolean"
+                  },
+                  "item_type_configs": {
+                    "description": "The item type configs value.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approval_set_id": {
+                          "description": "The approval set id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "approval_set_name": {
+                          "description": "The approval set name value.",
+                          "type": "string"
+                        },
+                        "condition_set_id": {
+                          "description": "The condition set id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "condition_set_name": {
+                          "description": "The condition set name value.",
+                          "type": "string"
+                        },
+                        "create_screen_builtin_key": {
+                          "description": "The create screen builtin key value.",
+                          "type": "string"
+                        },
+                        "create_screen_id": {
+                          "description": "The create screen id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "create_screen_name": {
+                          "description": "The create screen name value.",
+                          "type": "string"
+                        },
+                        "edit_screen_builtin_key": {
+                          "description": "The edit screen builtin key value.",
+                          "type": "string"
+                        },
+                        "edit_screen_id": {
+                          "description": "The edit screen id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "edit_screen_name": {
+                          "description": "The edit screen name value.",
+                          "type": "string"
+                        },
+                        "hierarchy_level": {
+                          "description": "The hierarchy level value.",
+                          "type": "integer"
+                        },
+                        "item_type_builtin_key": {
+                          "description": "The item type builtin key value.",
+                          "type": "string"
+                        },
+                        "item_type_color": {
+                          "description": "The item type color value.",
+                          "type": "string"
+                        },
+                        "item_type_icon": {
+                          "description": "The item type icon value.",
+                          "type": "string"
+                        },
+                        "item_type_id": {
+                          "description": "The item type id value.",
+                          "type": "integer"
+                        },
+                        "item_type_name": {
+                          "description": "The item type name value.",
+                          "type": "string"
+                        },
+                        "view_screen_builtin_key": {
+                          "description": "The view screen builtin key value.",
+                          "type": "string"
+                        },
+                        "view_screen_id": {
+                          "description": "The view screen id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "view_screen_name": {
+                          "description": "The view screen name value.",
+                          "type": "string"
+                        },
+                        "workflow_builtin_key": {
+                          "description": "The workflow builtin key value.",
+                          "type": "string"
+                        },
+                        "workflow_id": {
+                          "description": "The workflow id value.",
+                          "nullable": true,
+                          "type": "integer"
+                        },
+                        "workflow_name": {
+                          "description": "The workflow name value.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "hierarchy_level",
+                        "item_type_color",
+                        "item_type_icon",
+                        "item_type_id",
+                        "item_type_name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "item_types": {
+                    "description": "The item types value.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "item_types_detailed": {
+                    "description": "The item types detailed value.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "builtin_key": {
+                          "description": "The builtin key value.",
+                          "type": "string"
+                        },
+                        "color": {
+                          "description": "The color value.",
+                          "type": "string"
+                        },
+                        "hierarchy_level": {
+                          "description": "The hierarchy level value.",
+                          "type": "integer"
+                        },
+                        "icon": {
+                          "description": "The icon value.",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name value.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "color",
+                        "hierarchy_level",
+                        "icon",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "description": "The name value.",
+                    "type": "string"
+                  },
+                  "notification_setting_builtin_key": {
+                    "description": "The notification setting builtin key value.",
+                    "type": "string"
+                  },
+                  "notification_setting_id": {
+                    "description": "The notification setting id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "notification_setting_name": {
+                    "description": "The notification setting name value.",
+                    "type": "string"
+                  },
+                  "priorities_detailed": {
+                    "description": "The priorities detailed value.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "builtin_key": {
+                          "description": "The builtin key value.",
+                          "type": "string"
+                        },
+                        "color": {
+                          "description": "The color value.",
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "description": "The display name value.",
+                          "type": "string"
+                        },
+                        "icon": {
+                          "description": "The icon value.",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "The id value.",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "description": "The name value.",
+                          "type": "string"
+                        },
+                        "sort_order": {
+                          "description": "The sort order value.",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "color",
+                        "display_name",
+                        "icon",
+                        "id",
+                        "name",
+                        "sort_order"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "priority_ids": {
+                    "description": "The priority ids value.",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "updated_at": {
+                    "description": "The updated at value.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "view_screen_builtin_key": {
+                    "description": "The view screen builtin key value.",
+                    "type": "string"
+                  },
+                  "view_screen_id": {
+                    "description": "The view screen id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "view_screen_name": {
+                    "description": "The view screen name value.",
+                    "type": "string"
+                  },
+                  "workflow_builtin_key": {
+                    "description": "The workflow builtin key value.",
+                    "type": "string"
+                  },
+                  "workflow_id": {
+                    "description": "The workflow id value.",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "workflow_name": {
+                    "description": "The workflow name value.",
+                    "type": "string"
+                  },
+                  "workspace_id": {
+                    "description": "The workspace id value.",
+                    "type": "integer"
+                  },
+                  "workspace_ids": {
+                    "description": "The workspace ids value.",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "workspace_name": {
+                    "description": "The workspace name value.",
+                    "type": "string"
+                  },
+                  "workspaces": {
+                    "description": "The workspaces value.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "created_at",
+                  "description",
+                  "differentiate_by_item_type",
+                  "display_name",
+                  "id",
+                  "is_default",
+                  "name",
+                  "updated_at",
+                  "workspace_id"
+                ],
+                "type": "object"
+              },
+              "warnings": {
+                "description": "The warnings value.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "The code value.",
+                      "type": "string"
+                    },
+                    "context": {
+                      "description": "The context value.",
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "The message value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "PostConfigurationSetsConfigurationSetIdConformanceCheckPayload": {
         "additionalProperties": false,
         "properties": {
@@ -118895,6 +119335,95 @@
         ],
         "x-required-scopes": [
           "configuration-sets:read"
+        ]
+      }
+    },
+    "/configuration-sets/{configuration_set_id}/clone": {
+      "post": {
+        "description": "Creates a non-default copy of the configuration set, including its workflows, condition sets, approval sets, screens, item types, priorities and notification-setting assignment. The default configuration set can be cloned as a source. Requires system administrator permission.",
+        "operationId": "postConfigurationSetsConfigurationSetIdClone",
+        "parameters": [
+          {
+            "description": "The configuration set id.",
+            "in": "path",
+            "name": "configuration_set_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostConfigurationSetsConfigurationSetIdClonePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostConfigurationSetsConfigurationSetIdCloneResult"
+                }
+              }
+            },
+            "description": "Clone configuration set response."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDocument"
+                }
+              }
+            },
+            "description": "Unprocessable Entity."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Clone configuration set",
+        "tags": [
+          "Workspace configuration"
+        ],
+        "x-required-scopes": [
+          "configuration-sets:write"
         ]
       }
     },

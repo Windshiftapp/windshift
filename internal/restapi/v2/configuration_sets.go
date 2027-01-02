@@ -24,6 +24,10 @@ type configurationSetMutationResponse struct {
 	Warnings         []models.APIWarning      `json:"warnings,omitempty"`
 }
 
+type configurationSetCloneRequest struct {
+	Name string `json:"name"`
+}
+
 // requestInstance renders the request origin for export provenance metadata.
 func requestInstance(r *http.Request) string {
 	scheme := "http"
@@ -176,6 +180,21 @@ func registerConfigurationSetRoutes(b *routeBuilder, deps Deps) {
 			return err
 		}
 		return configurationSetMutationError(deps.ConfigurationSetProvisioning.Delete(auditActorFromRequest(r), id))
+	})
+
+	b.JSON(http.MethodPost, "/configuration-sets/{configuration_set_id}/clone", http.StatusCreated, false, AuthAuthenticated, write, func(r *http.Request, input configurationSetCloneRequest) (configurationSetMutationResponse, error) {
+		if _, err := requireSystemAdmin(r, deps); err != nil {
+			return configurationSetMutationResponse{}, err
+		}
+		id, err := pathID(r, "configuration_set_id")
+		if err != nil {
+			return configurationSetMutationResponse{}, err
+		}
+		result, err := deps.ConfigurationSetProvisioning.Clone(r.Context(), auditActorFromRequest(r), id, input.Name)
+		if err != nil {
+			return configurationSetMutationResponse{}, configurationSetImportError(err)
+		}
+		return configurationSetMutationResponse{ConfigurationSet: result.Set, Warnings: result.Warnings}, nil
 	})
 
 	// Import applies a portable template document — the exact payload Export

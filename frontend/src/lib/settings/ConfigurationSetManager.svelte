@@ -66,6 +66,11 @@
   let importName = $state('');
   let importNameError = $state('');
 
+  let cloneSource = $state(null);
+  let cloneName = $state('');
+  let cloneNameError = $state('');
+  let cloning = $state(false);
+
 
   function getConfigurationSetDisplayValue(configSet, field) {
     return objectDisplayValue(configSet, field);
@@ -243,15 +248,13 @@
     }
 
     importTemplate = template;
-    importName = suggestImportName(originalName);
+    importName = suggestCopyName(originalName);
     importNameError = '';
   }
 
-  // Seed the copy's name with the bundle name so the operator only has to
-  // confirm or tweak it.
-  function suggestImportName(name) {
-    const base = name.trim();
-    return `${base} Copy`;
+  function suggestCopyName(name) {
+    const base = String(name || '').trim();
+    return base ? `${base} Copy` : '';
   }
 
   function cancelImport() {
@@ -313,6 +316,58 @@
   function dismissUnresolved() {
     unresolvedRefs = null;
     unresolvedHeading = '';
+  }
+
+  function startCloning(configSet) {
+    if (!configSet || !configSet.id) return;
+    cloneSource = configSet;
+    cloneName = suggestCopyName(configSet.name || getConfigurationSetDisplayValue(configSet, 'name'));
+    cloneNameError = '';
+  }
+
+  function cancelClone() {
+    cloneSource = null;
+    cloneName = '';
+    cloneNameError = '';
+  }
+
+  async function confirmClone() {
+    if (!cloneSource || cloning) return;
+    const name = cloneName.trim();
+    if (!name) {
+      cloneNameError = t('validation.requiredField', { field: t('settings.configSets.name') });
+      return;
+    }
+
+    cloning = true;
+    cloneNameError = '';
+    try {
+      const result = await configurationSetsApi.clone(cloneSource.id, name);
+      const created = result && result.data ? result.data : result;
+      const warnings = (result && result.warnings) || [];
+      if (created && created.id) {
+        successToast(t('settings.configSets.cloneSuccess', { name: created.name }));
+      }
+      for (const warning of warnings) {
+        errorToast(warning);
+      }
+      cancelClone();
+      await loadData(currentPage, itemsPerPage, searchQuery);
+    } catch (err) {
+      if (err && err.status === 422 && err.code === 'unresolved_references') {
+        cancelClone();
+        unresolvedHeading = t('settings.configSets.unresolvedReferencesHeading');
+        unresolvedRefs = (err.details && err.details.unresolved) || [];
+      } else if (err && err.status === 409 && err.code === 'default_entity_conflict') {
+        cancelClone();
+        unresolvedHeading = t('settings.configSets.defaultConflictHeading');
+        unresolvedRefs = (err.details && err.details.conflicts) || [];
+      } else {
+        errorToast(t('settings.configSets.cloneFailed'));
+      }
+    } finally {
+      cloning = false;
+    }
   }
 
   function unresolvedLabel(ref) {
@@ -514,6 +569,15 @@
                   <Button
                     variant="default"
                     size="small"
+                    icon={Copy}
+                    onclick={() => startCloning(configSet)}
+                    dataTestid={`configuration-set-clone-${configSet.id}`}
+                  >
+                    {t('settings.configSets.clone')}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="small"
                     icon={Download}
                     disabled={configSet.is_default}
                     title={configSet.is_default ? t('settings.configSets.exportDefaultDisabled') : t('settings.configSets.exportTitle')}
@@ -559,9 +623,39 @@
     {/if}
   {/if}
 
-<!-- Import name prompt — import is the supported clone path. The bundle name is
-     prefilled with a Copy suffix so the new set does not collide with the one it
-     was exported from. -->
+<Modal isOpen={!!cloneSource} onclose={cancelClone} onSubmit={confirmClone} submitDisabled={cloning} maxWidth="max-w-lg">
+  {#snippet children()}
+  <ModalHeader title={t('settings.configSets.cloneNameTitle')} showCloseButton={true} onclose={cancelClone} />
+  <div class="px-6 py-4 space-y-4">
+    <p class="text-sm text-ds-text-subtle">
+      {t('settings.configSets.cloneNameDescription')}
+    </p>
+    <TextField
+      label={t('settings.configSets.name')}
+      requiredMark
+      placeholder={t('settings.configSets.namePlaceholder')}
+      bind:value={cloneName}
+      autofocus
+      dataTestid="configuration-set-clone-name"
+      oninput={() => (cloneNameError = '')}
+      onkeydown={(e) => {
+        if (e.key === 'Enter') confirmClone();
+      }}
+    />
+    {#if cloneNameError}
+      <p class="text-sm text-ds-text-danger">{cloneNameError}</p>
+    {/if}
+  </div>
+  <DialogFooter
+    onCancel={cancelClone}
+    onConfirm={confirmClone}
+    confirmLabel={t('settings.configSets.clone')}
+    loading={cloning}
+    showKeyboardHint={true}
+  />
+  {/snippet}
+</Modal>
+
 <Modal isOpen={!!importTemplate} onclose={cancelImport} onSubmit={confirmImport} submitDisabled={importing} maxWidth="max-w-lg">
   {#snippet children()}
   <ModalHeader title={t('settings.configSets.importNameTitle')} showCloseButton={true} onclose={cancelImport} />

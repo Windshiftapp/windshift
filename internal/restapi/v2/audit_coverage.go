@@ -211,6 +211,7 @@ var auditSpecRegistry = map[string]AuditKind{
 	"postCommentsCommentIdReactions":                               AuditService,
 	"postConditionSets":                                            AuditService,
 	"postConfigurationSets":                                        AuditService,
+	"postConfigurationSetsConfigurationSetIdClone":                 AuditService,
 	"postConfigurationSetsConfigurationSetIdConformanceCheck":      AuditExempt, // read-only conformance check
 	"postConfigurationSetsImport":                                  AuditService,
 	"postCustomFields":                                             AuditService,

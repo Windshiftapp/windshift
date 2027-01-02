@@ -380,6 +380,11 @@ export default {
       importNameDescription:
         'Import tworzy kopię. Wybierz nazwę dla importowanego zestawu.',
       importInvalidFile: 'Ten plik nie jest szablonem zestawu konfiguracji.',
+      clone: 'Klonuj',
+      cloneSuccess: 'Zestaw konfiguracji sklonowany pomyślnie',
+      cloneFailed: 'Nie udało się sklonować zestawu konfiguracji.',
+      cloneNameTitle: 'Nazwij sklonowany zestaw',
+      cloneNameDescription: 'Klonowanie tworzy kopię z własnymi przepływami pracy i regułami. Wybierz nazwę nowego zestawu.',
       unresolvedReferencesHeading: 'Import odwołuje się do encji, które nie istnieją w tej instancji.',
       defaultConflictHeading: 'Import jest sprzeczny z domyślną encją w tej instancji.',
       unresolvedImportTitle: 'Import: nierozwiązane odwołania',

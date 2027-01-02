@@ -362,6 +362,11 @@ export default {
       importNameDescription:
         'Der Import erstellt eine Kopie. Wählen Sie einen Namen für den importierten Satz.',
       importInvalidFile: 'Diese Datei ist keine Vorlage für ein Konfigurationsset.',
+      clone: 'Klonen',
+      cloneSuccess: 'Konfigurationsset erfolgreich geklont',
+      cloneFailed: 'Das Konfigurationsset konnte nicht geklont werden.',
+      cloneNameTitle: 'Geklonten Satz benennen',
+      cloneNameDescription: 'Beim Klonen wird eine Kopie mit eigenen Workflows und Regeln erstellt. Wählen Sie einen Namen für das neue Set.',
       unresolvedReferencesHeading: 'Der Import verweist auf Entitäten, die auf dieser Instanz nicht vorhanden sind.',
       defaultConflictHeading: 'Der Import steht in Konflikt mit einer Standardentität dieser Instanz.',
       unresolvedImportTitle: 'Import: nicht aufgelöste Verweise',

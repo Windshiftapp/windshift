@@ -31,6 +31,14 @@ export const configurationSets = {
       body: JSON.stringify({ configuration_set_id: configurationSetId }),
     }),
   exportUrl: (id) => `${API_BASE}/configuration-sets/${id}/export`,
+  clone: async (id, name) => {
+    const document = await fetchAPIV2(`/configuration-sets/${id}/clone`, {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    const payload = document?.data ?? {};
+    return { data: payload.configuration_set, warnings: payload.warnings ?? [] };
+  },
   import: async (template) => {
     const document = await fetchAPIV2('/configuration-sets/import', {
       method: 'POST',

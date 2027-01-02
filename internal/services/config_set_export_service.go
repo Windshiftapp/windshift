@@ -37,11 +37,21 @@ func NewConfigSetExportService(db database.Database, repo *repository.Configurat
 // the default config set is not portable; callers (the HTTP handler) should
 // surface this as 403 so users know to clone first.
 func (s *ConfigSetExportService) Export(ctx context.Context, configSetID int, exportedBy *ConfigSetExportBy) (*ConfigSetTemplate, error) {
+	return s.export(ctx, configSetID, exportedBy, false)
+}
+
+// ExportForClone resolves the same template for an in-instance clone, which is
+// allowed to read the default configuration set.
+func (s *ConfigSetExportService) ExportForClone(ctx context.Context, configSetID int) (*ConfigSetTemplate, error) {
+	return s.export(ctx, configSetID, nil, true)
+}
+
+func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, exportedBy *ConfigSetExportBy, allowDefault bool) (*ConfigSetTemplate, error) {
 	cs, err := s.repo.FindByID(configSetID)
 	if err != nil {
 		return nil, err
 	}
-	if cs.IsDefault {
+	if cs.IsDefault && !allowDefault {
 		return nil, ErrCannotExportDefault
 	}
 
