@@ -175,6 +175,126 @@ func (r *WorkspaceTemplateRepository) AttachConfigurationSetTx(ctx context.Conte
 	return nil
 }
 
+// CopiedBoardConfiguration describes the outcome of CopyBoardConfigurationTx.
+// ViewSettings is nil when the source has no board configuration or no
+// readable view settings.
+type CopiedBoardConfiguration struct {
+	Copied       bool
+	ViewSettings *models.ViewSettings
+}
+
+// CopyBoardConfigurationTx copies the source board configuration with its
+// columns and status mappings to the destination.
+func (r *WorkspaceTemplateRepository) CopyBoardConfigurationTx(ctx context.Context, tx database.Tx, sourceID, destinationID int) (CopiedBoardConfiguration, error) {
+	var copied CopiedBoardConfiguration
+	var viewSettings sql.NullString
+	err := tx.QueryRowContext(ctx, `
+		INSERT INTO board_configurations (workspace_id, backlog_status_ids, list_columns, card_fields, roadmap_config,
+		                                  view_settings, show_rightmost_column_last_50, completed_item_retention_days)
+		SELECT CAST(? AS INTEGER), backlog_status_ids, list_columns, card_fields, roadmap_config,
+		       view_settings, show_rightmost_column_last_50, completed_item_retention_days
+		FROM board_configurations WHERE workspace_id = ?
+		RETURNING view_settings
+	`, destinationID, sourceID).Scan(&viewSettings)
+	if errors.Is(err, sql.ErrNoRows) {
+		return copied, nil
+	}
+	if err != nil {
+		return copied, fmt.Errorf("copy board configuration: %w", err)
+	}
+	copied.Copied = true
+	var parsed models.ViewSettings
+	if viewSettings.Valid && json.Unmarshal([]byte(viewSettings.String), &parsed) == nil {
+		copied.ViewSettings = &parsed
+	}
+
+	sourceColumns, err := r.listBoardColumnIDsTx(ctx, tx, sourceID)
+	if err != nil {
+		return copied, err
+	}
+	for _, sourceColumnID := range sourceColumns {
+		var destColumnID int
+		err := tx.QueryRowContext(ctx, `
+			INSERT INTO board_columns (board_configuration_id, name, display_order, wip_limit, color)
+			SELECT (SELECT id FROM board_configurations WHERE workspace_id = ?), name, display_order, wip_limit, color
+			FROM board_columns WHERE id = ?
+			RETURNING id
+		`, destinationID, sourceColumnID).Scan(&destColumnID)
+		if err != nil {
+			return copied, fmt.Errorf("copy board column %d: %w", sourceColumnID, err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO board_column_statuses (board_column_id, status_id)
+			SELECT CAST(? AS INTEGER), status_id FROM board_column_statuses WHERE board_column_id = ?
+		`, destColumnID, sourceColumnID); err != nil {
+			return copied, fmt.Errorf("copy status mappings of board column %d: %w", sourceColumnID, err)
+		}
+	}
+	return copied, nil
+}
+
+func (r *WorkspaceTemplateRepository) listBoardColumnIDsTx(ctx context.Context, tx database.Tx, workspaceID int) ([]int, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT c.id FROM board_columns c
+		JOIN board_configurations b ON b.id = c.board_configuration_id
+		WHERE b.workspace_id = ? ORDER BY c.display_order, c.id
+	`, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("load template board columns: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan template board column: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate template board columns: %w", err)
+	}
+	return ids, nil
+}
+
+// TemplateWorkspaceSettings are the workspace-level settings copied from a
+// template source.
+type TemplateWorkspaceSettings struct {
+	DefaultView                string
+	InternalCommentsEnabled    bool
+	RestrictAssigneesToMembers bool
+	HomepageLayout             sql.NullString
+}
+
+// LoadWorkspaceSettingsTx reads the settings copied from the source workspace.
+func (r *WorkspaceTemplateRepository) LoadWorkspaceSettingsTx(ctx context.Context, tx database.Tx, workspaceID int) (TemplateWorkspaceSettings, error) {
+	var settings TemplateWorkspaceSettings
+	err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(default_view, 'board'), COALESCE(internal_comments_enabled, false), COALESCE(restrict_assignees_to_members, false), homepage_layout
+		FROM workspaces WHERE id = ?
+	`, workspaceID).Scan(&settings.DefaultView, &settings.InternalCommentsEnabled, &settings.RestrictAssigneesToMembers, &settings.HomepageLayout)
+	if errors.Is(err, sql.ErrNoRows) {
+		return settings, ErrNotFound
+	}
+	if err != nil {
+		return settings, fmt.Errorf("load template workspace settings: %w", err)
+	}
+	return settings, nil
+}
+
+// ApplyWorkspaceSettingsTx writes the copied settings to the destination.
+func (r *WorkspaceTemplateRepository) ApplyWorkspaceSettingsTx(ctx context.Context, tx database.Tx, workspaceID int, settings TemplateWorkspaceSettings, now time.Time) error {
+	_, err := tx.ExecContext(ctx, `
+		UPDATE workspaces
+		SET internal_comments_enabled = ?, restrict_assignees_to_members = ?, homepage_layout = ?, updated_at = ?
+		WHERE id = ?
+	`, settings.InternalCommentsEnabled, settings.RestrictAssigneesToMembers, settings.HomepageLayout, now, workspaceID)
+	if err != nil {
+		return fmt.Errorf("apply template workspace settings: %w", err)
+	}
+	return nil
+}
+
 // ListItemTemplatesTx reads every source work-item template with its item-type
 // mappings, ordered deterministically by name.
 func (r *WorkspaceTemplateRepository) ListItemTemplatesTx(ctx context.Context, tx database.Tx, workspaceID int) ([]TemplateCloneItemTemplate, error) {
