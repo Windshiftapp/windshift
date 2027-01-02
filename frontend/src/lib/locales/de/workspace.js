@@ -779,7 +779,7 @@ export default {
       'Nur Personen mit der Rolle Editor oder Administrator in diesem Arbeitsbereich können Vorgänge zugewiesen bekommen. Ausgeschaltet kann jeder mit Lesezugriff zugewiesen werden.',
     availableAsTemplate: 'Als Vorlage verfügbar',
     availableAsTemplateHelp:
-      'Ersteller von Arbeitsbereichen können einen neuen Arbeitsbereich aus einer Kopie des Konfigurationssatzes, der Vorgangsvorlagen und der aktuellen Vorgänge dieses Arbeitsbereichs starten. Mitglieder, Verlauf und Dateien werden nie kopiert.',
+      'Ersteller von Arbeitsbereichen können einen neuen Arbeitsbereich aus einer Kopie des Konfigurationssatzes, der Board-Konfiguration, der Einstellungen, der Vorgangsvorlagen und der aktuellen Vorgänge dieses Arbeitsbereichs starten. Mitglieder, Verlauf und Dateien werden nie kopiert.',
   },
   lookAndFeel: {
     title: 'Erscheinungsbild',

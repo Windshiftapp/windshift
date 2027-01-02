@@ -241,6 +241,7 @@ type CreateWorkspaceResult struct {
 	Workspace                *models.Workspace
 	SourceWorkspaceID        int
 	ConfigSetAttached        bool
+	BoardConfigCopied        bool
 	TemplatesCopied          int
 	ItemsCopied              int
 	OmittedCustomFieldValues int
@@ -277,7 +278,7 @@ func (s *WorkspaceService) Create(ctx context.Context, params CreateWorkspacePar
 	}
 
 	key := strings.ToUpper(params.Key)
-	if params.DefaultView == "" {
+	if params.DefaultView == "" && params.TemplateWorkspaceID == nil {
 		params.DefaultView = "board"
 	}
 	if params.Icon == "" {
@@ -324,7 +325,7 @@ func (s *WorkspaceService) Create(ctx context.Context, params CreateWorkspacePar
 			return nil, fmt.Errorf("commit workspace creation: %w", err)
 		}
 
-		if result.ItemsCopied > 0 || result.TemplatesCopied > 0 || result.ConfigSetAttached {
+		if result.ItemsCopied > 0 || result.TemplatesCopied > 0 || result.ConfigSetAttached || result.BoardConfigCopied {
 			repository.InvalidateItemListCountCache(s.db, result.Workspace.ID)
 			logWorkspaceCloneResult(result, time.Since(started))
 		}

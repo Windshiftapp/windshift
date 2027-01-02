@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"windshift/internal/database"
@@ -71,8 +73,17 @@ func (s *WorkspaceService) createWorkspaceTx(ctx context.Context, tx database.Tx
 	if err != nil {
 		return nil, err
 	}
+	var settings repository.TemplateWorkspaceSettings
+	var explicitDefaultView bool
 	if source != nil {
 		result.SourceWorkspaceID = source.id
+		if settings, err = s.templates.LoadWorkspaceSettingsTx(ctx, tx, source.id); err != nil {
+			return nil, err
+		}
+		explicitDefaultView = params.DefaultView != ""
+		if !explicitDefaultView {
+			params.DefaultView = settings.DefaultView
+		}
 	}
 
 	newID, err := s.repo.CreateTx(tx, &models.Workspace{
@@ -122,6 +133,21 @@ func (s *WorkspaceService) createWorkspaceTx(ctx context.Context, tx database.Tx
 			return nil, err
 		}
 		result.ConfigSetAttached = configSetAttached
+
+		boardConfig, err := s.templates.CopyBoardConfigurationTx(ctx, tx, source.id, clone.destinationID)
+		if err != nil {
+			return nil, err
+		}
+		result.BoardConfigCopied = boardConfig.Copied
+		if explicitDefaultView {
+			if err := validateCopiedDefaultView(params.DefaultView, boardConfig.ViewSettings); err != nil {
+				return nil, err
+			}
+		}
+
+		if err := clone.copyWorkspaceSettings(settings); err != nil {
+			return nil, err
+		}
 
 		templatesCopied, err := clone.copyItemTemplates(source)
 		if err != nil {
@@ -230,6 +256,55 @@ func (c *workspaceTemplateClone) attachConfigurationSet(source *templateSourceWo
 	default:
 		return false, fmt.Errorf("%w: source has %d configuration-set assignments, at most one is allowed", ErrInvalidWorkspaceTemplate, count)
 	}
+}
+
+// validateCopiedDefaultView rejects a default view that the copied view
+// settings disable, as ordinary workspace updates do. A request that names no
+// default view inherits the source's and is not checked.
+func validateCopiedDefaultView(defaultView string, copied *models.ViewSettings) error {
+	if !copied.HasEnabledViewsOverride() || !slices.Contains(models.BoardViewIDs, defaultView) {
+		return nil
+	}
+	if _, ok := copied.EnabledViewSet()[defaultView]; !ok {
+		return fmt.Errorf("%w: default_view %q is disabled by the template view settings", ErrWorkspaceMutationInvalid, defaultView)
+	}
+	return nil
+}
+
+// copyWorkspaceSettings copies the comment, assignee and homepage settings.
+// Members, role grants and the agent trigger token are never copied. A homepage
+// layout that cannot be parsed is skipped so that the clone still succeeds.
+func (c *workspaceTemplateClone) copyWorkspaceSettings(settings repository.TemplateWorkspaceSettings) error {
+	if settings.HomepageLayout.Valid && settings.HomepageLayout.String != "" {
+		layout, err := cloneHomepageLayout(settings.HomepageLayout.String)
+		if err != nil {
+			slog.Warn("skipping unparsable template homepage layout", slog.Int("source_workspace_id", c.sourceID), slog.Any("error", err))
+		}
+		settings.HomepageLayout = sql.NullString{String: layout, Valid: err == nil}
+	}
+	return c.service.templates.ApplyWorkspaceSettingsTx(c.ctx, c.tx, c.destinationID, settings, c.now)
+}
+
+// cloneHomepageLayout drops what points at the source: collection and
+// workspace widget settings, and an uploaded background image, which belongs to
+// the source workspace.
+func cloneHomepageLayout(raw string) (string, error) {
+	layout := models.WorkspaceHomepageLayout{Sections: []models.WorkspaceHomepageSection{}, Widgets: []models.WorkspaceWidget{}}
+	if err := json.Unmarshal([]byte(raw), &layout); err != nil {
+		return "", fmt.Errorf("parse template homepage layout: %w", err)
+	}
+	if strings.HasPrefix(layout.BackgroundImageURL, "/api/attachments/") {
+		layout.BackgroundImageURL = ""
+	}
+	for i := range layout.Widgets {
+		delete(layout.Widgets[i].Config, "collectionId")
+		delete(layout.Widgets[i].Config, "workspace_ids")
+	}
+	out, err := json.Marshal(layout)
+	if err != nil {
+		return "", fmt.Errorf("encode template homepage layout: %w", err)
+	}
+	return string(out), nil
 }
 
 // copyItemTemplates clones every source work-item template with fresh IDs and
@@ -591,7 +666,7 @@ func (c *workspaceTemplateClone) copyItemLinks(source *templateSourceWorkspace) 
 func (c *workspaceTemplateClone) hydrateDestination() (*models.Workspace, error) {
 	rows := c.tx.QueryRowContext(c.ctx, `
 		SELECT id, name, key, description, active, is_template, time_project_id, is_personal, owner_id, icon, color,
-		       avatar_url, default_view, internal_comments_enabled, created_at, updated_at
+		       avatar_url, default_view, internal_comments_enabled, restrict_assignees_to_members, created_at, updated_at
 		FROM workspaces WHERE id = ?
 	`, c.destinationID)
 
@@ -600,7 +675,7 @@ func (c *workspaceTemplateClone) hydrateDestination() (*models.Workspace, error)
 	err := rows.Scan(&workspace.ID, &workspace.Name, &workspace.Key, &workspace.Description,
 		&workspace.Active, &workspace.IsTemplate, &workspace.TimeProjectID, &workspace.IsPersonal, &workspace.OwnerID,
 		&icon, &color, &workspace.AvatarURL, &defaultView,
-		&workspace.InternalCommentsEnabled, &workspace.CreatedAt, &workspace.UpdatedAt)
+		&workspace.InternalCommentsEnabled, &workspace.RestrictAssigneesToMembers, &workspace.CreatedAt, &workspace.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("hydrate cloned workspace: %w", err)
 	}
@@ -732,6 +807,7 @@ func logWorkspaceCloneResult(result *CreateWorkspaceResult, duration time.Durati
 		slog.Int("workspace_id", result.Workspace.ID),
 		slog.Int("source_workspace_id", result.SourceWorkspaceID),
 		slog.Bool("config_set_attached", result.ConfigSetAttached),
+		slog.Bool("board_config_copied", result.BoardConfigCopied),
 		slog.Int("templates_copied", result.TemplatesCopied),
 		slog.Int("items_copied", result.ItemsCopied),
 		slog.Int("omitted_custom_field_values", result.OmittedCustomFieldValues),
