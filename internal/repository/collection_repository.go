@@ -15,7 +15,7 @@ import (
 	"windshift/internal/models"
 )
 
-// CollectionRecord is the read projection needed by REST v1 collection embeds.
+// CollectionRecord is the read projection needed by REST collection embeds.
 type CollectionRecord struct {
 	ID          int
 	Slug        string

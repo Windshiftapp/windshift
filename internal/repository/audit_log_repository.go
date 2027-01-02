@@ -268,7 +268,7 @@ type AuditLogFilterError struct{ Message string }
 func (e *AuditLogFilterError) Error() string { return e.Message }
 
 // ParseAuditLogFilters parses the canonical audit-log query contract shared by
-// the legacy, REST v1, and REST v2 read surfaces, so the same query selects the
+// the legacy and REST read surfaces, so the same query selects the
 // same rows everywhere. Unknown parameters are ignored; a malformed value is a
 // client error.
 func ParseAuditLogFilters(values url.Values) (AuditLogFilters, error) {

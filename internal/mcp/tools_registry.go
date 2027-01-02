@@ -125,7 +125,7 @@ func toolAnnotations(entry aitools.Entry) *mcp.ToolAnnotations {
 }
 
 // checkToolScopes verifies the request's validated API token carries every
-// scope the tool declared (aitools registrations mirror the v1 router's
+// scope the tool declared (aitools registrations mirror the REST API's
 // per-route gating; write scopes imply the matching read scope). Returns a
 // tool-error result naming the missing scopes when the check fails. Fails
 // closed when no token is in context — only bearerAuthMiddleware puts one

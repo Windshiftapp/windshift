@@ -37,7 +37,7 @@ type PageApplicationUpdateInput struct {
 }
 
 // PageApplicationService owns the permission-aware page mutation pipeline
-// shared by cookie HTTP, REST v1, and agent tools. PageService remains the
+// shared by cookie HTTP, the REST API, and agent tools. PageService remains the
 // transaction/domain implementation; this layer composes authorization,
 // partial-update behavior, and post-commit audit emission.
 type PageApplicationService struct {

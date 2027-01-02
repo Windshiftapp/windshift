@@ -7,7 +7,7 @@ import (
 )
 
 // AgentStudioOpenAPIYAML serves the authenticated, session-based Agent Studio
-// API contract. The public REST v1 specification uses a different auth and URL
+// API contract. The public REST API specification uses a different auth and URL
 // surface and therefore remains separate.
 func AgentStudioOpenAPIYAML(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
