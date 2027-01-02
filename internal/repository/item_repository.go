@@ -1755,7 +1755,7 @@ func (r *ItemRepository) SearchLinkableItems(query string, workspaceIDs, itemTyp
 	}
 	whereClause, args := r.buildWhereClause(ItemListParams{
 		WorkspaceIDs: workspaceIDs,
-		Filters:      itemSearchFilters(query),
+		Filters:      ItemSearchFilters(query),
 	})
 
 	itemTypeFilter := ""

@@ -43,11 +43,11 @@ func (r *ItemRepository) ListProgressItems(ctx context.Context, params ItemListP
 	if limit <= 0 || limit > 1000 {
 		limit = 1000
 	}
-	whereClause, args := r.buildWhereClause(params)
+	whereClause, whereArgs := r.buildWhereClause(params)
 	cursor := ""
 	if afterNumber > 0 || afterID > 0 {
 		cursor = " AND (i.workspace_item_number > ? OR (i.workspace_item_number = ? AND i.id > ?))"
-		args = append(args, afterNumber, afterNumber, afterID)
+		whereArgs = append(whereArgs, afterNumber, afterNumber, afterID)
 	}
 	// Fetch one sentinel row so the caller can tell whether a further page
 	// exists without issuing a separate count.
@@ -70,8 +70,11 @@ func (r *ItemRepository) ListProgressItems(ctx context.Context, params ItemListP
 		 LEFT JOIN users assignee ON i.assignee_id = assignee.id
 		 JOIN page_items page ON page.id = i.id
 		 ORDER BY i.workspace_item_number ASC, i.id ASC`
+	policyDefs, policyArgs := policyCTEDefs(params.Policy, nil, r.db.GetDriverName())
+	query = withPolicyCTE(policyDefs, query)
+	args := append(prependPolicyCTEArgs(policyArgs, whereArgs), fetch)
 
-	rows, err := r.db.QueryContext(ctx, query, append(args, fetch)...)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, false, fmt.Errorf("query progress items: %w", err)
 	}

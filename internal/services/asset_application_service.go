@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/sanitize"
 )
@@ -956,11 +958,20 @@ func sanitizeAssetStatus(input *models.AssetStatus) {
 }
 
 func (s *AssetApplicationService) ListAssets(userID, setID int, filter repository.AssetListFilter, ql string) ([]models.Asset, int, error) {
+	return s.ListAssetsForReader(ReaderScope{UserID: userID}, setID, filter, ql)
+}
+
+func (s *AssetApplicationService) ListAssetsForReader(reader ReaderScope, setID int, filter repository.AssetListFilter, ql string) ([]models.Asset, int, error) {
+	userID := reader.UserID
 	if err := s.require(userID, setID, AssetPermissionKeyView); err != nil {
 		return nil, 0, err
 	}
 	filter.SetID = setID
-	if ql != "" {
+	if s.permissions == nil {
+		return nil, 0, fmt.Errorf("workspace policy resolver unavailable")
+	}
+	var workspacePolicy queryauth.WorkspacePolicy
+	if strings.TrimSpace(ql) != "" {
 		setMap, err := s.repo.GetCQLSetMap()
 		if err != nil {
 			return nil, 0, err
@@ -977,17 +988,25 @@ func (s *AssetApplicationService) ListAssets(userID, setID int, filter repositor
 		if err != nil {
 			return nil, 0, err
 		}
-		workspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(userID)
-		if err != nil {
-			return nil, 0, err
-		}
-		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, assetFields, itemFields, s.db.GetDriverName()).WithItemWorkspaceScope(workspaceIDs)
+		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, assetFields, itemFields, s.db.GetDriverName()).
+			WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(context.Background(), userID, nil)).
+			WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
 		resolved := cql.SubstituteFunctions(ql, cql.UserContext(userID))
-		filter.CQLSQL, filter.CQLArgs, err = evaluator.EvaluateToSQL(resolved)
+		compiled, err := evaluator.EvaluateCompiled(resolved)
 		if err != nil {
 			return nil, 0, &AssetValidationError{Msg: fmt.Sprintf("CQL query error: %v", err)}
 		}
+		if compiled.Requires(queryauth.WorkspacesRelation()) {
+			policy, policyErr := s.permissions.ResolveEffectiveWorkspacePolicy(reader, models.PermissionItemView, false)
+			if policyErr != nil {
+				return nil, 0, policyErr
+			}
+			workspacePolicy = *policy
+		}
+		filter.CQLSQL, filter.CQLArgs = compiled.SQL(), compiled.Args()
 	}
+	assetPolicy := queryauth.NewAssetPolicy([]int{setID}, workspacePolicy)
+	filter.Policy = &assetPolicy
 	total, err := s.repo.CountAssets(filter)
 	if err != nil {
 		return nil, 0, err

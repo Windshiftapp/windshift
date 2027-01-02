@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -126,14 +127,75 @@ func (s *ItemApplicationService) ResolveWorkspaceIDByKey(key string) (int, error
 // that are not dismissed, then custom queues by position, each with a live
 // count. collectionID nil selects the workspace default view.
 func (s *ItemApplicationService) ListQueues(ctx context.Context, userID, workspaceID int, collectionID *int) ([]QueueView, error) {
-	scope, err := s.queueScope(workspaceID, collectionID)
+	return s.ListQueuesForReader(ctx, ReaderScope{UserID: userID}, workspaceID, collectionID)
+}
+
+// ListQueuesForReader resolves the visible queue catalog using the trusted
+// reader grant for both authorization and batched counts.
+func (s *ItemApplicationService) ListQueuesForReader(ctx context.Context, reader ReaderScope, workspaceID int, collectionID *int) ([]QueueView, error) {
+	selection, err := s.queueSelection(ctx, reader, workspaceID, collectionID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.authorizeQueueRead(userID, scope); err != nil {
+	views, err := s.resolveQueues(QueueScope{WorkspaceID: selection.WorkspaceID, CollectionID: collectionID})
+	if err != nil {
 		return nil, err
 	}
-	return s.resolveQueues(ctx, userID, scope)
+	if err := s.fillQueueCounts(ctx, selection, views); err != nil {
+		return nil, err
+	}
+	return views, nil
+}
+
+func (s *ItemApplicationService) queueSelection(ctx context.Context, reader ReaderScope, workspaceID int, collectionID *int) (ResolvedItemSelection, error) {
+	input := ItemSelectionInput{Reader: reader, QueueFilter: true, WorkspaceID: workspaceID}
+	switch {
+	case collectionID != nil:
+		if *collectionID <= 0 {
+			return ResolvedItemSelection{}, repository.ErrNotFound
+		}
+		input.CollectionID = *collectionID
+		input.WorkspaceID = 0
+	case workspaceID <= 0:
+		return ResolvedItemSelection{}, queueValidation("workspace is required")
+	default:
+		if reader.WorkspaceIDs != nil && !slices.Contains(reader.WorkspaceIDs, workspaceID) {
+			return ResolvedItemSelection{}, repository.ErrNotFound
+		}
+		input.Reader.WorkspaceIDs = []int{workspaceID}
+	}
+	selection, err := s.ResolveItemSelection(ctx, input)
+	if errors.Is(err, ErrCollectionNotFound) {
+		return ResolvedItemSelection{}, repository.ErrNotFound
+	}
+	if err != nil {
+		return ResolvedItemSelection{}, err
+	}
+	if selection.Policy == nil || (selection.Empty && (collectionID == nil || selection.Plan.Reader.WorkspaceIDs != nil)) {
+		return ResolvedItemSelection{}, repository.ErrNotFound
+	}
+	return selection, nil
+}
+
+func (s *ItemApplicationService) ListQueueItems(ctx context.Context, reader ReaderScope, scope QueueScope, queueID int, key string, pagination PaginationParams) (ItemListResult, error) {
+	selection, err := s.queueSelection(ctx, reader, scope.WorkspaceID, scope.CollectionID)
+	if err != nil {
+		return ItemListResult{}, err
+	}
+	scope.WorkspaceID = selection.WorkspaceID
+	views, err := s.resolveQueues(scope)
+	if err != nil {
+		return ItemListResult{}, err
+	}
+	for _, q := range views {
+		if (queueID > 0 && q.ID == queueID) || (key != "" && q.Key == key) {
+			return s.listSelected(ctx, ItemListRequest{
+				Reader: reader, UserID: reader.UserID, WorkspaceID: selection.WorkspaceID,
+				CollectionID: selection.Plan.CollectionID, SubQL: q.QL, OmitDescriptions: true, Pagination: pagination,
+			}, selection)
+		}
+	}
+	return ItemListResult{}, repository.ErrNotFound
 }
 
 // CreateQueue adds a custom queue to a scope and returns the new queue.
@@ -258,7 +320,7 @@ func (s *ItemApplicationService) ReorderQueues(actor AuditActor, workspaceID int
 	return repository.NewQueueRepository(s.db).Reorder(scope.WorkspaceID, scope.CollectionID, ids)
 }
 
-func (s *ItemApplicationService) resolveQueues(ctx context.Context, userID int, scope QueueScope) ([]QueueView, error) {
+func (s *ItemApplicationService) resolveQueues(scope QueueScope) ([]QueueView, error) {
 	rows, err := repository.NewQueueRepository(s.db).ListByScope(scope.WorkspaceID, scope.CollectionID)
 	if err != nil {
 		return nil, err
@@ -312,36 +374,23 @@ func (s *ItemApplicationService) resolveQueues(ctx context.Context, userID int, 
 		})
 	}
 
-	if err := s.fillQueueCounts(ctx, userID, scope, views); err != nil {
-		return nil, err
-	}
 	return views, nil
 }
 
 // fillQueueCounts evaluates every visible queue in one batched COUNT
 // statement. Collection counts use the same saved CQL and accessible workspace
 // scope as the item list shown when a member opens the queue.
-func (s *ItemApplicationService) fillQueueCounts(ctx context.Context, userID int, scope QueueScope, views []QueueView) error {
-	workspaceIDs := []int{scope.WorkspaceID}
-	collectionID := 0
-	if scope.CollectionID != nil {
-		collectionID = *scope.CollectionID
-		ids, err := s.perm.AccessibleWorkspaceIDs(userID)
-		if err != nil {
-			return err
-		}
-		workspaceIDs = ids
-	}
-	if len(workspaceIDs) == 0 {
-		for i := range views {
-			views[i].Count = 0
-		}
+func (s *ItemApplicationService) fillQueueCounts(ctx context.Context, selection ResolvedItemSelection, views []QueueView) error {
+	if selection.Empty {
 		return nil
 	}
+	userID := selection.Plan.Reader.UserID
+	collectionID := selection.Plan.CollectionID
+	outputWorkspaceIDs := selection.WorkspaceIDs
 
 	queries := make([]repository.QueueCountQuery, 0, len(views))
 	for i := range views {
-		resolved, err := s.crud.resolveItemListQLContext(ctx, "", collectionID, views[i].QL, userID, workspaceIDs)
+		resolved, err := s.crud.resolveItemListQLContextWithPolicy(ctx, "", collectionID, views[i].QL, userID, outputWorkspaceIDs, selection.Policy, true)
 		if err != nil {
 			// Only a predicate the QL layer rejects is repairable. Storage or
 			// context failures are real errors, not a reason to tell the user
@@ -355,10 +404,11 @@ func (s *ItemApplicationService) fillQueueCounts(ctx context.Context, userID int
 		}
 		queries = append(queries, repository.QueueCountQuery{
 			Key:     strconv.Itoa(i),
+			Policy:  selection.Policy,
 			Filters: repository.ItemFilters{QLQuery: resolved.sql, QLArgs: resolved.args},
 		})
 	}
-	counts, err := s.crud.repo.CountQLQueries(ctx, workspaceIDs, queries)
+	counts, err := s.crud.repo.CountQLQueries(ctx, outputWorkspaceIDs, queries)
 	if err != nil {
 		return err
 	}
@@ -388,40 +438,6 @@ func (s *ItemApplicationService) queueScope(workspaceID int, collectionID *int) 
 		scope.WorkspaceID = *collection.WorkspaceID
 	}
 	return scope, nil
-}
-
-// authorizeQueueRead mirrors the collection read rule: a private collection is
-// creator-only, and a collection bound to a workspace additionally requires
-// item.view there. A collection that spans workspaces has no single workspace
-// to check.
-func (s *ItemApplicationService) authorizeQueueRead(userID int, scope QueueScope) error {
-	if scope.CollectionID == nil {
-		allowed, err := s.perm.HasWorkspacePermission(userID, scope.WorkspaceID, models.PermissionItemView)
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return repository.ErrNotFound
-		}
-		return nil
-	}
-	collection, err := repository.NewCollectionRepository(s.db).GetByID(*scope.CollectionID)
-	if err != nil {
-		return err
-	}
-	if collection.IsPrivate && (collection.CreatedBy == nil || *collection.CreatedBy != userID) {
-		return repository.ErrNotFound
-	}
-	if collection.WorkspaceID != nil {
-		allowed, err := s.perm.HasWorkspacePermission(userID, *collection.WorkspaceID, models.PermissionItemView)
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return repository.ErrNotFound
-		}
-	}
-	return nil
 }
 
 // authorizeQueueWrite keeps the collection owner as the only author, with the

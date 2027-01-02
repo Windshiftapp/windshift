@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"windshift/internal/auth"
-	"windshift/internal/cql"
 	"windshift/internal/database"
 	"windshift/internal/logger"
 	"windshift/internal/models"
@@ -94,6 +93,12 @@ func itemToSummary(item *models.Item) itemSummaryDTO {
 // list_items
 // ----------------------------------------------------------------------------
 
+func cqlStringLiteral(value string) string {
+	escaped := strings.ReplaceAll(value, `\`, `\\`)
+	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
+	return `"` + escaped + `"`
+}
+
 type listItemsArgs struct {
 	WorkspaceID *int   `json:"workspace_id,omitempty" jsonschema:"Workspace ID. If omitted, queries all accessible workspaces."`
 	StatusID    *int   `json:"status_id,omitempty" jsonschema:"Filter by status ID"`
@@ -125,19 +130,6 @@ func init() {
 		Description: "List work items in one or all accessible workspaces. Filter by status, milestone, iteration, assignee, priority, labels, and more with CQL.",
 		Scopes:      []string{auth.ScopeItemsRead},
 		Run: func(ctx context.Context, env *Env, args listItemsArgs) (any, error) {
-			var wsIDs []int
-			if args.WorkspaceID != nil && *args.WorkspaceID > 0 {
-				if !env.HasWorkspaceAccess(*args.WorkspaceID) {
-					return map[string]string{"error": "workspace not found"}, nil
-				}
-				wsIDs = []int{*args.WorkspaceID}
-			} else {
-				wsIDs = env.AccessibleWorkspaceIDs
-			}
-			if len(wsIDs) == 0 {
-				return listItemsOut{Items: []itemSummaryDTO{}, Total: 0}, nil
-			}
-
 			limit := args.Limit
 			if limit <= 0 {
 				limit = 20
@@ -159,10 +151,8 @@ func init() {
 			}
 
 			var qlParts []string
-			var qlArgs []any
-			if args.Status != "" {
-				qlParts = append(qlParts, "st.name = ?")
-				qlArgs = append(qlArgs, args.Status)
+			if strings.TrimSpace(args.Status) != "" {
+				qlParts = append(qlParts, "status = "+cqlStringLiteral(args.Status))
 			}
 			for _, bound := range []struct {
 				value, expression string
@@ -181,34 +171,10 @@ func init() {
 				if bound.exclusive {
 					date = date.AddDate(0, 0, 1)
 				}
-				args.Filter = strings.TrimSpace(args.Filter)
-				clause := fmt.Sprintf("%s '%s'", bound.expression, date.Format(time.DateOnly))
-				if args.Filter == "" {
-					args.Filter = clause
-				} else {
-					args.Filter = "(" + args.Filter + ") AND " + clause
-				}
+				qlParts = append(qlParts, fmt.Sprintf("%s '%s'", bound.expression, date.Format(time.DateOnly)))
 			}
-			if args.Filter != "" {
-				wsMap := workspaceLookupMap(env.DB)
-				customFieldMap, cfErr := repository.NewItemRepository(env.DB).GetCQLCustomFieldMap()
-				if cfErr != nil {
-					return map[string]string{"error": fmt.Sprintf("failed to build custom field map: %s", cfErr.Error())}, nil
-				}
-				evaluator := cql.NewEvaluator(wsMap, customFieldMap, env.DB.GetDriverName()).WithVisibleWorkspaces(env.AccessibleWorkspaceIDs)
-				resolved := cql.SubstituteFunctions(args.Filter, cql.UserContext(env.UserID))
-				cqlSQL, cqlArgs, err := evaluator.EvaluateToSQL(resolved)
-				if err != nil {
-					return map[string]string{"error": fmt.Sprintf("invalid filter expression: %s", err.Error())}, nil
-				}
-				if cqlSQL != "" {
-					qlParts = append(qlParts, cqlSQL)
-					qlArgs = append(qlArgs, cqlArgs...)
-				}
-			}
-			if len(qlParts) > 0 {
-				filters.QLQuery = strings.Join(qlParts, " AND ")
-				filters.QLArgs = qlArgs
+			if strings.TrimSpace(args.Filter) != "" {
+				qlParts = append(qlParts, "("+args.Filter+")")
 			}
 
 			if args.SortBy == "" {
@@ -219,25 +185,24 @@ func init() {
 			default:
 				return nil, errors.New("unsupported sort_by")
 			}
-			items, total, err := services.NewItemCRUDService(env.DB).List(services.ItemListParams{
-				WorkspaceIDs: wsIDs,
-				Filters:      filters,
-				SortBy:       args.SortBy,
-				SortAsc:      args.Ascending,
-				Pagination:   services.PaginationParams{Limit: limit, Offset: args.Offset},
-			})
+			request := services.ItemListRequest{
+				Reader:           env.readerScope(),
+				UserID:           env.UserID,
+				QL:               strings.Join(qlParts, " AND "),
+				Filters:          filters,
+				SortBy:           args.SortBy,
+				SortAsc:          args.Ascending,
+				Pagination:       services.PaginationParams{Limit: limit, Offset: args.Offset},
+				OmitDescriptions: true,
+			}
+			if args.WorkspaceID != nil && *args.WorkspaceID > 0 {
+				request.WorkspaceID = *args.WorkspaceID
+			}
+			result, err := env.itemApplication().List(ctx, request)
 			if err != nil {
 				return nil, err
 			}
-			if err := repository.NewMilestoneAttachRepository(env.DB).LoadForItemsContext(ctx, items); err != nil {
-				return nil, err
-			}
-
-			out := listItemsOut{Items: make([]itemSummaryDTO, 0, len(items)), Total: total}
-			for _, item := range items {
-				out.Items = append(out.Items, itemToSummary(&item))
-			}
-			return out, nil
+			return listItemsOut{Items: summarizeItems(result.Items), Total: result.Total}, nil
 		},
 	})
 
@@ -296,46 +261,35 @@ func init() {
 			if strings.TrimSpace(args.Query) == "" {
 				return map[string]string{"error": "query is required"}, nil
 			}
-			searchWS := env.AccessibleWorkspaceIDs
-			if len(args.WorkspaceIDs) > 0 {
-				searchWS = nil
-				for _, id := range args.WorkspaceIDs {
-					if env.HasWorkspaceAccess(id) {
-						searchWS = append(searchWS, id)
-					}
-				}
-			}
-			if args.WorkspaceID != nil && *args.WorkspaceID > 0 {
-				if !env.HasWorkspaceAccess(*args.WorkspaceID) {
-					return listItemsOut{Items: []itemSummaryDTO{}, Total: 0}, nil
-				}
-				searchWS = []int{*args.WorkspaceID}
-			}
-			if len(searchWS) == 0 {
-				return listItemsOut{Items: []itemSummaryDTO{}, Total: 0}, nil
-			}
 			limit := args.Limit
 			if limit <= 0 || limit > 100 {
 				limit = 20
 			}
 			if args.Discussions {
+				searchWS := args.WorkspaceIDs
+				if args.WorkspaceID != nil && *args.WorkspaceID > 0 {
+					searchWS = []int{*args.WorkspaceID}
+				}
 				return searchDiscussions(ctx, env, searchWS, args.Query, limit)
 			}
-			items, total, err := services.NewItemCRUDService(env.DB).Search(args.Query, searchWS, services.PaginationParams{Limit: limit})
+			request := services.ItemListRequest{
+				Reader:           env.readerScope(),
+				UserID:           env.UserID,
+				Filters:          repository.ItemSearchFilters(args.Query),
+				Pagination:       services.PaginationParams{Limit: limit},
+				SortBy:           "updated_at",
+				OmitDescriptions: true,
+			}
+			if args.WorkspaceID != nil && *args.WorkspaceID > 0 {
+				request.WorkspaceID = *args.WorkspaceID
+			} else if len(args.WorkspaceIDs) > 0 {
+				request.WorkspaceIDs = append([]int{}, args.WorkspaceIDs...)
+			}
+			result, err := env.itemApplication().List(ctx, request)
 			if err != nil {
 				return nil, err
 			}
-			if err := repository.NewMilestoneAttachRepository(env.DB).LoadForItemsContext(ctx, items); err != nil {
-				return nil, err
-			}
-			out := listItemsOut{Items: make([]itemSummaryDTO, 0, len(items)), Total: total}
-			for _, item := range items {
-				if !env.HasWorkspaceAccess(item.WorkspaceID) {
-					continue
-				}
-				out.Items = append(out.Items, itemToSummary(&item))
-			}
-			return out, nil
+			return listItemsOut{Items: summarizeItems(result.Items), Total: result.Total}, nil
 		},
 	})
 
@@ -813,14 +767,6 @@ func buildUpdateData(env *Env, args updateItemArgs, wsID int) (data map[string]a
 		changed = append(changed, "custom_fields")
 	}
 	return out, changed, nil
-}
-
-func workspaceLookupMap(db database.Database) map[string]int {
-	out, err := repository.NewWorkspaceRepository(db).ListNameKeyToIDMap()
-	if err != nil {
-		return map[string]int{}
-	}
-	return out
 }
 
 // resolveStatusName resolves a status name to an ID, scoped to the statuses

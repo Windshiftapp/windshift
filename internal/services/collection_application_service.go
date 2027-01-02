@@ -124,7 +124,7 @@ func NewCollectionApplicationService(db database.Database, permissions *Permissi
 		publicScope: NewPublicBoardScopeService(db, permissions),
 		categories:  NewEnumService(db, NewCollectionCategoryConfig()),
 		boards:      repository.NewBoardConfigurationRepository(db),
-		items:       NewItemCRUDService(db),
+		items:       NewItemCRUDService(db).WithPermissionService(permissions),
 		workspaces:  NewWorkspaceService(db),
 	}
 	if len(availability) > 0 {
@@ -215,13 +215,26 @@ func (s *CollectionApplicationService) DeleteCategory(actor AuditActor, id int) 
 }
 
 func (s *CollectionApplicationService) List(params CollectionListParams) ([]models.Collection, int, error) {
+	var workspaceIDs []int
+	if params.WorkspaceID != nil {
+		allowed, err := s.permissions.TargetedWorkspaceAllowed(params.UserID, *params.WorkspaceID, models.PermissionItemView, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		if !allowed {
+			return []models.Collection{}, 0, nil
+		}
+		workspaceIDs = []int{*params.WorkspaceID}
+	} else {
+		var err error
+		workspaceIDs, err = s.permissions.AccessibleWorkspaceIDs(params.UserID)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
 	collections, err := s.repository.ListVisibleModels(repository.CollectionListFilter{
 		UserID: params.UserID, WorkspaceID: params.WorkspaceID, CategoryID: params.CategoryID,
 	})
-	if err != nil {
-		return nil, 0, err
-	}
-	workspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(params.UserID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -670,11 +683,11 @@ func (s *CollectionApplicationService) GetBoardConfigurationBootstrap(ctx contex
 	if err != nil {
 		return nil, boardRepositoryError(err)
 	}
-	accessibleWorkspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(userID)
+	policy, err := s.permissions.WorkspacePolicy(userID)
 	if err != nil {
 		return nil, err
 	}
-	referencedWorkspaceIDs, err := s.items.ListDistinctWorkspaceIDsWithQLContext(ctx, collection.QLQuery, accessibleWorkspaceIDs, userID)
+	referencedWorkspaceIDs, err := s.items.listDistinctWorkspaceIDsWithPolicy(ctx, collection.QLQuery, nil, userID, &policy)
 	if err != nil {
 		slog.Warn("board configuration bootstrap: collection CQL workspace projection failed", "collection_id", collection.ID, "error", err)
 		referencedWorkspaceIDs = []int{}
@@ -684,8 +697,14 @@ func (s *CollectionApplicationService) GetBoardConfigurationBootstrap(ctx contex
 		if candidate == nil {
 			candidate = collection.WorkspaceID
 		}
-		if candidate != nil && slices.Contains(accessibleWorkspaceIDs, *candidate) {
-			referencedWorkspaceIDs = []int{*candidate}
+		if candidate != nil {
+			allowed, accessErr := s.permissions.itemPolicyAllowsWorkspace(policy, userID, *candidate)
+			if accessErr != nil {
+				return nil, accessErr
+			}
+			if allowed {
+				referencedWorkspaceIDs = []int{*candidate}
+			}
 		}
 	}
 	statuses, err := s.workspaces.GetStatusesForWorkspaces(referencedWorkspaceIDs)

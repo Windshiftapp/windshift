@@ -5,11 +5,26 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"windshift/internal/queryauth"
 )
 
 // Evaluator evaluates QL queries against SQL database
 type Evaluator struct {
 	sqlGenerator *SQLGenerator
+}
+
+// LinkEndpointScopes resolves non-item permissions only when a linking field
+// needs them. Nested item queries share the same request-scoped lookups.
+type LinkEndpointScopes struct {
+	AssetSets      func() (queryauth.AssetSetPolicy, error)
+	TestWorkspaces func() (queryauth.WorkspacePolicy, error)
+}
+
+func (e *Evaluator) WithLinkEndpointScopes(scopes LinkEndpointScopes) *Evaluator {
+	local := *e.sqlGenerator
+	local.linkScopes = scopes
+	return &Evaluator{sqlGenerator: &local}
 }
 
 // NewEvaluator creates a new QL evaluator. customFieldMap may be nil; when nil
@@ -54,9 +69,36 @@ func evaluateQL(cqlQuery string, gen *SQLGenerator) (string, []any, error) { //n
 	return evaluateQLAt(cqlQuery, gen, time.Now().UTC())
 }
 
+func evaluateCompiledQLAt(cqlQuery string, gen *SQLGenerator, evaluationTime time.Time) (queryauth.CompiledFilter, error) {
+	if strings.TrimSpace(cqlQuery) == "" {
+		return queryauth.NewCompiledFilter("", nil), nil
+	}
+	tokenizer := NewTokenizer(cqlQuery)
+	tokens, err := tokenizer.Tokenize()
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("tokenization error: %w", err)
+	}
+	parser := NewParser(tokens)
+	ast, err := parser.Parse()
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("parse error: %w", err)
+	}
+	sqlStr, args, relations, err := gen.GenerateSQLAtWithRelations(ast, evaluationTime)
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("SQL generation error: %w", err)
+	}
+	return queryauth.NewCompiledFilter(sqlStr, args, relations...), nil
+}
+
 // EvaluateToSQL converts a QL query string to SQL WHERE clause
 func (e *Evaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) { //nolint:gocritic // unnamedResult
 	return evaluateQL(cqlQuery, e.sqlGenerator)
+}
+
+// EvaluateCompiled converts a QL query into SQL, bound arguments and the
+// authorization relations the SQL references.
+func (e *Evaluator) EvaluateCompiled(cqlQuery string) (queryauth.CompiledFilter, error) {
+	return evaluateCompiledQLAt(cqlQuery, e.sqlGenerator, time.Now().UTC())
 }
 
 // WithVisibleWorkspaces limits parent lookups and nested childrenOf() and
@@ -66,6 +108,26 @@ func (e *Evaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) { //no
 func (e *Evaluator) WithVisibleWorkspaces(workspaceIDs []int) *Evaluator {
 	local := *e.sqlGenerator
 	local.itemWorkspaceScope = append([]int{}, workspaceIDs...)
+	local.itemWorkspaceRelation = queryauth.RelationRef{}
+	return &Evaluator{sqlGenerator: &local}
+}
+
+// WithWorkspaceRelation limits outer, nested, recursive and parent item reads
+// to a repository-supplied workspace-policy relation.
+func (e *Evaluator) WithWorkspaceRelation(relation queryauth.RelationRef) *Evaluator {
+	local := *e.sqlGenerator
+	local.itemWorkspaceRelation = relation
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceScope = nil
+	return &Evaluator{sqlGenerator: &local}
+}
+
+// WithAssetSetRelation records the asset-set policy relation used when a
+// linking custom-field predicate references asset endpoints.
+func (e *Evaluator) WithAssetSetRelation(relation queryauth.RelationRef) *Evaluator {
+	local := *e.sqlGenerator
+	local.assetSetRelation = relation
+	local.assetSetScoped = relation.Valid()
 	return &Evaluator{sqlGenerator: &local}
 }
 
@@ -75,12 +137,31 @@ type AssetEvaluator struct {
 	workspaceMap map[string]int // For linkedOf() inner queries against items
 }
 
+func (e *AssetEvaluator) WithLinkEndpointScopes(scopes LinkEndpointScopes) *AssetEvaluator {
+	local := *e.sqlGenerator
+	local.linkScopes = scopes
+	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
+}
+
 // WithItemWorkspaceScope restricts all inner item queries, including nested
 // functions. An empty scope permits no items. The original evaluator is unchanged.
 func (e *AssetEvaluator) WithItemWorkspaceScope(workspaceIDs []int) *AssetEvaluator {
 	local := *e.sqlGenerator
 	local.itemWorkspaceScoped = true
 	local.itemWorkspaceScope = slices.Clone(workspaceIDs)
+	local.itemWorkspaceRelation = queryauth.RelationRef{}
+	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
+}
+
+// WithRelationPolicy limits nested item reads to workspaceRelation and outer
+// asset reads to assetSetRelation.
+func (e *AssetEvaluator) WithRelationPolicy(workspaceRelation, assetSetRelation queryauth.RelationRef) *AssetEvaluator {
+	local := *e.sqlGenerator
+	local.itemWorkspaceRelation = workspaceRelation
+	local.itemWorkspaceScoped = true
+	local.itemWorkspaceScope = nil
+	local.assetSetRelation = assetSetRelation
+	local.assetSetScoped = true
 	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
 }
 
@@ -151,4 +232,12 @@ func (e *AssetEvaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) {
 	local := *e.sqlGenerator
 	local.workspaceMap = e.workspaceMap
 	return evaluateQL(cqlQuery, &local)
+}
+
+// EvaluateCompiled converts an asset QL query into SQL, bound arguments and
+// the authorization relations the SQL references.
+func (e *AssetEvaluator) EvaluateCompiled(cqlQuery string) (queryauth.CompiledFilter, error) {
+	local := *e.sqlGenerator
+	local.workspaceMap = e.workspaceMap
+	return evaluateCompiledQLAt(cqlQuery, &local, time.Now().UTC())
 }

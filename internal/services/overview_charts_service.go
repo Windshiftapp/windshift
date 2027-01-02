@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
@@ -26,15 +25,12 @@ func (s *ItemApplicationService) OverviewCharts(ctx context.Context, q OverviewC
 		!q.From.Equal(q.From.UTC().Truncate(24*time.Hour)) || !q.To.Equal(q.To.UTC().Truncate(24*time.Hour)) {
 		return nil, ErrOverviewChartRange
 	}
-	if err := s.authorizeQueueRead(q.UserID, QueueScope{WorkspaceID: q.WorkspaceID}); err != nil {
+	allowed, err := s.perm.TargetedWorkspaceAllowed(q.UserID, q.WorkspaceID, models.PermissionItemView, false)
+	if err != nil {
 		return nil, err
 	}
-	var exists int
-	if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM workspaces WHERE id = ? AND active = true", q.WorkspaceID).Scan(&exists); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, repository.ErrNotFound
-		}
-		return nil, err
+	if !allowed {
+		return nil, repository.ErrNotFound
 	}
 	var resolved resolvedItemListQL
 	if q.CollectionID != nil {
@@ -45,8 +41,8 @@ func (s *ItemApplicationService) OverviewCharts(ctx context.Context, q OverviewC
 		if collection.WorkspaceID == nil || *collection.WorkspaceID != q.WorkspaceID {
 			return nil, repository.ErrNotFound
 		}
-		if err := s.authorizeQueueRead(q.UserID, QueueScope{WorkspaceID: q.WorkspaceID, CollectionID: q.CollectionID}); err != nil {
-			return nil, err
+		if collection.IsPrivate && (collection.CreatedBy == nil || *collection.CreatedBy != q.UserID) {
+			return nil, repository.ErrNotFound
 		}
 		resolved, err = s.crud.resolveItemListQLContext(ctx, collection.QLQuery, 0, "", q.UserID, []int{q.WorkspaceID})
 		if err != nil {
@@ -55,6 +51,7 @@ func (s *ItemApplicationService) OverviewCharts(ctx context.Context, q OverviewC
 	}
 	buckets, err := s.items.OverviewChartBuckets(ctx, repository.OverviewChartQuery{
 		WorkspaceID: q.WorkspaceID, FilterSQL: resolved.sql, FilterArgs: resolved.args,
+		Filter: resolved.filter, Policy: resolved.policy,
 		From: q.From, To: q.To, Created: q.Created, Completed: q.Completed,
 	})
 	if err != nil {

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"windshift/internal/cql"
+	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/services"
 )
@@ -97,7 +99,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			collectionWorkspaceID, collectionQuery, err := h.repo.GetCollectionQuery(collectionID)
+			collection, err := repository.NewCollectionRepository(h.db).GetByID(collectionID)
 			if errors.Is(err, repository.ErrNotFound) {
 				respondNotFound(w, r, "collection")
 				return
@@ -106,20 +108,23 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 				respondInternalError(w, r, err)
 				return
 			}
-
-			if collectionWorkspaceID != nil && *collectionWorkspaceID != int64(workspaceID) {
+			if collection.IsPrivate && (collection.CreatedBy == nil || *collection.CreatedBy != authUser.ID) {
+				respondNotFound(w, r, "collection")
+				return
+			}
+			if collection.WorkspaceID != nil && *collection.WorkspaceID != workspaceID {
 				respondBadRequest(w, r, "Collection does not belong to this workspace")
 				return
 			}
-
-			if strings.TrimSpace(collectionQuery) != "" {
-				vqlQuery = collectionQuery
+			if strings.TrimSpace(collection.QLQuery) != "" {
+				vqlQuery = collection.QLQuery
 			}
 		}
 	}
 
 	var filterSQL string
 	var filterArgs []any
+	var statsPolicy *queryauth.WorkspacePolicy
 	if strings.TrimSpace(vqlQuery) != "" {
 		workspaceMap, err := h.buildWorkspaceMap()
 		if err != nil {
@@ -131,12 +136,18 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 			respondInternalError(w, r, cfErr)
 			return
 		}
-		visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(authUser.ID)
-		if err != nil {
-			respondInternalError(w, r, err)
-			return
+		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName())
+		if h.permissionService != nil {
+			policy, policyErr := h.permissionService.ResolveEffectiveWorkspacePolicy(
+				services.ReaderScope{UserID: authUser.ID}, models.PermissionItemView, false)
+			if policyErr != nil {
+				respondInternalError(w, r, policyErr)
+				return
+			}
+			evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation()).
+				WithLinkEndpointScopes(h.permissionService.LinkEndpointScopes(r.Context(), authUser.ID, policy))
+			statsPolicy = policy
 		}
-		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithVisibleWorkspaces(visibleWorkspaceIDs)
 		resolvedQuery := cql.SubstituteFunctions(vqlQuery, cql.UserContext(authUser.ID))
 		filterSQL, filterArgs, err = evaluator.EvaluateToSQL(resolvedQuery)
 		if err != nil {
@@ -165,7 +176,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	// for NULL handling, filter composition, and since-window lives in one
 	// place.
 	sinceCutoff := time.Now().AddDate(0, 0, -30)
-	itemStats, err := repository.NewItemRepository(h.db).ComputeWorkspaceItemStats(workspaceID, filterSQL, filterArgs, sinceCutoff)
+	itemStats, err := repository.NewItemRepository(h.db).ComputeWorkspaceItemStats(workspaceID, filterSQL, filterArgs, sinceCutoff, statsPolicy)
 	if err != nil {
 		respondInternalError(w, r, err)
 		return
@@ -221,7 +232,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7. Load milestone progress for active milestones referenced in this workspace
-	if repoProgress, mpErr := repository.NewPlanningRepository(h.db).GetWorkspaceMilestoneProgress(workspaceID, filterSQL, filterArgs); mpErr == nil {
+	if repoProgress, mpErr := repository.NewPlanningRepository(h.db).GetWorkspaceMilestoneProgress(workspaceID, filterSQL, filterArgs, statsPolicy); mpErr == nil {
 		milestoneProgress := make([]MilestoneStatusProgress, len(repoProgress))
 		for i, rp := range repoProgress {
 			breakdowns := make([]MilestoneStatusBreakdown, len(rp.StatusBreakdown))

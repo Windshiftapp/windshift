@@ -50,7 +50,7 @@ func NewItemHandler(db database.Database, permissionService *services.Permission
 	return &ItemHandler{
 		db: db, permissionService: permissionService, authz: authz.New(db, permissionService),
 		itemCache: itemCache, activityTracker: activityTracker,
-		itemCRUD: services.NewItemCRUDService(db), itemCreation: services.NewItemCreationService(db, permissionService),
+		itemCRUD: services.NewItemCRUDService(db).WithPermissionService(permissionService), itemCreation: services.NewItemCreationService(db, permissionService),
 		itemUpdate: itemUpdate, itemDeletion: itemDeletion,
 	}
 }

@@ -34,6 +34,9 @@ type ItemIssueSync interface {
 }
 
 type ItemListRequest struct {
+	// Reader carries the trusted execution grant separately from output
+	// filters. WorkspaceIDs below is a requested output filter, not a grant.
+	Reader             ReaderScope
 	WorkspaceIDs       []int
 	UserID             int
 	WorkspaceID        int
@@ -97,7 +100,7 @@ func NewItemApplicationService(
 	return &ItemApplicationService{
 		db:        db,
 		items:     repository.NewItemRepository(db),
-		crud:      NewItemCRUDService(db),
+		crud:      NewItemCRUDService(db).WithPermissionService(perm),
 		perm:      perm,
 		create:    create,
 		update:    update,
@@ -224,6 +227,7 @@ type ItemTypeChangeInput struct {
 }
 
 type ItemBacklogRequest struct {
+	Reader                            ReaderScope
 	UserID, WorkspaceID, CollectionID int
 	QL, SubQL                         string
 	Search                            string
@@ -234,6 +238,7 @@ type ItemBacklogRequest struct {
 }
 
 type ItemChangesRequest struct {
+	Reader                            ReaderScope
 	UserID, WorkspaceID, CollectionID int
 	Since                             int64
 	SinceProvided                     bool
@@ -274,36 +279,6 @@ func (s *ItemApplicationService) WithReads(activity *ActivityTracker, approvals 
 	return s
 }
 
-func (s *ItemApplicationService) authorizedItemList(request ItemListRequest) (ListWithQLParams, error) {
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
-	if err != nil {
-		return ListWithQLParams{}, err
-	}
-	parentWorkspaceIDs := workspaceIDs
-	if len(request.WorkspaceIDs) > 0 {
-		workspaceIDs = slices.DeleteFunc(slices.Clone(workspaceIDs), func(id int) bool {
-			return !slices.Contains(request.WorkspaceIDs, id)
-		})
-	}
-	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return ListWithQLParams{}, err
-	}
-	if request.ExcludePersonal {
-		workspaceIDs, err = repository.FilterSharedWorkspaceIDs(s.db, workspaceIDs)
-		if err != nil {
-			return ListWithQLParams{}, err
-		}
-	}
-	return ListWithQLParams{
-		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID,
-		QLQuery: request.QL, SubQLQuery: request.SubQL,
-		WorkspaceIDs: workspaceIDs, ParentWorkspaceIDs: parentWorkspaceIDs, UserID: request.UserID,
-		Filters: request.Filters, Pagination: request.Pagination,
-		SortBy: request.SortBy, SortAsc: request.SortAsc,
-		OmitDescriptions: request.OmitDescriptions,
-	}, nil
-}
-
 // Search runs the authorized item list with the search-specific query budget and outcome counters.
 func (s *ItemApplicationService) Search(ctx context.Context, request ItemListRequest, timeout time.Duration) (ItemListResult, error) {
 	if timeout <= 0 {
@@ -317,42 +292,50 @@ func (s *ItemApplicationService) Search(ctx context.Context, request ItemListReq
 }
 
 func (s *ItemApplicationService) List(ctx context.Context, request ItemListRequest) (ItemListResult, error) {
-	p, script := ActionScriptProvenanceFrom(ctx)
-	if script {
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
+	}
+	if p, script := ActionScriptProvenanceFrom(ctx); script {
 		if p.WorkspaceID <= 0 || request.CollectionID != 0 || (request.WorkspaceID != 0 && request.WorkspaceID != p.WorkspaceID) ||
 			slices.ContainsFunc(request.WorkspaceIDs, func(id int) bool { return id != p.WorkspaceID }) {
 			return ItemListResult{}, repository.ErrNotFound
 		}
+		if reader.WorkspaceIDs != nil && !slices.Contains(reader.WorkspaceIDs, p.WorkspaceID) {
+			return ItemListResult{}, repository.ErrNotFound
+		}
+		reader.WorkspaceIDs = []int{p.WorkspaceID}
 		request.WorkspaceID = p.WorkspaceID
-		request.WorkspaceIDs = []int{p.WorkspaceID}
+		request.WorkspaceIDs = nil
 	}
-	params, err := s.authorizedItemList(request)
+	resolved, err := s.ResolveItemSelection(ctx, ItemSelectionRequestFromList(request, reader))
 	if err != nil {
 		return ItemListResult{}, err
 	}
-	if script {
-		params.ParentWorkspaceIDs = params.WorkspaceIDs
-	}
-	workspaceIDs := params.WorkspaceIDs
-	if len(workspaceIDs) == 0 {
+	if resolved.Empty {
 		return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
 	}
+	return s.listSelected(ctx, request, resolved)
+}
+
+func (s *ItemApplicationService) listSelected(ctx context.Context, request ItemListRequest, resolved ResolvedItemSelection) (ItemListResult, error) {
+	params := ListWithQLParamsForSelection(request, resolved)
 	page, err := s.crud.ListWithQLPageContext(ctx, params)
 	if err != nil {
 		return ItemListResult{}, err
 	}
-	if err := s.enrich(ctx, request.UserID, page.Items); err != nil {
+	if err := s.enrich(ctx, params.UserID, page.Items); err != nil {
 		return ItemListResult{}, err
 	}
 	if request.IncludeHasChildren {
-		if err := s.decorateHasChildren(ctx, workspaceIDs, page.Items); err != nil {
+		if err := s.decorateHasChildrenWithSelection(ctx, resolved, page.Items); err != nil {
 			return ItemListResult{}, err
 		}
 	}
 
 	var watermark int64
 	if request.IncludeWatermark {
-		watermark, err = repository.NewItemChangeRepository(s.db).CurrentWatermark(workspaceIDs, request.WorkspaceID)
+		watermark, err = repository.NewItemChangeRepository(s.db).CurrentWatermarkPolicy(resolved.Policy, resolved.WorkspaceID)
 		if err != nil {
 			return ItemListResult{}, err
 		}
@@ -363,10 +346,9 @@ func (s *ItemApplicationService) List(ctx context.Context, request ItemListReque
 	}, nil
 }
 
-// decorateHasChildren sets HasChildren on the page rows from one batched,
-// permission-scoped lookup so a hierarchy view can render expanders before it
-// loads any subtree.
-func (s *ItemApplicationService) decorateHasChildren(ctx context.Context, workspaceIDs []int, items []models.Item) error {
+// decorateHasChildrenWithSelection sets HasChildren from one batched,
+// permission-scoped lookup using the resolved selection policy.
+func (s *ItemApplicationService) decorateHasChildrenWithSelection(ctx context.Context, selection ResolvedItemSelection, items []models.Item) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -374,7 +356,7 @@ func (s *ItemApplicationService) decorateHasChildren(ctx context.Context, worksp
 	for _, item := range items {
 		ids = append(ids, item.ID)
 	}
-	withChildren, err := s.items.HasChildrenByItemIDContext(ctx, ids, workspaceIDs)
+	withChildren, err := s.items.HasChildrenByItemIDWithPolicyContext(ctx, ids, selection.WorkspaceIDs, selection.Policy)
 	if err != nil {
 		return err
 	}
@@ -390,6 +372,7 @@ func (s *ItemApplicationService) decorateHasChildren(ctx context.Context, worksp
 // level-scoped base page. The collection/QL scope is resolved server-side, so
 // the caller cannot widen it.
 type ItemHierarchyRequest struct {
+	Reader        ReaderScope
 	UserID        int
 	WorkspaceID   int
 	CollectionID  int
@@ -402,27 +385,36 @@ type ItemHierarchyRequest struct {
 }
 
 // Hierarchy returns the matching descendants of each requested root, grouped by
-// root. Items the caller cannot view are excluded by the repository scope.
+// root. Items the caller cannot view are excluded at the root and every
+// recursive hop before ranking and totals.
 func (s *ItemApplicationService) Hierarchy(ctx context.Context, request ItemHierarchyRequest) ([]repository.HierarchyRootGroup, error) {
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
+	}
+	selection, err := s.ResolveItemSelection(ctx, ItemSelectionInput{
+		UnknownFootprint: true,
+		Reader:           reader,
+		WorkspaceID:      request.WorkspaceID,
+		CollectionID:     request.CollectionID,
+		QL:               request.QL,
+		SubQL:            request.SubQL,
+	})
 	if err != nil {
 		return nil, err
 	}
-	if request.WorkspaceID > 0 {
-		workspaceIDs = slices.DeleteFunc(workspaceIDs, func(id int) bool {
-			return id != request.WorkspaceID
-		})
-	}
-	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return nil, err
+	if selection.Empty {
+		return []repository.HierarchyRootGroup{}, nil
 	}
 	groups, err := s.crud.HierarchyDescendantsContext(ctx, HierarchyListParams{
 		WorkspaceID:      request.WorkspaceID,
 		CollectionID:     request.CollectionID,
 		QLQuery:          request.QL,
 		SubQLQuery:       request.SubQL,
-		WorkspaceIDs:     workspaceIDs,
-		UserID:           request.UserID,
+		WorkspaceIDs:     selection.WorkspaceIDs,
+		UserID:           reader.UserID,
+		Policy:           selection.Policy,
+		PolicyProvided:   true,
 		RootIDs:          request.RootIDs,
 		MaxDepth:         request.MaxDepth,
 		PerRootLimit:     request.PerRootLimit,
@@ -432,35 +424,28 @@ func (s *ItemApplicationService) Hierarchy(ctx context.Context, request ItemHier
 	if err != nil {
 		return nil, err
 	}
-	return s.decorateHierarchyGroups(ctx, request.UserID, workspaceIDs, groups)
-}
-
-// decorateHierarchyGroups enriches every returned descendant and marks
-// HasChildren so deeper expanders render without another round trip.
-func (s *ItemApplicationService) decorateHierarchyGroups(ctx context.Context, userID int, workspaceIDs []int, groups []repository.HierarchyRootGroup) ([]repository.HierarchyRootGroup, error) {
 	flat := make([]models.Item, 0)
 	for _, group := range groups {
 		for _, entry := range group.Items {
 			flat = append(flat, entry.Item)
 		}
 	}
-	if len(flat) == 0 {
-		return groups, nil
-	}
-	if err := s.enrich(ctx, userID, flat); err != nil {
-		return nil, err
-	}
-	if err := s.decorateHasChildren(ctx, workspaceIDs, flat); err != nil {
-		return nil, err
-	}
-	enriched := make(map[int]models.Item, len(flat))
-	for _, item := range flat {
-		enriched[item.ID] = item
-	}
-	for gi := range groups {
-		for ii := range groups[gi].Items {
-			if item, ok := enriched[groups[gi].Items[ii].ID]; ok {
-				groups[gi].Items[ii].Item = item
+	if len(flat) > 0 {
+		if err := s.enrich(ctx, reader.UserID, flat); err != nil {
+			return nil, err
+		}
+		if err := s.decorateHasChildrenWithSelection(ctx, selection, flat); err != nil {
+			return nil, err
+		}
+		byID := make(map[int]models.Item, len(flat))
+		for _, item := range flat {
+			byID[item.ID] = item
+		}
+		for gi := range groups {
+			for ii := range groups[gi].Items {
+				if item, ok := byID[groups[gi].Items[ii].ID]; ok {
+					groups[gi].Items[ii].Item = item
+				}
 			}
 		}
 	}
@@ -470,30 +455,19 @@ func (s *ItemApplicationService) decorateHierarchyGroups(ctx context.Context, us
 // LevelCounts returns the filtered item count per item-type hierarchy level,
 // backing the level picker's counts and default selection.
 func (s *ItemApplicationService) LevelCounts(ctx context.Context, request ItemListRequest) ([]repository.HierarchyLevelCount, error) {
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
+	}
+	selection, err := s.ResolveItemSelection(ctx, ItemSelectionRequestFromList(request, reader))
 	if err != nil {
 		return nil, err
 	}
-	if request.WorkspaceID > 0 {
-		workspaceIDs = slices.DeleteFunc(workspaceIDs, func(id int) bool {
-			return id != request.WorkspaceID
-		})
-	}
-	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return nil, err
-	}
-	if len(workspaceIDs) == 0 {
+	if selection.Empty {
 		return []repository.HierarchyLevelCount{}, nil
 	}
-	return s.crud.LevelCountsContext(ctx, ListWithQLParams{
-		WorkspaceID:  request.WorkspaceID,
-		CollectionID: request.CollectionID,
-		QLQuery:      request.QL,
-		SubQLQuery:   request.SubQL,
-		WorkspaceIDs: workspaceIDs,
-		UserID:       request.UserID,
-		Filters:      request.Filters,
-	})
+	params := ListWithQLParamsForSelection(request, selection)
+	return s.crud.LevelCountsContext(ctx, params)
 }
 
 func (s *ItemApplicationService) requireCollectionRead(userID, collectionID int, workspaceIDs []int) error {
@@ -517,40 +491,46 @@ func (s *ItemApplicationService) requireCollectionRead(userID, collectionID int,
 }
 
 func (s *ItemApplicationService) Backlog(ctx context.Context, request ItemBacklogRequest) (ItemListResult, error) {
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
-	if err != nil {
-		return ItemListResult{}, err
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
 	}
-	if request.ExcludePersonal {
-		workspaceIDs, err = repository.FilterSharedWorkspaceIDs(s.db, workspaceIDs)
-		if err != nil {
-			return ItemListResult{}, err
-		}
-		if request.WorkspaceID > 0 && !slices.Contains(workspaceIDs, request.WorkspaceID) {
-			// An explicitly targeted personal workspace yields no backlog.
-			return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
-		}
-	}
-	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return ItemListResult{}, err
-	}
-	if len(workspaceIDs) == 0 {
-		return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
-	}
-	items, total, err := s.crud.GetBacklogItemsContext(ctx, BacklogParams{
-		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID,
-		QLQuery: request.QL, SubQLQuery: request.SubQL, SearchQuery: request.Search, WorkspaceIDs: workspaceIDs,
-		UserID: request.UserID, Pagination: request.Pagination, OmitDescriptions: request.OmitDescriptions,
+	selection, err := s.ResolveItemSelection(ctx, ItemSelectionInput{
+		Reader:          reader,
+		WorkspaceID:     request.WorkspaceID,
+		CollectionID:    request.CollectionID,
+		QL:              request.QL,
+		SubQL:           request.SubQL,
+		Filters:         ItemFilters{SearchQuery: request.Search},
+		ExcludePersonal: request.ExcludePersonal,
 	})
 	if err != nil {
 		return ItemListResult{}, err
 	}
-	if err := s.enrich(ctx, request.UserID, items); err != nil {
+	if selection.Empty {
+		return ItemListResult{Items: []models.Item{}, SortableFields: repository.SystemSortableFieldKeys()}, nil
+	}
+	backlogParams := BacklogParams{
+		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID,
+		QLQuery: request.QL, SubQLQuery: request.SubQL, SearchQuery: request.Search, WorkspaceIDs: selection.WorkspaceIDs,
+		Policy: selection.Policy, PolicyProvided: true,
+		UserID: reader.UserID, Pagination: request.Pagination, OmitDescriptions: request.OmitDescriptions,
+	}
+	if selection.Plan.Path == ItemSelectionPathA {
+		backlogParams.WorkspaceID = selection.WorkspaceID
+		backlogParams.WorkspaceIDs = []int{selection.WorkspaceID}
+		backlogParams.TargetValidated = true
+	}
+	items, total, err := s.crud.GetBacklogItemsContext(ctx, backlogParams)
+	if err != nil {
+		return ItemListResult{}, err
+	}
+	if err := s.enrich(ctx, reader.UserID, items); err != nil {
 		return ItemListResult{}, err
 	}
 	var watermark int64
 	if request.IncludeWatermark {
-		watermark, err = repository.NewItemChangeRepository(s.db).CurrentWatermark(workspaceIDs, request.WorkspaceID)
+		watermark, err = repository.NewItemChangeRepository(s.db).CurrentWatermarkPolicy(selection.Policy, selection.WorkspaceID)
 		if err != nil {
 			return ItemListResult{}, err
 		}
@@ -559,33 +539,31 @@ func (s *ItemApplicationService) Backlog(ctx context.Context, request ItemBacklo
 }
 
 func (s *ItemApplicationService) Changes(ctx context.Context, request ItemChangesRequest) (ItemChangesResult, error) {
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(request.UserID)
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
+	}
+	selection, err := s.ResolveItemSelection(ctx, ItemSelectionInput{
+		Reader:          reader,
+		WorkspaceID:     request.WorkspaceID,
+		CollectionID:    request.CollectionID,
+		SubQL:           request.SubQL,
+		ExcludePersonal: request.ExcludePersonal,
+	})
 	if err != nil {
 		return ItemChangesResult{}, err
 	}
-	if request.ExcludePersonal {
-		workspaceIDs, err = repository.FilterSharedWorkspaceIDs(s.db, workspaceIDs)
-		if err != nil {
-			return ItemChangesResult{}, err
-		}
-		if request.WorkspaceID > 0 && !slices.Contains(workspaceIDs, request.WorkspaceID) {
-			// An explicitly targeted personal workspace yields no window.
-			return ItemChangesResult{ChangedItemIDs: []int{}, RemovedItemIDs: []int{}}, nil
-		}
-	}
-	if err := s.requireCollectionRead(request.UserID, request.CollectionID, workspaceIDs); err != nil {
-		return ItemChangesResult{}, err
-	}
 	result := ItemChangesResult{ChangedItemIDs: []int{}, RemovedItemIDs: []int{}}
-	if len(workspaceIDs) == 0 {
+	if selection.Empty {
 		return result, nil
 	}
-	if request.WorkspaceID > 0 {
-		if err := s.require(request.UserID, request.WorkspaceID, models.PermissionItemView); err != nil {
-			return ItemChangesResult{}, err
-		}
-	}
 	changes := repository.NewItemChangeRepository(s.db)
+	watermark := func() (int64, error) {
+		if selection.Policy != nil {
+			return changes.StableCurrentWatermarkPolicy(selection.Policy, request.WorkspaceID)
+		}
+		return changes.StableCurrentWatermark(selection.WorkspaceIDs, request.WorkspaceID)
+	}
 	if request.CollectionID > 0 {
 		exists, err := changes.CollectionExistsInWorkspace(request.CollectionID, request.WorkspaceID)
 		if err != nil {
@@ -598,7 +576,7 @@ func (s *ItemApplicationService) Changes(ctx context.Context, request ItemChange
 	if request.Since < 0 || request.Through < 0 || (request.ThroughProvided && request.Through < request.Since) || request.Limit < 0 || request.Limit > 500 {
 		return ItemChangesResult{}, &validation.ValidationError{Field: "since", Message: "invalid item change window"}
 	}
-	result.Watermark, err = changes.StableCurrentWatermark(workspaceIDs, request.WorkspaceID)
+	result.Watermark, err = watermark()
 	if err != nil {
 		return ItemChangesResult{}, err
 	}
@@ -618,7 +596,12 @@ func (s *ItemApplicationService) Changes(ctx context.Context, request ItemChange
 	if limit == 0 {
 		limit = 500
 	}
-	entries, err := changes.QueryPage(workspaceIDs, request.WorkspaceID, request.Since, result.Watermark, limit+1)
+	var entries []repository.ItemChangeEvent
+	if selection.Policy != nil {
+		entries, err = changes.QueryPagePolicy(selection.Policy, request.WorkspaceID, request.Since, result.Watermark, limit+1)
+	} else {
+		entries, err = changes.QueryPage(selection.WorkspaceIDs, request.WorkspaceID, request.Since, result.Watermark, limit+1)
+	}
 	if err != nil {
 		return ItemChangesResult{}, err
 	}
@@ -626,7 +609,6 @@ func (s *ItemApplicationService) Changes(ctx context.Context, request ItemChange
 		result.HasMore = true
 		entries = entries[:limit]
 		result.NextCursor = entries[len(entries)-1].Cursor
-		// Existing clients omit limit and advance directly to watermark.
 		if request.Limit == 0 {
 			result.RequiresFullReload, result.MembershipDirty = true, true
 			return result, nil
@@ -651,10 +633,7 @@ func (s *ItemApplicationService) Changes(ctx context.Context, request ItemChange
 		seenCandidate[entry.ItemID] = true
 		candidates = append(candidates, entry.ItemID)
 	}
-	// Resolve visibility for every changed item in one query. Sustained
-	// activity can carry hundreds of entries, and a per-item list pipeline here
-	// costs a count plus a hydrated-detail query per entry.
-	visible, err := s.itemsVisibleInDelta(ctx, request, workspaceIDs, candidates)
+	visible, err := s.itemsVisibleInDelta(ctx, request, selection, candidates)
 	if err != nil {
 		return ItemChangesResult{}, err
 	}
@@ -2507,16 +2486,23 @@ func unwrapItemPermission(err error) error {
 // itemsVisibleInDelta resolves, for the given candidate ids, which are still
 // visible under the caller's workspace and collection scope. One list query
 // covers the whole batch.
-func (s *ItemApplicationService) itemsVisibleInDelta(ctx context.Context, request ItemChangesRequest, workspaceIDs, itemIDs []int) (map[int]bool, error) {
+func (s *ItemApplicationService) itemsVisibleInDelta(ctx context.Context, request ItemChangesRequest, selection ResolvedItemSelection, itemIDs []int) (map[int]bool, error) {
 	visible := make(map[int]bool, len(itemIDs))
 	if len(itemIDs) == 0 {
 		return visible, nil
 	}
-	items, _, err := s.crud.ListWithQLContext(ctx, ListWithQLParams{
+	params := ListWithQLParams{
 		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID, SubQLQuery: request.SubQL,
-		WorkspaceIDs: workspaceIDs, UserID: request.UserID, Filters: ItemFilters{ItemIDs: itemIDs},
+		WorkspaceIDs: selection.WorkspaceIDs, UserID: selection.Plan.Reader.UserID, Filters: ItemFilters{ItemIDs: itemIDs},
 		Pagination: PaginationParams{Limit: len(itemIDs)},
-	})
+		Policy:     selection.Policy, PolicyProvided: true,
+	}
+	if selection.Plan.Path == ItemSelectionPathA {
+		params.WorkspaceID = selection.WorkspaceID
+		params.WorkspaceIDs = []int{selection.WorkspaceID}
+		params.TargetValidated = true
+	}
+	items, _, err := s.crud.ListWithQLContext(ctx, params)
 	if errors.Is(err, ErrCollectionNotFound) {
 		return visible, nil
 	}

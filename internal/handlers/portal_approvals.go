@@ -192,14 +192,6 @@ func (h *PortalHandler) requirePortalApprovalActor(w http.ResponseWriter, r *htt
 func (h *PortalHandler) portalApprovalActorFromRequest(r *http.Request) (portalApprovalActor, error) {
 	internalUserID, customerID := h.getAuthFromContext(r)
 	actor := portalApprovalActor{userID: internalUserID, customerID: customerID}
-	if internalUserID != nil && customerID == nil {
-		cid, err := h.portalService.GetCustomerIDForUser(r.Context(), *internalUserID)
-		if err == nil && cid > 0 {
-			actor.customerID = &cid
-		} else if err != nil && !errors.Is(err, services.ErrPortalCustomerNotFound) {
-			return portalApprovalActor{}, err
-		}
-	}
 	if actor.userID == nil && actor.customerID == nil {
 		return portalApprovalActor{}, errPortalApprovalActorUnauthorized
 	}

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"windshift/internal/auth"
@@ -21,6 +22,7 @@ import (
 	"windshift/internal/middleware"
 	"windshift/internal/models"
 	"windshift/internal/plugins"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/restapi"
 	"windshift/internal/sanitize"
@@ -54,6 +56,7 @@ type PortalHandler struct {
 	publication          *services.KnowledgePublicationService
 	kbSignals            *services.KBSignalService
 	channelService       *services.ChannelService
+	permissionService    *services.PermissionService
 }
 
 // SetKnowledgePublicationService wires the resolver for workspace pages
@@ -122,6 +125,12 @@ func (h *PortalHandler) SetChannelService(s *services.ChannelService) {
 	h.channelService = s
 }
 
+// SetPermissionService wires workspace access lookups for portal CQL nested
+// item queries.
+func (h *PortalHandler) SetPermissionService(s *services.PermissionService) {
+	h.permissionService = s
+}
+
 // getClientIP extracts the client IP with proxy validation
 func (h *PortalHandler) getClientIP(r *http.Request) string {
 	if h.ipExtractor == nil {
@@ -130,52 +139,76 @@ func (h *PortalHandler) getClientIP(r *http.Request) string {
 	return h.ipExtractor.GetClientIP(r)
 }
 
-// getPortalCustomerID attempts to get the portal customer ID from either:
-// 1. A direct portal customer session (magic link auth)
-// 2. An internal user session with a linked portal customer (backward compatible)
-// Returns the portal customer ID and an error if authentication fails
-func (h *PortalHandler) getPortalCustomerID(ctx context.Context, r *http.Request, channelID int) (*int, error) {
-	clientIP := h.getClientIP(r)
+// channelPortalSession returns the validated portal session for this request
+// when its channel binding matches channelID. A session minted on another
+// portal never supplies identity. channelID <= 0 only skips the explicit
+// channel comparison for callers whose portal route already verified it.
+func (h *PortalHandler) channelPortalSession(r *http.Request, channelID int) *auth.PortalSession {
+	check := func(session *auth.PortalSession) *auth.PortalSession {
+		if session == nil || session.PortalCustomerID <= 0 {
+			return nil
+		}
+		if channelID > 0 && (session.ChannelID == nil || *session.ChannelID != channelID) {
+			return nil
+		}
+		return session
+	}
+	if session, ok := r.Context().Value(middleware.ContextKeyPortalSession).(*auth.PortalSession); ok {
+		return check(session)
+	}
+	if h.portalSessionManager == nil {
+		return nil
+	}
+	token, err := h.portalSessionManager.GetPortalSessionFromRequest(r)
+	if err != nil || token == "" {
+		return nil
+	}
+	session, err := h.portalSessionManager.ValidatePortalSession(token, h.getClientIP(r))
+	if err != nil {
+		return nil
+	}
+	return check(session)
+}
 
-	// First, try portal customer session (direct magic link auth)
-	if h.portalSessionManager != nil {
-		portalToken, err := h.portalSessionManager.GetPortalSessionFromRequest(r)
-		if err == nil && portalToken != "" {
-			portalSession, err := h.portalSessionManager.ValidatePortalSession(portalToken, clientIP)
-			if err == nil && portalSession != nil && portalSession.ChannelID != nil && *portalSession.ChannelID == channelID {
-				slog.Debug("portal customer authenticated via portal session", slog.String("component", "portal"), slog.Int("portal_customer_id", portalSession.PortalCustomerID))
-				return &portalSession.PortalCustomerID, nil
+// portalQueryPrincipal carries one channel-validated identity for portal
+// audience checks, CQL substitutions and nested item authorization. Staff
+// cookies win over customer cookies; customer identities never supply staff
+// permissions or currentUser().
+type portalQueryPrincipal struct {
+	StaffUserID   *int
+	CustomerID    *int
+	CustomerOrgID *int
+}
+
+func (h *PortalHandler) portalQueryPrincipal(ctx context.Context, r *http.Request, channelID int) portalQueryPrincipal {
+	if session, ok := ctx.Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil && !session.EnrollmentRequired && session.AuthPendingType == "" {
+		id := session.UserID
+		return portalQueryPrincipal{StaffUserID: &id}
+	}
+	if r != nil {
+		if session := h.internalSessionFromRequest(r); session != nil {
+			id := session.UserID
+			return portalQueryPrincipal{StaffUserID: &id}
+		}
+		if session := h.channelPortalSession(r, channelID); session != nil {
+			customerID := session.PortalCustomerID
+			return portalQueryPrincipal{
+				CustomerID:    &customerID,
+				CustomerOrgID: h.getPortalCustomerOrgID(ctx, customerID),
+			}
+		}
+		return portalQueryPrincipal{}
+	}
+	if session, ok := ctx.Value(middleware.ContextKeyPortalSession).(*auth.PortalSession); ok && session != nil && session.PortalCustomerID > 0 {
+		if channelID <= 0 || (session.ChannelID != nil && *session.ChannelID == channelID) {
+			customerID := session.PortalCustomerID
+			return portalQueryPrincipal{
+				CustomerID:    &customerID,
+				CustomerOrgID: h.getPortalCustomerOrgID(ctx, customerID),
 			}
 		}
 	}
-
-	// Fall back to internal user session (backward compatible). A handler
-	// without a session manager has no internal identity to resolve.
-	if h.sessionManager == nil {
-		return nil, fmt.Errorf("authentication required")
-	}
-	sessionToken, err := h.sessionManager.GetSessionFromRequest(r)
-	if err != nil {
-		return nil, fmt.Errorf("authentication required")
-	}
-
-	session, err := h.sessionManager.ValidateSessionContext(r.Context(), sessionToken, clientIP)
-	if err != nil || session == nil || session.EnrollmentRequired || session.AuthPendingType != "" {
-		return nil, fmt.Errorf("invalid or expired session")
-	}
-
-	// Get portal customer ID from the user's internal session
-	customerQuery := `SELECT id FROM portal_customers WHERE user_id = ?`
-	var customerID int
-	err = h.db.QueryRowContext(ctx, customerQuery, session.UserID).Scan(&customerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("no portal customer found for this user")
-	} else if err != nil {
-		return nil, fmt.Errorf("failed to find portal customer: %w", err)
-	}
-
-	slog.Debug("portal customer authenticated via internal user session", slog.String("component", "portal"), slog.Int("portal_customer_id", customerID), slog.Int("user_id", session.UserID))
-	return &customerID, nil
+	return portalQueryPrincipal{}
 }
 
 // getInternalUserGroupIDs returns the group IDs for an internal user
@@ -228,6 +261,64 @@ func (h *PortalHandler) internalSessionFromRequest(r *http.Request) *auth.Sessio
 		return nil
 	}
 	return session
+}
+
+type portalWorkspacePolicyCacheKey struct{}
+
+type portalWorkspacePolicyCache struct {
+	mu       sync.Mutex
+	resolved bool
+	policy   queryauth.WorkspacePolicy
+}
+
+func withPortalWorkspacePolicyCache(ctx context.Context) context.Context {
+	if ctx.Value(portalWorkspacePolicyCacheKey{}) != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, portalWorkspacePolicyCacheKey{}, &portalWorkspacePolicyCache{})
+}
+
+// portalCQLAssetPolicy resolves the independent portal set boundary for the
+// checked report/field and the single channel-validated principal's workspace
+// policy for nested item predicates. Customer-only and anonymous callers get
+// an explicit empty internal workspace grant; legacy user links never grant
+// staff access.
+func (h *PortalHandler) portalCQLAssetPolicy(ctx context.Context, setID int) (*queryauth.AssetPolicy, error) {
+	principal := h.portalQueryPrincipal(ctx, nil, 0)
+	var workspacePolicy queryauth.WorkspacePolicy
+	if principal.StaffUserID != nil && h.permissionService != nil {
+		cache, _ := ctx.Value(portalWorkspacePolicyCacheKey{}).(*portalWorkspacePolicyCache)
+		if cache != nil {
+			cache.mu.Lock()
+			defer cache.mu.Unlock()
+			if cache.resolved {
+				workspacePolicy = cache.policy
+			}
+		}
+		if cache == nil || !cache.resolved {
+			resolved := false
+			for attempt := 0; attempt < 3; attempt++ {
+				policy, err := h.permissionService.WorkspacePolicy(*principal.StaffUserID)
+				if err != nil {
+					return nil, err
+				}
+				if h.permissionService.WorkspacePolicyCurrent(policy) {
+					workspacePolicy = policy
+					resolved = true
+					break
+				}
+			}
+			if !resolved {
+				return nil, fmt.Errorf("workspace policy changed while preparing portal query for user %d", *principal.StaffUserID)
+			}
+			if cache != nil {
+				cache.policy = workspacePolicy
+				cache.resolved = true
+			}
+		}
+	}
+	policy := queryauth.NewAssetPolicy([]int{setID}, workspacePolicy)
+	return &policy, nil
 }
 
 // getAuthFromContext extracts auth info from context (set by RequirePortalAuth middleware)
@@ -283,21 +374,9 @@ func (h *PortalHandler) getPortalVisibilityContext(ctx context.Context, r *http.
 		userGroupIDs: h.getInternalUserGroupIDs(ctx, r),
 	}
 
-	// Get portal customer org ID if authenticated as portal customer. Sessions
-	// minted on a different portal are ignored so a cookie from portal A
-	// cannot bias visibility filtering on portal B.
-	if portalSession, ok := r.Context().Value(middleware.ContextKeyPortalSession).(*auth.PortalSession); ok && portalSession != nil {
-		if portalSession.ChannelID != nil && *portalSession.ChannelID == channelID {
+	if h.internalSessionFromRequest(r) == nil {
+		if portalSession := h.channelPortalSession(r, channelID); portalSession != nil {
 			vc.customerOrgID = h.getPortalCustomerOrgID(ctx, portalSession.PortalCustomerID)
-		}
-	} else if h.portalSessionManager != nil {
-		portalToken, err := h.portalSessionManager.GetPortalSessionFromRequest(r)
-		if err == nil && portalToken != "" {
-			clientIP := h.getClientIP(r)
-			portalSession, err := h.portalSessionManager.ValidatePortalSession(portalToken, clientIP)
-			if err == nil && portalSession != nil && portalSession.ChannelID != nil && *portalSession.ChannelID == channelID {
-				vc.customerOrgID = h.getPortalCustomerOrgID(ctx, portalSession.PortalCustomerID)
-			}
 		}
 	}
 
@@ -479,7 +558,7 @@ func (h *PortalHandler) resolvePortalEntryBySlugTimeout(w http.ResponseWriter, r
 		cancel()
 		return nil, func() {}, models.Channel{}, models.ChannelConfig{}, false
 	}
-	return ctx, cancel, portalResult.channel, portalResult.config, true
+	return withPortalWorkspacePolicyCache(ctx), cancel, portalResult.channel, portalResult.config, true
 }
 
 // portalChannelAccessAllowed applies the portal-level policy before object

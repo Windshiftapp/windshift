@@ -10,6 +10,7 @@ import (
 
 	"windshift/internal/cql"
 	"windshift/internal/database"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -19,8 +20,16 @@ var ErrAnalyticsCollectionNotFound = sql.ErrNoRows
 // AnalyticsService provides analytics computations for collection/workspace data.
 type AnalyticsService struct {
 	db                database.Database
+	permissions       *PermissionService
 	now               func() time.Time
 	workItemStaleness *WorkItemStalenessService
+}
+
+// WithPermissionService supplies endpoint permissions for collection and QL datasets.
+func (s *AnalyticsService) WithPermissionService(permissions *PermissionService) *AnalyticsService {
+	local := *s
+	local.permissions = permissions
+	return &local
 }
 
 // NewAnalyticsService creates a new analytics service.
@@ -100,6 +109,7 @@ type ResolveDatasetParams struct {
 	QLQuery             string
 	UserID              int
 	VisibleWorkspaceIDs []int
+	WorkspacePolicy     *queryauth.WorkspacePolicy
 	StartDate           time.Time
 	EndDate             time.Time
 }
@@ -122,12 +132,12 @@ func (s *AnalyticsService) resolveDataset(ctx context.Context, params ResolveDat
 	)
 	switch {
 	case params.CollectionID > 0:
-		scope, err = s.resolveCollectionScope(ctx, params.CollectionID, params.UserID, params.VisibleWorkspaceIDs)
+		scope, err = s.resolveCollectionScope(ctx, params.CollectionID, params.UserID, params.VisibleWorkspaceIDs, params.WorkspacePolicy)
 		if err != nil {
 			return nil, fmt.Errorf("failed to resolve collection: %w", err)
 		}
 	case params.QLQuery != "":
-		scope, err = s.compileQLScope(ctx, params.QLQuery, params.WorkspaceID, params.UserID, params.VisibleWorkspaceIDs)
+		scope, err = s.compileQLScope(ctx, params.QLQuery, params.WorkspaceID, params.UserID, params.VisibleWorkspaceIDs, params.WorkspacePolicy)
 		if err != nil {
 			return nil, fmt.Errorf("failed to resolve QL query: %w", err)
 		}
@@ -159,16 +169,21 @@ func (s *AnalyticsService) resolveCollectionScope(
 	ctx context.Context,
 	collectionID, userID int,
 	visibleWorkspaceIDs []int,
+	policy *queryauth.WorkspacePolicy,
 ) (datasetScope, error) {
-	var workspaceID sql.NullInt64
+	var workspaceID, createdBy sql.NullInt64
 	var query sql.NullString
+	var isPrivate bool
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT workspace_id, ql_query FROM collections WHERE id = ?`,
+		`SELECT workspace_id, ql_query, is_private, created_by FROM collections WHERE id = ?`,
 		collectionID,
-	).Scan(&workspaceID, &query)
+	).Scan(&workspaceID, &query, &isPrivate, &createdBy)
 	if err != nil {
 		return datasetScope{}, fmt.Errorf("collection not found: %w", err)
+	}
+	if isPrivate && (!createdBy.Valid || int(createdBy.Int64) != userID) {
+		return datasetScope{}, ErrAnalyticsCollectionNotFound
 	}
 	if !query.Valid || strings.TrimSpace(query.String) == "" {
 		return datasetScope{}, nil
@@ -178,7 +193,7 @@ func (s *AnalyticsService) resolveCollectionScope(
 	if workspaceID.Valid {
 		effectiveWorkspaceID = int(workspaceID.Int64)
 	}
-	return s.compileQLScope(ctx, query.String, effectiveWorkspaceID, userID, visibleWorkspaceIDs)
+	return s.compileQLScope(ctx, query.String, effectiveWorkspaceID, userID, visibleWorkspaceIDs, policy)
 }
 
 // compileQLScope turns a saved QL filter into the item-ID relation every
@@ -189,6 +204,7 @@ func (s *AnalyticsService) compileQLScope(
 	query string,
 	workspaceID, userID int,
 	visibleWorkspaceIDs []int,
+	policy *queryauth.WorkspacePolicy,
 ) (datasetScope, error) {
 	if strings.TrimSpace(query) == "" {
 		return datasetScope{}, nil
@@ -204,12 +220,25 @@ func (s *AnalyticsService) compileQLScope(
 	}
 
 	resolvedQuery := cql.SubstituteFunctions(query, cql.UserContext(userID))
-	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName()).WithVisibleWorkspaces(visibleWorkspaceIDs)
-	sqlWhere, sqlArgs, err := evaluator.EvaluateToSQL(resolvedQuery)
+	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName()).
+		WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(ctx, userID, policy))
+	if policy != nil {
+		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
+	} else {
+		evaluator = evaluator.WithVisibleWorkspaces(visibleWorkspaceIDs)
+	}
+	filter, err := evaluator.EvaluateCompiled(resolvedQuery)
 	if err != nil {
 		return datasetScope{}, fmt.Errorf("CQL evaluation failed: %w", err)
 	}
+	sqlWhere, sqlArgs := filter.SQL(), filter.Args()
 	if sqlWhere == "" {
+		return datasetScope{}, nil
+	}
+	if policy == nil && visibleWorkspaceIDs != nil && len(visibleWorkspaceIDs) == 0 {
+		return datasetScope{}, nil
+	}
+	if policy == nil && visibleWorkspaceIDs == nil && workspaceID <= 0 {
 		return datasetScope{}, nil
 	}
 
@@ -217,6 +246,18 @@ func (s *AnalyticsService) compileQLScope(
 	if workspaceID > 0 {
 		selectSQL += ` AND i.workspace_id = ?`
 		sqlArgs = append(sqlArgs, workspaceID)
+	}
+	if policy == nil && len(visibleWorkspaceIDs) > 0 {
+		placeholders := make([]string, len(visibleWorkspaceIDs))
+		for i, id := range visibleWorkspaceIDs {
+			placeholders[i] = "?"
+			sqlArgs = append(sqlArgs, id)
+		}
+		selectSQL += ` AND i.workspace_id IN (` + strings.Join(placeholders, ",") + `)`
+	}
+	selectSQL, sqlArgs, err = repository.ComposeCompiledFilter(selectSQL, sqlArgs, filter, queryauth.AuthScope{Workspaces: policy}, s.db.GetDriverName())
+	if err != nil {
+		return datasetScope{}, err
 	}
 	return datasetScope{selectSQL: selectSQL, args: sqlArgs}, nil
 }

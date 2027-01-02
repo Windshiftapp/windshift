@@ -39,7 +39,7 @@ type discoverArgs struct {
 // model has discovered this run. Discovery state is per run: a new turn starts
 // from the small catalog again.
 type DiscoveringExecutor struct {
-	env      *aitools.Env
+	runner   entryRunner
 	base     []aitools.Entry
 	deferred []aitools.Entry
 	byName   map[string]aitools.Entry
@@ -50,7 +50,7 @@ type DiscoveringExecutor struct {
 // through search_tools.
 func NewDiscoveringExecutor(env *aitools.Env, base, deferred []aitools.Entry) *DiscoveringExecutor {
 	executor := &DiscoveringExecutor{
-		env:      env,
+		runner:   newEntryRunner(env),
 		base:     admitted(base, env.Source),
 		deferred: admitted(deferred, env.Source),
 		byName:   make(map[string]aitools.Entry, len(deferred)),
@@ -89,12 +89,12 @@ func (e *DiscoveringExecutor) Execute(ctx context.Context, name, arguments strin
 	}
 	for _, entry := range e.base {
 		if entry.Name == name {
-			return runEntry(ctx, e.env, entry, arguments)
+			return e.runner.run(ctx, entry, arguments)
 		}
 	}
 	for _, entry := range e.enabled {
 		if entry.Name == name {
-			return runEntry(ctx, e.env, entry, arguments)
+			return e.runner.run(ctx, entry, arguments)
 		}
 	}
 	return `{"error":"tool is not available; call search_tools to find it"}`, nil //nolint:nilerr // Preserve recoverable tool-result semantics.

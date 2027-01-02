@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"windshift/internal/auth"
+	"windshift/internal/models"
 	"windshift/internal/repository"
 	"windshift/internal/services"
 )
@@ -67,6 +69,23 @@ type listWorklogsOut struct {
 	Worklogs   []worklogDTO `json:"worklogs"`
 	Total      int          `json:"total"`
 	NextOffset *int         `json:"next_offset,omitempty"`
+}
+
+func (e *Env) worklogItemWorkspaces(worklogs []models.Worklog) ([]int, error) {
+	ids := make([]int, 0, len(worklogs))
+	for _, row := range worklogs {
+		if row.ItemID != nil && row.WorkspaceID != nil && (e.Source != SourceStandardAgent || e.HasWorkspaceAccess(*row.WorkspaceID)) {
+			ids = append(ids, *row.WorkspaceID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	policy, err := e.PermService.ResolveEffectiveWorkspacePolicy(services.ReaderScope{UserID: e.UserID, WorkspaceIDs: ids}, models.PermissionItemView, false)
+	if err != nil {
+		return nil, err
+	}
+	return policy.WorkspaceIDs(), nil
 }
 
 type temporalContextArgs struct {
@@ -286,6 +305,10 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
+			visible, err := env.worklogItemWorkspaces(worklogs)
+			if err != nil {
+				return nil, err
+			}
 			out := listWorklogsOut{Worklogs: []worklogDTO{}, Total: total}
 			if next := filter.Offset + len(worklogs); len(worklogs) > 0 && next < total {
 				out.NextOffset = &next
@@ -296,7 +319,7 @@ func init() {
 					CustomerName: worklog.CustomerName, Description: worklog.Description,
 					Date: time.Unix(worklog.Date, 0).UTC().Format("2006-01-02"), DurationMinutes: worklog.DurationMins,
 				}
-				if worklog.ItemID != nil && worklog.WorkspaceID != nil && worklog.WorkspaceKey != "" && env.HasWorkspaceAccess(*worklog.WorkspaceID) {
+				if worklog.ItemID != nil && worklog.WorkspaceID != nil && worklog.WorkspaceKey != "" && slices.Contains(visible, *worklog.WorkspaceID) {
 					result.ItemKey = fmt.Sprintf("%s-%d", worklog.WorkspaceKey, worklog.WorkspaceItemNumber)
 					result.ItemID = worklog.ItemID
 				}

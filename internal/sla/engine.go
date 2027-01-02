@@ -15,6 +15,7 @@ import (
 	"windshift/internal/events"
 	"windshift/internal/itemevents"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -279,7 +280,7 @@ func (e *Engine) ValidateGoalQL(ctx context.Context, workspaceID int, query stri
 	if workspaceKey != "" {
 		workspaceMap[strings.ToLower(workspaceKey)] = workspaceID
 	}
-	generator := cql.NewSQLGenerator(workspaceMap, customFields, e.db.GetDriverName())
+	generator := cql.NewSQLGenerator(workspaceMap, customFields, e.db.GetDriverName()).WithItemWorkspaceRelation(queryauth.WorkspacesRelation())
 	generator.EnableLegacyCustomFieldNameFallback()
 	_, _, err = generator.GenerateSQLAt(ast, e.clock.Now())
 	return err

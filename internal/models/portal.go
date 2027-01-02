@@ -303,7 +303,6 @@ type PortalCustomer struct {
 	Name                   string         `json:"name"`
 	Email                  string         `json:"email"`
 	Phone                  string         `json:"phone,omitempty"`
-	UserID                 *int           `json:"user_id,omitempty"`                  // Links to internal user if applicable
 	CustomerOrganisationID *int           `json:"customer_organisation_id,omitempty"` //nolint:misspell // matches API/database field name
 	IsPrimary              bool           `json:"is_primary"`                         // Primary contact for the organization
 	CustomFieldValues      map[string]any `json:"custom_field_values,omitempty"`
@@ -316,8 +315,6 @@ type PortalCustomer struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	// Joined fields for API responses
-	UserName                 string        `json:"user_name,omitempty"`
-	UserEmail                string        `json:"user_email,omitempty"`
 	CustomerOrganisationName string        `json:"customer_organisation_name,omitempty"` //nolint:misspell // matches API/database field name
 	Roles                    []ContactRole `json:"roles,omitempty"`                      // Contact roles assigned to this customer
 }

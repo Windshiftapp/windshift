@@ -96,19 +96,30 @@ type queueArgs struct {
 	CollectionID *int `json:"collection_id,omitempty"`
 }
 
-func (args queueArgs) read(ctx context.Context, env *Env) ([]services.QueueView, error) {
+func (args queueArgs) validate(env *Env) error {
 	if args.CollectionID != nil {
 		if *args.CollectionID <= 0 || !env.allowsData(CapabilityPlanningActivity, auth.ScopeCollectionsRead) {
-			return nil, errors.New("collection scope is unavailable")
+			return errors.New("collection scope is unavailable")
 		}
 		if env.Source == SourceStandardAgent {
-			return nil, repository.ErrNotFound
+			return repository.ErrNotFound
 		}
 	}
-	if args.CollectionID == nil && !env.HasWorkspaceAccess(args.WorkspaceID) || args.WorkspaceID > 0 && !env.HasWorkspaceAccess(args.WorkspaceID) {
+	if args.WorkspaceID <= 0 && args.CollectionID == nil {
+		return errors.New("queue scope not found")
+	}
+	return nil
+}
+
+func (args queueArgs) read(ctx context.Context, env *Env) ([]services.QueueView, error) {
+	if err := args.validate(env); err != nil {
+		return nil, err
+	}
+	queues, err := env.itemApplication().ListQueuesForReader(ctx, env.readerScope(), args.WorkspaceID, args.CollectionID)
+	if err != nil {
 		return nil, errors.New("queue scope not found")
 	}
-	return env.itemApplication().ListQueues(ctx, env.UserID, args.WorkspaceID, args.CollectionID)
+	return queues, nil
 }
 
 type queueItemsArgs struct {
@@ -185,15 +196,14 @@ func summarizeItems(items []models.Item) []itemSummaryDTO {
 }
 
 func (e *Env) listScopeItems(ctx context.Context, workspaceID, collectionID int, ql string, p toolPage) (any, error) {
-	if len(e.AccessibleWorkspaceIDs) == 0 || (workspaceID > 0 && !e.HasWorkspaceAccess(workspaceID)) {
-		return nil, errors.New("scope not found")
-	}
 	limit, offset := p.bounds()
-	result, err := e.itemApplication().List(ctx, services.ItemListRequest{UserID: e.UserID, WorkspaceIDs: e.AccessibleWorkspaceIDs,
+	result, err := e.itemApplication().List(ctx, services.ItemListRequest{
+		Reader: e.readerScope(), UserID: e.UserID,
 		WorkspaceID: workspaceID, CollectionID: collectionID, SubQL: ql, OmitDescriptions: true,
-		Pagination: services.PaginationParams{Limit: limit, Offset: offset}})
+		Pagination: services.PaginationParams{Limit: limit, Offset: offset},
+	})
 	if err != nil {
-		return nil, err
+		return nil, errors.New("scope not found")
 	}
 	return pageResult(summarizeItems(result.Items), result.Total, offset), nil
 }
@@ -208,13 +218,14 @@ func init() {
 	assets := []string{auth.ScopeAssetsRead}
 	registerScreenRead([]string{ScreenPlanning}, "list_collections", "Find readable saved boards and collections by name or workspace.", CapabilityPlanningActivity, collections,
 		func(_ context.Context, env *Env, a collectionArgs) (any, error) {
-			if a.WorkspaceID != nil && !env.HasWorkspaceAccess(*a.WorkspaceID) {
-				return nil, errors.New("workspace not found")
-			}
 			workspaceID := a.WorkspaceID
-			if workspaceID == nil && env.Source == SourceStandardAgent && len(env.AccessibleWorkspaceIDs) > 0 {
-				bound := env.AccessibleWorkspaceIDs[0]
-				workspaceID = &bound
+			if env.Source == SourceStandardAgent {
+				if len(env.AccessibleWorkspaceIDs) == 0 || (workspaceID != nil && !env.HasWorkspaceAccess(*workspaceID)) {
+					return nil, errors.New("workspace not found")
+				}
+				if workspaceID == nil {
+					workspaceID = &env.AccessibleWorkspaceIDs[0]
+				}
 			}
 			limit, offset := a.bounds()
 			rows, total, err := services.NewCollectionApplicationService(env.DB, env.PermService).List(services.CollectionListParams{
@@ -321,20 +332,17 @@ func init() {
 			if (a.QueueID > 0) == (a.QueueKey != "") {
 				return nil, errors.New("provide one queue_id or queue_key")
 			}
-			queues, err := a.read(ctx, env)
-			if err != nil {
+			if err := a.validate(env); err != nil {
 				return nil, err
 			}
-			for _, q := range queues {
-				if (a.QueueID > 0 && a.QueueID == q.ID) || (a.QueueKey != "" && a.QueueKey == q.Key) {
-					id := 0
-					if a.CollectionID != nil {
-						id = *a.CollectionID
-					}
-					return env.listScopeItems(ctx, a.WorkspaceID, id, q.QL, a.toolPage)
-				}
+			limit, offset := a.bounds()
+			result, err := env.itemApplication().ListQueueItems(ctx, env.readerScope(),
+				services.QueueScope{WorkspaceID: a.WorkspaceID, CollectionID: a.CollectionID}, a.QueueID, a.QueueKey,
+				services.PaginationParams{Limit: limit, Offset: offset})
+			if err != nil {
+				return nil, errors.New("queue not found")
 			}
-			return nil, errors.New("queue not found")
+			return pageResult(summarizeItems(result.Items), result.Total, offset), nil
 		})
 	registerScreenApplicationRead([]string{ScreenItem}, "get_item_sla", "Read the deadlines and current SLA-cycle states for a ticket.", CapabilityPlanningActivity, items,
 		func(ctx context.Context, env *Env, a itemRef) (any, error) {
@@ -437,7 +445,7 @@ func init() {
 			if a.AssetTypeID > 0 {
 				filter.AssetTypeID = fmt.Sprint(a.AssetTypeID)
 			}
-			rows, total, err := env.ReadServices.Assets.ListAssets(env.UserID, a.AssetSetID, filter, a.Filter)
+			rows, total, err := env.ReadServices.Assets.ListAssetsForReader(env.readerScope(), a.AssetSetID, filter, a.Filter)
 			if err != nil {
 				return nil, err
 			}

@@ -2,9 +2,11 @@ package repository
 
 import (
 	"database/sql"
+	"fmt"
 	"strings"
 
 	"windshift/internal/database"
+	"windshift/internal/queryauth"
 )
 
 // ItemChangeRow is a compact item change-log entry for delta polling.
@@ -134,4 +136,98 @@ func itemChangeScopeWhere(accessibleWorkspaceIDs []int, workspaceID int, since i
 		}
 	}
 	return "WHERE " + strings.Join(clauses, " AND "), args
+}
+
+// CurrentWatermarkPolicy resolves the visible watermark with the effective
+// workspace-policy relation instead of a bound full workspace id list.
+func (r *ItemChangeRepository) CurrentWatermarkPolicy(policy *queryauth.WorkspacePolicy, workspaceID int) (int64, error) {
+	where, args, defs, policyArgs, err := r.policyChangeScope(policy, workspaceID, 0)
+	if err != nil {
+		return 0, err
+	}
+	query := withPolicyCTE(defs, "SELECT COALESCE(MAX(id), 0) FROM item_change_log "+where)
+	args = prependPolicyCTEArgs(policyArgs, args)
+	var watermark sql.NullInt64
+	if err := r.db.QueryRow(query, args...).Scan(&watermark); err != nil {
+		return 0, err
+	}
+	return watermark.Int64, nil
+}
+
+// StableCurrentWatermarkPolicy is the policy-scoped PostgreSQL-safe watermark.
+func (r *ItemChangeRepository) StableCurrentWatermarkPolicy(policy *queryauth.WorkspacePolicy, workspaceID int) (int64, error) {
+	if r.db.GetDriverName() != "postgres" {
+		return r.CurrentWatermarkPolicy(policy, workspaceID)
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec("LOCK TABLE item_change_log IN SHARE MODE"); err != nil {
+		return 0, err
+	}
+	where, args, defs, policyArgs, err := r.policyChangeScope(policy, workspaceID, 0)
+	if err != nil {
+		return 0, err
+	}
+	query := withPolicyCTE(defs, "SELECT COALESCE(MAX(id), 0) FROM item_change_log "+where)
+	args = prependPolicyCTEArgs(policyArgs, args)
+	var watermark sql.NullInt64
+	if err := tx.QueryRow(query, args...).Scan(&watermark); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return watermark.Int64, nil
+}
+
+// QueryPagePolicy pages the fixed change window under the effective policy.
+func (r *ItemChangeRepository) QueryPagePolicy(policy *queryauth.WorkspacePolicy, workspaceID int, after, through int64, limit int) ([]ItemChangeEvent, error) {
+	where, args, defs, policyArgs, err := r.policyChangeScope(policy, workspaceID, after)
+	if err != nil {
+		return nil, err
+	}
+	where += " AND id <= ?"
+	args = append(args, through, limit)
+	query := withPolicyCTE(defs, "SELECT id, item_id, change_type FROM item_change_log "+where+" ORDER BY id ASC LIMIT ?")
+	args = prependPolicyCTEArgs(policyArgs, args)
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	changes := []ItemChangeEvent{}
+	for rows.Next() {
+		var change ItemChangeEvent
+		if err := rows.Scan(&change.Cursor, &change.ItemID, &change.ChangeType); err != nil {
+			return nil, err
+		}
+		changes = append(changes, change)
+	}
+	return changes, rows.Err()
+}
+
+func (r *ItemChangeRepository) policyChangeScope(policy *queryauth.WorkspacePolicy, workspaceID int, since int64) (where string, args []any, defs string, policyArgs []any, err error) {
+	clauses := []string{}
+	if since > 0 {
+		clauses = append(clauses, "id > ?")
+		args = append(args, since)
+	}
+	if workspaceID > 0 {
+		clauses = append(clauses, "workspace_id = ?")
+		args = append(args, workspaceID)
+	}
+	if policy != nil {
+		if policy.Empty() {
+			clauses = append(clauses, "1 = 0")
+		} else {
+			clauses = append(clauses, "workspace_id IN (SELECT id FROM "+queryauth.WorkspacesRelation().Name()+")")
+			defs, policyArgs = policyCTEDefs(policy, nil, r.db.GetDriverName())
+		}
+	} else if workspaceID <= 0 {
+		return "", nil, "", nil, fmt.Errorf("change scope requires a workspace or policy")
+	}
+	return "WHERE " + strings.Join(clauses, " AND "), args, defs, policyArgs, nil
 }

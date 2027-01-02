@@ -9,6 +9,7 @@ import (
 
 	"windshift/internal/database"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -41,12 +42,14 @@ func (e *Engine) resolveGoals(ctx context.Context, queryer database.Tx, config *
 	caseSQL.WriteString(" ELSE NULL END")
 
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(itemIDs)), ",")
-	queryArgs := make([]any, 0, len(args)+len(itemIDs))
+	queryArgs := make([]any, 0, len(args)+len(itemIDs)+1)
+	queryArgs = append(queryArgs, config.workspaceID)
 	queryArgs = append(queryArgs, args...)
 	for _, id := range itemIDs {
 		queryArgs = append(queryArgs, id)
 	}
-	query := `SELECT i.id, ` + caseSQL.String() + ` ` + repository.ItemListFilterFromClause() + ` WHERE i.id IN (` + placeholders + `)`
+	query := `WITH ` + queryauth.WorkspacesRelation().Name() + `(id) AS (VALUES (CAST(? AS INTEGER))) ` +
+		`SELECT i.id, ` + caseSQL.String() + ` ` + repository.ItemListFilterFromClause() + ` WHERE i.id IN (` + placeholders + `)`
 
 	rows, err := queryer.QueryContext(ctx, query, queryArgs...)
 	if err != nil {

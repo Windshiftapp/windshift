@@ -171,7 +171,6 @@ func EraseCustomerWithOptions(db database.Database, customerID int, actor AuditA
 			email = ?,
 			phone = NULL,
 			custom_field_values = NULL,
-			user_id = NULL,
 			customer_organisation_id = NULL,
 			is_primary = ?,
 			dismissed_passkey_prompt_at = NULL,

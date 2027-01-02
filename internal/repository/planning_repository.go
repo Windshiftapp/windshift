@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"windshift/internal/database"
+	"windshift/internal/queryauth"
 )
 
 // PlanningRepository owns milestone and iteration persistence that does not
@@ -68,7 +69,11 @@ type WorkspaceMilestoneProgress struct {
 
 // GetWorkspaceMilestoneProgress returns active milestone summaries for a
 // workspace, optionally constrained by a caller-validated item filter.
-func (r *PlanningRepository) GetWorkspaceMilestoneProgress(workspaceID int, filterSQL string, filterArgs []any) ([]WorkspaceMilestoneProgress, error) {
+func (r *PlanningRepository) GetWorkspaceMilestoneProgress(workspaceID int, filterSQL string, filterArgs []any, policies ...*queryauth.WorkspacePolicy) ([]WorkspaceMilestoneProgress, error) {
+	var policy *queryauth.WorkspacePolicy
+	if len(policies) > 0 {
+		policy = policies[0]
+	}
 	query := `
 		SELECT m.id, m.name, m.target_date, m.status, mc.color,
 		       sc.name, COALESCE(sc.builtin_key, ''), sc.color, sc.is_completed, COUNT(i.id)
@@ -87,6 +92,9 @@ func (r *PlanningRepository) GetWorkspaceMilestoneProgress(workspaceID int, filt
 		GROUP BY m.id, m.name, m.target_date, m.status, mc.color,
 		         sc.name, sc.builtin_key, sc.color, sc.is_completed
 		ORDER BY m.target_date IS NULL, m.target_date, m.name`
+	if policy != nil {
+		query, args = ApplyWorkspacePolicyCTE(query, args, *policy, r.db.GetDriverName())
+	}
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/itemorder"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/search"
 )
 
@@ -60,10 +61,14 @@ func assignStatusSince(item *models.Item, statusSince sql.NullString, statusComp
 // ItemListParams contains parameters for listing items
 type ItemListParams struct {
 	WorkspaceIDs []int
-	Filters      ItemFilters
-	Pagination   PaginationParams
-	SortBy       string
-	SortAsc      bool
+	// TargetValidated marks an A-path query whose single workspace membership
+	// was authorized before the repository/count cache ran.
+	TargetValidated bool
+	Policy          *queryauth.WorkspacePolicy
+	Filters         ItemFilters
+	Pagination      PaginationParams
+	SortBy          string
+	SortAsc         bool
 	// SortTerms is an ordered multi-key sort resolved from a collection default.
 	// It takes precedence over SortBy/SortAsc. An empty vector keeps the native
 	// order and is the only cursor-eligible order.
@@ -213,6 +218,7 @@ type itemListPagePlan struct {
 	pageFromClause   string
 	pageWhereClause  string
 	pageArgs         []any
+	policyCTEDefs    string
 	workspaceCountID int
 }
 
@@ -459,7 +465,11 @@ func itemListPageIDQuery(plan itemListPagePlan, orderByClause string, limit, off
 }
 
 func itemListHydratedPageQuery(plan itemListPagePlan, orderBy string, limit, offset int, omitDescriptions bool) string {
-	return "WITH page_items AS (" + itemListPageIDQuery(plan, orderBy, limit, offset) + ")" +
+	prefix := "page_items AS (" + itemListPageIDQuery(plan, orderBy, limit, offset) + ")"
+	if plan.policyCTEDefs != "" {
+		prefix = plan.policyCTEDefs + ", " + prefix
+	}
+	return "WITH " + prefix +
 		hydrateItemPage(plan.groupPageContext, omitDescriptions, "") + orderBy
 }
 
@@ -489,7 +499,7 @@ func (r *ItemRepository) FindIDPageContext(ctx context.Context, params ItemListP
 		limit = 1000
 	}
 	offset := max(params.Pagination.Offset, 0)
-	query := itemListPageIDQuery(plan, r.buildOrderByClause(params), limit, offset)
+	query := withPolicyCTE(plan.policyCTEDefs, itemListPageIDQuery(plan, r.buildOrderByClause(params), limit, offset))
 
 	rows, err := r.db.QueryReadContext(ctx, query, plan.pageArgs...)
 	if err != nil {
@@ -516,7 +526,7 @@ func (r *ItemRepository) FindIDPageContext(ctx context.Context, params ItemListP
 // shared safely for the short cache window. Filtered/search lists retain an
 // exact count query so their totals do not inherit a stale workspace total.
 func unfilteredWorkspaceListWorkspaceID(params ItemListParams) (int, bool) {
-	if len(params.WorkspaceIDs) == 0 || params.Filters.WorkspaceID == nil || !params.Filters.isUnfiltered() {
+	if params.Policy != nil || len(params.WorkspaceIDs) == 0 || params.Filters.WorkspaceID == nil || !params.Filters.isUnfiltered() {
 		return 0, false
 	}
 	workspaceID := *params.Filters.WorkspaceID
@@ -646,29 +656,43 @@ func (r *ItemRepository) buildItemListPagePlan(
 	countFromClause, whereClause string,
 	args []any,
 ) itemListPagePlan {
+	var workspacePolicy *queryauth.WorkspacePolicy
+	if params.Policy != nil {
+		workspacePolicy = params.Policy
+	}
+	policyDefs, policyArgs := policyCTEDefs(workspacePolicy, nil, r.db.GetDriverName())
 	plan := itemListPagePlan{
 		groupPageContext: r.groupPageContext(),
 		countQuery:       boundedItemListCountQuery(countFromClause, whereClause),
-		countArgs:        args,
+		countArgs:        prependPolicyCTEArgs(policyArgs, args),
 		pageFromClause:   countFromClause,
 		pageWhereClause:  whereClause,
-		pageArgs:         args,
+		pageArgs:         prependPolicyCTEArgs(policyArgs, args),
+		policyCTEDefs:    policyDefs,
 	}
+	plan.countQuery = withPolicyCTE(plan.policyCTEDefs, plan.countQuery)
 	if workspaceID, cacheable := unfilteredWorkspaceListWorkspaceID(params); cacheable {
 		// The explicit workspace filter is safe to use directly because the
 		// workspace ID must also be present in the caller's accessible set.
 		// Collection/QL/filter requests never enter this branch.
 		workspaceArgs := []any{workspaceID}
-		plan.countQuery = "SELECT COUNT(*) FROM items WHERE workspace_id = ? AND merged_into_item_id IS NULL"
-		plan.countArgs = workspaceArgs
+		countQuery := "SELECT COUNT(*) FROM items WHERE workspace_id = ? AND merged_into_item_id IS NULL"
+		pageWhere := "WHERE i.workspace_id = ? AND i.merged_into_item_id IS NULL"
+		if params.Policy != nil {
+			relation := queryauth.WorkspacesRelation().Name()
+			countQuery += " AND workspace_id IN (SELECT id FROM " + relation + ")"
+			pageWhere += " AND i.workspace_id IN (SELECT id FROM " + relation + ")"
+		}
+		plan.countQuery = withPolicyCTE(plan.policyCTEDefs, countQuery)
+		plan.countArgs = prependPolicyCTEArgs(policyArgs, workspaceArgs)
 		plan.pageFromClause = "FROM items i "
 		if itemListOrderNeedsPriorities(params) {
 			// The cached workspace count stays join-free; only page selection
 			// needs the priority urgency column.
 			plan.pageFromClause = "FROM items i LEFT JOIN priorities pri ON i.priority_id = pri.id "
 		}
-		plan.pageWhereClause = "WHERE i.workspace_id = ? AND i.merged_into_item_id IS NULL"
-		plan.pageArgs = workspaceArgs
+		plan.pageWhereClause = pageWhere
+		plan.pageArgs = prependPolicyCTEArgs(policyArgs, workspaceArgs)
 		plan.workspaceCountID = workspaceID
 	}
 	return plan
@@ -680,10 +704,12 @@ func (r *ItemRepository) buildItemListPagePlan(
 // scoping remain identical while the result size stays bounded by workspace
 // count rather than item count.
 func (r *ItemRepository) FindDistinctWorkspaceIDsContext(ctx context.Context, params ItemListParams) ([]int, error) {
-	whereClause, args := r.buildWhereClause(params)
-	query := `SELECT DISTINCT i.workspace_id
-		` + ItemListFilterFromClause() + whereClause + `
-		ORDER BY i.workspace_id`
+	whereClause, whereArgs := r.buildWhereClause(params)
+	policyDefs, policyArgs := policyCTEDefs(params.Policy, nil, r.db.GetDriverName())
+	query := withPolicyCTE(policyDefs, `SELECT DISTINCT i.workspace_id
+		`+ItemListFilterFromClause()+whereClause+`
+		ORDER BY i.workspace_id`)
+	args := prependPolicyCTEArgs(policyArgs, whereArgs)
 
 	rows, err := r.db.QueryReadContext(ctx, query, args...)
 	if err != nil {
@@ -718,13 +744,13 @@ func (r *ItemRepository) SearchContext(ctx context.Context, query string, worksp
 
 	return r.FindAllWithDetailsContext(ctx, ItemListParams{
 		WorkspaceIDs: workspaceIDs,
-		Filters:      itemSearchFilters(query),
+		Filters:      ItemSearchFilters(query),
 		Pagination:   pagination,
 		SortBy:       "updated_at",
 	})
 }
 
-func itemSearchFilters(query string) ItemFilters {
+func ItemSearchFilters(query string) ItemFilters {
 	query = strings.TrimSpace(query)
 	if _, _, ok := splitItemKeyQuery(query); ok {
 		return ItemFilters{ItemKeyQuery: query}
@@ -795,6 +821,10 @@ func (r *ItemRepository) buildWhereClause(params ItemListParams) (whereClause st
 	// Merged duplicates are redirects to their canonical ticket: they must not
 	// appear in lists, counts, or stats (WI-1528).
 	whereClause = "WHERE 1=1 AND i.merged_into_item_id IS NULL"
+
+	if params.Policy != nil {
+		whereClause += " AND i.workspace_id IN (SELECT id FROM " + queryauth.WorkspacesRelation().Name() + ")"
+	}
 
 	if len(params.WorkspaceIDs) > 0 {
 		placeholders := make([]string, len(params.WorkspaceIDs))
@@ -1050,6 +1080,7 @@ func keyShapedQuery(raw string) bool {
 // QueueCountQuery is one compiled QL fragment to count in a batched call.
 type QueueCountQuery struct {
 	Key     string
+	Policy  *queryauth.WorkspacePolicy
 	Filters ItemFilters
 }
 
@@ -1064,15 +1095,27 @@ func (r *ItemRepository) CountQLQueries(ctx context.Context, workspaceIDs []int,
 	from := ItemListFilterFromClause()
 	var builder strings.Builder
 	args := make([]any, 0, len(queries)*2)
+	var sharedPolicy *queryauth.WorkspacePolicy
+	if len(queries) > 0 {
+		sharedPolicy = queries[0].Policy
+	}
+	for _, query := range queries {
+		if (sharedPolicy == nil) != (query.Policy == nil) || (sharedPolicy != nil && !sharedPolicy.Equal(*query.Policy)) {
+			return nil, fmt.Errorf("count queue queries: conflicting workspace policy bindings")
+		}
+	}
 	for i, query := range queries {
-		where, whereArgs := r.buildWhereClause(ItemListParams{WorkspaceIDs: workspaceIDs, Filters: query.Filters})
+		where, whereArgs := r.buildWhereClause(ItemListParams{WorkspaceIDs: workspaceIDs, Policy: sharedPolicy, Filters: query.Filters})
 		if i > 0 {
 			builder.WriteString(" UNION ALL ")
 		}
 		fmt.Fprintf(&builder, "SELECT %d AS idx, COUNT(*) AS n %s %s", i, from, where)
 		args = append(args, whereArgs...)
 	}
-	rows, err := r.db.QueryReadContext(ctx, builder.String(), args...)
+	policyDefs, policyArgs := policyCTEDefs(sharedPolicy, nil, r.db.GetDriverName())
+	queryText := withPolicyCTE(policyDefs, builder.String())
+	args = prependPolicyCTEArgs(policyArgs, args)
+	rows, err := r.db.QueryReadContext(ctx, queryText, args...)
 	if err != nil {
 		return nil, fmt.Errorf("count queue queries: %w", err)
 	}

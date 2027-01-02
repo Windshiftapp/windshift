@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/services"
 )
 
@@ -31,7 +32,7 @@ func NewAnalyticsHandler(
 	keyCache *WorkspaceKeyCache,
 ) *AnalyticsHandler {
 	return &AnalyticsHandler{
-		analyticsService:  analyticsService,
+		analyticsService:  analyticsService.WithPermissionService(permissionService),
 		permissionService: permissionService,
 		keyCache:          keyCache,
 	}
@@ -93,21 +94,30 @@ func (h *AnalyticsHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) 
 	// Optional direct QL query
 	qlQuery := r.URL.Query().Get("ql")
 
-	visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(user.ID)
-	if err != nil {
-		respondInternalError(w, r, err)
-		return
+	var workspacePolicy *queryauth.WorkspacePolicy
+	if qlQuery != "" || collectionID > 0 {
+		policy, policyErr := h.permissionService.ResolveEffectiveWorkspacePolicy(
+			services.ReaderScope{UserID: user.ID}, models.PermissionItemView, false)
+		if policyErr != nil {
+			respondInternalError(w, r, policyErr)
+			return
+		}
+		workspacePolicy = policy
 	}
 
 	result, err := h.analyticsService.GetAnalyticsContext(r.Context(), services.ResolveDatasetParams{
-		WorkspaceID:         workspaceID,
-		CollectionID:        collectionID,
-		QLQuery:             qlQuery,
-		UserID:              user.ID,
-		VisibleWorkspaceIDs: visibleWorkspaceIDs,
-		StartDate:           startDate,
-		EndDate:             endDate,
+		WorkspaceID:     workspaceID,
+		CollectionID:    collectionID,
+		QLQuery:         qlQuery,
+		UserID:          user.ID,
+		WorkspacePolicy: workspacePolicy,
+		StartDate:       startDate,
+		EndDate:         endDate,
 	})
+	if errors.Is(err, services.ErrAnalyticsCollectionNotFound) {
+		respondNotFound(w, r, "Collection")
+		return
+	}
 	if err != nil {
 		respondInternalError(w, r, err)
 		return

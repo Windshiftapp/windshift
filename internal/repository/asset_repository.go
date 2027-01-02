@@ -14,6 +14,7 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/itemevents"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/utils"
 )
 
@@ -40,15 +41,26 @@ type PortalReportAsset struct {
 
 // ListPortalReportAssets returns one page of assets for a report and projects
 // custom fields down to the explicitly allowed keys.
-func (r *AssetRepository) ListPortalReportAssets(ctx context.Context, setID int, cqlSQL string, cqlArgs []any, limit, offset int, allowedCustomFieldKeys map[string]struct{}) ([]PortalReportAsset, error) {
+func (r *AssetRepository) ListPortalReportAssets(ctx context.Context, setID int, cqlSQL string, cqlArgs []any, policy *queryauth.AssetPolicy, limit, offset int, allowedCustomFieldKeys map[string]struct{}) ([]PortalReportAsset, error) {
 	where := "a.set_id = ?"
 	args := []any{setID}
+	var workspacePolicy *queryauth.WorkspacePolicy
+	var assetSets *queryauth.AssetSetPolicy
+	if policy != nil {
+		workspacePolicy = &policy.Workspaces
+		assetSets = &policy.AssetSets
+	}
+	policyDefs, policyArgs := policyCTEDefs(workspacePolicy, assetSets, r.db.GetDriverName())
+	if policy != nil {
+		where += " AND a.set_id IN (SELECT id FROM " + queryauth.AssetSetsRelation().Name() + ")"
+	}
 	if cqlSQL != "" {
 		where += " AND (" + cqlSQL + ")"
 		args = append(args, cqlArgs...)
 	}
 	args = append(args, limit, offset)
-	rows, err := r.db.QueryContext(ctx, `
+	args = prependPolicyCTEArgs(policyArgs, args)
+	rows, err := r.db.QueryContext(ctx, withPolicyCTE(policyDefs, `
 		SELECT a.id, a.title, COALESCE(a.asset_tag, ''), a.asset_type_id, a.status_id, a.category_id,
 		       a.custom_field_values, a.created_at, a.updated_at,
 		       at.name, ast.name, ast.color, ac.name
@@ -59,7 +71,7 @@ func (r *AssetRepository) ListPortalReportAssets(ctx context.Context, setID int,
 		WHERE `+where+`
 		ORDER BY a.created_at DESC
 		LIMIT ? OFFSET ?
-	`, args...)
+	`), args...)
 	if err != nil {
 		return nil, fmt.Errorf("list portal report assets: %w", err)
 	}
@@ -122,13 +134,23 @@ func (r *AssetRepository) ListPortalReportAssets(ctx context.Context, setID int,
 	return assets, nil
 }
 
-func (r *AssetRepository) CountPortalReportAssets(ctx context.Context, setID int, cqlSQL string, cqlArgs []any) (int, error) {
+func (r *AssetRepository) CountPortalReportAssets(ctx context.Context, setID int, cqlSQL string, cqlArgs []any, policy *queryauth.AssetPolicy) (int, error) {
 	query := "SELECT COUNT(*) FROM assets a WHERE a.set_id = ?"
 	args := []any{setID}
+	var workspacePolicy *queryauth.WorkspacePolicy
+	var assetSets *queryauth.AssetSetPolicy
+	if policy != nil {
+		workspacePolicy = &policy.Workspaces
+		assetSets = &policy.AssetSets
+		query += " AND a.set_id IN (SELECT id FROM " + queryauth.AssetSetsRelation().Name() + ")"
+	}
+	policyDefs, policyArgs := policyCTEDefs(workspacePolicy, assetSets, r.db.GetDriverName())
 	if cqlSQL != "" {
 		query += " AND (" + cqlSQL + ")"
 		args = append(args, cqlArgs...)
 	}
+	query = withPolicyCTE(policyDefs, query)
+	args = prependPolicyCTEArgs(policyArgs, args)
 	var total int
 	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count portal report assets: %w", err)
@@ -774,26 +796,15 @@ func (r *AssetRepository) GetUserSetRole(userID, setID int) (*models.AssetRole, 
 	return &role, nil
 }
 
-// GetUserSetRoles resolves the effective role for each requested set,
-// preserving direct > group > everyone precedence and the highest display_order
-// among active groups. The query scopes candidates by user instead of binding
-// every requested set id, so unpaginated set lists stay under bind limits.
-func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*models.AssetRole, error) {
-	roles := make(map[int]*models.AssetRole, len(setIDs))
-	if len(setIDs) == 0 {
-		return roles, nil
-	}
-	requested := make(map[int]struct{}, len(setIDs))
-	for _, id := range setIDs {
-		requested[id] = struct{}{}
-	}
-	rows, err := r.db.Query(`
+// Rank before checking permissions: a more specific role overrides a broader
+// grant even when the more specific role does not grant the permission.
+const effectiveUserSetRolesSQL = `
 		SELECT set_id, role_id, name, description, is_system, display_order
 		FROM (
-			SELECT candidates.set_id, `+effectiveAssetRoleColumns+`,
+			SELECT candidates.set_id, ` + effectiveAssetRoleColumns + `,
 			       ROW_NUMBER() OVER (
 			           PARTITION BY candidates.set_id
-			           ORDER BY candidates.source_rank ASC, `+effectiveAssetRoleOrder+`
+			           ORDER BY candidates.source_rank ASC, ` + effectiveAssetRoleOrder + `
 			       ) AS rn
 			FROM (
 				SELECT uasr.set_id, uasr.role_id, 0 AS source_rank
@@ -812,8 +823,42 @@ func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*mo
 			) candidates
 			JOIN asset_roles ar ON ar.id = candidates.role_id
 		) ranked
-		WHERE rn = 1
-	`, userID, userID)
+		WHERE rn = 1`
+
+// AssetSetIDsForPermission returns the sets accessible to an actor in one
+// query, using the same role precedence as GetUserSetRoles.
+func (r *AssetRepository) AssetSetIDsForPermission(ctx context.Context, userID int, isAdmin bool, permission string) ([]int, error) {
+	query := `SELECT id FROM asset_management_sets`
+	var args []any
+	if !isAdmin {
+		query = `SELECT roles.set_id FROM (` + effectiveUserSetRolesSQL + `) roles
+			JOIN asset_role_permissions arp ON arp.role_id = roles.role_id
+			JOIN asset_permissions ap ON ap.id = arp.permission_id
+			WHERE ap.permission_key = ?`
+		args = []any{userID, userID, permission}
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get permitted asset sets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanIntList(rows)
+}
+
+// GetUserSetRoles resolves the effective role for each requested set,
+// preserving direct > group > everyone precedence and the highest display_order
+// among active groups. The query scopes candidates by user instead of binding
+// every requested set id, so unpaginated set lists stay under bind limits.
+func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*models.AssetRole, error) {
+	roles := make(map[int]*models.AssetRole, len(setIDs))
+	if len(setIDs) == 0 {
+		return roles, nil
+	}
+	requested := make(map[int]struct{}, len(setIDs))
+	for _, id := range setIDs {
+		requested[id] = struct{}{}
+	}
+	rows, err := r.db.Query(effectiveUserSetRolesSQL, userID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user asset roles: %w", err)
 	}
@@ -2284,6 +2329,7 @@ type AssetRow struct {
 
 type AssetListFilter struct {
 	SetID                int
+	Policy               *queryauth.AssetPolicy
 	AssetTypeID          string // raw string from query param (empty for no filter)
 	CategoryID           string // raw string; if set and IncludeSubcategories is true, recursive CTE is used
 	IncludeSubcategories bool
@@ -2297,6 +2343,7 @@ type AssetListFilter struct {
 
 func (r *AssetRepository) CountAssets(f AssetListFilter) (int, error) {
 	cte, where, args := buildAssetListWhere(f)
+	cte, where, args = r.applyAssetPolicyCTE(f.Policy, cte, where, args)
 	query := cte + `SELECT COUNT(*) FROM assets a
 		LEFT JOIN asset_management_sets ams ON a.set_id = ams.id
 		LEFT JOIN asset_types at ON a.asset_type_id = at.id
@@ -2314,6 +2361,7 @@ func (r *AssetRepository) CountAssets(f AssetListFilter) (int, error) {
 
 func (r *AssetRepository) ListAssets(f AssetListFilter) ([]AssetRow, error) {
 	cte, where, args := buildAssetListWhere(f)
+	cte, where, args = r.applyAssetPolicyCTE(f.Policy, cte, where, args)
 	args = append(args, f.Limit, f.Offset)
 
 	query := cte + `
@@ -2575,6 +2623,25 @@ func scanAssetRow(scanner interface{ Scan(...any) error }) (AssetRow, error) {
 		&row.CreatorName, &row.CreatorEmail, &row.LinkedItemCount,
 	)
 	return row, err
+}
+
+func (r *AssetRepository) applyAssetPolicyCTE(policy *queryauth.AssetPolicy, ctePrefix, whereClause string, args []any) (outPrefix, outWhere string, outArgs []any) {
+	if policy == nil {
+		return ctePrefix, whereClause, args
+	}
+	defs, policyArgs := policyCTEDefs(&policy.Workspaces, &policy.AssetSets, r.db.GetDriverName())
+	if defs != "" {
+		switch {
+		case ctePrefix == "":
+			ctePrefix = "WITH " + defs + " "
+		case strings.HasPrefix(ctePrefix, "WITH RECURSIVE "):
+			ctePrefix = "WITH RECURSIVE " + defs + ", " + strings.TrimPrefix(ctePrefix, "WITH RECURSIVE ")
+		case strings.HasPrefix(ctePrefix, "WITH "):
+			ctePrefix = "WITH " + defs + ", " + strings.TrimPrefix(ctePrefix, "WITH ")
+		}
+	}
+	whereClause += " AND a.set_id IN (SELECT id FROM " + queryauth.AssetSetsRelation().Name() + ")"
+	return ctePrefix, whereClause, prependPolicyCTEArgs(policyArgs, args)
 }
 
 func buildAssetListWhere(f AssetListFilter) (ctePrefix, whereClause string, args []any) {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 )
 
 type SCMLinkSummary struct {
@@ -169,36 +170,45 @@ func (r *ItemRepository) ListRecentlyCompletedForUser(ctx context.Context, userI
 }
 
 type ItemDiscussionMatch struct {
-	ID        int
-	ItemID    int
-	Content   string
-	CreatedAt time.Time
-	IsPrivate bool
+	WorkspaceID  int
+	WorkspaceKey string
+	ItemNumber   int
+	ID           int
+	ItemID       int
+	Content      string
+	CreatedAt    time.Time
+	IsPrivate    bool
 }
 
-func (r *ItemRepository) SearchDiscussions(ctx context.Context, workspaces []int, query string, limit int) ([]ItemDiscussionMatch, error) {
+func (r *ItemRepository) SearchDiscussions(ctx context.Context, workspaces []int, policy *queryauth.WorkspacePolicy, query string, limit int) ([]ItemDiscussionMatch, error) {
 	matches := []ItemDiscussionMatch{}
-	if len(workspaces) == 0 {
+	if len(workspaces) == 0 && policy == nil {
 		return matches, nil
 	}
 	pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(strings.TrimSpace(query)))
-	args := []any{"%" + pattern + "%"}
-	for _, id := range workspaces {
-		args = append(args, id)
+	defs, args := policyCTEDefs(policy, nil, r.db.GetDriverName())
+	args = append(args, "%"+pattern+"%")
+	scope := ""
+	if policy != nil {
+		scope += " AND i.workspace_id IN (SELECT id FROM " + queryauth.WorkspacesRelation().Name() + ")"
+	}
+	if len(workspaces) > 0 {
+		scope += " AND i.workspace_id IN (" + placeholders(len(workspaces)) + ")"
+		args = append(args, intArgs(workspaces)...)
 	}
 	args = append(args, limit)
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(workspaces)), ",")
-	rows, err := r.db.QueryContext(ctx, `SELECT c.id, c.item_id, c.content, c.created_at, c.is_private
-		FROM comments c JOIN items i ON i.id = c.item_id
-		WHERE LOWER(c.content) LIKE ? ESCAPE '!' AND i.workspace_id IN (`+marks+`)
-		ORDER BY c.created_at DESC, c.id DESC LIMIT ?`, args...)
+	statement := `SELECT c.id, c.item_id, c.content, c.created_at, c.is_private, i.workspace_id, w.key, i.workspace_item_number
+		FROM comments c JOIN items i ON i.id = c.item_id JOIN workspaces w ON w.id = i.workspace_id
+		WHERE LOWER(c.content) LIKE ? ESCAPE '!'` + scope + `
+		ORDER BY c.created_at DESC, c.id DESC LIMIT ?`
+	rows, err := r.db.QueryContext(ctx, withPolicyCTE(defs, statement), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var match ItemDiscussionMatch
-		if err := rows.Scan(&match.ID, &match.ItemID, &match.Content, &match.CreatedAt, &match.IsPrivate); err != nil {
+		if err := rows.Scan(&match.ID, &match.ItemID, &match.Content, &match.CreatedAt, &match.IsPrivate, &match.WorkspaceID, &match.WorkspaceKey, &match.ItemNumber); err != nil {
 			return nil, err
 		}
 		matches = append(matches, match)

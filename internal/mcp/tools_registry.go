@@ -39,7 +39,7 @@ func (ms *MCPServer) registerAITools() {
 			if res, ok := ms.checkToolScopes(ctx, entry); !ok {
 				return res, nil
 			}
-			env, err := ms.buildEnv(user)
+			env, err := ms.buildEnvForTool(user, entry.Name)
 			if err != nil {
 				return errInternal("build env", err), nil
 			}
@@ -147,13 +147,14 @@ func (ms *MCPServer) checkToolScopes(ctx context.Context, entry aitools.Entry) (
 	return nil, true
 }
 
-// buildEnv constructs an aitools.Env scoped to the calling user. Permissions
-// are resolved fresh on each call (no per-session caching) — fine because
-// MCP requests are usually one-shot.
-func (ms *MCPServer) buildEnv(user *models.User) (*aitools.Env, error) {
-	wsIDs, err := ms.accessibleWorkspaceIDs(user.ID)
-	if err != nil {
-		return nil, err
+func (ms *MCPServer) buildEnvForTool(user *models.User, toolName string) (*aitools.Env, error) {
+	var wsIDs []int
+	if !aitools.ResolvesWorkspaceAccess(toolName) {
+		var err error
+		wsIDs, err = ms.accessibleWorkspaceIDs(user.ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	timezone, err := services.LookupUserTimezone(ms.deps.DB, user.ID)
 	if err != nil {
