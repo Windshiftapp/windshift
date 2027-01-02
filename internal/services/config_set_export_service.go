@@ -380,7 +380,7 @@ func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID 
 			DisplayOrder:    displayOrder,
 			SourceHandle:    sourceHandle,
 			TargetHandle:    targetHandle,
-			ScreenName:      screenName,
+			ScreenName:      &screenName,
 		}
 		if screenID.Valid {
 			*transitionScreenIDs = append(*transitionScreenIDs, int(screenID.Int64))

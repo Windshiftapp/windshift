@@ -436,10 +436,11 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 				fromName = *t.FromStatusName
 			}
 			var screenID *int
-			if t.ScreenName != "" {
-				screenID = lookupScreenID(screenNameToID, t.ScreenName)
+			if t.ScreenName != nil && *t.ScreenName != "" {
+				screenID = lookupScreenID(screenNameToID, *t.ScreenName)
 				if screenID == nil {
-					return 0, nil, fmt.Errorf("workflow %q: transition references unknown screen %q", wf.Name, t.ScreenName)
+					return 0, nil, NewServiceError(http.StatusBadRequest,
+						fmt.Sprintf("workflow %q: transition references unknown screen %q", wf.Name, *t.ScreenName))
 				}
 			}
 			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, screenID, t, now)

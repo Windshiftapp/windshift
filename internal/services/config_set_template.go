@@ -144,7 +144,10 @@ type ConfigSetTplWorkflowTransition struct {
 	DisplayOrder    int     `json:"display_order,omitempty"`
 	SourceHandle    string  `json:"source_handle,omitempty"`
 	TargetHandle    string  `json:"target_handle,omitempty"`
-	ScreenName      string  `json:"screen_name,omitempty"`
+	// ScreenName is emitted as a non-nil pointer (empty when unset) so
+	// conformance can distinguish an explicit empty screen from a template
+	// exported before transition screens were carried.
+	ScreenName *string `json:"screen_name,omitempty"`
 }
 
 type ConfigSetTplConditionSet struct {

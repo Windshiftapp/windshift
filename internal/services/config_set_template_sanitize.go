@@ -121,8 +121,10 @@ func SanitizeConfigSetTemplate(tpl *ConfigSetTemplate) error {
 				sanitize.Pair{Target: &t.ToStatusName, Policy: sanitize.PlainTextField},
 				sanitize.Pair{Target: &t.SourceHandle, Policy: sanitize.ShortIdentifier},
 				sanitize.Pair{Target: &t.TargetHandle, Policy: sanitize.ShortIdentifier},
-				sanitize.Pair{Target: &t.ScreenName, Policy: sanitize.PlainTextField},
 			)
+			if t.ScreenName != nil {
+				sanitize.Apply(t.ScreenName, sanitize.PlainTextField)
+			}
 		}
 	}
 	for i := range p.ConditionSets {
