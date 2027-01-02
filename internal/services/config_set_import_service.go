@@ -435,7 +435,15 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 				fromID = &fid
 				fromName = *t.FromStatusName
 			}
-			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, t, now)
+			var screenID *int
+			if t.ScreenName != "" {
+				sid, ok := screenNameToID[lowerStr(t.ScreenName)]
+				if !ok {
+					return 0, nil, fmt.Errorf("workflow %q: transition references unknown screen %q", wf.Name, t.ScreenName)
+				}
+				screenID = &sid
+			}
+			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, screenID, t, now)
 			if err != nil {
 				return 0, nil, fmt.Errorf("workflow %q: insert transition: %w", wf.Name, err)
 			}
@@ -865,12 +873,12 @@ func (s *ConfigSetImportService) createWorkflow(ctx context.Context, tx database
 	return id, err
 }
 
-func (s *ConfigSetImportService) createWorkflowTransition(ctx context.Context, tx database.Tx, workflowID int, fromStatusID *int, toStatusID int, t ConfigSetTplWorkflowTransition, now time.Time) (int, error) {
+func (s *ConfigSetImportService) createWorkflowTransition(ctx context.Context, tx database.Tx, workflowID int, fromStatusID *int, toStatusID int, screenID *int, t ConfigSetTplWorkflowTransition, now time.Time) (int, error) {
 	var id int
 	err := tx.QueryRowContext(ctx, `
-		INSERT INTO workflow_transitions (workflow_id, from_status_id, to_status_id, from_all_statuses, display_order, source_handle, target_handle, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-	`, workflowID, fromStatusID, toStatusID, t.FromAllStatuses, t.DisplayOrder, t.SourceHandle, t.TargetHandle, now).Scan(&id)
+		INSERT INTO workflow_transitions (workflow_id, from_status_id, to_status_id, from_all_statuses, display_order, source_handle, target_handle, screen_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+	`, workflowID, fromStatusID, toStatusID, t.FromAllStatuses, t.DisplayOrder, t.SourceHandle, t.TargetHandle, screenID, now).Scan(&id)
 	return id, err
 }
 

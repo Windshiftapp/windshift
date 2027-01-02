@@ -218,22 +218,53 @@ func (s *ConfigurationSetProvisioningService) Clone(ctx context.Context, actor A
 // renameDefaultCollidingWorkflows gives copied workflows a distinct name when
 // the source name is default-flagged; import refuses to shadow defaults.
 func (s *ConfigurationSetProvisioningService) renameDefaultCollidingWorkflows(ctx context.Context, tpl *ConfigSetTemplate) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM workflows WHERE is_default = true`)
+	if err != nil {
+		return fmt.Errorf("load default workflow names: %w", err)
+	}
+	defaultNames := map[string]struct{}{}
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr != nil {
+			_ = rows.Close()
+			return fmt.Errorf("scan default workflow name: %w", scanErr)
+		}
+		defaultNames[lowerStr(name)] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("iterate default workflow names: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close default workflow rows: %w", err)
+	}
+
+	reserved := map[string]struct{}{}
+	for _, wf := range tpl.Payload.Workflows {
+		reserved[lowerStr(wf.Name)] = struct{}{}
+	}
+	chosen := map[string]struct{}{}
 	renames := map[string]string{}
 	for _, wf := range tpl.Payload.Workflows {
 		candidate := wf.Name
-		for {
-			var isDefault bool
-			if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM workflows WHERE LOWER(name) = LOWER(?) AND is_default = true)`, candidate).Scan(&isDefault); err != nil {
-				return fmt.Errorf("check workflow default collision: %w", err)
+		if _, collides := defaultNames[lowerStr(candidate)]; collides {
+			for attempt := 1; ; attempt++ {
+				if attempt == 1 {
+					candidate = wf.Name + " Copy"
+				} else {
+					candidate = fmt.Sprintf("%s Copy %d", wf.Name, attempt)
+				}
+				key := lowerStr(candidate)
+				_, reservedConflict := reserved[key]
+				_, chosenConflict := chosen[key]
+				_, defaultConflict := defaultNames[key]
+				if !reservedConflict && !chosenConflict && !defaultConflict {
+					break
+				}
 			}
-			if !isDefault {
-				break
-			}
-			candidate += " Copy"
-		}
-		if candidate != wf.Name {
 			renames[wf.Name] = candidate
 		}
+		chosen[lowerStr(candidate)] = struct{}{}
 	}
 	if len(renames) == 0 {
 		return nil

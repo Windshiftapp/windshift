@@ -144,6 +144,7 @@ type ConfigSetTplWorkflowTransition struct {
 	DisplayOrder    int     `json:"display_order,omitempty"`
 	SourceHandle    string  `json:"source_handle,omitempty"`
 	TargetHandle    string  `json:"target_handle,omitempty"`
+	ScreenName      string  `json:"screen_name,omitempty"`
 }
 
 type ConfigSetTplConditionSet struct {

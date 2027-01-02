@@ -299,12 +299,12 @@
       cancelImport();
       if (err && err.status === 422 && err.code === 'unresolved_references') {
         unresolvedHeading = t('settings.configSets.unresolvedReferencesHeading');
-        unresolvedRefs = (err.details && err.details.unresolved) || [];
+        unresolvedRefs = errorDetailList(err, 'unresolved');
       } else if (err && err.status === 409 && err.code === 'default_entity_conflict') {
         // Same modal handles both cases — the items share a {kind, name}
         // shape; default-conflict entries just lack the `at` breadcrumb.
         unresolvedHeading = t('settings.configSets.defaultConflictHeading');
-        unresolvedRefs = (err.details && err.details.conflicts) || [];
+        unresolvedRefs = errorDetailList(err, 'conflicts');
       } else {
         errorToast(t('settings.configSets.importFailed'));
       }
@@ -357,17 +357,23 @@
       if (err && err.status === 422 && err.code === 'unresolved_references') {
         cancelClone();
         unresolvedHeading = t('settings.configSets.unresolvedReferencesHeading');
-        unresolvedRefs = (err.details && err.details.unresolved) || [];
+        unresolvedRefs = errorDetailList(err, 'unresolved');
       } else if (err && err.status === 409 && err.code === 'default_entity_conflict') {
         cancelClone();
         unresolvedHeading = t('settings.configSets.defaultConflictHeading');
-        unresolvedRefs = (err.details && err.details.conflicts) || [];
+        unresolvedRefs = errorDetailList(err, 'conflicts');
       } else {
         errorToast(t('settings.configSets.cloneFailed'));
       }
     } finally {
       cloning = false;
     }
+  }
+
+  function errorDetailList(err, key) {
+    if (Array.isArray(err?.details)) return err.details;
+    const entries = err?.details?.[key];
+    return Array.isArray(entries) ? entries : [];
   }
 
   function unresolvedLabel(ref) {

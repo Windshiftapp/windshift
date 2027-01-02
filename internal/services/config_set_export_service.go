@@ -72,12 +72,13 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 	statusNames := map[int]string{}
 	statusCategoryNames := map[string]struct{}{}
 	transitionRefs := map[int]ConfigSetTplTransitionRef{} // transition_id → from/to ref
+	var transitionScreenIDs []int
 
 	// Workflow + transitions (config-set primary workflow only — overlay
 	// workflows from item-type configs are exported separately below).
 	primaryWorkflowName := ""
 	if cs.WorkflowID != nil {
-		wf, err := s.exportWorkflow(ctx, *cs.WorkflowID, statusNames, transitionRefs)
+		wf, err := s.exportWorkflow(ctx, *cs.WorkflowID, statusNames, transitionRefs, &transitionScreenIDs)
 		if err != nil {
 			return nil, fmt.Errorf("export primary workflow: %w", err)
 		}
@@ -93,9 +94,9 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 	itemTypeNames := []string{}
 	for _, itc := range cs.ItemTypeConfigs {
 		itemTypeNames = append(itemTypeNames, itc.ItemTypeName)
-		if itc.WorkflowID != nil && itc.WorkflowName != "" && itc.WorkflowName != "Default" {
+		if itc.WorkflowID != nil && itc.WorkflowName != "" {
 			if _, ok := findWorkflowByName(tpl.Payload.Workflows, itc.WorkflowName); !ok {
-				wf, err := s.exportWorkflow(ctx, *itc.WorkflowID, statusNames, transitionRefs)
+				wf, err := s.exportWorkflow(ctx, *itc.WorkflowID, statusNames, transitionRefs, &transitionScreenIDs)
 				if err != nil {
 					return nil, fmt.Errorf("export overlay workflow %q: %w", itc.WorkflowName, err)
 				}
@@ -191,6 +192,7 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 		screenIDs = append(screenIDs, ptrToSlice(itc.EditScreenID)...)
 		screenIDs = append(screenIDs, ptrToSlice(itc.ViewScreenID)...)
 	}
+	screenIDs = append(screenIDs, transitionScreenIDs...)
 	screenIDs = uniqueInts(screenIDs)
 	if len(screenIDs) > 0 {
 		screens, err := s.exportScreens(ctx, screenIDs, customFieldNames)
@@ -248,7 +250,7 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 	// Item-type config links (per-type overrides, names only).
 	for _, itc := range cs.ItemTypeConfigs {
 		entry := ConfigSetTplItemTypeConfig{ItemTypeName: itc.ItemTypeName}
-		if itc.WorkflowID != nil && itc.WorkflowName != "Default" {
+		if itc.WorkflowID != nil {
 			entry.WorkflowName = itc.WorkflowName
 		}
 		if itc.ConditionSetID != nil {
@@ -257,13 +259,13 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 		if itc.ApprovalSetID != nil {
 			entry.ApprovalSetName = itc.ApprovalSetName
 		}
-		if itc.CreateScreenID != nil && itc.CreateScreenName != "Default" {
+		if itc.CreateScreenID != nil {
 			entry.CreateScreenName = itc.CreateScreenName
 		}
-		if itc.EditScreenID != nil && itc.EditScreenName != "Default" {
+		if itc.EditScreenID != nil {
 			entry.EditScreenName = itc.EditScreenName
 		}
-		if itc.ViewScreenID != nil && itc.ViewScreenName != "Default" {
+		if itc.ViewScreenID != nil {
 			entry.ViewScreenName = itc.ViewScreenName
 		}
 		tpl.Payload.Links.ItemTypeConfigs = append(tpl.Payload.Links.ItemTypeConfigs, entry)
@@ -274,7 +276,7 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 
 // ---- per-section exporters ------------------------------------------------
 
-func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID int, statusNames map[int]string, transitionRefs map[int]ConfigSetTplTransitionRef) (*ConfigSetTplWorkflow, error) {
+func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID int, statusNames map[int]string, transitionRefs map[int]ConfigSetTplTransitionRef, transitionScreenIDs *[]int) (*ConfigSetTplWorkflow, error) {
 	var wf ConfigSetTplWorkflow
 	var description sql.NullString
 	err := s.db.QueryRowContext(ctx, `
@@ -291,10 +293,12 @@ func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT wt.id, wt.from_status_id, wt.to_status_id, wt.from_all_statuses, wt.display_order,
 		       COALESCE(wt.source_handle, ''), COALESCE(wt.target_handle, ''),
-		       fs.name AS from_status_name, ts.name AS to_status_name
+		       fs.name AS from_status_name, ts.name AS to_status_name,
+		       wt.screen_id, COALESCE(scr.name, '') AS screen_name
 		FROM workflow_transitions wt
 		LEFT JOIN statuses fs ON wt.from_status_id = fs.id
 		JOIN statuses ts ON wt.to_status_id = ts.id
+		LEFT JOIN screens scr ON wt.screen_id = scr.id
 		WHERE wt.workflow_id = ?
 		ORDER BY wt.display_order, wt.id
 	`, workflowID)
@@ -312,7 +316,9 @@ func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID 
 		var sourceHandle, targetHandle string
 		var fromName sql.NullString
 		var toName string
-		if scanErr := rows.Scan(&transitionID, &fromID, &toID, &fromAll, &displayOrder, &sourceHandle, &targetHandle, &fromName, &toName); scanErr != nil {
+		var screenID sql.NullInt64
+		var screenName string
+		if scanErr := rows.Scan(&transitionID, &fromID, &toID, &fromAll, &displayOrder, &sourceHandle, &targetHandle, &fromName, &toName, &screenID, &screenName); scanErr != nil {
 			return nil, scanErr
 		}
 
@@ -322,6 +328,10 @@ func (s *ConfigSetExportService) exportWorkflow(ctx context.Context, workflowID 
 			DisplayOrder:    displayOrder,
 			SourceHandle:    sourceHandle,
 			TargetHandle:    targetHandle,
+			ScreenName:      screenName,
+		}
+		if screenID.Valid {
+			*transitionScreenIDs = append(*transitionScreenIDs, int(screenID.Int64))
 		}
 		if fromName.Valid && !fromAll {
 			f := fromName.String

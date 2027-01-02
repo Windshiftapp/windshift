@@ -10207,6 +10207,10 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "screen_name": {
+                            "description": "The screen name value.",
+                            "type": "string"
+                          },
                           "source_handle": {
                             "description": "The source handle value.",
                             "type": "string"
@@ -40555,6 +40559,10 @@
                               "from_status_name": {
                                 "description": "The from status name value.",
                                 "nullable": true,
+                                "type": "string"
+                              },
+                              "screen_name": {
+                                "description": "The screen name value.",
                                 "type": "string"
                               },
                               "source_handle": {
@@ -76936,6 +76944,10 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "screen_name": {
+                            "description": "The screen name value.",
+                            "type": "string"
+                          },
                           "source_handle": {
                             "description": "The source handle value.",
                             "type": "string"
@@ -77812,6 +77824,10 @@
                           "from_status_name": {
                             "description": "The from status name value.",
                             "nullable": true,
+                            "type": "string"
+                          },
+                          "screen_name": {
+                            "description": "The screen name value.",
                             "type": "string"
                           },
                           "source_handle": {
@@ -100314,6 +100330,10 @@
                               "from_status_name": {
                                 "description": "The from status name value.",
                                 "nullable": true,
+                                "type": "string"
+                              },
+                              "screen_name": {
+                                "description": "The screen name value.",
                                 "type": "string"
                               },
                               "source_handle": {

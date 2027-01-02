@@ -121,6 +121,7 @@ func SanitizeConfigSetTemplate(tpl *ConfigSetTemplate) error {
 				sanitize.Pair{Target: &t.ToStatusName, Policy: sanitize.PlainTextField},
 				sanitize.Pair{Target: &t.SourceHandle, Policy: sanitize.ShortIdentifier},
 				sanitize.Pair{Target: &t.TargetHandle, Policy: sanitize.ShortIdentifier},
+				sanitize.Pair{Target: &t.ScreenName, Policy: sanitize.PlainTextField},
 			)
 		}
 	}
