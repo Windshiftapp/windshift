@@ -110,6 +110,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: 'Description changed',
+    descriptionConflict: 'Someone else changed the description just before you saved. Your text is still in the editor: save again to replace their version, or cancel to see it.',
     requesterOpenTickets: 'Other open tickets from this requester',
     requesterOpenTicketsHelp:
       'Other open tickets from the same requester — this conversation may belong on one of them. Merge to keep one thread.',

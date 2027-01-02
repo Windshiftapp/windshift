@@ -27,6 +27,9 @@ var (
 	ErrItemWatcherForbidden      = errors.New("managing other watchers requires edit permission")
 	ErrItemConflict              = errors.New("item mutation conflict")
 	ErrItemTypeMigrationRequired = errors.New("item type migration requires a target status")
+	// ErrItemDescriptionConflict reports that the description changed after the
+	// caller read it, so saving would overwrite someone else's edit.
+	ErrItemDescriptionConflict = errors.New("item description changed since it was read")
 )
 
 type ItemIssueSync interface {

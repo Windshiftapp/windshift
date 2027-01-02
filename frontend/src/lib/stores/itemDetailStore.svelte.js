@@ -1130,6 +1130,9 @@ class ItemDetailStore {
       if (this.#saveOwner === owner && String(this.item?.id) === String(itemId)) {
         this.cancelEditing(field);
       }
+    } catch (err) {
+      if (err?.code === 'description_conflict') this.#refreshPending = true;
+      throw err;
     } finally {
       sync();
       if (this.#saveOwner === owner && this.#loadToken === token) this.#runPendingRefresh();
@@ -1172,6 +1175,7 @@ class ItemDetailStore {
           return;
         }
         updateData.description = newDescription;
+        updateData.expected_description = this.item.description || '';
       } else if (field === 'status_id') {
         const newStatusId = directValue !== null ? directValue : null;
         if (newStatusId === this.item.status_id) {

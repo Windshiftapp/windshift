@@ -57,6 +57,9 @@ func (s *ItemUpdateService) WithPermissionService(permService *PermissionService
 type UpdateItemRequest struct {
 	ExpectedWorkspaceID int
 	ExpectedUpdatedAt   *time.Time
+	// ExpectedDescription rejects the update when the stored description no
+	// longer matches the text the caller's edit was based on.
+	ExpectedDescription *string
 	ItemID              int
 	UpdateData          map[string]any
 	UserID              int

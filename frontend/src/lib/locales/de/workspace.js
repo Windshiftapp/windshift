@@ -90,6 +90,8 @@ export default {
     },
   },
   items: {
+    descriptionConflictTitle: 'Beschreibung geändert',
+    descriptionConflict: 'Jemand anderes hat die Beschreibung kurz vor Ihrem Speichern geändert. Ihr Text steht noch im Editor: Speichern Sie erneut, um die andere Fassung zu ersetzen, oder brechen Sie ab, um sie anzusehen.',
     title: 'Vorgänge',
     subtitle: 'Vorgänge anzeigen und verwalten',
     item: 'Vorgang',

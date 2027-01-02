@@ -1234,6 +1234,9 @@ func applyParameterCorrections(route *Route) {
 			route.DocumentedErrors = append(route.DocumentedErrors, http.StatusBadRequest)
 			slices.Sort(route.DocumentedErrors)
 		}
+	case "PATCH /items/{item_id}":
+		route.DocumentedErrors = append(route.DocumentedErrors, http.StatusConflict)
+		slices.Sort(route.DocumentedErrors)
 	case "GET /items/{item_id}/scm-repositories":
 		route.Tag = "Work items"
 		route.Summary = "List item SCM repositories"

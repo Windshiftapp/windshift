@@ -110,6 +110,8 @@ export default {
   },
 
   items: {
+    descriptionConflictTitle: 'Beschrijving gewijzigd',
+    descriptionConflict: 'Iemand anders heeft de beschrijving gewijzigd vlak voordat je opsloeg. Je tekst staat nog in de editor: sla opnieuw op om die versie te vervangen, of annuleer om haar te bekijken.',
     requesterOpenTickets: 'Andere open tickets van deze aanvrager',
     requesterOpenTicketsHelp:
       'Andere open tickets van dezelfde aanvrager — dit gesprek hoort mogelijk bij een daarvan. Voeg samen om één thread te behouden.',

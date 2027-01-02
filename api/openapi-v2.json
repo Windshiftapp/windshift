@@ -61740,6 +61740,11 @@
             "nullable": true,
             "type": "integer"
           },
+          "expected_description": {
+            "description": "The description this edit is based on. When set and the stored description differs, the patch is rejected with 409 description_conflict and nothing is written.",
+            "nullable": true,
+            "type": "string"
+          },
           "inherit_project": {
             "description": "The inherit project value.",
             "nullable": true,
@@ -122031,6 +122036,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"

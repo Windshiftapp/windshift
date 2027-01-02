@@ -66,6 +66,9 @@ func (u *itemUpdateOperation) apply() error {
 	if expected := u.req.ExpectedUpdatedAt; expected != nil && !original.UpdatedAt.Equal(*expected) {
 		return fmt.Errorf("item changed since it was read")
 	}
+	if expected := u.req.ExpectedDescription; expected != nil && original.Description != *expected {
+		return ErrItemDescriptionConflict
+	}
 	u.updated = *original
 	validator, closeValidator, err := u.service.transactionValidator(u.ctx, u.tx, u.req.UpdateData)
 	if err != nil {
