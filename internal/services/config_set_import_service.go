@@ -396,7 +396,7 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 		if err != nil {
 			return 0, nil, fmt.Errorf("screen %q: %w", sc.Name, err)
 		}
-		screenNameToID[lowerStr(sc.Name)] = id
+		screenNameToID[sc.Name] = id
 		if reused && !opts.suppressReuseWarnings {
 			warnings = append(warnings, fmt.Sprintf("screen %q already exists by name; reusing existing definition", sc.Name))
 		}
@@ -437,11 +437,10 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 			}
 			var screenID *int
 			if t.ScreenName != "" {
-				sid, ok := screenNameToID[lowerStr(t.ScreenName)]
-				if !ok {
+				screenID = lookupScreenID(screenNameToID, t.ScreenName)
+				if screenID == nil {
 					return 0, nil, fmt.Errorf("workflow %q: transition references unknown screen %q", wf.Name, t.ScreenName)
 				}
-				screenID = &sid
 			}
 			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, screenID, t, now)
 			if err != nil {
@@ -550,9 +549,9 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 		return 0, nil, fmt.Errorf("save notification setting: %w", err)
 	}
 
-	createScreenID := lookupOrNil(screenNameToID, tpl.Payload.Links.CreateScreenName)
-	editScreenID := lookupOrNil(screenNameToID, tpl.Payload.Links.EditScreenName)
-	viewScreenID := lookupOrNil(screenNameToID, tpl.Payload.Links.ViewScreenName)
+	createScreenID := lookupScreenID(screenNameToID, tpl.Payload.Links.CreateScreenName)
+	editScreenID := lookupScreenID(screenNameToID, tpl.Payload.Links.EditScreenName)
+	viewScreenID := lookupScreenID(screenNameToID, tpl.Payload.Links.ViewScreenName)
 	if err := s.repo.SaveScreenAssignments(tx, configSetID, createScreenID, editScreenID, viewScreenID); err != nil {
 		return 0, nil, fmt.Errorf("save screen assignments: %w", err)
 	}
@@ -579,9 +578,9 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 		entry.WorkflowID = lookupOrNil(workflowNameToID, itc.WorkflowName)
 		entry.ConditionSetID = lookupOrNil(conditionSetNameToID, itc.ConditionSetName)
 		entry.ApprovalSetID = lookupOrNil(approvalSetNameToID, itc.ApprovalSetName)
-		entry.CreateScreenID = lookupOrNil(screenNameToID, itc.CreateScreenName)
-		entry.EditScreenID = lookupOrNil(screenNameToID, itc.EditScreenName)
-		entry.ViewScreenID = lookupOrNil(screenNameToID, itc.ViewScreenName)
+		entry.CreateScreenID = lookupScreenID(screenNameToID, itc.CreateScreenName)
+		entry.EditScreenID = lookupScreenID(screenNameToID, itc.EditScreenName)
+		entry.ViewScreenID = lookupScreenID(screenNameToID, itc.ViewScreenName)
 		itConfigs = append(itConfigs, entry)
 	}
 	if err := s.repo.SaveItemTypeConfigs(tx, configSetID, itConfigs); err != nil {
@@ -817,7 +816,14 @@ func encodeTplEntityTypes(types []string) any {
 }
 
 func (s *ConfigSetImportService) findOrCreateScreen(ctx context.Context, tx database.Tx, sc ConfigSetTplScreen, customFieldNameToID map[string]int, now time.Time) (id int, reused bool, err error) {
-	err = tx.QueryRowContext(ctx, `SELECT id FROM screens WHERE LOWER(name) = LOWER(?)`, sc.Name).Scan(&id)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM screens WHERE name = ?`, sc.Name).Scan(&id)
+	if err == nil {
+		return id, true, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, false, err
+	}
+	err = tx.QueryRowContext(ctx, `SELECT id FROM screens WHERE LOWER(name) = LOWER(?) ORDER BY id LIMIT 1`, sc.Name).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}
@@ -1167,6 +1173,28 @@ func displayFrom(p *string) string {
 		return "<initial>"
 	}
 	return *p
+}
+
+func lookupScreenID(m map[string]int, name string) *int {
+	if name == "" {
+		return nil
+	}
+	if id, ok := m[name]; ok {
+		return &id
+	}
+	lower := lowerStr(name)
+	var matched *int
+	for candidate, id := range m {
+		if lowerStr(candidate) != lower {
+			continue
+		}
+		if matched != nil && *matched != id {
+			return nil
+		}
+		value := id
+		matched = &value
+	}
+	return matched
 }
 
 func lookupOrNil(m map[string]int, name string) *int {

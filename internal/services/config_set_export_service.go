@@ -76,9 +76,20 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 
 	// Workflow + transitions (config-set primary workflow only — overlay
 	// workflows from item-type configs are exported separately below).
+	primaryWorkflowID := cs.WorkflowID
+	if primaryWorkflowID == nil && configSetHasGovernedRules(cs) {
+		defaultID, err := NewWorkflowService(s.db).GetDefaultWorkflowID()
+		if err != nil {
+			if !errors.Is(err, sql.ErrNoRows) {
+				return nil, fmt.Errorf("resolve default workflow: %w", err)
+			}
+		} else {
+			primaryWorkflowID = defaultID
+		}
+	}
 	primaryWorkflowName := ""
-	if cs.WorkflowID != nil {
-		wf, err := s.exportWorkflow(ctx, *cs.WorkflowID, statusNames, transitionRefs, &transitionScreenIDs)
+	if primaryWorkflowID != nil {
+		wf, err := s.exportWorkflow(ctx, *primaryWorkflowID, statusNames, transitionRefs, &transitionScreenIDs)
 		if err != nil {
 			return nil, fmt.Errorf("export primary workflow: %w", err)
 		}
@@ -107,56 +118,73 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 		}
 	}
 
-	// Condition set (workflow-bound; export only the one referenced by this
-	// configuration set; overlay-set condition references are exported as
-	// names in the links section but the sets themselves must already exist
-	// either via the primary workflow path or be added explicitly).
+	conditionSetTemplateNames := map[int]string{}
+	usedConditionSetNames := map[string]struct{}{}
+	exportConditionSet := func(id int) (string, error) {
+		if name, ok := conditionSetTemplateNames[id]; ok {
+			return name, nil
+		}
+		set, err := s.exportConditionSet(ctx, id, transitionRefs, customFieldNames)
+		if err != nil {
+			return "", err
+		}
+		if set == nil {
+			return "", nil
+		}
+		set.Name = uniqueTemplateName(set.Name, usedConditionSetNames)
+		usedConditionSetNames[lowerStr(set.Name)] = struct{}{}
+		conditionSetTemplateNames[id] = set.Name
+		tpl.Payload.ConditionSets = append(tpl.Payload.ConditionSets, *set)
+		return set.Name, nil
+	}
 	if cs.ConditionSetID != nil {
-		set, err := s.exportConditionSet(ctx, *cs.ConditionSetID, transitionRefs, customFieldNames)
+		name, err := exportConditionSet(*cs.ConditionSetID)
 		if err != nil {
 			return nil, fmt.Errorf("export condition set: %w", err)
 		}
-		if set != nil {
-			tpl.Payload.ConditionSets = append(tpl.Payload.ConditionSets, *set)
-			tpl.Payload.Links.ConditionSetName = set.Name
-		}
+		tpl.Payload.Links.ConditionSetName = name
 	}
 	for _, itc := range cs.ItemTypeConfigs {
-		if itc.ConditionSetID != nil && itc.ConditionSetName != "" {
-			if _, ok := findConditionSetByName(tpl.Payload.ConditionSets, itc.ConditionSetName); !ok {
-				set, err := s.exportConditionSet(ctx, *itc.ConditionSetID, transitionRefs, customFieldNames)
-				if err != nil {
-					return nil, fmt.Errorf("export overlay condition set %q: %w", itc.ConditionSetName, err)
-				}
-				if set != nil {
-					tpl.Payload.ConditionSets = append(tpl.Payload.ConditionSets, *set)
-				}
-			}
+		if itc.ConditionSetID == nil {
+			continue
+		}
+		if _, err := exportConditionSet(*itc.ConditionSetID); err != nil {
+			return nil, fmt.Errorf("export overlay condition set %q: %w", itc.ConditionSetName, err)
 		}
 	}
 
-	// Approval set (same overlay treatment).
+	approvalSetTemplateNames := map[int]string{}
+	usedApprovalSetNames := map[string]struct{}{}
+	exportApprovalSet := func(id int) (string, error) {
+		if name, ok := approvalSetTemplateNames[id]; ok {
+			return name, nil
+		}
+		set, err := s.exportApprovalSet(ctx, id, transitionRefs, customFieldNames)
+		if err != nil {
+			return "", err
+		}
+		if set == nil {
+			return "", nil
+		}
+		set.Name = uniqueTemplateName(set.Name, usedApprovalSetNames)
+		usedApprovalSetNames[lowerStr(set.Name)] = struct{}{}
+		approvalSetTemplateNames[id] = set.Name
+		tpl.Payload.ApprovalSets = append(tpl.Payload.ApprovalSets, *set)
+		return set.Name, nil
+	}
 	if cs.ApprovalSetID != nil {
-		set, err := s.exportApprovalSet(ctx, *cs.ApprovalSetID, transitionRefs, customFieldNames)
+		name, err := exportApprovalSet(*cs.ApprovalSetID)
 		if err != nil {
 			return nil, fmt.Errorf("export approval set: %w", err)
 		}
-		if set != nil {
-			tpl.Payload.ApprovalSets = append(tpl.Payload.ApprovalSets, *set)
-			tpl.Payload.Links.ApprovalSetName = set.Name
-		}
+		tpl.Payload.Links.ApprovalSetName = name
 	}
 	for _, itc := range cs.ItemTypeConfigs {
-		if itc.ApprovalSetID != nil && itc.ApprovalSetName != "" {
-			if _, ok := findApprovalSetByName(tpl.Payload.ApprovalSets, itc.ApprovalSetName); !ok {
-				set, err := s.exportApprovalSet(ctx, *itc.ApprovalSetID, transitionRefs, customFieldNames)
-				if err != nil {
-					return nil, fmt.Errorf("export overlay approval set %q: %w", itc.ApprovalSetName, err)
-				}
-				if set != nil {
-					tpl.Payload.ApprovalSets = append(tpl.Payload.ApprovalSets, *set)
-				}
-			}
+		if itc.ApprovalSetID == nil {
+			continue
+		}
+		if _, err := exportApprovalSet(*itc.ApprovalSetID); err != nil {
+			return nil, fmt.Errorf("export overlay approval set %q: %w", itc.ApprovalSetName, err)
 		}
 	}
 
@@ -254,10 +282,10 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 			entry.WorkflowName = itc.WorkflowName
 		}
 		if itc.ConditionSetID != nil {
-			entry.ConditionSetName = itc.ConditionSetName
+			entry.ConditionSetName = conditionSetTemplateNames[*itc.ConditionSetID]
 		}
 		if itc.ApprovalSetID != nil {
-			entry.ApprovalSetName = itc.ApprovalSetName
+			entry.ApprovalSetName = approvalSetTemplateNames[*itc.ApprovalSetID]
 		}
 		if itc.CreateScreenID != nil {
 			entry.CreateScreenName = itc.CreateScreenName
@@ -272,6 +300,30 @@ func (s *ConfigSetExportService) export(ctx context.Context, configSetID int, ex
 	}
 
 	return tpl, nil
+}
+
+func configSetHasGovernedRules(cs *models.ConfigurationSet) bool {
+	if cs.ConditionSetID != nil || cs.ApprovalSetID != nil {
+		return true
+	}
+	for _, itc := range cs.ItemTypeConfigs {
+		if itc.ConditionSetID != nil || itc.ApprovalSetID != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func uniqueTemplateName(name string, used map[string]struct{}) string {
+	if _, exists := used[lowerStr(name)]; !exists {
+		return name
+	}
+	for attempt := 1; ; attempt++ {
+		candidate := fmt.Sprintf("%s Copy %d", name, attempt)
+		if _, exists := used[lowerStr(candidate)]; !exists {
+			return candidate
+		}
+	}
 }
 
 // ---- per-section exporters ------------------------------------------------
@@ -1104,24 +1156,6 @@ func parseIntish(v any) (int, bool) {
 func findWorkflowByName(ws []ConfigSetTplWorkflow, name string) (int, bool) {
 	for i, w := range ws {
 		if w.Name == name {
-			return i, true
-		}
-	}
-	return -1, false
-}
-
-func findConditionSetByName(sets []ConfigSetTplConditionSet, name string) (int, bool) {
-	for i, s := range sets {
-		if s.Name == name {
-			return i, true
-		}
-	}
-	return -1, false
-}
-
-func findApprovalSetByName(sets []ConfigSetTplApprovalSet, name string) (int, bool) {
-	for i, s := range sets {
-		if s.Name == name {
 			return i, true
 		}
 	}

@@ -211,7 +211,7 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 				drifts = append(drifts, drift("workflows", ConformanceKindDiffering,
 					want.Name+"/transition/"+transitionPath(wt),
 					fmt.Sprintf("workflow %q transition %s differs (order/handles changed)", want.Name, transitionLabel(wt))))
-			} else if liveT.ScreenName != wt.ScreenName {
+			} else if wt.ScreenName != "" && liveT.ScreenName != wt.ScreenName {
 				drifts = append(drifts, drift("workflows", ConformanceKindDiffering,
 					want.Name+"/transition/"+transitionPath(wt),
 					fmt.Sprintf("workflow %q transition %s differs (screen changed)", want.Name, transitionLabel(wt))))
