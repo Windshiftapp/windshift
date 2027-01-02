@@ -94,40 +94,30 @@ func (h *AnalyticsHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) 
 	// Optional direct QL query
 	qlQuery := r.URL.Query().Get("ql")
 
-	visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(user.ID)
-	if err != nil {
-		respondInternalError(w, r, err)
-		return
-	}
-	var workspacePolicy queryauth.WorkspacePolicy
-	resolvedPolicy := false
-	for attempt := 0; attempt < 3; attempt++ {
-		policy, policyErr := h.permissionService.WorkspacePolicy(user.ID)
+	var workspacePolicy *queryauth.WorkspacePolicy
+	if qlQuery != "" || collectionID > 0 {
+		policy, policyErr := h.permissionService.ResolveEffectiveWorkspacePolicy(
+			services.ReaderScope{UserID: user.ID}, models.PermissionItemView, false)
 		if policyErr != nil {
 			respondInternalError(w, r, policyErr)
 			return
 		}
-		if h.permissionService.WorkspacePolicyCurrent(policy) {
-			workspacePolicy = policy
-			resolvedPolicy = true
-			break
-		}
-	}
-	if !resolvedPolicy {
-		respondInternalError(w, r, fmt.Errorf("workspace policy changed while preparing analytics query"))
-		return
+		workspacePolicy = policy
 	}
 
 	result, err := h.analyticsService.GetAnalyticsContext(r.Context(), services.ResolveDatasetParams{
-		WorkspaceID:         workspaceID,
-		CollectionID:        collectionID,
-		QLQuery:             qlQuery,
-		UserID:              user.ID,
-		VisibleWorkspaceIDs: visibleWorkspaceIDs,
-		WorkspacePolicy:     &workspacePolicy,
-		StartDate:           startDate,
-		EndDate:             endDate,
+		WorkspaceID:     workspaceID,
+		CollectionID:    collectionID,
+		QLQuery:         qlQuery,
+		UserID:          user.ID,
+		WorkspacePolicy: workspacePolicy,
+		StartDate:       startDate,
+		EndDate:         endDate,
 	})
+	if errors.Is(err, services.ErrAnalyticsCollectionNotFound) {
+		respondNotFound(w, r, "Collection")
+		return
+	}
 	if err != nil {
 		respondInternalError(w, r, err)
 		return

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -38,22 +39,32 @@ func (s *ItemLinkService) ListBatch(ctx context.Context, userID int, params Batc
 	}
 	ids := dedupInts(params.ItemIDs)
 	total := len(ids)
+	var resolvedPolicy *queryauth.WorkspacePolicy
 	if params.QLQuery != "" {
 		if s.perm == nil {
 			return []BatchItemLinks{}, 0, nil
 		}
-		workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(userID)
+		crud := NewItemCRUDService(s.db)
+		var err error
+		resolvedPolicy, err = s.resolveEffectivePolicy(ctx, userID)
 		if err != nil {
 			return nil, 0, err
 		}
-		crud := NewItemCRUDService(s.db)
-		if permissions, ok := s.perm.(*PermissionService); ok {
-			crud = crud.WithPermissionService(permissions)
-		}
-		page, err := crud.ListIDsWithQLPageContext(ctx, ListWithQLParams{
-			QLQuery: params.QLQuery, WorkspaceIDs: workspaceIDs, UserID: userID,
+		listParams := ListWithQLParams{
+			QLQuery: params.QLQuery, UserID: userID,
 			Pagination: params.Page, SortBy: params.SortBy, SortAsc: params.SortAsc,
-		})
+			Policy: resolvedPolicy, PolicyProvided: true,
+		}
+		if resolvedPolicy != nil {
+			listParams.WorkspaceIDs = []int{}
+		} else {
+			listParams.WorkspaceIDs, err = s.perm.AccessibleWorkspaceIDs(userID)
+			if err != nil {
+				return nil, 0, err
+			}
+			listParams.PolicyProvided = false
+		}
+		page, err := crud.ListIDsWithQLPageContext(ctx, listParams)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -68,7 +79,14 @@ func (s *ItemLinkService) ListBatch(ctx context.Context, userID int, params Batc
 	if params.AfterID < 0 || (params.AfterID > 0 && (params.QLQuery != "" || len(ids) != 1)) {
 		return nil, 0, &InvalidRequestError{Message: "after_id requires exactly one explicit item id"}
 	}
-	groups, err := s.ListOneHopItemLinksPageWithChecks(ctx, userID, ids, params.AfterID, MaxOneHopLinksPerItem, params.IncludeCustomFields)
+	if resolvedPolicy == nil {
+		var err error
+		resolvedPolicy, err = s.resolveEffectivePolicy(ctx, userID)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	groups, err := s.listOneHopItemLinksPageResolved(ctx, userID, ids, params.AfterID, MaxOneHopLinksPerItem, params.IncludeCustomFields, resolvedPolicy)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -81,6 +99,24 @@ func (s *ItemLinkService) ListBatch(ctx context.Context, userID int, params Batc
 		})
 	}
 	return result, total, nil
+}
+
+type effectiveWorkspacePolicyResolver interface {
+	ResolveEffectiveWorkspacePolicy(ReaderScope, string, bool) (*queryauth.WorkspacePolicy, error)
+}
+
+func (s *ItemLinkService) resolveEffectivePolicy(ctx context.Context, userID int) (*queryauth.WorkspacePolicy, error) {
+	if resolver, ok := s.perm.(effectiveWorkspacePolicyResolver); ok {
+		reader := ReaderScope{UserID: userID}
+		if provenance, script := ActionScriptProvenanceFrom(ctx); script {
+			if provenance.WorkspaceID <= 0 {
+				return nil, repository.ErrNotFound
+			}
+			reader.WorkspaceIDs = []int{provenance.WorkspaceID}
+		}
+		return resolver.ResolveEffectiveWorkspacePolicy(reader, models.PermissionItemView, false)
+	}
+	return nil, nil
 }
 
 func (s *ItemLinkService) CreateManagedLink(userID int, params CreateItemLinkParams) (*models.ItemLink, error) {

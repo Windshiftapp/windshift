@@ -215,13 +215,26 @@ func (s *CollectionApplicationService) DeleteCategory(actor AuditActor, id int) 
 }
 
 func (s *CollectionApplicationService) List(params CollectionListParams) ([]models.Collection, int, error) {
+	var workspaceIDs []int
+	if params.WorkspaceID != nil {
+		allowed, err := s.permissions.TargetedWorkspaceAllowed(params.UserID, *params.WorkspaceID, models.PermissionItemView, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		if !allowed {
+			return []models.Collection{}, 0, nil
+		}
+		workspaceIDs = []int{*params.WorkspaceID}
+	} else {
+		var err error
+		workspaceIDs, err = s.permissions.AccessibleWorkspaceIDs(params.UserID)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
 	collections, err := s.repository.ListVisibleModels(repository.CollectionListFilter{
 		UserID: params.UserID, WorkspaceID: params.WorkspaceID, CategoryID: params.CategoryID,
 	})
-	if err != nil {
-		return nil, 0, err
-	}
-	workspaceIDs, err := s.permissions.AccessibleWorkspaceIDs(params.UserID)
 	if err != nil {
 		return nil, 0, err
 	}

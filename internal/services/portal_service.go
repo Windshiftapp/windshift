@@ -34,16 +34,6 @@ func (s *PortalService) SetCommentService(cs *CommentService) {
 	s.comments = cs
 }
 
-// GetCustomerIDForUser returns the portal customer linked to an internal user.
-func (s *PortalService) GetCustomerIDForUser(ctx context.Context, userID int) (int, error) {
-	var customerID int
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM portal_customers WHERE user_id = ? LIMIT 1`, userID).Scan(&customerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrPortalCustomerNotFound
-	}
-	return customerID, err
-}
-
 // GetUserRequesterTemplateVars returns requester template values for an internal user.
 func (s *PortalService) GetUserRequesterTemplateVars(ctx context.Context, userID int) (name, email string, err error) {
 	var firstName, lastName string

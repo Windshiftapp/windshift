@@ -23,6 +23,7 @@ type HierarchyLevelCount struct {
 type HierarchyReadParams struct {
 	RootIDs          []int
 	WorkspaceIDs     []int
+	TargetValidated  bool
 	Policy           *queryauth.WorkspacePolicy
 	Filters          ItemFilters
 	MaxDepth         int // 0 = unlimited
@@ -51,14 +52,22 @@ type HierarchyRootGroup struct {
 // workspace scope stops a visible parent from disclosing a child in a workspace
 // the caller cannot view.
 func (r *ItemRepository) HasChildrenByItemIDContext(ctx context.Context, itemIDs, workspaceIDs []int) (map[int]struct{}, error) {
+	return r.HasChildrenByItemIDWithPolicyContext(ctx, itemIDs, workspaceIDs, nil)
+}
+
+// HasChildrenByItemIDWithPolicyContext is the effective-scope form: nested
+// child visibility uses the supplied policy relation, with workspaceIDs acting
+// only as an additional output filter when present.
+func (r *ItemRepository) HasChildrenByItemIDWithPolicyContext(ctx context.Context, itemIDs, workspaceIDs []int, policy *queryauth.WorkspacePolicy) (map[int]struct{}, error) {
 	result := make(map[int]struct{})
-	if len(itemIDs) == 0 || len(workspaceIDs) == 0 {
+	if len(itemIDs) == 0 {
 		return result, nil
 	}
-	// Chunk the parent ids so a full page cannot exceed the engine's host
-	// parameter limit; the workspace scope is re-applied per chunk.
+	if policy == nil && len(workspaceIDs) == 0 {
+		return result, nil
+	}
+	policyDefs, policyArgs := policyCTEDefs(policy, nil, r.db.GetDriverName())
 	const chunkSize = 500
-	wsPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(workspaceIDs)), ",")
 	for start := 0; start < len(itemIDs); start += chunkSize {
 		end := start + chunkSize
 		if end > len(itemIDs) {
@@ -70,13 +79,20 @@ func (r *ItemRepository) HasChildrenByItemIDContext(ctx context.Context, itemIDs
 		for _, id := range chunk {
 			args = append(args, id)
 		}
-		for _, id := range workspaceIDs {
-			args = append(args, id)
+		where := "parent_id IN (" + placeholders + ") AND merged_into_item_id IS NULL"
+		if policy != nil {
+			where += " AND workspace_id IN (SELECT id FROM " + queryauth.WorkspacesRelation().Name() + ")"
 		}
-		rows, err := r.db.QueryReadContext(ctx,
-			"SELECT DISTINCT parent_id FROM items WHERE parent_id IN ("+placeholders+
-				") AND workspace_id IN ("+wsPlaceholders+") AND merged_into_item_id IS NULL",
-			args...)
+		if len(workspaceIDs) > 0 {
+			wsPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(workspaceIDs)), ",")
+			where += " AND workspace_id IN (" + wsPlaceholders + ")"
+			for _, id := range workspaceIDs {
+				args = append(args, id)
+			}
+		}
+		query := withPolicyCTE(policyDefs, "SELECT DISTINCT parent_id FROM items WHERE "+where)
+		args = prependPolicyCTEArgs(policyArgs, args)
+		rows, err := r.db.QueryReadContext(ctx, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query has_children: %w", err)
 		}
@@ -129,12 +145,12 @@ func (r *ItemRepository) CountByHierarchyLevelContext(ctx context.Context, param
 }
 
 // HierarchyDescendantsContext returns the matching descendants of each root,
-// grouped by root and capped per root. The recursive walk is not pruned by the
-// QL so a matching descendant under a filtered-out intermediate is still found;
-// the QL applies only to the selected descendants. Breadth-first ordering
-// (depth, frac_index) means a truncated root keeps complete shallow levels.
+// grouped by root and capped per root. Authorization is enforced on the root
+// and every recursive hop, so an inaccessible intermediate breaks the path;
+// the QL output filter is applied only after traversal so a readable
+// intermediate filtered out of the results remains traversable.
 func (r *ItemRepository) HierarchyDescendantsContext(ctx context.Context, params HierarchyReadParams) ([]HierarchyRootGroup, error) {
-	if len(params.RootIDs) == 0 || len(params.WorkspaceIDs) == 0 {
+	if len(params.RootIDs) == 0 || (len(params.WorkspaceIDs) == 0 && (params.Policy == nil || params.Policy.Empty())) {
 		return []HierarchyRootGroup{}, nil
 	}
 	perRoot := params.PerRootLimit
@@ -149,44 +165,74 @@ func (r *ItemRepository) HierarchyDescendantsContext(ctx context.Context, params
 		perRootOffset = 0
 	}
 
-	rootPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(params.RootIDs)), ",")
-	wsPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(params.WorkspaceIDs)), ",")
+	authClause := func(alias string) (string, []any) {
+		if params.Policy != nil {
+			return alias + ".workspace_id IN (SELECT id FROM " + queryauth.WorkspacesRelation().Name() + ")", nil
+		}
+		if len(params.WorkspaceIDs) == 0 {
+			return "1 = 0", nil
+		}
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(params.WorkspaceIDs)), ",")
+		args := make([]any, 0, len(params.WorkspaceIDs))
+		for _, id := range params.WorkspaceIDs {
+			args = append(args, id)
+		}
+		return alias + ".workspace_id IN (" + placeholders + ")", args
+	}
+	outputClause := func(alias string) (string, []any) {
+		if params.Policy == nil || len(params.WorkspaceIDs) == 0 {
+			return "", nil
+		}
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(params.WorkspaceIDs)), ",")
+		args := make([]any, 0, len(params.WorkspaceIDs))
+		for _, id := range params.WorkspaceIDs {
+			args = append(args, id)
+		}
+		return " AND " + alias + ".workspace_id IN (" + placeholders + ")", args
+	}
 
-	args := make([]any, 0, len(params.RootIDs)+2*len(params.WorkspaceIDs)+len(params.Filters.QLArgs)+1)
+	rootPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(params.RootIDs)), ",")
+	rootAuth, rootAuthArgs := authClause("i")
+	recAuth, recAuthArgs := authClause("c")
+
+	args := make([]any, 0, len(params.RootIDs)+2*len(params.WorkspaceIDs)+len(params.Filters.QLArgs)+8)
 	for _, id := range params.RootIDs {
 		args = append(args, id)
 	}
-	for _, id := range params.WorkspaceIDs {
-		args = append(args, id)
-	}
-	depthGuard := ""
+	args = append(args, rootAuthArgs...)
+
+	recursiveWhere := "c.merged_into_item_id IS NULL AND " + recAuth
+	args = append(args, recAuthArgs...)
 	if params.MaxDepth > 0 {
-		depthGuard = " AND t.depth < ?"
+		recursiveWhere += " AND t.depth < ?"
 		args = append(args, params.MaxDepth)
 	}
-	for _, id := range params.WorkspaceIDs {
-		args = append(args, id)
-	}
+
 	ql := strings.TrimSpace(params.Filters.QLQuery)
-	qlClause := ""
+	output, outputArgs := outputClause("i")
+	args = append(args, outputArgs...)
+	if params.Filters.WorkspaceID != nil {
+		output += " AND i.workspace_id = ?"
+		args = append(args, *params.Filters.WorkspaceID)
+	}
 	if ql != "" {
-		qlClause = " AND (" + ql + ")"
+		output += " AND (" + ql + ")"
 		args = append(args, params.Filters.QLArgs...)
 	}
 	args = append(args, perRootOffset, perRootOffset+perRoot)
 
 	query := "WITH RECURSIVE tree(root_id, id, depth) AS (" +
 		" SELECT i.id, i.id, 0 FROM items i WHERE i.id IN (" + rootPlaceholders +
-		") AND i.workspace_id IN (" + wsPlaceholders + ") AND i.merged_into_item_id IS NULL" +
+		") AND i.merged_into_item_id IS NULL AND " + rootAuth +
 		" UNION ALL" +
 		" SELECT t.root_id, c.id, t.depth + 1 FROM items c JOIN tree t ON c.parent_id = t.id" +
-		" WHERE 1=1" + depthGuard + " AND c.merged_into_item_id IS NULL" +
+		" WHERE " + recursiveWhere +
 		"), ranked AS (" +
 		" SELECT t.root_id, t.id, t.depth," +
 		" ROW_NUMBER() OVER (PARTITION BY t.root_id ORDER BY t.depth, i.frac_index) AS rn," +
 		" COUNT(*) OVER (PARTITION BY t.root_id) AS root_total" +
 		" FROM tree t JOIN items i ON i.id = t.id" + ItemListFilterJoins() +
-		" WHERE t.depth > 0 AND i.workspace_id IN (" + wsPlaceholders + ")" + qlClause +
+		" WHERE t.depth > 0" + output +
 		"), page_items AS (" +
 		" SELECT id, root_id AS hierarchy_root_id, depth AS hierarchy_depth, root_total AS hierarchy_root_total" +
 		" FROM ranked WHERE rn > ? AND rn <= ?)" +
@@ -225,8 +271,6 @@ func (r *ItemRepository) HierarchyDescendantsContext(ctx context.Context, params
 		return nil, fmt.Errorf("failed to iterate hierarchy descendants: %w", err)
 	}
 	for i := range groups {
-		// The page skipped perRootOffset rows, so more remain only when the
-		// total exceeds what has been served so far.
 		groups[i].HasMore = groups[i].Total > perRootOffset+len(groups[i].Items)
 	}
 	return groups, nil

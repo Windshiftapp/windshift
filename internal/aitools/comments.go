@@ -128,19 +128,20 @@ func commentPage(item *models.Item, page *services.CommentFeedPage) map[string]a
 }
 
 func searchDiscussions(ctx context.Context, env *Env, workspaces []int, query string, limit int) (any, error) {
-	matches, err := repository.NewItemRepository(env.DB).SearchDiscussions(ctx, workspaces, query, limit+1)
+	selection, err := env.itemApplication().ResolveItemSelection(ctx, services.ItemSelectionInput{Reader: env.readerScope(), WorkspaceIDs: workspaces})
+	if err != nil {
+		return nil, err
+	}
+	if selection.Empty {
+		return map[string]any{"matches": []map[string]any{}, "truncated": false}, nil
+	}
+	matches, err := repository.NewItemRepository(env.DB).SearchDiscussions(ctx, selection.WorkspaceIDs, selection.Policy, query, limit+1)
 	if err != nil {
 		return nil, err
 	}
 	results := make([]map[string]any, 0, min(limit, len(matches)))
 	for _, m := range matches[:min(len(matches), limit)] {
-		item, err := (itemRef{ItemID: m.ItemID}).read(ctx, env)
-		if errors.Is(err, repository.ErrNotFound) || errors.Is(err, services.ErrItemForbidden) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
+		item := &models.Item{ID: m.ItemID, WorkspaceID: m.WorkspaceID, WorkspaceKey: m.WorkspaceKey, WorkspaceItemNumber: m.ItemNumber}
 		content := []rune(m.Content)
 		folded := strings.ToLower(m.Content)
 		start := 0

@@ -5074,6 +5074,24 @@ END $$;
 			ALTER TABLE issue_sync_configs ADD COLUMN IF NOT EXISTS item_type_status_mappings TEXT NOT NULL DEFAULT '{}';
 			ALTER TABLE issue_sync_configs ADD COLUMN IF NOT EXISTS last_sync_warning TEXT;
 		`,
+	}, {
+		Version: "20270102_portal_customer_retire_user_link",
+		Name:    "Retire the legacy portal customer to user link projection",
+		CheckSQLite: `SELECT CASE WHEN
+			(SELECT COUNT(*) FROM pragma_table_info('portal_customers') WHERE name='user_id') = 0
+			AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_portal_customers_user_id')
+			THEN 1 ELSE 0 END`,
+		CheckPostgres: `SELECT CASE WHEN
+			NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='portal_customers' AND column_name='user_id')
+			AND NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname=current_schema() AND tablename='portal_customers' AND indexname='idx_portal_customers_user_id')
+			THEN 1 ELSE 0 END`,
+		SQLite:      "portal_customer_retire_user_link rebuild (applySQLitePortalCustomerRetireUserLink)",
+		ApplySQLite: applySQLitePortalCustomerRetireUserLink,
+		Postgres: `
+			DROP INDEX IF EXISTS idx_portal_customers_user_id;
+			ALTER TABLE portal_customers DROP CONSTRAINT IF EXISTS portal_customers_user_id_fkey;
+			ALTER TABLE portal_customers DROP COLUMN IF EXISTS user_id;
+		`,
 	},
 }
 
@@ -6689,6 +6707,79 @@ func applySQLiteEmailReplyOutboxConfirmation(db Database) (retErr error) {
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit email_reply_outbox confirmation rebuild: %w", err)
+	}
+	return nil
+}
+
+func applySQLitePortalCustomerRetireUserLink(db Database) (retErr error) {
+	sqliteDB, ok := db.(*SQLiteDB)
+	if !ok {
+		return fmt.Errorf("expected SQLite database, got %T", db)
+	}
+	ctx := context.Background()
+	conn, err := sqliteDB.writeConn.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire SQLite write connection: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	var foreignKeysEnabled bool
+	if err := conn.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&foreignKeysEnabled); err != nil {
+		return fmt.Errorf("read foreign_keys pragma: %w", err)
+	}
+	if foreignKeysEnabled {
+		if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+			return fmt.Errorf("disable foreign keys: %w", err)
+		}
+		defer func() {
+			if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=ON"); retErr == nil && err != nil {
+				retErr = fmt.Errorf("restore foreign keys: %w", err)
+			}
+		}()
+	}
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin portal_customers rebuild: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	statements := []string{
+		`CREATE TABLE portal_customers_migration (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			email TEXT NOT NULL UNIQUE,
+			phone TEXT,
+			customer_organisation_id INTEGER,
+			custom_field_values TEXT,
+			is_primary BOOLEAN DEFAULT false,
+			dismissed_passkey_prompt_at DATETIME,
+			erased_at DATETIME,
+			deactivated_at DATETIME,
+			created_via TEXT NOT NULL DEFAULT 'unknown',
+			language TEXT,
+			timezone TEXT,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY (customer_organisation_id) REFERENCES customer_organisations(id) ON DELETE SET NULL
+		)`,
+		`INSERT INTO portal_customers_migration
+			(id, name, email, phone, customer_organisation_id, custom_field_values, is_primary,
+			 dismissed_passkey_prompt_at, erased_at, deactivated_at, created_via, language, timezone,
+			 created_at, updated_at)
+			SELECT id, name, email, phone, customer_organisation_id, custom_field_values, is_primary,
+			 dismissed_passkey_prompt_at, erased_at, deactivated_at, created_via, language, timezone,
+			 created_at, updated_at FROM portal_customers`,
+		`DROP TABLE portal_customers`,
+		`ALTER TABLE portal_customers_migration RENAME TO portal_customers`,
+		`CREATE INDEX IF NOT EXISTS idx_portal_customers_email_lower ON portal_customers(LOWER(email))`,
+		`CREATE INDEX IF NOT EXISTS idx_portal_customers_org_id ON portal_customers(customer_organisation_id)`,
+	}
+	for _, statement := range statements {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("rebuild portal_customers: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit portal_customers rebuild: %w", err)
 	}
 	return nil
 }

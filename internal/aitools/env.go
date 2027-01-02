@@ -22,8 +22,17 @@ const (
 	SourceStandardAgent = "standard_agent"
 )
 
-// Env provides tools their caller, services, and readable workspaces. Tools
-// must gate workspace data through AccessibleWorkspaceIDs regardless of adapter.
+// ResolvesWorkspaceAccess identifies tools that authorize their own reads.
+func ResolvesWorkspaceAccess(name string) bool {
+	switch name {
+	case "list_items", "search_items", "list_collections", "list_collection_items", "list_queues", "list_queue_items", "search_assets":
+		return true
+	default:
+		return false
+	}
+}
+
+// Env provides tools their caller, services, and execution grants.
 type Env struct {
 	DB       database.Database
 	UserID   int

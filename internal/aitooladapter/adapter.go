@@ -46,6 +46,15 @@ func runEntry(ctx context.Context, env *aitools.Env, entry aitools.Entry, argume
 			return `{"error":"invalid arguments"}`, nil //nolint:nilerr // Preserve recoverable tool-result semantics.
 		}
 	}
+	if env != nil && env.Source == aitools.SourceAIChat && env.AccessibleWorkspaceIDs == nil && env.PermService != nil && !aitools.ResolvesWorkspaceAccess(entry.Name) {
+		ids, err := env.PermService.AccessibleWorkspaceIDs(env.UserID)
+		if err != nil {
+			return "", err
+		}
+		local := *env
+		local.AccessibleWorkspaceIDs = ids
+		env = &local
+	}
 	out, err := entry.Run(ctx, env, args)
 	if err != nil {
 		body, _ := json.Marshal(map[string]string{"error": err.Error()})

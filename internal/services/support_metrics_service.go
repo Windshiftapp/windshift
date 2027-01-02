@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
@@ -94,10 +95,11 @@ func (s *ItemApplicationService) resolveSupportScope(ctx context.Context, q Supp
 		if err != nil {
 			return nil, nil, repository.ErrNotFound
 		}
-		if collection.WorkspaceID == nil {
+		if collection.WorkspaceID == nil || (collection.IsPrivate && (collection.CreatedBy == nil || *collection.CreatedBy != q.UserID)) {
 			return nil, nil, repository.ErrNotFound
 		}
-		if err := s.authorizeQueueRead(q.UserID, QueueScope{WorkspaceID: *collection.WorkspaceID, CollectionID: q.CollectionID}); err != nil {
+		allowed, err := s.perm.TargetedWorkspaceAllowed(q.UserID, *collection.WorkspaceID, models.PermissionItemView, false)
+		if err != nil || !allowed {
 			return nil, nil, repository.ErrNotFound
 		}
 		resolved, err := s.crud.resolveItemListQLContext(ctx, collection.QLQuery, 0, "", q.UserID, []int{*collection.WorkspaceID})
@@ -113,11 +115,8 @@ func (s *ItemApplicationService) resolveSupportScope(ctx context.Context, q Supp
 		return nil, nil, supportMetricsInput("at most 10 workspaces per request")
 	}
 	for _, workspaceID := range q.WorkspaceIDs {
-		var exists int
-		if err := s.db.QueryRow("SELECT 1 FROM workspaces WHERE id = ? AND active = true", workspaceID).Scan(&exists); err != nil {
-			return nil, nil, repository.ErrNotFound
-		}
-		if err := s.authorizeQueueRead(q.UserID, QueueScope{WorkspaceID: workspaceID}); err != nil {
+		allowed, err := s.perm.TargetedWorkspaceAllowed(q.UserID, workspaceID, models.PermissionItemView, false)
+		if err != nil || !allowed {
 			return nil, nil, repository.ErrNotFound
 		}
 	}
@@ -145,6 +144,22 @@ func supportScopeWhere(workspaceIDs []int, resolvedQL *resolvedItemListQL) (wher
 	return whereClause, whereArgs
 }
 
+// supportQueryScope bundles the shared WHERE fragment with the compiled
+// predicate dependencies so every metrics statement receives matching CTEs.
+type supportQueryScope struct {
+	where     string
+	whereArgs []any
+	filter    queryauth.CompiledFilter
+	policy    *queryauth.WorkspacePolicy
+}
+
+func (s *ItemApplicationService) composeSupportQuery(query string, args []any, scope *supportQueryScope) (statement string, boundArgs []any, err error) {
+	if scope == nil {
+		return query, args, nil
+	}
+	return repository.ComposeCompiledFilter(query, args, scope.filter, queryauth.AuthScope{Workspaces: scope.policy}, s.db.GetDriverName())
+}
+
 // AggregateSupportMetrics computes the support metrics document for one
 // validated scope. Scans are bounded by the request context and the range cap
 // enforced at the endpoint.
@@ -164,6 +179,11 @@ func (s *ItemApplicationService) AggregateSupportMetrics(ctx context.Context, q 
 	}
 
 	where, whereArgs := supportScopeWhere(workspaceIDs, resolvedQL)
+	scope := &supportQueryScope{where: where, whereArgs: whereArgs, filter: queryauth.NewCompiledFilter("", nil)}
+	if resolvedQL != nil {
+		scope.filter = resolvedQL.filter
+		scope.policy = resolvedQL.policy
+	}
 	doc := &models.SupportMetricsAggregate{
 		From:        q.From.In(q.Location).Format(time.DateOnly),
 		To:          q.To.AddDate(0, 0, -1).In(q.Location).Format(time.DateOnly),
@@ -172,7 +192,7 @@ func (s *ItemApplicationService) AggregateSupportMetrics(ctx context.Context, q 
 		GeneratedAt: time.Now().UTC(),
 	}
 
-	trend, err := s.supportTrend(ctx, where, whereArgs, q)
+	trend, err := s.supportTrend(ctx, scope, q)
 	if err != nil {
 		return nil, err
 	}
@@ -183,15 +203,15 @@ func (s *ItemApplicationService) AggregateSupportMetrics(ctx context.Context, q 
 	doc.Summary.FirstResponse = distribution(trend.firstResponse)
 	doc.Summary.Resolution = distribution(trend.resolution)
 
-	if doc.Summary.Backlog, doc.Summary.Unassigned, err = s.supportBacklogTotals(ctx, where, whereArgs); err != nil {
+	if doc.Summary.Backlog, doc.Summary.Unassigned, err = s.supportBacklogTotals(ctx, scope); err != nil {
 		return nil, err
 	}
 
-	if doc.Segments, err = s.supportSegmentRows(ctx, trend, where, whereArgs, q); err != nil {
+	if doc.Segments, err = s.supportSegmentRows(ctx, trend, scope, q); err != nil {
 		return nil, err
 	}
 
-	if doc.Summary.SLA, err = s.supportSLATotals(ctx, where, whereArgs, q); err != nil {
+	if doc.Summary.SLA, err = s.supportSLATotals(ctx, scope, q); err != nil {
 		return nil, err
 	}
 
@@ -260,7 +280,7 @@ type supportTrend struct {
 
 // supportTrend streams created tickets and fact events, then reconstructs the
 // open-at-bucket-end series and bucket medians.
-func (s *ItemApplicationService) supportTrend(ctx context.Context, where string, whereArgs []any, q SupportMetricsQuery) (*supportTrend, error) {
+func (s *ItemApplicationService) supportTrend(ctx context.Context, scope *supportQueryScope, q SupportMetricsQuery) (*supportTrend, error) {
 	trend := &supportTrend{
 		bucketIndex:           map[string]int{},
 		firstResponseByBucket: map[string][]float64{},
@@ -280,9 +300,14 @@ func (s *ItemApplicationService) supportTrend(ctx context.Context, where string,
 	}
 
 	createdQuery := `SELECT i.created_at, ` + segExpr + ` ` + repository.ItemListFilterFromClause() + `
-		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + where +
+		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + scope.where +
 		` AND i.created_at >= ? AND i.created_at < ?`
-	createdArgs := append(append([]any{}, whereArgs...), q.From, q.To)
+	createdArgs := append(append([]any{}, scope.whereArgs...), q.From, q.To)
+	composedCreated, composedCreatedArgs, err := s.composeSupportQuery(createdQuery, createdArgs, scope)
+	if err != nil {
+		return nil, err
+	}
+	createdQuery, createdArgs = composedCreated, composedCreatedArgs
 	trend.createdSegment = newSegmentAccumulator(q.Segment)
 	if err := streamRows(ctx, s.db, "created tickets", createdQuery, createdArgs,
 		func(rows *sql.Rows) (createdTicketRow, error) {
@@ -307,9 +332,14 @@ func (s *ItemApplicationService) supportTrend(ctx context.Context, where string,
 	eventsQuery := `SELECT e.kind, e.occurred_at, i.created_at, ` + segExpr + ` ` +
 		repository.ItemListFilterFromClause() + `
 		JOIN item_support_events e ON e.item_id = i.id
-		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + where +
+		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + scope.where +
 		` AND e.occurred_at >= ? AND e.occurred_at < ?`
-	eventArgs := append(append([]any{}, whereArgs...), q.From, q.To)
+	eventArgs := append(append([]any{}, scope.whereArgs...), q.From, q.To)
+	composedEvents, composedEventArgs, err := s.composeSupportQuery(eventsQuery, eventArgs, scope)
+	if err != nil {
+		return nil, err
+	}
+	eventsQuery, eventArgs = composedEvents, composedEventArgs
 	trend.eventSegment = newSegmentAccumulator(q.Segment)
 	if err := streamRows(ctx, s.db, "support events", eventsQuery, eventArgs,
 		func(rows *sql.Rows) (supportEventRow, error) {
@@ -348,11 +378,11 @@ func (s *ItemApplicationService) supportTrend(ctx context.Context, where string,
 		return nil, err
 	}
 
-	openingCreated, err := s.countItemsBefore(ctx, where, whereArgs, q.From)
+	openingCreated, err := s.countItemsBefore(ctx, scope, q.From)
 	if err != nil {
 		return nil, err
 	}
-	openingResolved, err := s.countResolvedBefore(ctx, where, whereArgs, q.From)
+	openingResolved, err := s.countResolvedBefore(ctx, scope, q.From)
 	if err != nil {
 		return nil, err
 	}
@@ -365,9 +395,13 @@ func (s *ItemApplicationService) supportTrend(ctx context.Context, where string,
 }
 
 // countItemsBefore counts scoped items created before the window start.
-func (s *ItemApplicationService) countItemsBefore(ctx context.Context, where string, whereArgs []any, before time.Time) (int64, error) {
-	query := `SELECT COUNT(*) ` + repository.ItemListFilterFromClause() + where + ` AND i.created_at < ?`
-	args := append(append([]any{}, whereArgs...), before)
+func (s *ItemApplicationService) countItemsBefore(ctx context.Context, scope *supportQueryScope, before time.Time) (int64, error) {
+	query := `SELECT COUNT(*) ` + repository.ItemListFilterFromClause() + scope.where + ` AND i.created_at < ?`
+	args := append(append([]any{}, scope.whereArgs...), before)
+	query, args, err := s.composeSupportQuery(query, args, scope)
+	if err != nil {
+		return 0, err
+	}
 	var count int64
 	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count opening backlog: %w", err)
@@ -379,13 +413,17 @@ func (s *ItemApplicationService) countItemsBefore(ctx context.Context, where str
 // start: a resolution before From with no reopen after it. Counting items
 // rather than resolution events keeps a resolved/reopened/re-resolved item from
 // being subtracted more than once.
-func (s *ItemApplicationService) countResolvedBefore(ctx context.Context, where string, whereArgs []any, before time.Time) (int64, error) {
-	query := `SELECT COUNT(*) ` + repository.ItemListFilterFromClause() + ` JOIN item_support_events e ON e.item_id = i.id ` + where + ` AND e.kind = ? AND e.occurred_at < ?
+func (s *ItemApplicationService) countResolvedBefore(ctx context.Context, scope *supportQueryScope, before time.Time) (int64, error) {
+	query := `SELECT COUNT(*) ` + repository.ItemListFilterFromClause() + ` JOIN item_support_events e ON e.item_id = i.id ` + scope.where + ` AND e.kind = ? AND e.occurred_at < ?
 		AND NOT EXISTS (
 			SELECT 1 FROM item_support_events r
 			WHERE r.item_id = e.item_id AND r.kind = ? AND r.occurred_at < ? AND r.occurred_at > e.occurred_at
 		)`
-	args := append(append([]any{}, whereArgs...), models.SupportEventResolved, before, models.SupportEventReopened, before)
+	args := append(append([]any{}, scope.whereArgs...), models.SupportEventResolved, before, models.SupportEventReopened, before)
+	query, args, err := s.composeSupportQuery(query, args, scope)
+	if err != nil {
+		return 0, err
+	}
 	var count int64
 	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count opening resolutions: %w", err)
@@ -508,12 +546,20 @@ func (a *segmentAccumulator) apply(value sql.NullInt64, mutate func(*models.Supp
 
 // supportBacklogTotals returns the live open count and unassigned subset for
 // the scope (no window restriction) — the widget's headline numbers.
-func (s *ItemApplicationService) supportBacklogTotals(ctx context.Context, where string, whereArgs []any) (backlog, unassigned int64, err error) {
-	base := "SELECT COUNT(*) " + repository.ItemListFilterFromClause() + where
-	if err = s.db.QueryRowContext(ctx, base+" AND COALESCE(sc.is_completed, false) = false", whereArgs...).Scan(&backlog); err != nil {
+func (s *ItemApplicationService) supportBacklogTotals(ctx context.Context, scope *supportQueryScope) (backlog, unassigned int64, err error) {
+	base := "SELECT COUNT(*) " + repository.ItemListFilterFromClause() + scope.where
+	query, args, err := s.composeSupportQuery(base+" AND COALESCE(sc.is_completed, false) = false", scope.whereArgs, scope)
+	if err != nil {
+		return 0, 0, err
+	}
+	if err = s.db.QueryRowContext(ctx, query, args...).Scan(&backlog); err != nil {
 		return 0, 0, fmt.Errorf("count backlog: %w", err)
 	}
-	if err = s.db.QueryRowContext(ctx, base+" AND COALESCE(sc.is_completed, false) = false AND i.assignee_id IS NULL AND i.team_id IS NULL", whereArgs...).Scan(&unassigned); err != nil {
+	query, args, err = s.composeSupportQuery(base+" AND COALESCE(sc.is_completed, false) = false AND i.assignee_id IS NULL AND i.team_id IS NULL", scope.whereArgs, scope)
+	if err != nil {
+		return 0, 0, err
+	}
+	if err = s.db.QueryRowContext(ctx, query, args...).Scan(&unassigned); err != nil {
 		return 0, 0, fmt.Errorf("count unassigned backlog: %w", err)
 	}
 	return backlog, unassigned, nil
@@ -521,17 +567,17 @@ func (s *ItemApplicationService) supportBacklogTotals(ctx context.Context, where
 
 // supportSegmentRows assembles the segment list from the streamed
 // accumulators plus live backlog and SLA breaches per segment.
-func (s *ItemApplicationService) supportSegmentRows(ctx context.Context, trend *supportTrend, where string, whereArgs []any, q SupportMetricsQuery) ([]models.SupportMetricsSegment, error) {
+func (s *ItemApplicationService) supportSegmentRows(ctx context.Context, trend *supportTrend, scope *supportQueryScope, q SupportMetricsQuery) ([]models.SupportMetricsSegment, error) {
 	if q.Segment == SupportSegmentNone {
 		return []models.SupportMetricsSegment{}, nil
 	}
 	segExpr, dimension := supportSegmentExpr(q.Segment)
 
-	backlogBySegment, err := s.supportBacklogBySegment(ctx, segExpr, where, whereArgs)
+	backlogBySegment, err := s.supportBacklogBySegment(ctx, segExpr, scope)
 	if err != nil {
 		return nil, err
 	}
-	breachedBySegment, err := s.supportBreachedBySegment(ctx, segExpr, where, whereArgs, q)
+	breachedBySegment, err := s.supportBreachedBySegment(ctx, segExpr, scope, q)
 	if err != nil {
 		return nil, err
 	}
@@ -648,12 +694,16 @@ func parseID(value string) int64 {
 	return parsed
 }
 
-func (s *ItemApplicationService) supportBacklogBySegment(ctx context.Context, segExpr, where string, whereArgs []any) (map[int64]int64, error) {
+func (s *ItemApplicationService) supportBacklogBySegment(ctx context.Context, segExpr string, scope *supportQueryScope) (map[int64]int64, error) {
 	query := `SELECT ` + segExpr + `, COUNT(*) ` + repository.ItemListFilterFromClause() + `
-		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + where +
+		LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + scope.where +
 		` AND COALESCE(sc.is_completed, false) = false GROUP BY ` + segExpr
+	query, queryArgs, err := s.composeSupportQuery(query, scope.whereArgs, scope)
+	if err != nil {
+		return nil, err
+	}
 	result := map[int64]int64{}
-	err := streamRows(ctx, s.db, "backlog segment", query, whereArgs,
+	err = streamRows(ctx, s.db, "backlog segment", query, queryArgs,
 		func(rows *sql.Rows) (segmentCountRow, error) {
 			var row segmentCountRow
 			return row, rows.Scan(&row.segment, &row.count)
@@ -668,13 +718,13 @@ func (s *ItemApplicationService) supportBacklogBySegment(ctx context.Context, se
 
 // supportSLATotals counts completed SLA cycles in the window over the scoped
 // item set. Cycles are calendar-aware by construction.
-func (s *ItemApplicationService) supportSLATotals(ctx context.Context, where string, whereArgs []any, q SupportMetricsQuery) (*models.SupportMetricsSLA, error) {
+func (s *ItemApplicationService) supportSLATotals(ctx context.Context, scope *supportQueryScope, q SupportMetricsQuery) (*models.SupportMetricsSLA, error) {
 	query := `SELECT
 			COALESCE(SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN c.status = 'completed' AND c.breached_at IS NOT NULL THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN c.status = 'ongoing' AND (c.breached_at IS NOT NULL OR c.next_deadline_at <= ?) THEN 1 ELSE 0 END), 0)
 		FROM item_sla_cycles c
-		JOIN (SELECT i.id ` + repository.ItemListFilterFromClause() + where + `) scoped ON scoped.id = c.item_id
+		JOIN (SELECT i.id ` + repository.ItemListFilterFromClause() + scope.where + `) scoped ON scoped.id = c.item_id
 		WHERE (c.status = 'completed' AND c.stopped_at >= ? AND c.stopped_at < ?)
 			OR (c.status = 'ongoing' AND c.started_at < ?)`
 	// Ongoing breach state is as of now, not the report's end: a deadline later
@@ -684,8 +734,12 @@ func (s *ItemApplicationService) supportSLATotals(ctx context.Context, where str
 	now := s.now()
 	// Placeholder order follows the SQL text: the now-bound in the SELECT
 	// clause comes first, then the scope args, then the window bounds.
-	args := append([]any{now}, whereArgs...)
+	args := append([]any{now}, scope.whereArgs...)
 	args = append(args, q.From, q.To, now)
+	query, args, err := s.composeSupportQuery(query, args, scope)
+	if err != nil {
+		return nil, err
+	}
 	var completed, breached, ongoingBreached int64
 	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&completed, &breached, &ongoingBreached); err != nil {
 		return nil, fmt.Errorf("SLA totals: %w", err)
@@ -697,16 +751,20 @@ func (s *ItemApplicationService) supportSLATotals(ctx context.Context, where str
 	return sla, nil
 }
 
-func (s *ItemApplicationService) supportBreachedBySegment(ctx context.Context, segExpr, where string, whereArgs []any, q SupportMetricsQuery) (map[int64]int64, error) {
+func (s *ItemApplicationService) supportBreachedBySegment(ctx context.Context, segExpr string, scope *supportQueryScope, q SupportMetricsQuery) (map[int64]int64, error) {
 	query := `SELECT scoped.seg, COUNT(c.id)
 		FROM item_sla_cycles c
 		JOIN (SELECT i.id, ` + segExpr + ` AS seg ` + repository.ItemListFilterFromClause() + `
-			LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + where + `) scoped ON scoped.id = c.item_id
+			LEFT JOIN portal_customers pc ON pc.id = i.creator_portal_customer_id ` + scope.where + `) scoped ON scoped.id = c.item_id
 		WHERE c.status = 'completed' AND c.breached_at IS NOT NULL AND c.stopped_at >= ? AND c.stopped_at < ?
 		GROUP BY scoped.seg`
-	args := append(append([]any{}, whereArgs...), q.From, q.To)
+	args := append(append([]any{}, scope.whereArgs...), q.From, q.To)
+	query, args, err := s.composeSupportQuery(query, args, scope)
+	if err != nil {
+		return nil, err
+	}
 	result := map[int64]int64{}
-	err := streamRows(ctx, s.db, "SLA segment", query, args,
+	err = streamRows(ctx, s.db, "SLA segment", query, args,
 		func(rows *sql.Rows) (segmentCountRow, error) {
 			var row segmentCountRow
 			return row, rows.Scan(&row.segment, &row.count)

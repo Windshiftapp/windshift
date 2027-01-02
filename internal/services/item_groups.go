@@ -21,14 +21,22 @@ type ItemGroupRequest struct {
 
 func (s *ItemApplicationService) ItemGroups(ctx context.Context, request ItemListRequest, options ItemGroupRequest) (repository.ItemGroupPage, error) {
 	empty := repository.ItemGroupPage{Groups: []repository.ItemGroup{}, Sums: map[string][]repository.ItemSum{}}
-	params, err := s.authorizedItemList(request)
+	reader := request.Reader
+	if reader.UserID == 0 {
+		reader.UserID = request.UserID
+	}
+	selection, err := s.ResolveItemSelection(ctx, ItemSelectionRequestFromList(request, reader))
 	if err != nil {
 		return empty, err
 	}
+	if selection.Empty {
+		return empty, nil
+	}
 	report, err := s.reportFields(ctx, options)
-	if err != nil || len(params.WorkspaceIDs) == 0 {
+	if err != nil {
 		return empty, err
 	}
+	params := ListWithQLParamsForSelection(request, selection)
 	resolved, err := s.crud.resolveListParams(ctx, params)
 	if err != nil {
 		return empty, err
@@ -52,21 +60,21 @@ func (s *ItemApplicationService) ItemGroups(ctx context.Context, request ItemLis
 		}
 	}
 	if report.GroupBy.CustomID != 0 && (report.GroupBy.Type == "milestone" || report.GroupBy.Type == "iteration") {
-		if err := s.labelPlanningGroups(ctx, page.Groups, report.GroupBy.Type, params.WorkspaceIDs); err != nil {
+		if err := s.labelPlanningGroups(ctx, page.Groups, report.GroupBy.Type, selection); err != nil {
 			return empty, err
 		}
 	}
 	return page, nil
 }
 
-func (s *ItemApplicationService) labelPlanningGroups(ctx context.Context, groups []repository.ItemGroup, fieldType string, workspaceIDs []int) error {
+func (s *ItemApplicationService) labelPlanningGroups(ctx context.Context, groups []repository.ItemGroup, fieldType string, selection ResolvedItemSelection) error {
 	ids := make([]int, 0, len(groups))
 	for _, group := range groups {
 		if id, err := strconv.Atoi(group.Key); err == nil && id > 0 {
 			ids = append(ids, id)
 		}
 	}
-	names, err := s.items.PlanningGroupNames(ctx, fieldType, ids, workspaceIDs)
+	names, err := s.items.PlanningGroupNames(ctx, fieldType, ids, selection.WorkspaceIDs, selection.Policy)
 	if err != nil {
 		return err
 	}

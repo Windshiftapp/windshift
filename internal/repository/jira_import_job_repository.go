@@ -49,6 +49,12 @@ func NewJiraImportJobRepository(db database.Database) *JiraImportJobRepository {
 	return &JiraImportJobRepository{db: db}
 }
 
+// ListCandidates returns the persisted jobs that can conflict with a new
+// import for connectionID.
+func (r *JiraImportJobRepository) ListCandidates(connectionID string) ([]JiraImportJobRecord, error) {
+	return listJiraImportJobCandidates(r.db, connectionID)
+}
+
 // WithLockedConnection serializes queue admission for one Jira connection.
 // PostgreSQL obtains a row lock from the no-op UPDATE; SQLite transactions use
 // the database package's dedicated write connection.

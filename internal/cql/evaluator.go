@@ -56,9 +56,36 @@ func evaluateQL(cqlQuery string, gen *SQLGenerator) (string, []any, error) { //n
 	return evaluateQLAt(cqlQuery, gen, time.Now().UTC())
 }
 
+func evaluateCompiledQLAt(cqlQuery string, gen *SQLGenerator, evaluationTime time.Time) (queryauth.CompiledFilter, error) {
+	if strings.TrimSpace(cqlQuery) == "" {
+		return queryauth.NewCompiledFilter("", nil), nil
+	}
+	tokenizer := NewTokenizer(cqlQuery)
+	tokens, err := tokenizer.Tokenize()
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("tokenization error: %w", err)
+	}
+	parser := NewParser(tokens)
+	ast, err := parser.Parse()
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("parse error: %w", err)
+	}
+	sqlStr, args, relations, err := gen.GenerateSQLAtWithRelations(ast, evaluationTime)
+	if err != nil {
+		return queryauth.CompiledFilter{}, fmt.Errorf("SQL generation error: %w", err)
+	}
+	return queryauth.NewCompiledFilter(sqlStr, args, relations...), nil
+}
+
 // EvaluateToSQL converts a QL query string to SQL WHERE clause
 func (e *Evaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) { //nolint:gocritic // unnamedResult
 	return evaluateQL(cqlQuery, e.sqlGenerator)
+}
+
+// EvaluateCompiled converts a QL query into SQL, bound arguments and the
+// authorization relations the SQL references.
+func (e *Evaluator) EvaluateCompiled(cqlQuery string) (queryauth.CompiledFilter, error) {
+	return evaluateCompiledQLAt(cqlQuery, e.sqlGenerator, time.Now().UTC())
 }
 
 // WithVisibleWorkspaces limits parent lookups and nested childrenOf() and
@@ -79,6 +106,15 @@ func (e *Evaluator) WithWorkspaceRelation(relation queryauth.RelationRef) *Evalu
 	local.itemWorkspaceRelation = relation
 	local.itemWorkspaceScoped = true
 	local.itemWorkspaceScope = nil
+	return &Evaluator{sqlGenerator: &local}
+}
+
+// WithAssetSetRelation records the asset-set policy relation used when a
+// linking custom-field predicate references asset endpoints.
+func (e *Evaluator) WithAssetSetRelation(relation queryauth.RelationRef) *Evaluator {
+	local := *e.sqlGenerator
+	local.assetSetRelation = relation
+	local.assetSetScoped = relation.Valid()
 	return &Evaluator{sqlGenerator: &local}
 }
 
@@ -177,4 +213,12 @@ func (e *AssetEvaluator) EvaluateToSQL(cqlQuery string) (string, []any, error) {
 	local := *e.sqlGenerator
 	local.workspaceMap = e.workspaceMap
 	return evaluateQL(cqlQuery, &local)
+}
+
+// EvaluateCompiled converts an asset QL query into SQL, bound arguments and
+// the authorization relations the SQL references.
+func (e *AssetEvaluator) EvaluateCompiled(cqlQuery string) (queryauth.CompiledFilter, error) {
+	local := *e.sqlGenerator
+	local.workspaceMap = e.workspaceMap
+	return evaluateCompiledQLAt(cqlQuery, &local, time.Now().UTC())
 }

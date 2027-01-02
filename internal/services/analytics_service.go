@@ -163,15 +163,19 @@ func (s *AnalyticsService) resolveCollectionScope(
 	visibleWorkspaceIDs []int,
 	policy *queryauth.WorkspacePolicy,
 ) (datasetScope, error) {
-	var workspaceID sql.NullInt64
+	var workspaceID, createdBy sql.NullInt64
 	var query sql.NullString
+	var isPrivate bool
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT workspace_id, ql_query FROM collections WHERE id = ?`,
+		`SELECT workspace_id, ql_query, is_private, created_by FROM collections WHERE id = ?`,
 		collectionID,
-	).Scan(&workspaceID, &query)
+	).Scan(&workspaceID, &query, &isPrivate, &createdBy)
 	if err != nil {
 		return datasetScope{}, fmt.Errorf("collection not found: %w", err)
+	}
+	if isPrivate && (!createdBy.Valid || int(createdBy.Int64) != userID) {
+		return datasetScope{}, ErrAnalyticsCollectionNotFound
 	}
 	if !query.Valid || strings.TrimSpace(query.String) == "" {
 		return datasetScope{}, nil
@@ -214,11 +218,18 @@ func (s *AnalyticsService) compileQLScope(
 	} else {
 		evaluator = evaluator.WithVisibleWorkspaces(visibleWorkspaceIDs)
 	}
-	sqlWhere, sqlArgs, err := evaluator.EvaluateToSQL(resolvedQuery)
+	filter, err := evaluator.EvaluateCompiled(resolvedQuery)
 	if err != nil {
 		return datasetScope{}, fmt.Errorf("CQL evaluation failed: %w", err)
 	}
+	sqlWhere, sqlArgs := filter.SQL(), filter.Args()
 	if sqlWhere == "" {
+		return datasetScope{}, nil
+	}
+	if policy == nil && visibleWorkspaceIDs != nil && len(visibleWorkspaceIDs) == 0 {
+		return datasetScope{}, nil
+	}
+	if policy == nil && visibleWorkspaceIDs == nil && workspaceID <= 0 {
 		return datasetScope{}, nil
 	}
 
@@ -227,8 +238,17 @@ func (s *AnalyticsService) compileQLScope(
 		selectSQL += ` AND i.workspace_id = ?`
 		sqlArgs = append(sqlArgs, workspaceID)
 	}
-	if policy != nil {
-		selectSQL, sqlArgs = repository.ApplyWorkspacePolicyCTE(selectSQL, sqlArgs, *policy, s.db.GetDriverName())
+	if policy == nil && len(visibleWorkspaceIDs) > 0 {
+		placeholders := make([]string, len(visibleWorkspaceIDs))
+		for i, id := range visibleWorkspaceIDs {
+			placeholders[i] = "?"
+			sqlArgs = append(sqlArgs, id)
+		}
+		selectSQL += ` AND i.workspace_id IN (` + strings.Join(placeholders, ",") + `)`
+	}
+	selectSQL, sqlArgs, err = repository.ComposeCompiledFilter(selectSQL, sqlArgs, filter, queryauth.AuthScope{Workspaces: policy}, s.db.GetDriverName())
+	if err != nil {
+		return datasetScope{}, err
 	}
 	return datasetScope{selectSQL: selectSQL, args: sqlArgs}, nil
 }

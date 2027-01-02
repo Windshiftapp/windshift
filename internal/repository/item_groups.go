@@ -13,6 +13,7 @@ import (
 
 	"windshift/internal/database"
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 )
 
 type ItemReportField struct {
@@ -245,7 +246,7 @@ func (a *reportAccumulator) pageKeys() []string {
 // page retains subtotals and preview IDs. Both reads share one snapshot.
 func (r *ItemRepository) ItemGroups(ctx context.Context, params ItemListParams, report ItemReportParams) (ItemGroupPage, error) {
 	empty := ItemGroupPage{Groups: []ItemGroup{}, Sums: map[string][]ItemSum{}}
-	if len(params.WorkspaceIDs) == 0 {
+	if len(params.WorkspaceIDs) == 0 && (params.Policy == nil || params.Policy.Empty()) {
 		return empty, nil
 	}
 	where, args := r.buildWhereClause(params)
@@ -383,17 +384,24 @@ func (r *ItemRepository) hydrateGroupPage(ctx context.Context, tx database.Tx, a
 
 // PlanningGroupNames resolves scalar custom references within the same planning
 // scope as the milestone and iteration lists, including global entries.
-func (r *ItemRepository) PlanningGroupNames(ctx context.Context, fieldType string, ids, workspaceIDs []int) (map[int]string, error) {
+func (r *ItemRepository) PlanningGroupNames(ctx context.Context, fieldType string, ids, workspaceIDs []int, policy *queryauth.WorkspacePolicy) (map[int]string, error) {
 	names := make(map[int]string)
-	if len(ids) == 0 || len(workspaceIDs) == 0 {
+	if len(ids) == 0 || (policy == nil && len(workspaceIDs) == 0) {
 		return names, nil
 	}
 	table := "milestones"
 	if fieldType == "iteration" {
 		table = "iterations"
 	}
-	query := "SELECT id, name FROM " + table + " WHERE id IN (" + placeholders(len(ids)) + ") AND (is_global = TRUE OR workspace_id IN (" + placeholders(len(workspaceIDs)) + "))"
-	rows, err := r.db.QueryReadContext(ctx, query, append(intArgs(ids), intArgs(workspaceIDs)...)...)
+	defs, args := policyCTEDefs(policy, nil, r.db.GetDriverName())
+	args = append(args, intArgs(ids)...)
+	visible := "SELECT id FROM " + queryauth.WorkspacesRelation().Name()
+	if policy == nil {
+		visible = placeholders(len(workspaceIDs))
+		args = append(args, intArgs(workspaceIDs)...)
+	}
+	query := "SELECT id, name FROM " + table + " WHERE id IN (" + placeholders(len(ids)) + ") AND (is_global = TRUE OR workspace_id IN (" + visible + "))"
+	rows, err := r.db.QueryReadContext(ctx, withPolicyCTE(defs, query), args...)
 	if err != nil {
 		return nil, err
 	}

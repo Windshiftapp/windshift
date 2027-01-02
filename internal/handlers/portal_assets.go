@@ -13,7 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"windshift/internal/auth"
 	"windshift/internal/cql"
+	"windshift/internal/middleware"
 	"windshift/internal/models"
 	"windshift/internal/queryauth"
 	"windshift/internal/repository"
@@ -194,14 +196,8 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 	}
 	defer cancel()
 
-	var portalCustomerID *int
-	var customerOrgID *int
-	portalCustomerID, _ = h.getPortalCustomerID(ctx, r, report.ChannelID)
-
-	//nolint:misspell // British spelling used in database
-	if portalCustomerID != nil {
-		customerOrgID = h.getPortalCustomerOrgID(ctx, *portalCustomerID)
-	}
+	principal := h.portalQueryPrincipal(ctx, r, report.ChannelID)
+	portalCustomerID, customerOrgID := principal.CustomerID, principal.CustomerOrgID
 
 	// Form mode (run_mode='form') wraps a CQL query with ${field} placeholders
 	// and only runs once the customer has submitted form values via POST. The
@@ -283,38 +279,15 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 		cqlQuery = substituteFormFields(cqlQuery, formValues)
 	}
 
-	// Replace CQL context functions with actual values via the shared substitution helper.
-	// For the portal context, currentUser() resolves to the user_id linked to the portal
-	// customer (if any) — falling back to a portal:<customerID> sentinel that won't match
-	// real user IDs.
 	fnCtx := cql.FunctionContext{
+		UserID:         principal.StaffUserID,
 		CustomerID:     portalCustomerID,
 		OrganisationID: customerOrgID,
 	}
-	if portalCustomerID != nil {
-		userID, userErr := repository.NewPortalCustomerRepository(h.db).UserID(ctx, *portalCustomerID)
-		if userErr != nil && !errors.Is(userErr, repository.ErrNotFound) {
-			respondInternalError(w, r, userErr)
-			return
-		}
-		if userID != nil {
-			fnCtx.UserID = userID
-		} else if strings.Contains(cqlQuery, "currentUser()") {
-			// No linked user: replace with sentinel that won't match real user IDs.
-			cqlQuery = strings.ReplaceAll(cqlQuery, "currentUser()", fmt.Sprintf("portal:%d", *portalCustomerID))
-		}
-	}
 	cqlQuery = cql.SubstituteFunctions(cqlQuery, fnCtx)
 
-	reportPolicy, policyErr := h.portalCQLAssetPolicy(ctx, report.AssetSetID)
-	if policyErr != nil {
-		respondInternalError(w, r, fmt.Errorf("failed to resolve portal query policy: %w", policyErr))
-		return
-	}
-
 	// Evaluate CQL (if any) to a SQL fragment against the assets table.
-	var cqlSQL string
-	var cqlArgs []any
+	var compiled queryauth.CompiledFilter
 	if strings.TrimSpace(cqlQuery) != "" {
 		assetRepo := repository.NewAssetRepository(h.db)
 		setMap, setMapErr := assetRepo.GetCQLSetMap()
@@ -340,13 +313,19 @@ func (h *PortalHandler) ExecuteAssetReport(w http.ResponseWriter, r *http.Reques
 		evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName()).
 			WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
 		var evalErr error
-		cqlSQL, cqlArgs, evalErr = evaluator.EvaluateToSQL(cqlQuery)
+		compiled, evalErr = evaluator.EvaluateCompiled(cqlQuery)
 		if evalErr != nil {
 			respondValidationError(w, r, "CQL query error: "+evalErr.Error())
 			return
 		}
 	}
 
+	reportPolicy, policyErr := h.portalFilterPolicy(ctx, report.AssetSetID, compiled)
+	if policyErr != nil {
+		respondInternalError(w, r, fmt.Errorf("failed to resolve portal query policy: %w", policyErr))
+		return
+	}
+	cqlSQL, cqlArgs := compiled.SQL(), compiled.Args()
 	page := 1
 	perPage := 25
 	var err error
@@ -451,35 +430,30 @@ func (h *PortalHandler) portalExposedSetReports(
 	return bySet, nil
 }
 
-// portalAssetCQLSQL evaluates an admin-authored asset CQL query (a report's
-// query or an asset custom field's ql_query) with the current portal context
-// functions substituted and returns the SQL fragment plus args. An empty query
-// yields an empty fragment that matches every asset in the set.
+func (h *PortalHandler) portalFilterPolicy(ctx context.Context, setID int, filter queryauth.CompiledFilter) (*queryauth.AssetPolicy, error) {
+	if filter.Requires(queryauth.WorkspacesRelation()) {
+		return h.portalCQLAssetPolicy(ctx, setID)
+	}
+	policy := queryauth.NewAssetPolicy([]int{setID}, queryauth.WorkspacePolicy{})
+	return &policy, nil
+}
+
+// portalAssetCQLSQL evaluates a report or custom field filter in the portal context.
 func (h *PortalHandler) portalAssetCQLSQL(
 	ctx context.Context,
 	setID int,
 	query string,
 	portalCustomerID, customerOrgID *int,
 ) (cqlSQL string, arguments []any, policy *queryauth.AssetPolicy, err error) {
-	policy, err = h.portalCQLAssetPolicy(ctx, setID)
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("failed to resolve portal query policy: %w", err)
-	}
 	if strings.TrimSpace(query) == "" {
-		return "", nil, policy, nil
+		policy, err = h.portalFilterPolicy(ctx, setID, queryauth.CompiledFilter{})
+		return "", nil, policy, err
 	}
 
 	fnCtx := cql.FunctionContext{CustomerID: portalCustomerID, OrganisationID: customerOrgID}
-	if portalCustomerID != nil {
-		userID, userErr := repository.NewPortalCustomerRepository(h.db).UserID(ctx, *portalCustomerID)
-		if userErr != nil && !errors.Is(userErr, repository.ErrNotFound) {
-			return "", nil, nil, userErr
-		}
-		if userID != nil {
-			fnCtx.UserID = userID
-		} else if strings.Contains(query, "currentUser()") {
-			query = strings.ReplaceAll(query, "currentUser()", fmt.Sprintf("portal:%d", *portalCustomerID))
-		}
+	if session, ok := ctx.Value(middleware.ContextKeySession).(*auth.Session); ok && session != nil && !session.EnrollmentRequired && session.AuthPendingType == "" {
+		userID := session.UserID
+		fnCtx.UserID = &userID
 	}
 	query = cql.SubstituteFunctions(query, fnCtx)
 
@@ -502,11 +476,12 @@ func (h *PortalHandler) portalAssetCQLSQL(
 	}
 	evaluator := cql.NewAssetEvaluator(setMap, workspaceMap, customFieldMap, itemCustomFieldMap, h.db.GetDriverName()).
 		WithRelationPolicy(queryauth.WorkspacesRelation(), queryauth.AssetSetsRelation())
-	cqlSQL, arguments, err = evaluator.EvaluateToSQL(query)
+	compiled, err := evaluator.EvaluateCompiled(query)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	return cqlSQL, arguments, policy, nil
+	policy, err = h.portalFilterPolicy(ctx, setID, compiled)
+	return compiled.SQL(), compiled.Args(), policy, err
 }
 
 // portalReportCQLSQL evaluates a report's CQL against its own set.
@@ -757,17 +732,13 @@ func (h *PortalHandler) portalAssetRequestContext(w http.ResponseWriter, r *http
 		respondInternalError(w, r, err)
 		return portalAssetAccess{}, cancel, false
 	}
-	portalCustomerID, _ := h.getPortalCustomerID(ctx, r, channel.ID)
-	var customerOrgID *int
-	if portalCustomerID != nil {
-		customerOrgID = h.getPortalCustomerOrgID(ctx, *portalCustomerID)
-	}
+	principal := h.portalQueryPrincipal(ctx, r, channel.ID)
 	return portalAssetAccess{
 		ctx:              ctx,
 		config:           config,
 		reportsBySet:     reportsBySet,
-		portalCustomerID: portalCustomerID,
-		customerOrgID:    customerOrgID,
+		portalCustomerID: principal.CustomerID,
+		customerOrgID:    principal.CustomerOrgID,
 	}, cancel, true
 }
 
@@ -919,11 +890,8 @@ func (h *PortalHandler) SearchPortalAssets(w http.ResponseWriter, r *http.Reques
 // currentUser()/currentCustomer()/currentOrganisation(). Request attribution
 // keeps using getAuthFromContext.
 func (h *PortalHandler) portalAssetFilterIdentity(ctx context.Context, r *http.Request, channelID int) (portalCustomerID, customerOrgID *int) {
-	portalCustomerID, _ = h.getPortalCustomerID(ctx, r, channelID)
-	if portalCustomerID != nil {
-		customerOrgID = h.getPortalCustomerOrgID(ctx, *portalCustomerID)
-	}
-	return portalCustomerID, customerOrgID
+	principal := h.portalQueryPrincipal(ctx, r, channelID)
+	return principal.CustomerID, principal.CustomerOrgID
 }
 
 // searchPortalAssetField resolves picker options for an asset custom field. The

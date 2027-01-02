@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
 )
 
 // OverviewChartQuery uses half-open UTC day bounds and an already authorized scope.
@@ -13,6 +14,8 @@ type OverviewChartQuery struct {
 	WorkspaceID int
 	FilterSQL   string
 	FilterArgs  []any
+	Filter      queryauth.CompiledFilter
+	Policy      *queryauth.WorkspacePolicy
 	From, To    time.Time
 	Created     bool
 	Completed   bool
@@ -53,6 +56,11 @@ func (r *ItemRepository) OverviewChartBuckets(ctx context.Context, q OverviewCha
 		buckets = append(buckets, bucket)
 	}
 	read := func(query string, queryArgs []any, completed bool) error {
+		composedQuery, composedArgs, err := ComposeCompiledFilter(query, queryArgs, q.Filter, queryauth.AuthScope{Workspaces: q.Policy}, r.db.GetDriverName())
+		if err != nil {
+			return err
+		}
+		query, queryArgs = composedQuery, composedArgs
 		rows, err := r.db.QueryReadContext(ctx, query, queryArgs...)
 		if err != nil {
 			return fmt.Errorf("aggregate overview charts: %w", err)

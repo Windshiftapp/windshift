@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS portal_customers (
 	name TEXT NOT NULL,
 	email TEXT NOT NULL UNIQUE,
 	phone TEXT,
-	user_id INTEGER,
 	customer_organisation_id INTEGER,
 	custom_field_values JSONB,
 	is_primary BOOLEAN DEFAULT false,
@@ -17,7 +16,6 @@ CREATE TABLE IF NOT EXISTS portal_customers (
 	timezone TEXT, -- Preferred IANA timezone; NULL means never chosen (UTC applies)
 	created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
 	updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
 	FOREIGN KEY (customer_organisation_id) REFERENCES customer_organisations(id) ON DELETE SET NULL
 );
 
@@ -33,7 +31,6 @@ CREATE TABLE IF NOT EXISTS portal_customer_channels (
 );
 
 CREATE INDEX IF NOT EXISTS idx_portal_customers_email_lower ON portal_customers(LOWER(email));
-CREATE INDEX IF NOT EXISTS idx_portal_customers_user_id ON portal_customers(user_id);
 CREATE INDEX IF NOT EXISTS idx_portal_customers_org_id ON portal_customers(customer_organisation_id);
 CREATE INDEX IF NOT EXISTS idx_portal_customer_channels_customer_id ON portal_customer_channels(portal_customer_id);
 CREATE INDEX IF NOT EXISTS idx_portal_customer_channels_channel_id ON portal_customer_channels(channel_id);

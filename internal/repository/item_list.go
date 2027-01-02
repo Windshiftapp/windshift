@@ -61,11 +61,14 @@ func assignStatusSince(item *models.Item, statusSince sql.NullString, statusComp
 // ItemListParams contains parameters for listing items
 type ItemListParams struct {
 	WorkspaceIDs []int
-	Policy       *queryauth.WorkspacePolicy
-	Filters      ItemFilters
-	Pagination   PaginationParams
-	SortBy       string
-	SortAsc      bool
+	// TargetValidated marks an A-path query whose single workspace membership
+	// was authorized before the repository/count cache ran.
+	TargetValidated bool
+	Policy          *queryauth.WorkspacePolicy
+	Filters         ItemFilters
+	Pagination      PaginationParams
+	SortBy          string
+	SortAsc         bool
 	// SortTerms is an ordered multi-key sort resolved from a collection default.
 	// It takes precedence over SortBy/SortAsc. An empty vector keeps the native
 	// order and is the only cursor-eligible order.
@@ -523,7 +526,7 @@ func (r *ItemRepository) FindIDPageContext(ctx context.Context, params ItemListP
 // shared safely for the short cache window. Filtered/search lists retain an
 // exact count query so their totals do not inherit a stale workspace total.
 func unfilteredWorkspaceListWorkspaceID(params ItemListParams) (int, bool) {
-	if len(params.WorkspaceIDs) == 0 || params.Filters.WorkspaceID == nil || !params.Filters.isUnfiltered() {
+	if params.Policy != nil || len(params.WorkspaceIDs) == 0 || params.Filters.WorkspaceID == nil || !params.Filters.isUnfiltered() {
 		return 0, false
 	}
 	workspaceID := *params.Filters.WorkspaceID
@@ -741,13 +744,13 @@ func (r *ItemRepository) SearchContext(ctx context.Context, query string, worksp
 
 	return r.FindAllWithDetailsContext(ctx, ItemListParams{
 		WorkspaceIDs: workspaceIDs,
-		Filters:      itemSearchFilters(query),
+		Filters:      ItemSearchFilters(query),
 		Pagination:   pagination,
 		SortBy:       "updated_at",
 	})
 }
 
-func itemSearchFilters(query string) ItemFilters {
+func ItemSearchFilters(query string) ItemFilters {
 	query = strings.TrimSpace(query)
 	if _, _, ok := splitItemKeyQuery(query); ok {
 		return ItemFilters{ItemKeyQuery: query}
@@ -1096,8 +1099,13 @@ func (r *ItemRepository) CountQLQueries(ctx context.Context, workspaceIDs []int,
 	if len(queries) > 0 {
 		sharedPolicy = queries[0].Policy
 	}
+	for _, query := range queries {
+		if (sharedPolicy == nil) != (query.Policy == nil) || (sharedPolicy != nil && !sharedPolicy.Equal(*query.Policy)) {
+			return nil, fmt.Errorf("count queue queries: conflicting workspace policy bindings")
+		}
+	}
 	for i, query := range queries {
-		where, whereArgs := r.buildWhereClause(ItemListParams{WorkspaceIDs: workspaceIDs, Policy: query.Policy, Filters: query.Filters})
+		where, whereArgs := r.buildWhereClause(ItemListParams{WorkspaceIDs: workspaceIDs, Policy: sharedPolicy, Filters: query.Filters})
 		if i > 0 {
 			builder.WriteString(" UNION ALL ")
 		}

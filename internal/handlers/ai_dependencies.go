@@ -1012,17 +1012,7 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessibleWSIDs, err := GetAccessibleWorkspaceIDs(user, h.db, h.permService)
-	if err != nil {
-		respondInternalError(w, r, fmt.Errorf("failed to get accessible workspaces: %w", err))
-		return
-	}
-	if len(accessibleWSIDs) == 0 {
-		respondForbidden(w, r)
-		return
-	}
-
-	mode, err := h.prepareChatMode(r.Context(), user, session, accessibleWSIDs, req.Context)
+	mode, err := h.prepareChatMode(r.Context(), user, session, req.Context)
 	if err != nil {
 		switch {
 		case errors.Is(err, errChatPermissionDenied):
@@ -1376,22 +1366,32 @@ func (h *AIHandler) resolveChatSession(ctx context.Context, userID, requestedSes
 	return session, nil
 }
 
-func (h *AIHandler) prepareChatMode(ctx context.Context, user *models.User, session *models.AgentSession, accessibleWSIDs []int, chatCtx *ChatContext) (chatExecutionMode, error) {
-	containsWorkspace := func(id int) bool {
-		for _, allowed := range accessibleWSIDs {
-			if allowed == id {
-				return true
-			}
+func (h *AIHandler) prepareChatMode(ctx context.Context, user *models.User, session *models.AgentSession, chatCtx *ChatContext) (chatExecutionMode, error) {
+	requireView := func(id int) error {
+		allowed, err := h.permService.TargetedWorkspaceAllowed(user.ID, id, models.PermissionItemView, false)
+		if err != nil {
+			return err
 		}
-		return false
+		if !allowed {
+			return errChatPermissionDenied
+		}
+		return nil
 	}
 	if session.SessionType == models.AgentSessionGeneral {
-		runWorkspaceID := accessibleWSIDs[0]
-		if chatCtx != nil && chatCtx.WorkspaceID > 0 {
-			if !containsWorkspace(chatCtx.WorkspaceID) {
+		runWorkspaceID := chatContextWorkspaceID(chatCtx)
+		if runWorkspaceID > 0 {
+			if err := requireView(runWorkspaceID); err != nil {
+				return chatExecutionMode{}, err
+			}
+		} else {
+			var err error
+			runWorkspaceID, err = h.permService.FirstReadableWorkspaceID(user.ID)
+			if err != nil {
+				return chatExecutionMode{}, err
+			}
+			if runWorkspaceID == 0 {
 				return chatExecutionMode{}, errChatPermissionDenied
 			}
-			runWorkspaceID = chatCtx.WorkspaceID
 		}
 		screens := chatScreens(chatCtx)
 		entries := aitooladapter.EntriesForGeneralChat(aitools.Default, screens...)
@@ -1404,29 +1404,30 @@ func (h *AIHandler) prepareChatMode(ctx context.Context, user *models.User, sess
 			toolNames = append(toolNames, entry.Name)
 		}
 		grantsJSON := marshalChatMetadata(map[string]any{
-			"workspace_ids": accessibleWSIDs,
-			"tools":         toolNames,
+			"workspace_scope": "identity",
+			"tools":           toolNames,
 		})
 		return chatExecutionMode{
-			actingUserID:           user.ID,
-			actingName:             user.FullName,
-			runWorkspaceID:         runWorkspaceID,
-			jobKind:                models.JobKindGeneralAgent,
-			profileSnapshotJSON:    `{"session_type":"general"}`,
-			grantsJSON:             grantsJSON,
-			source:                 aitools.SourceAIChat,
-			accessibleWorkspaceIDs: append([]int(nil), accessibleWSIDs...),
-			entries:                entries,
-			discoverable:           discoverable,
-			terminalTools:          aitooladapter.TerminalTools(callable),
+			actingUserID:        user.ID,
+			actingName:          user.FullName,
+			runWorkspaceID:      runWorkspaceID,
+			jobKind:             models.JobKindGeneralAgent,
+			profileSnapshotJSON: `{"session_type":"general"}`,
+			grantsJSON:          grantsJSON,
+			source:              aitools.SourceAIChat,
+			entries:             entries,
+			discoverable:        discoverable,
+			terminalTools:       aitooladapter.TerminalTools(callable),
 		}, nil
 	}
 	if session.SessionType != models.AgentSessionStandard ||
 		session.WorkspaceID == nil || session.AgentProfileID == nil {
 		return chatExecutionMode{}, repository.ErrAgentSessionNotFound
 	}
-	if !containsWorkspace(*session.WorkspaceID) ||
-		(chatCtx != nil && chatCtx.WorkspaceID > 0 && chatCtx.WorkspaceID != *session.WorkspaceID) {
+	if err := requireView(*session.WorkspaceID); err != nil {
+		return chatExecutionMode{}, err
+	}
+	if chatCtx != nil && chatCtx.WorkspaceID > 0 && chatCtx.WorkspaceID != *session.WorkspaceID {
 		return chatExecutionMode{}, errChatPermissionDenied
 	}
 	canInvoke, err := h.permService.HasWorkspacePermission(user.ID, *session.WorkspaceID, models.PermissionItemEdit)

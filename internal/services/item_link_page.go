@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"windshift/internal/models"
+	"windshift/internal/queryauth"
+	"windshift/internal/repository"
 )
 
 const MaxOneHopLinksPerItem = 500
@@ -31,6 +33,22 @@ func (s *ItemLinkService) ListOneHopItemLinksPageWithChecks(
 	limit int,
 	includeCustomFields bool,
 ) (map[int]OneHopItemLinksPage, error) {
+	policy, err := s.resolveEffectivePolicy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.listOneHopItemLinksPageResolved(ctx, userID, itemIDs, afterID, limit, includeCustomFields, policy)
+}
+
+func (s *ItemLinkService) listOneHopItemLinksPageResolved(
+	ctx context.Context,
+	userID int,
+	itemIDs []int,
+	afterID int,
+	limit int,
+	includeCustomFields bool,
+	policy *queryauth.WorkspacePolicy,
+) (map[int]OneHopItemLinksPage, error) {
 	ids := dedupInts(itemIDs)
 	result := make(map[int]OneHopItemLinksPage, len(ids))
 	for _, itemID := range ids {
@@ -51,11 +69,17 @@ func (s *ItemLinkService) ListOneHopItemLinksPageWithChecks(
 	if s.perm == nil {
 		return result, nil
 	}
-	workspaceIDs, err := s.perm.AccessibleWorkspaceIDs(userID)
-	if err != nil {
-		return nil, fmt.Errorf("load accessible workspaces for link page: %w", err)
-	}
-	if len(workspaceIDs) == 0 {
+	var workspaceIDs []int
+	if policy == nil {
+		var err error
+		workspaceIDs, err = s.perm.AccessibleWorkspaceIDs(userID)
+		if err != nil {
+			return nil, fmt.Errorf("load accessible workspaces for link page: %w", err)
+		}
+		if len(workspaceIDs) == 0 {
+			return result, nil
+		}
+	} else if policy.Empty() {
 		return result, nil
 	}
 
@@ -65,7 +89,7 @@ func (s *ItemLinkService) ListOneHopItemLinksPageWithChecks(
 	}
 	pending := ids
 	for len(pending) > 0 {
-		candidates, err := s.listOneHopItemLinkCandidates(ctx, pending, workspaceIDs, cursors, limit+1, includeCustomFields)
+		candidates, err := s.listOneHopItemLinkCandidates(ctx, pending, workspaceIDs, policy, cursors, limit+1, includeCustomFields)
 		if err != nil {
 			return nil, err
 		}
@@ -122,12 +146,12 @@ func (s *ItemLinkService) ListOneHopItemLinksPageWithChecks(
 func (s *ItemLinkService) listOneHopItemLinkCandidates(
 	ctx context.Context,
 	itemIDs, workspaceIDs []int,
+	policy *queryauth.WorkspacePolicy,
 	cursors map[int]int,
 	fetchLimit int,
 	includeCustomFields bool,
 ) ([]itemLinkCandidate, error) {
 	itemPH := placeholders(len(itemIDs))
-	workspacePH := placeholders(len(workspaceIDs))
 	customFieldFilter := " AND il.custom_field_id IS NULL"
 	if includeCustomFields {
 		customFieldFilter = ""
@@ -141,6 +165,25 @@ func (s *ItemLinkService) listOneHopItemLinkCandidates(
 	}
 	cursorCase += " END"
 
+	var args []any
+	authSource := ""
+	authTarget := ""
+	authOther := ""
+	var policyDefs string
+	var policyArgs []any
+	if policy != nil {
+		relation := queryauth.WorkspacesRelation().Name()
+		authSource = "source_item.workspace_id IN (SELECT id FROM " + relation + ")"
+		authTarget = "target_item.workspace_id IN (SELECT id FROM " + relation + ")"
+		authOther = "target_item.workspace_id IN (SELECT id FROM " + relation + ")"
+		policyDefs, policyArgs = repository.WorkspacePolicyCTEDefs(policy, s.db.GetDriverName())
+	} else {
+		workspacePH := placeholders(len(workspaceIDs))
+		authSource = "source_item.workspace_id IN (" + workspacePH + ")"
+		authTarget = "target_item.workspace_id IN (" + workspacePH + ")"
+		authOther = "target_item.workspace_id IN (" + workspacePH + ")"
+	}
+
 	query := `
 		WITH candidates AS (
 			SELECT il.source_id AS anchor_id, il.id AS link_id, 1 AS outgoing
@@ -149,8 +192,8 @@ func (s *ItemLinkService) listOneHopItemLinkCandidates(
 			LEFT JOIN items target_item ON target_item.id = il.target_id AND il.target_type = 'item'
 			WHERE il.source_type = 'item'
 			  AND il.source_id IN (` + itemPH + `)
-			  AND source_item.workspace_id IN (` + workspacePH + `)
-			  AND (il.target_type <> 'item' OR target_item.workspace_id IN (` + workspacePH + `))
+			  AND ` + authSource + `
+			  AND (il.target_type <> 'item' OR ` + authOther + `)
 			  AND il.id > ` + fmt.Sprintf(cursorCase, "il.source_id") + customFieldFilter + `
 
 			UNION ALL
@@ -161,8 +204,8 @@ func (s *ItemLinkService) listOneHopItemLinkCandidates(
 			LEFT JOIN items source_item ON source_item.id = il.source_id AND il.source_type = 'item'
 			WHERE il.target_type = 'item'
 			  AND il.target_id IN (` + itemPH + `)
-			  AND target_item.workspace_id IN (` + workspacePH + `)
-			  AND (il.source_type <> 'item' OR source_item.workspace_id IN (` + workspacePH + `))
+			  AND ` + authTarget + `
+			  AND (il.source_type <> 'item' OR source_item.workspace_id IN (SELECT id FROM ` + queryauth.WorkspacesRelation().Name() + `))
 			  AND il.id > ` + fmt.Sprintf(cursorCase, "il.target_id") + customFieldFilter + `
 		), ranked AS (
 			SELECT anchor_id, link_id, outgoing,
@@ -173,17 +216,35 @@ func (s *ItemLinkService) listOneHopItemLinkCandidates(
 		FROM ranked
 		WHERE row_number <= ?
 		ORDER BY anchor_id ASC, row_number ASC`
+	if policy == nil {
+		workspacePH := placeholders(len(workspaceIDs))
+		query = strings.ReplaceAll(query, "source_item.workspace_id IN (SELECT id FROM "+queryauth.WorkspacesRelation().Name()+")", "source_item.workspace_id IN ("+workspacePH+")")
+	}
 
-	args := make([]any, 0, len(itemIDs)*2+len(workspaceIDs)*4+3)
-	args = append(args, toIfaceSlice(itemIDs)...)
-	args = append(args, toIfaceSlice(workspaceIDs)...)
-	args = append(args, toIfaceSlice(workspaceIDs)...)
-	args = append(args, cursorArgs...)
-	args = append(args, toIfaceSlice(itemIDs)...)
-	args = append(args, toIfaceSlice(workspaceIDs)...)
-	args = append(args, toIfaceSlice(workspaceIDs)...)
-	args = append(args, cursorArgs...)
+	if policy != nil {
+		args = append(args, policyArgs...)
+	}
+	firstArm := []any{}
+	firstArm = append(firstArm, toIfaceSlice(itemIDs)...)
+	if policy == nil {
+		firstArm = append(firstArm, toIfaceSlice(workspaceIDs)...)
+		firstArm = append(firstArm, toIfaceSlice(workspaceIDs)...)
+	}
+	firstArm = append(firstArm, cursorArgs...)
+	secondArm := []any{}
+	secondArm = append(secondArm, toIfaceSlice(itemIDs)...)
+	if policy == nil {
+		secondArm = append(secondArm, toIfaceSlice(workspaceIDs)...)
+		secondArm = append(secondArm, toIfaceSlice(workspaceIDs)...)
+	}
+	secondArm = append(secondArm, cursorArgs...)
+	args = append(args, firstArm...)
+	args = append(args, secondArm...)
 	args = append(args, fetchLimit)
+	if policyDefs != "" {
+		trimmed := strings.TrimSpace(query)
+		query = "WITH " + policyDefs + ", " + strings.TrimPrefix(trimmed, "WITH ")
+	}
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

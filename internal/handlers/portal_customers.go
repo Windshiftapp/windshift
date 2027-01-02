@@ -58,17 +58,13 @@ func parseTimestamp(s string) (time.Time, error) { //nolint:unparam // error ret
 const portalCustomerBaseQuery = `
 	SELECT
 		pc.id, pc.name, pc.email, pc.phone,
-		pc.user_id, pc.customer_organisation_id, pc.is_primary,
+		pc.customer_organisation_id, pc.is_primary,
 		pc.custom_field_values,
 		pc.created_via,
 		pc.deactivated_at,
 		pc.created_at, pc.updated_at,
-		u.first_name AS user_first_name,
-		u.last_name AS user_last_name,
-		u.email AS user_email,
 		co.name AS customer_organisation_name
 	FROM portal_customers pc
-	LEFT JOIN users u ON pc.user_id = u.id
 	LEFT JOIN customer_organisations co ON pc.customer_organisation_id = co.id`
 
 // customFieldParseError wraps a JSON parse error for custom field values,
@@ -95,7 +91,7 @@ func isCustomFieldParseError(err error) bool {
 func scanPortalCustomer(scanner interface{ Scan(...any) error }) (models.PortalCustomer, error) {
 	var c models.PortalCustomer
 	var phone sql.NullString
-	var userFirstName, userLastName, userEmail, orgName sql.NullString
+	var orgName sql.NullString
 	var customFieldValuesStr sql.NullString
 	var createdAtStr, updatedAtStr string
 	var deactivatedAtStr sql.NullString
@@ -103,12 +99,12 @@ func scanPortalCustomer(scanner interface{ Scan(...any) error }) (models.PortalC
 
 	err := scanner.Scan(
 		&c.ID, &c.Name, &c.Email, &phone,
-		&c.UserID, &c.CustomerOrganisationID, &c.IsPrimary,
+		&c.CustomerOrganisationID, &c.IsPrimary,
 		&customFieldValuesStr,
 		&createdViaStr,
 		&deactivatedAtStr,
 		&createdAtStr, &updatedAtStr,
-		&userFirstName, &userLastName, &userEmail, &orgName,
+		&orgName,
 	)
 	if err != nil {
 		return c, err
@@ -131,8 +127,6 @@ func scanPortalCustomer(scanner interface{ Scan(...any) error }) (models.PortalC
 	c.Phone = phone.String
 
 	// Populate joined fields
-	c.UserName = strings.TrimSpace(userFirstName.String + " " + userLastName.String)
-	c.UserEmail = userEmail.String
 	c.CustomerOrganisationName = orgName.String
 
 	// Parse custom field values

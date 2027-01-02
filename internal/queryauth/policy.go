@@ -1,6 +1,7 @@
 package queryauth
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -56,14 +57,14 @@ type WorkspacePolicy struct {
 
 func NewWorkspacePolicy(workspaceIDs []int, systemAdmin bool, generation uint64) WorkspacePolicy {
 	return WorkspacePolicy{
-		workspaceIDs: slices.Clone(workspaceIDs),
+		workspaceIDs: cloneIDs(workspaceIDs),
 		systemAdmin:  systemAdmin,
 		generation:   generation,
 	}
 }
 
 func (p WorkspacePolicy) WorkspaceIDs() []int {
-	return slices.Clone(p.workspaceIDs)
+	return cloneIDs(p.workspaceIDs)
 }
 
 func (p WorkspacePolicy) IsSystemAdmin() bool {
@@ -78,21 +79,32 @@ func (p WorkspacePolicy) Empty() bool {
 	return !p.systemAdmin && len(p.workspaceIDs) == 0
 }
 
+// Equal reports whether two resolved workspace policies carry the same
+// authorization snapshot. Batch consumers use it to reject conflicting arms.
+func (p WorkspacePolicy) Equal(other WorkspacePolicy) bool {
+	return p.systemAdmin == other.systemAdmin && slices.Equal(p.workspaceIDs, other.workspaceIDs)
+}
+
 // AssetSetPolicy is the independently resolved set boundary for an asset query.
 type AssetSetPolicy struct {
 	setIDs []int
 }
 
 func NewAssetSetPolicy(setIDs []int) AssetSetPolicy {
-	return AssetSetPolicy{setIDs: slices.Clone(setIDs)}
+	return AssetSetPolicy{setIDs: cloneIDs(setIDs)}
 }
 
 func (p AssetSetPolicy) SetIDs() []int {
-	return slices.Clone(p.setIDs)
+	return cloneIDs(p.setIDs)
 }
 
 func (p AssetSetPolicy) Empty() bool {
 	return len(p.setIDs) == 0
+}
+
+// Equal reports whether two asset-set policies carry the same set snapshot.
+func (p AssetSetPolicy) Equal(other AssetSetPolicy) bool {
+	return slices.Equal(p.setIDs, other.setIDs)
 }
 
 // AssetPolicy combines the independent asset-set boundary with the item
@@ -107,4 +119,118 @@ func NewAssetPolicy(assetSets []int, workspaces WorkspacePolicy) AssetPolicy {
 		AssetSets:  NewAssetSetPolicy(assetSets),
 		Workspaces: workspaces,
 	}
+}
+
+// cloneIDs always returns a non-nil slice so an explicit empty set encodes as
+// a JSON array rather than SQL NULL/scalar null.
+func cloneIDs(ids []int) []int {
+	if len(ids) == 0 {
+		return []int{}
+	}
+	return slices.Clone(ids)
+}
+
+// ErrMissingAuthScope reports a compiled predicate that requires an
+// authorization relation the caller did not supply. Callers must fail closed
+// instead of executing SQL with an unbound relation.
+var ErrMissingAuthScope = errors.New("compiled filter requires an authorization scope relation")
+
+// CompiledFilter carries generated SQL, its ordered bind arguments and every
+// policy relation the SQL references. Repository consumers compose all three
+// together so a nested predicate cannot silently lose its authorization CTE.
+type CompiledFilter struct {
+	sql       string
+	args      []any
+	relations []RelationRef
+}
+
+// NewCompiledFilter builds an immutable compiled predicate. Relations are
+// deduplicated while retaining their first-seen order.
+func NewCompiledFilter(sql string, args []any, relations ...RelationRef) CompiledFilter {
+	filter := CompiledFilter{
+		sql:  sql,
+		args: slices.Clone(args),
+	}
+	if len(args) == 0 {
+		filter.args = []any{}
+	}
+	for _, relation := range relations {
+		filter.addRelation(relation)
+	}
+	return filter
+}
+
+func (f *CompiledFilter) addRelation(relation RelationRef) {
+	if !relation.Valid() || slices.Contains(f.relations, relation) {
+		return
+	}
+	f.relations = append(f.relations, relation)
+}
+
+func (f CompiledFilter) SQL() string {
+	return f.sql
+}
+
+func (f CompiledFilter) Args() []any {
+	if len(f.args) == 0 {
+		return []any{}
+	}
+	return slices.Clone(f.args)
+}
+
+func (f CompiledFilter) Relations() []RelationRef {
+	return slices.Clone(f.relations)
+}
+
+func (f CompiledFilter) Requires(relation RelationRef) bool {
+	return slices.Contains(f.relations, relation)
+}
+
+// Empty reports whether the compiled predicate places no condition on rows.
+func (f CompiledFilter) Empty() bool {
+	return f.sql == ""
+}
+
+// WithRelation records an additional required relation.
+func (f CompiledFilter) WithRelation(relation RelationRef) CompiledFilter {
+	f.addRelation(relation)
+	return f
+}
+
+// AuthScope holds the resolved authorization policies available to a query.
+// A nil Workspace or AssetSets policy is not an empty policy: it means the
+// caller did not resolve that boundary, which fails closed when required.
+type AuthScope struct {
+	Workspaces *WorkspacePolicy
+	AssetSets  *AssetSetPolicy
+}
+
+// PolicyRef returns the policy backing relation, or nil when the relation is
+// not a known policy relation. Unknown relations fail closed in composition.
+func (s AuthScope) PolicyRef(relation RelationRef) (any, bool) {
+	switch relation {
+	case WorkspacesRelation():
+		if s.Workspaces == nil {
+			return nil, false
+		}
+		return *s.Workspaces, true
+	case AssetSetsRelation():
+		if s.AssetSets == nil {
+			return nil, false
+		}
+		return *s.AssetSets, true
+	default:
+		return nil, false
+	}
+}
+
+// Missing reports the required relations that have no resolved scope.
+func (s AuthScope) Missing(filter CompiledFilter) []RelationRef {
+	missing := make([]RelationRef, 0)
+	for _, relation := range filter.Relations() {
+		if _, ok := s.PolicyRef(relation); !ok {
+			missing = append(missing, relation)
+		}
+	}
+	return missing
 }

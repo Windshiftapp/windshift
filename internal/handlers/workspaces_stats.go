@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"windshift/internal/cql"
+	"windshift/internal/models"
 	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 	"windshift/internal/services"
@@ -99,7 +99,7 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			collectionWorkspaceID, collectionQuery, err := h.repo.GetCollectionQuery(collectionID)
+			collection, err := repository.NewCollectionRepository(h.db).GetByID(collectionID)
 			if errors.Is(err, repository.ErrNotFound) {
 				respondNotFound(w, r, "collection")
 				return
@@ -108,14 +108,16 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 				respondInternalError(w, r, err)
 				return
 			}
-
-			if collectionWorkspaceID != nil && *collectionWorkspaceID != int64(workspaceID) {
+			if collection.IsPrivate && (collection.CreatedBy == nil || *collection.CreatedBy != authUser.ID) {
+				respondNotFound(w, r, "collection")
+				return
+			}
+			if collection.WorkspaceID != nil && *collection.WorkspaceID != workspaceID {
 				respondBadRequest(w, r, "Collection does not belong to this workspace")
 				return
 			}
-
-			if strings.TrimSpace(collectionQuery) != "" {
-				vqlQuery = collectionQuery
+			if strings.TrimSpace(collection.QLQuery) != "" {
+				vqlQuery = collection.QLQuery
 			}
 		}
 	}
@@ -134,33 +136,16 @@ func (h *WorkspaceHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 			respondInternalError(w, r, cfErr)
 			return
 		}
-		visibleWorkspaceIDs, err := h.permissionService.AccessibleWorkspaceIDs(authUser.ID)
-		if err != nil {
-			respondInternalError(w, r, err)
-			return
-		}
-		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithVisibleWorkspaces(visibleWorkspaceIDs)
+		evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName())
 		if h.permissionService != nil {
-			var policy queryauth.WorkspacePolicy
-			resolvedPolicy := false
-			for attempt := 0; attempt < 3; attempt++ {
-				candidate, policyErr := h.permissionService.WorkspacePolicy(authUser.ID)
-				if policyErr != nil {
-					respondInternalError(w, r, policyErr)
-					return
-				}
-				if h.permissionService.WorkspacePolicyCurrent(candidate) {
-					policy = candidate
-					resolvedPolicy = true
-					break
-				}
-			}
-			if !resolvedPolicy {
-				respondInternalError(w, r, fmt.Errorf("workspace policy changed while preparing stats query"))
+			policy, policyErr := h.permissionService.ResolveEffectiveWorkspacePolicy(
+				services.ReaderScope{UserID: authUser.ID}, models.PermissionItemView, false)
+			if policyErr != nil {
+				respondInternalError(w, r, policyErr)
 				return
 			}
-			evaluator = cql.NewEvaluator(workspaceMap, customFieldMap, h.db.GetDriverName()).WithWorkspaceRelation(queryauth.WorkspacesRelation())
-			statsPolicy = &policy
+			evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
+			statsPolicy = policy
 		}
 		resolvedQuery := cql.SubstituteFunctions(vqlQuery, cql.UserContext(authUser.ID))
 		filterSQL, filterArgs, err = evaluator.EvaluateToSQL(resolvedQuery)
