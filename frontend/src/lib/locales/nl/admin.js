@@ -377,6 +377,11 @@ export default {
       importNameDescription:
         'Importeren maakt een kopie. Kies een naam voor de geïmporteerde set.',
       importInvalidFile: 'Dat bestand is geen configuratiesetsjabloon.',
+      clone: 'Klonen',
+      cloneSuccess: 'Configuratieset gekloond',
+      cloneFailed: 'De configuratieset kon niet worden gekloond.',
+      cloneNameTitle: 'Geef de gekloonde set een naam',
+      cloneNameDescription: 'Klonen maakt een kopie met eigen workflows en regels. Kies een naam voor de nieuwe set.',
       unresolvedReferencesHeading: 'De import verwijst naar entiteiten die niet op deze instantie bestaan.',
       defaultConflictHeading: 'De import conflicteert met een standaardentiteit op deze instantie.',
       unresolvedImportTitle: 'Import: onopgeloste verwijzingen',

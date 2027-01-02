@@ -380,6 +380,11 @@ export default {
       importNameDescription:
         'Importing creates a copy. Choose a name for the imported set.',
       importInvalidFile: 'That file is not a configuration set template.',
+      clone: 'Clone',
+      cloneSuccess: 'Configuration set cloned successfully',
+      cloneFailed: 'Failed to clone the configuration set.',
+      cloneNameTitle: 'Name the cloned set',
+      cloneNameDescription: 'Cloning creates a copy with its own workflows and rules. Choose a name for the new set.',
       unresolvedReferencesHeading: 'The import references entities that do not exist on this instance.',
       defaultConflictHeading: 'The import conflicts with a default entity on this instance.',
       unresolvedImportTitle: 'Import: unresolved references',

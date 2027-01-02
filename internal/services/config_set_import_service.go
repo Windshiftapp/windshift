@@ -47,6 +47,17 @@ func NewConfigSetImportService(db database.Database, repo *repository.Configurat
 // ErrDefaultEntityConflict the transaction has not been started; on any
 // other error it has been rolled back.
 func (s *ConfigSetImportService) Import(ctx context.Context, tpl *ConfigSetTemplate) (configSetID int, warnings []string, err error) {
+	return s.importTemplate(ctx, tpl, configSetImportOptions{})
+}
+
+// configSetImportOptions carries clone-only behavior without changing the
+// portable template format.
+type configSetImportOptions struct {
+	notificationSettingID *int
+	suppressReuseWarnings bool
+}
+
+func (s *ConfigSetImportService) importTemplate(ctx context.Context, tpl *ConfigSetTemplate, opts configSetImportOptions) (configSetID int, warnings []string, err error) {
 	if err := operatorcontrols.From(s.db).CheckImport(ctx, "configuration_set"); err != nil {
 		return 0, nil, err
 	}
@@ -86,7 +97,7 @@ func (s *ConfigSetImportService) Import(ctx context.Context, tpl *ConfigSetTempl
 	}
 
 	err = database.WithTx(s.db, func(tx database.Tx) error {
-		id, w, err := s.apply(ctx, tx, tpl)
+		id, w, err := s.apply(ctx, tx, tpl, opts)
 		if err != nil {
 			return err
 		}
@@ -311,7 +322,7 @@ func (s *ConfigSetImportService) validateReferences(ctx context.Context, tpl *Co
 // apply runs the strict-order creation flow inside a single transaction.
 // Helper maps are populated as each section completes so later sections can
 // rewrite name references back to the IDs minted earlier.
-func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl *ConfigSetTemplate) (configSetID int, warnings []string, err error) {
+func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl *ConfigSetTemplate, opts configSetImportOptions) (configSetID int, warnings []string, err error) {
 	now := time.Now()
 
 	// 1. Custom fields (must lead — referenced by screens, conditions, approvals).
@@ -372,7 +383,7 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 		if err != nil {
 			return 0, nil, fmt.Errorf("link_type %q: %w", lt.Name, err)
 		}
-		if !created {
+		if !created && !opts.suppressReuseWarnings {
 			warnings = append(warnings, fmt.Sprintf("link type %q already exists; reusing existing definition", lt.Name))
 		}
 	}
@@ -386,7 +397,7 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 			return 0, nil, fmt.Errorf("screen %q: %w", sc.Name, err)
 		}
 		screenNameToID[lowerStr(sc.Name)] = id
-		if reused {
+		if reused && !opts.suppressReuseWarnings {
 			warnings = append(warnings, fmt.Sprintf("screen %q already exists by name; reusing existing definition", sc.Name))
 		}
 	}
@@ -424,7 +435,15 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 				fromID = &fid
 				fromName = *t.FromStatusName
 			}
-			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, t, now)
+			var screenID *int
+			if t.ScreenName != nil && *t.ScreenName != "" {
+				screenID = lookupOrNil(screenNameToID, *t.ScreenName)
+				if screenID == nil {
+					return 0, nil, NewServiceError(http.StatusBadRequest,
+						fmt.Sprintf("workflow %q: transition references unknown screen %q", wf.Name, *t.ScreenName))
+				}
+			}
+			tID, err := s.createWorkflowTransition(ctx, tx, wfID, fromID, toID, screenID, t, now)
 			if err != nil {
 				return 0, nil, fmt.Errorf("workflow %q: insert transition: %w", wf.Name, err)
 			}
@@ -527,8 +546,7 @@ func (s *ConfigSetImportService) apply(ctx context.Context, tx database.Tx, tpl 
 	}
 	configSetID = int(id64)
 
-	// Notification setting is intentionally not exported in v1.
-	if err := s.repo.SaveNotificationSetting(tx, configSetID, nil); err != nil {
+	if err := s.repo.SaveNotificationSetting(tx, configSetID, opts.notificationSettingID); err != nil {
 		return 0, nil, fmt.Errorf("save notification setting: %w", err)
 	}
 
@@ -799,7 +817,7 @@ func encodeTplEntityTypes(types []string) any {
 }
 
 func (s *ConfigSetImportService) findOrCreateScreen(ctx context.Context, tx database.Tx, sc ConfigSetTplScreen, customFieldNameToID map[string]int, now time.Time) (id int, reused bool, err error) {
-	err = tx.QueryRowContext(ctx, `SELECT id FROM screens WHERE LOWER(name) = LOWER(?)`, sc.Name).Scan(&id)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM screens WHERE LOWER(name) = LOWER(?) ORDER BY id LIMIT 1`, sc.Name).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}
@@ -855,12 +873,12 @@ func (s *ConfigSetImportService) createWorkflow(ctx context.Context, tx database
 	return id, err
 }
 
-func (s *ConfigSetImportService) createWorkflowTransition(ctx context.Context, tx database.Tx, workflowID int, fromStatusID *int, toStatusID int, t ConfigSetTplWorkflowTransition, now time.Time) (int, error) {
+func (s *ConfigSetImportService) createWorkflowTransition(ctx context.Context, tx database.Tx, workflowID int, fromStatusID *int, toStatusID int, screenID *int, t ConfigSetTplWorkflowTransition, now time.Time) (int, error) {
 	var id int
 	err := tx.QueryRowContext(ctx, `
-		INSERT INTO workflow_transitions (workflow_id, from_status_id, to_status_id, from_all_statuses, display_order, source_handle, target_handle, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-	`, workflowID, fromStatusID, toStatusID, t.FromAllStatuses, t.DisplayOrder, t.SourceHandle, t.TargetHandle, now).Scan(&id)
+		INSERT INTO workflow_transitions (workflow_id, from_status_id, to_status_id, from_all_statuses, display_order, source_handle, target_handle, screen_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+	`, workflowID, fromStatusID, toStatusID, t.FromAllStatuses, t.DisplayOrder, t.SourceHandle, t.TargetHandle, screenID, now).Scan(&id)
 	return id, err
 }
 

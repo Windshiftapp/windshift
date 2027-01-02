@@ -146,6 +146,134 @@ func (s *ConfigurationSetProvisioningService) ImportTemplate(ctx context.Context
 	return &ConfigurationSetMutationResult{Set: created, Warnings: apiWarnings}, nil
 }
 
+// Clone creates a non-default copy of an existing configuration set, including
+// its workflows, condition sets, approval sets, shared references and
+// notification-setting assignment. The source may be the default set, which
+// cannot be exported directly.
+func (s *ConfigurationSetProvisioningService) Clone(ctx context.Context, actor AuditActor, sourceID int, name string) (*ConfigurationSetMutationResult, error) {
+	name = strings.TrimSpace(name)
+	sanitize.Apply(&name, sanitize.PlainTextField)
+	if name == "" {
+		return nil, NewServiceError(400, "Configuration set name is required")
+	}
+
+	source, err := s.repo.FindByIDBasic(sourceID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, NewServiceError(404, "Configuration set not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load configuration set for clone: %w", err)
+	}
+
+	tpl, err := NewConfigSetExportService(s.db, s.repo).ExportForClone(ctx, sourceID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, NewServiceError(404, "Configuration set not found")
+		}
+		return nil, fmt.Errorf("export configuration set for clone: %w", err)
+	}
+	tpl.Payload.ConfigurationSet.Name = name
+	if err := s.renameClonedWorkflows(ctx, tpl); err != nil {
+		return nil, err
+	}
+	if err := SanitizeConfigSetTemplate(tpl); err != nil {
+		return nil, NewServiceError(400, err.Error())
+	}
+
+	importSvc := NewConfigSetImportService(s.db, s.repo)
+	newID, warnings, err := importSvc.importTemplate(ctx, tpl, configSetImportOptions{
+		notificationSettingID: source.NotificationSettingID,
+		suppressReuseWarnings: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	created, err := s.repo.FindByID(newID)
+	if err != nil {
+		return nil, fmt.Errorf("load cloned configuration set: %w", err)
+	}
+
+	if s.permissions != nil {
+		_ = s.permissions.OnConfigurationSetChanged(newID)
+	}
+
+	apiWarnings := make([]models.APIWarning, 0, len(warnings))
+	for _, w := range warnings {
+		apiWarnings = append(apiWarnings, models.APIWarning{
+			Code:    "clone_warning",
+			Message: w,
+			Context: "configuration_set_clone",
+		})
+	}
+
+	emitServiceAudit(s.db, actor, logger.ActionConfigSetClone, logger.ResourceConfigurationSet, &newID, created.Name, map[string]any{
+		"source_configuration_set_id": sourceID,
+		"source_is_default":           source.IsDefault,
+		"warning_count":               len(warnings),
+	})
+
+	return &ConfigurationSetMutationResult{Set: created, Warnings: apiWarnings}, nil
+}
+
+// renameClonedWorkflows gives every copied workflow a fresh name so clones
+// do not duplicate an existing workflow name.
+func (s *ConfigurationSetProvisioningService) renameClonedWorkflows(ctx context.Context, tpl *ConfigSetTemplate) error {
+	reserved := map[string]struct{}{}
+	for _, wf := range tpl.Payload.Workflows {
+		reserved[lowerStr(wf.Name)] = struct{}{}
+	}
+	chosen := map[string]struct{}{}
+	renames := map[string]string{}
+	for _, wf := range tpl.Payload.Workflows {
+		for attempt := 1; ; attempt++ {
+			candidate := wf.Name + " Copy"
+			if attempt > 1 {
+				candidate = fmt.Sprintf("%s Copy %d", wf.Name, attempt)
+			}
+			key := lowerStr(candidate)
+			if _, ok := reserved[key]; ok {
+				continue
+			}
+			if _, ok := chosen[key]; ok {
+				continue
+			}
+			var exists bool
+			if err := s.db.QueryRowContext(ctx,
+				`SELECT EXISTS(SELECT 1 FROM workflows WHERE LOWER(name) = LOWER(?))`, candidate,
+			).Scan(&exists); err != nil {
+				return fmt.Errorf("check workflow name collision: %w", err)
+			}
+			if exists {
+				continue
+			}
+			renames[wf.Name] = candidate
+			chosen[key] = struct{}{}
+			break
+		}
+	}
+
+	rename := func(name string) string {
+		if next, ok := renames[name]; ok {
+			return next
+		}
+		return name
+	}
+	for i := range tpl.Payload.Workflows {
+		tpl.Payload.Workflows[i].Name = rename(tpl.Payload.Workflows[i].Name)
+	}
+	tpl.Payload.Links.WorkflowName = rename(tpl.Payload.Links.WorkflowName)
+	for i := range tpl.Payload.ConditionSets {
+		tpl.Payload.ConditionSets[i].WorkflowName = rename(tpl.Payload.ConditionSets[i].WorkflowName)
+	}
+	for i := range tpl.Payload.ApprovalSets {
+		tpl.Payload.ApprovalSets[i].WorkflowName = rename(tpl.Payload.ApprovalSets[i].WorkflowName)
+	}
+	for i := range tpl.Payload.Links.ItemTypeConfigs {
+		tpl.Payload.Links.ItemTypeConfigs[i].WorkflowName = rename(tpl.Payload.Links.ItemTypeConfigs[i].WorkflowName)
+	}
+	return nil
+}
+
 // Delete removes a configuration set and its associations, invalidating
 // dependent caches first.
 func (s *ConfigurationSetProvisioningService) Delete(actor AuditActor, id int) error {

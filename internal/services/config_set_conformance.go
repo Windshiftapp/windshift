@@ -113,7 +113,8 @@ func DiffConformanceTemplates(canonical, live *ConfigSetTemplate) []ConfigSetCon
 
 	drifts = append(drifts, diffStatusSections(c.Statuses, l.Statuses)...)
 	drifts = append(drifts, diffWorkflowSections(c.Workflows, l.Workflows)...)
-	drifts = append(drifts, diffScreenSections(c.Screens, l.Screens, templateCustomFieldTypes(c.CustomFields), templateCustomFieldTypes(l.CustomFields))...)
+	drifts = append(drifts, diffScreenSections(c.Screens, l.Screens, c.Workflows, l.Workflows,
+		templateCustomFieldTypes(c.CustomFields), templateCustomFieldTypes(l.CustomFields))...)
 	drifts = append(drifts, diffCustomFieldSections(c.CustomFields, l.CustomFields)...)
 	drifts = append(drifts, diffPrioritySections(c.Priorities, l.Priorities)...)
 	drifts = append(drifts, diffItemTypeSections(c.ItemTypes, l.ItemTypes)...)
@@ -211,6 +212,10 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 				drifts = append(drifts, drift("workflows", ConformanceKindDiffering,
 					want.Name+"/transition/"+transitionPath(wt),
 					fmt.Sprintf("workflow %q transition %s differs (order/handles changed)", want.Name, transitionLabel(wt))))
+			} else if wt.ScreenName != nil && transitionScreenName(wt) != transitionScreenName(liveT) {
+				drifts = append(drifts, drift("workflows", ConformanceKindDiffering,
+					want.Name+"/transition/"+transitionPath(wt),
+					fmt.Sprintf("workflow %q transition %s differs (screen changed)", want.Name, transitionLabel(wt))))
 			}
 		}
 		for key := range gotTransitions {
@@ -234,6 +239,13 @@ func diffWorkflowSections(canonical, live []ConfigSetTplWorkflow) []ConfigSetCon
 		}
 	}
 	return drifts
+}
+
+func transitionScreenName(t ConfigSetTplWorkflowTransition) string {
+	if t.ScreenName == nil {
+		return ""
+	}
+	return *t.ScreenName
 }
 
 func transitionLabel(t ConfigSetTplWorkflowTransition) string {
@@ -290,7 +302,8 @@ func templateScreenFieldHint(f ConfigSetTplScreenField, customTypes map[string]s
 	return normalizeScreenFieldHint(f.FieldKind, f.FieldIdentifier, customFieldType, f.Hint)
 }
 
-func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTypes, liveCustomTypes map[string]string) []ConfigSetConformanceDrift {
+func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalWorkflows, liveWorkflows []ConfigSetTplWorkflow, canonicalCustomTypes, liveCustomTypes map[string]string) []ConfigSetConformanceDrift {
+	legacyTransitionScreens := legacyOmittedTransitionScreens(canonicalWorkflows, liveWorkflows)
 	liveByName := map[string]ConfigSetTplScreen{}
 	for _, sc := range live {
 		liveByName[lowerStr(sc.Name)] = sc
@@ -361,11 +374,46 @@ func diffScreenSections(canonical, live []ConfigSetTplScreen, canonicalCustomTyp
 			}
 		}
 		if !found {
+			if legacyTransitionScreens[lowerStr(got.Name)] {
+				continue
+			}
 			drifts = append(drifts, drift("screens", ConformanceKindExtra, got.Name,
 				fmt.Sprintf("screen %q exists but is not in the template (reported only; other configuration may reference it)", got.Name)))
 		}
 	}
 	return drifts
+}
+
+// legacyOmittedTransitionScreens returns live transition screens whose
+// canonical transition has no screen_name field, as exported before
+// transition screens were added to the portable template.
+func legacyOmittedTransitionScreens(canonical, live []ConfigSetTplWorkflow) map[string]bool {
+	canonicalTransitions := make(map[string]map[transitionKey]ConfigSetTplWorkflowTransition, len(canonical))
+	for _, wf := range canonical {
+		transitions := make(map[transitionKey]ConfigSetTplWorkflowTransition, len(wf.Transitions))
+		for _, t := range wf.Transitions {
+			transitions[workflowTransitionKey(t)] = t
+		}
+		canonicalTransitions[lowerStr(wf.Name)] = transitions
+	}
+	ignored := map[string]bool{}
+	for _, wf := range live {
+		wantTransitions, ok := canonicalTransitions[lowerStr(wf.Name)]
+		if !ok {
+			continue
+		}
+		for _, got := range wf.Transitions {
+			screenName := transitionScreenName(got)
+			if screenName == "" {
+				continue
+			}
+			want, ok := wantTransitions[workflowTransitionKey(got)]
+			if ok && want.ScreenName == nil {
+				ignored[lowerStr(screenName)] = true
+			}
+		}
+	}
+	return ignored
 }
 
 // ---- custom fields ---------------------------------------------------------------

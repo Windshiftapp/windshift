@@ -365,6 +365,11 @@ export default {
       importNameDescription:
         'İçe aktarma bir kopya oluşturur. İçe aktarılan set için bir ad seçin.',
       importInvalidFile: 'Bu dosya bir yapılandırma seti şablonu değil.',
+      clone: 'Klonla',
+      cloneSuccess: 'Yapılandırma seti başarıyla klonlandı',
+      cloneFailed: 'Yapılandırma seti klonlanamadı.',
+      cloneNameTitle: 'Klonlanan sete ad verin',
+      cloneNameDescription: 'Klonlama, kendi iş akışlarına ve kurallarına sahip bir kopya oluşturur. Yeni set için bir ad seçin.',
       unresolvedReferencesHeading: 'İçe aktarılan içerik, bu kurulumda bulunmayan kayıtlar kullanıyor.',
       defaultConflictHeading: 'İçe aktarılan içerik, bu kurulumdaki varsayılan bir kayıtla çakışıyor.',
       unresolvedImportTitle: 'İçe aktarma: bulunamayan kayıtlar',

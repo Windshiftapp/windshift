@@ -338,6 +338,11 @@ export default {
       importNameDescription:
         'L\'importation crée une copie. Choisissez un nom pour l\'ensemble importé.',
       importInvalidFile: 'Ce fichier n\'est pas un modèle d\'ensemble de configuration.',
+      clone: 'Cloner',
+      cloneSuccess: 'Ensemble de configuration cloné avec succès',
+      cloneFailed: 'Échec du clonage de l\'ensemble de configuration.',
+      cloneNameTitle: 'Nommer l\'ensemble cloné',
+      cloneNameDescription: 'Le clonage crée une copie avec ses propres workflows et règles. Choisissez un nom pour le nouvel ensemble.',
       unresolvedReferencesHeading: 'L\'importation fait référence à des entités qui n\'existent pas sur cette instance.',
       defaultConflictHeading: 'L\'importation entre en conflit avec une entité par défaut sur cette instance.',
       unresolvedImportTitle: 'Importation : références non résolues',
