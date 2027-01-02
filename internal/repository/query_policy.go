@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"windshift/internal/database"
@@ -117,10 +118,7 @@ func prependPolicyCTEArgs(defsArgs, queryArgs []any) []any {
 	if len(defsArgs) == 0 {
 		return queryArgs
 	}
-	args := make([]any, 0, len(defsArgs)+len(queryArgs))
-	args = append(args, defsArgs...)
-	args = append(args, queryArgs...)
-	return args
+	return slices.Concat(defsArgs, queryArgs)
 }
 
 // ComposeCompiledFilter wraps a complete statement with the policy relations
