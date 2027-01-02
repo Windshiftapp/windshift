@@ -20,8 +20,16 @@ var ErrAnalyticsCollectionNotFound = sql.ErrNoRows
 // AnalyticsService provides analytics computations for collection/workspace data.
 type AnalyticsService struct {
 	db                database.Database
+	permissions       *PermissionService
 	now               func() time.Time
 	workItemStaleness *WorkItemStalenessService
+}
+
+// WithPermissionService supplies endpoint permissions for collection and QL datasets.
+func (s *AnalyticsService) WithPermissionService(permissions *PermissionService) *AnalyticsService {
+	local := *s
+	local.permissions = permissions
+	return &local
 }
 
 // NewAnalyticsService creates a new analytics service.
@@ -212,7 +220,8 @@ func (s *AnalyticsService) compileQLScope(
 	}
 
 	resolvedQuery := cql.SubstituteFunctions(query, cql.UserContext(userID))
-	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName())
+	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName()).
+		WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(ctx, userID))
 	if policy != nil {
 		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
 	} else {

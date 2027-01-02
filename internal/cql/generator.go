@@ -29,6 +29,7 @@ type SQLGenerator struct {
 	itemWorkspaceRelation queryauth.RelationRef
 	assetSetRelation      queryauth.RelationRef
 	assetSetScoped        bool
+	linkScopes            LinkEndpointScopes
 	requiredRelations     []queryauth.RelationRef
 }
 
@@ -246,6 +247,7 @@ func (g *SQLGenerator) innerGenerator(fields CustomFieldMap) *SQLGenerator {
 	inner.itemWorkspaceRelation = g.itemWorkspaceRelation
 	inner.assetSetRelation = g.assetSetRelation
 	inner.assetSetScoped = g.assetSetScoped
+	inner.linkScopes = g.linkScopes
 	inner.itemWorkspaceScoped = true
 	return inner
 }
@@ -306,25 +308,10 @@ func (g *SQLGenerator) generateNullCheck(node *ASTNode) (sql string, args []any,
 				}
 				return "NOT " + expr, nil, nil
 			case CFKindLinking:
-				currentSide, otherSide, currentType, otherType := g.linkingSides(info)
-				endpoint, endpointArgs, endpointErr := g.linkingEndpointFilter(otherType, otherSide, info)
+				expr, endpointArgs, endpointErr := g.linkingSubquery(info, "")
 				if endpointErr != nil {
 					return "", nil, endpointErr
 				}
-				primaryID := info.ID
-				if info.MirrorOfFieldID > 0 {
-					primaryID = info.MirrorOfFieldID
-				}
-				clauses := []string{
-					fmt.Sprintf("il.%s = '%s'", currentType, g.linkingCurrentEntityType()),
-					fmt.Sprintf("il.%s = %si.id", currentSide, g.aliasPrefix),
-					fmt.Sprintf("il.custom_field_id = %d", primaryID),
-					endpoint,
-				}
-				if typeFilter := linkingTargetTypeFilter(otherType, info.AllowedTargetTypes); typeFilter != "" {
-					clauses = append(clauses, typeFilter)
-				}
-				expr := "EXISTS (SELECT 1 FROM item_links il WHERE " + strings.Join(clauses, " AND ") + ")"
 				if negated {
 					return expr, endpointArgs, nil
 				}
@@ -2193,11 +2180,7 @@ func (g *SQLGenerator) generateMultiselectCustomFieldInExpression(node *ASTNode,
 	return expr, storageArgs, nil
 }
 
-// linkingSubquery builds the EXISTS-subquery body for linking custom fields.
-// Handles both primary fields (link rows store custom_field_id = info.ID) and
-// mirror fields (link rows live under MirrorOfFieldID with source/target
-// swapped). AllowedTargetTypes, when present, constrains the type column on
-// the opposite side to prevent cross-entity target_id collisions.
+// linkingSides reverses the link for a mirror field.
 func (g *SQLGenerator) linkingSides(info CustomFieldInfo) (currentSide, otherSide, currentType, otherType string) {
 	currentSide, otherSide, currentType, otherType = "source_id", "target_id", "source_type", "target_type"
 	if info.MirrorOfFieldID > 0 {
@@ -2207,11 +2190,45 @@ func (g *SQLGenerator) linkingSides(info CustomFieldInfo) (currentSide, otherSid
 	return currentSide, otherSide, currentType, otherType
 }
 
-func (g *SQLGenerator) linkingCurrentEntityType() string {
+func (g *SQLGenerator) linkingCurrentEntity() (entityType, idColumn string) {
 	if g.entityType == EntityTypeAsset {
-		return "asset"
+		return "asset", g.aliasPrefix + "a.id"
 	}
-	return "item"
+	return "item", g.aliasPrefix + "i.id"
+}
+
+func (g *SQLGenerator) linkedAssetScope() (scope string, args []any, err error) {
+	if predicate, ok := g.assetSetPredicate("la.set_id"); ok {
+		return predicate, nil, nil
+	}
+	if g.linkScopes.AssetSets == nil {
+		if g.itemWorkspaceRelation.Valid() || g.itemWorkspaceScope != nil {
+			return "1 = 0", nil, nil
+		}
+		return "", nil, errors.New("linking field requires an authorized asset-set scope for asset endpoints")
+	}
+	policy, err := g.linkScopes.AssetSets()
+	if err != nil {
+		return "", nil, err
+	}
+	member, encoded := queryauth.IDSetSQL(policy.SetIDs(), g.dbDriver == "postgres")
+	return "la.set_id IN (" + member + ")", []any{encoded}, nil
+}
+
+func (g *SQLGenerator) linkedTestScope() (scope string, args []any, err error) {
+	scope, args, ok := g.workspacePredicate("lt.workspace_id")
+	if !ok || g.linkScopes.TestWorkspaces == nil {
+		return "1 = 0", nil, nil
+	}
+	policy, err := g.linkScopes.TestWorkspaces()
+	if err != nil {
+		return "", nil, err
+	}
+	if policy.IsSystemAdmin() {
+		return scope, args, nil
+	}
+	member, encoded := queryauth.IDSetSQL(policy.WorkspaceIDs(), g.dbDriver == "postgres")
+	return scope + " AND lt.workspace_id IN (" + member + ")", append(args, encoded), nil
 }
 
 func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string, info CustomFieldInfo) (filter string, args []any, err error) {
@@ -2221,7 +2238,6 @@ func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string, info C
 	}
 	clauses := make([]string, 0, len(types))
 	seen := make(map[string]bool, len(types))
-	itemScope, itemArgs, itemScoped := g.workspacePredicate("li.workspace_id")
 	for _, endpointType := range types {
 		endpointType = strings.TrimSpace(endpointType)
 		if endpointType == "" || seen[endpointType] {
@@ -2230,7 +2246,7 @@ func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string, info C
 		seen[endpointType] = true
 		switch endpointType {
 		case "item":
-			scope := itemScope
+			scope, itemArgs, itemScoped := g.workspacePredicate("li.workspace_id")
 			if !itemScoped {
 				scope = "1 = 0"
 			}
@@ -2240,13 +2256,25 @@ func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string, info C
 			))
 			args = append(args, itemArgs...)
 		case "asset":
-			if !g.assetSetRelation.Valid() {
-				return "", nil, fmt.Errorf("linking field requires an authorized asset-set scope for asset endpoints")
+			scope, assetArgs, scopeErr := g.linkedAssetScope()
+			if scopeErr != nil {
+				return "", nil, scopeErr
 			}
 			clauses = append(clauses, fmt.Sprintf(
-				"(il.%s = 'asset' AND il.%s IN (SELECT la.id FROM assets la WHERE la.set_id IN (SELECT id FROM %s)))",
-				otherType, otherSide, g.assetSetRelation.Name(),
+				"(il.%s = 'asset' AND il.%s IN (SELECT la.id FROM assets la WHERE %s))",
+				otherType, otherSide, scope,
 			))
+			args = append(args, assetArgs...)
+		case "test_case":
+			scope, testArgs, scopeErr := g.linkedTestScope()
+			if scopeErr != nil {
+				return "", nil, scopeErr
+			}
+			clauses = append(clauses, fmt.Sprintf(
+				"(il.%s = 'test_case' AND il.%s IN (SELECT lt.id FROM test_cases lt WHERE %s))",
+				otherType, otherSide, scope,
+			))
+			args = append(args, testArgs...)
 		default:
 			return "", nil, fmt.Errorf("linking field endpoint type %q cannot be authorized in this query", endpointType)
 		}
@@ -2258,7 +2286,7 @@ func (g *SQLGenerator) linkingEndpointFilter(otherType, otherSide string, info C
 }
 
 func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders string) (expr string, args []any, err error) {
-	currentItemID := g.aliasPrefix + "i.id"
+	entityType, currentID := g.linkingCurrentEntity()
 	customFieldID := info.ID
 	if info.MirrorOfFieldID > 0 {
 		customFieldID = info.MirrorOfFieldID
@@ -2266,10 +2294,12 @@ func (g *SQLGenerator) linkingSubquery(info CustomFieldInfo, valuePlaceholders s
 	// The non-current side gets the type constraint when AllowedTargetTypes is set.
 	currentSide, otherSide, currentType, otherType := g.linkingSides(info)
 	clauses := []string{
-		fmt.Sprintf("il.%s = '%s'", currentType, g.linkingCurrentEntityType()),
-		fmt.Sprintf("il.%s = %s", currentSide, currentItemID),
+		fmt.Sprintf("il.%s = '%s'", currentType, entityType),
+		fmt.Sprintf("il.%s = %s", currentSide, currentID),
 		fmt.Sprintf("il.custom_field_id = %d", customFieldID),
-		fmt.Sprintf("il.%s IN (%s)", otherSide, valuePlaceholders),
+	}
+	if valuePlaceholders != "" {
+		clauses = append(clauses, fmt.Sprintf("il.%s IN (%s)", otherSide, valuePlaceholders))
 	}
 	if typeFilter := linkingTargetTypeFilter(otherType, info.AllowedTargetTypes); typeFilter != "" {
 		clauses = append(clauses, typeFilter)
@@ -2357,8 +2387,8 @@ func (g *SQLGenerator) generateLinkingCustomFieldComparison(node *ASTNode, info 
 
 // generateLinkingCustomFieldInExpression handles `cf_x IN (...)` for linking kind.
 func (g *SQLGenerator) generateLinkingCustomFieldInExpression(node *ASTNode, info CustomFieldInfo) (sql string, args []any, err error) {
-	if node.Values.Type != NodeList {
-		return "", nil, errors.New("IN expression requires a list of values")
+	if node.Values == nil || node.Values.Type != NodeList || len(node.Values.Arguments) == 0 {
+		return "", nil, errors.New("linking field IN requires at least one value")
 	}
 	placeholders := make([]string, 0, len(node.Values.Arguments))
 	args = make([]any, 0, len(node.Values.Arguments))

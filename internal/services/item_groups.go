@@ -50,7 +50,7 @@ func (s *ItemApplicationService) ItemGroups(ctx context.Context, request ItemLis
 		flat = append(flat, group.Items...)
 	}
 	if len(flat) > 0 {
-		if err := s.enrich(ctx, request.UserID, flat); err != nil {
+		if err := s.enrich(ctx, params.UserID, flat); err != nil {
 			return empty, err
 		}
 		for i := range page.Groups {

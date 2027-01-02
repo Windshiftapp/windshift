@@ -1,22 +1,49 @@
 package services
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/singleflight"
 
+	"windshift/internal/cql"
 	"windshift/internal/models"
 	"windshift/internal/queryauth"
 	"windshift/internal/repository"
 )
 
 const activeWorkspaceCacheTTL = 5 * time.Second
+
+// LinkEndpointScopes keeps independent link permissions local to one query.
+// A portal customer or a workspace-only engine has no staff endpoint grants.
+func (ps *PermissionService) LinkEndpointScopes(ctx context.Context, userID int) cql.LinkEndpointScopes {
+	if ps == nil || userID <= 0 {
+		return cql.LinkEndpointScopes{}
+	}
+	return cql.LinkEndpointScopes{
+		AssetSets: sync.OnceValues(func() (queryauth.AssetSetPolicy, error) {
+			admin, err := ps.HasGlobalPermission(userID, models.PermissionSystemAdmin)
+			if err != nil {
+				return queryauth.AssetSetPolicy{}, err
+			}
+			ids, err := repository.NewAssetRepository(ps.db).AssetSetIDsForPermission(ctx, userID, admin, AssetPermissionKeyView)
+			if err != nil {
+				return queryauth.AssetSetPolicy{}, err
+			}
+			return queryauth.NewAssetSetPolicy(ids), nil
+		}),
+		TestWorkspaces: sync.OnceValues(func() (queryauth.WorkspacePolicy, error) {
+			return ps.WorkspacePolicyForPermission(userID, models.PermissionTestView)
+		}),
+	}
+}
 
 type activeWorkspaceSet struct {
 	epoch     uint64

@@ -614,6 +614,9 @@ func (s *ItemCRUDService) compileQLFilterContext(requestCtx context.Context, qlQ
 		return queryauth.CompiledFilter{}, fmt.Errorf("failed to build custom field map: %w", err)
 	}
 	evaluator := cql.NewEvaluator(workspaceMap, customFieldMap, s.db.GetDriverName())
+	if functionCtx.UserID != nil {
+		evaluator = evaluator.WithLinkEndpointScopes(s.permissions.LinkEndpointScopes(requestCtx, *functionCtx.UserID))
+	}
 	if policy != nil {
 		evaluator = evaluator.WithWorkspaceRelation(queryauth.WorkspacesRelation())
 	} else {

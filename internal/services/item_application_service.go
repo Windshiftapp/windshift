@@ -324,7 +324,7 @@ func (s *ItemApplicationService) listSelected(ctx context.Context, request ItemL
 	if err != nil {
 		return ItemListResult{}, err
 	}
-	if err := s.enrich(ctx, request.UserID, page.Items); err != nil {
+	if err := s.enrich(ctx, params.UserID, page.Items); err != nil {
 		return ItemListResult{}, err
 	}
 	if request.IncludeHasChildren {
@@ -412,7 +412,7 @@ func (s *ItemApplicationService) Hierarchy(ctx context.Context, request ItemHier
 		QLQuery:          request.QL,
 		SubQLQuery:       request.SubQL,
 		WorkspaceIDs:     selection.WorkspaceIDs,
-		UserID:           request.UserID,
+		UserID:           reader.UserID,
 		Policy:           selection.Policy,
 		PolicyProvided:   true,
 		RootIDs:          request.RootIDs,
@@ -431,7 +431,7 @@ func (s *ItemApplicationService) Hierarchy(ctx context.Context, request ItemHier
 		}
 	}
 	if len(flat) > 0 {
-		if err := s.enrich(ctx, request.UserID, flat); err != nil {
+		if err := s.enrich(ctx, reader.UserID, flat); err != nil {
 			return nil, err
 		}
 		if err := s.decorateHasChildrenWithSelection(ctx, selection, flat); err != nil {
@@ -514,7 +514,7 @@ func (s *ItemApplicationService) Backlog(ctx context.Context, request ItemBacklo
 		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID,
 		QLQuery: request.QL, SubQLQuery: request.SubQL, SearchQuery: request.Search, WorkspaceIDs: selection.WorkspaceIDs,
 		Policy: selection.Policy, PolicyProvided: true,
-		UserID: request.UserID, Pagination: request.Pagination, OmitDescriptions: request.OmitDescriptions,
+		UserID: reader.UserID, Pagination: request.Pagination, OmitDescriptions: request.OmitDescriptions,
 	}
 	if selection.Plan.Path == ItemSelectionPathA {
 		backlogParams.WorkspaceID = selection.WorkspaceID
@@ -525,7 +525,7 @@ func (s *ItemApplicationService) Backlog(ctx context.Context, request ItemBacklo
 	if err != nil {
 		return ItemListResult{}, err
 	}
-	if err := s.enrich(ctx, request.UserID, items); err != nil {
+	if err := s.enrich(ctx, reader.UserID, items); err != nil {
 		return ItemListResult{}, err
 	}
 	var watermark int64
@@ -2493,7 +2493,7 @@ func (s *ItemApplicationService) itemsVisibleInDelta(ctx context.Context, reques
 	}
 	params := ListWithQLParams{
 		WorkspaceID: request.WorkspaceID, CollectionID: request.CollectionID, SubQLQuery: request.SubQL,
-		WorkspaceIDs: selection.WorkspaceIDs, UserID: request.UserID, Filters: ItemFilters{ItemIDs: itemIDs},
+		WorkspaceIDs: selection.WorkspaceIDs, UserID: selection.Plan.Reader.UserID, Filters: ItemFilters{ItemIDs: itemIDs},
 		Pagination: PaginationParams{Limit: len(itemIDs)},
 		Policy:     selection.Policy, PolicyProvided: true,
 	}

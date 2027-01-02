@@ -796,26 +796,15 @@ func (r *AssetRepository) GetUserSetRole(userID, setID int) (*models.AssetRole, 
 	return &role, nil
 }
 
-// GetUserSetRoles resolves the effective role for each requested set,
-// preserving direct > group > everyone precedence and the highest display_order
-// among active groups. The query scopes candidates by user instead of binding
-// every requested set id, so unpaginated set lists stay under bind limits.
-func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*models.AssetRole, error) {
-	roles := make(map[int]*models.AssetRole, len(setIDs))
-	if len(setIDs) == 0 {
-		return roles, nil
-	}
-	requested := make(map[int]struct{}, len(setIDs))
-	for _, id := range setIDs {
-		requested[id] = struct{}{}
-	}
-	rows, err := r.db.Query(`
+// Rank before checking permissions: a more specific role overrides a broader
+// grant even when the more specific role does not grant the permission.
+const effectiveUserSetRolesSQL = `
 		SELECT set_id, role_id, name, description, is_system, display_order
 		FROM (
-			SELECT candidates.set_id, `+effectiveAssetRoleColumns+`,
+			SELECT candidates.set_id, ` + effectiveAssetRoleColumns + `,
 			       ROW_NUMBER() OVER (
 			           PARTITION BY candidates.set_id
-			           ORDER BY candidates.source_rank ASC, `+effectiveAssetRoleOrder+`
+			           ORDER BY candidates.source_rank ASC, ` + effectiveAssetRoleOrder + `
 			       ) AS rn
 			FROM (
 				SELECT uasr.set_id, uasr.role_id, 0 AS source_rank
@@ -834,8 +823,42 @@ func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*mo
 			) candidates
 			JOIN asset_roles ar ON ar.id = candidates.role_id
 		) ranked
-		WHERE rn = 1
-	`, userID, userID)
+		WHERE rn = 1`
+
+// AssetSetIDsForPermission returns the sets accessible to an actor in one
+// query, using the same role precedence as GetUserSetRoles.
+func (r *AssetRepository) AssetSetIDsForPermission(ctx context.Context, userID int, isAdmin bool, permission string) ([]int, error) {
+	query := `SELECT id FROM asset_management_sets`
+	var args []any
+	if !isAdmin {
+		query = `SELECT roles.set_id FROM (` + effectiveUserSetRolesSQL + `) roles
+			JOIN asset_role_permissions arp ON arp.role_id = roles.role_id
+			JOIN asset_permissions ap ON ap.id = arp.permission_id
+			WHERE ap.permission_key = ?`
+		args = []any{userID, userID, permission}
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get permitted asset sets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanIntList(rows)
+}
+
+// GetUserSetRoles resolves the effective role for each requested set,
+// preserving direct > group > everyone precedence and the highest display_order
+// among active groups. The query scopes candidates by user instead of binding
+// every requested set id, so unpaginated set lists stay under bind limits.
+func (r *AssetRepository) GetUserSetRoles(userID int, setIDs []int) (map[int]*models.AssetRole, error) {
+	roles := make(map[int]*models.AssetRole, len(setIDs))
+	if len(setIDs) == 0 {
+		return roles, nil
+	}
+	requested := make(map[int]struct{}, len(setIDs))
+	for _, id := range setIDs {
+		requested[id] = struct{}{}
+	}
+	rows, err := r.db.Query(effectiveUserSetRolesSQL, userID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user asset roles: %w", err)
 	}

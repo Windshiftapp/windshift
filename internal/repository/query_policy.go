@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -10,17 +9,6 @@ import (
 	"windshift/internal/database"
 	"windshift/internal/queryauth"
 )
-
-func encodePolicyIDs(ids []int) string {
-	if len(ids) == 0 {
-		return "[]"
-	}
-	encoded, err := json.Marshal(ids)
-	if err != nil {
-		return "[]"
-	}
-	return string(encoded)
-}
 
 func relationCTEDef(relation queryauth.RelationRef, scope queryauth.AuthScope, driver string) (definition string, args []any, err error) {
 	policy, ok := scope.PolicyRef(relation)
@@ -78,11 +66,7 @@ func policyCTEDefs(workspacePolicy *queryauth.WorkspacePolicy, assetSets *querya
 }
 
 func workspacePolicyCTEDef(policy queryauth.WorkspacePolicy, driver string) (definition string, args []any) {
-	encoded := encodePolicyIDs(policy.WorkspaceIDs())
-	member := "SELECT CAST(value AS INTEGER) FROM json_each(?)"
-	if database.IsPostgresDriver(driver) {
-		member = "SELECT CAST(value AS INTEGER) FROM jsonb_array_elements_text(CAST(? AS jsonb))"
-	}
+	member, encoded := queryauth.IDSetSQL(policy.WorkspaceIDs(), database.IsPostgresDriver(driver))
 	definition = fmt.Sprintf(
 		"%s(id) AS (SELECT w.id FROM workspaces w WHERE w.active = TRUE AND (? OR w.id IN (%s)))",
 		queryauth.WorkspacesRelation().Name(), member,
@@ -91,11 +75,7 @@ func workspacePolicyCTEDef(policy queryauth.WorkspacePolicy, driver string) (def
 }
 
 func assetSetPolicyCTEDef(policy queryauth.AssetSetPolicy, driver string) (definition string, args []any) {
-	encoded := encodePolicyIDs(policy.SetIDs())
-	member := "SELECT CAST(value AS INTEGER) FROM json_each(?)"
-	if database.IsPostgresDriver(driver) {
-		member = "SELECT CAST(value AS INTEGER) FROM jsonb_array_elements_text(CAST(? AS jsonb))"
-	}
+	member, encoded := queryauth.IDSetSQL(policy.SetIDs(), database.IsPostgresDriver(driver))
 	def := fmt.Sprintf("%s(id) AS (%s)", queryauth.AssetSetsRelation().Name(), member)
 	return def, []any{encoded}
 }

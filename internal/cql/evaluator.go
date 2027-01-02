@@ -14,6 +14,19 @@ type Evaluator struct {
 	sqlGenerator *SQLGenerator
 }
 
+// LinkEndpointScopes resolves non-item permissions only when a linking field
+// needs them. Nested item queries share the same request-scoped lookups.
+type LinkEndpointScopes struct {
+	AssetSets      func() (queryauth.AssetSetPolicy, error)
+	TestWorkspaces func() (queryauth.WorkspacePolicy, error)
+}
+
+func (e *Evaluator) WithLinkEndpointScopes(scopes LinkEndpointScopes) *Evaluator {
+	local := *e.sqlGenerator
+	local.linkScopes = scopes
+	return &Evaluator{sqlGenerator: &local}
+}
+
 // NewEvaluator creates a new QL evaluator. customFieldMap may be nil; when nil
 // the generator falls back to name-based JSON extraction (legacy behavior).
 func NewEvaluator(workspaceMap map[string]int, customFieldMap CustomFieldMap, dbDriver string) *Evaluator {
@@ -122,6 +135,12 @@ func (e *Evaluator) WithAssetSetRelation(relation queryauth.RelationRef) *Evalua
 type AssetEvaluator struct {
 	sqlGenerator *SQLGenerator
 	workspaceMap map[string]int // For linkedOf() inner queries against items
+}
+
+func (e *AssetEvaluator) WithLinkEndpointScopes(scopes LinkEndpointScopes) *AssetEvaluator {
+	local := *e.sqlGenerator
+	local.linkScopes = scopes
+	return &AssetEvaluator{sqlGenerator: &local, workspaceMap: e.workspaceMap}
 }
 
 // WithItemWorkspaceScope restricts all inner item queries, including nested

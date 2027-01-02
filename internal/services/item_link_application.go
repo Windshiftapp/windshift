@@ -44,7 +44,8 @@ func (s *ItemLinkService) ListBatch(ctx context.Context, userID int, params Batc
 		if s.perm == nil {
 			return []BatchItemLinks{}, 0, nil
 		}
-		crud := NewItemCRUDService(s.db)
+		permissions, _ := s.perm.(*PermissionService)
+		crud := NewItemCRUDService(s.db).WithPermissionService(permissions)
 		var err error
 		resolvedPolicy, err = s.resolveEffectivePolicy(ctx, userID)
 		if err != nil {

@@ -1,11 +1,29 @@
 package queryauth
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 )
+
+// IDSetSQL binds a policy as a single array, including for empty or very large
+// grants. Both CTEs and inline linking predicates use the same representation.
+func IDSetSQL(ids []int, postgres bool) (memberSQL, encoded string) {
+	memberSQL = "SELECT CAST(value AS INTEGER) FROM json_each(?)"
+	if postgres {
+		memberSQL = "SELECT CAST(value AS INTEGER) FROM jsonb_array_elements_text(CAST(? AS jsonb))"
+	}
+	if len(ids) == 0 {
+		return memberSQL, "[]"
+	}
+	data, err := json.Marshal(ids)
+	if err != nil {
+		return memberSQL, "[]"
+	}
+	return memberSQL, string(data)
+}
 
 var relationNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 

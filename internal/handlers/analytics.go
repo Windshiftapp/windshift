@@ -32,7 +32,7 @@ func NewAnalyticsHandler(
 	keyCache *WorkspaceKeyCache,
 ) *AnalyticsHandler {
 	return &AnalyticsHandler{
-		analyticsService:  analyticsService,
+		analyticsService:  analyticsService.WithPermissionService(permissionService),
 		permissionService: permissionService,
 		keyCache:          keyCache,
 	}

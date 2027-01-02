@@ -250,7 +250,7 @@ func ListWithQLParamsForSelection(request ItemListRequest, resolved ResolvedItem
 		QLQuery:          request.QL,
 		SubQLQuery:       request.SubQL,
 		WorkspaceIDs:     resolved.WorkspaceIDs,
-		UserID:           request.UserID,
+		UserID:           resolved.Plan.Reader.UserID,
 		Filters:          request.Filters,
 		Pagination:       request.Pagination,
 		SortBy:           request.SortBy,
