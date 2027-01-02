@@ -215,30 +215,9 @@ func (s *ConfigurationSetProvisioningService) Clone(ctx context.Context, actor A
 	return &ConfigurationSetMutationResult{Set: created, Warnings: apiWarnings}, nil
 }
 
-// renameClonedWorkflows gives every copied workflow a unique name so clones
-// do not shadow source workflows or default-flagged rows.
+// renameClonedWorkflows gives every copied workflow a fresh name so clones
+// do not duplicate an existing workflow name.
 func (s *ConfigurationSetProvisioningService) renameClonedWorkflows(ctx context.Context, tpl *ConfigSetTemplate) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT name FROM workflows`)
-	if err != nil {
-		return fmt.Errorf("load workflow names: %w", err)
-	}
-	existingNames := map[string]struct{}{}
-	for rows.Next() {
-		var name string
-		if scanErr := rows.Scan(&name); scanErr != nil {
-			_ = rows.Close()
-			return fmt.Errorf("scan workflow name: %w", scanErr)
-		}
-		existingNames[lowerStr(name)] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return fmt.Errorf("iterate workflow names: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("close workflow rows: %w", err)
-	}
-
 	reserved := map[string]struct{}{}
 	for _, wf := range tpl.Payload.Workflows {
 		reserved[lowerStr(wf.Name)] = struct{}{}
@@ -246,23 +225,31 @@ func (s *ConfigurationSetProvisioningService) renameClonedWorkflows(ctx context.
 	chosen := map[string]struct{}{}
 	renames := map[string]string{}
 	for _, wf := range tpl.Payload.Workflows {
-		var candidate string
 		for attempt := 1; ; attempt++ {
-			if attempt == 1 {
-				candidate = wf.Name + " Copy"
-			} else {
+			candidate := wf.Name + " Copy"
+			if attempt > 1 {
 				candidate = fmt.Sprintf("%s Copy %d", wf.Name, attempt)
 			}
 			key := lowerStr(candidate)
-			_, existingConflict := existingNames[key]
-			_, reservedConflict := reserved[key]
-			_, chosenConflict := chosen[key]
-			if !existingConflict && !reservedConflict && !chosenConflict {
-				break
+			if _, ok := reserved[key]; ok {
+				continue
 			}
+			if _, ok := chosen[key]; ok {
+				continue
+			}
+			var exists bool
+			if err := s.db.QueryRowContext(ctx,
+				`SELECT EXISTS(SELECT 1 FROM workflows WHERE LOWER(name) = LOWER(?))`, candidate,
+			).Scan(&exists); err != nil {
+				return fmt.Errorf("check workflow name collision: %w", err)
+			}
+			if exists {
+				continue
+			}
+			renames[wf.Name] = candidate
+			chosen[key] = struct{}{}
+			break
 		}
-		renames[wf.Name] = candidate
-		chosen[lowerStr(candidate)] = struct{}{}
 	}
 
 	rename := func(name string) string {
