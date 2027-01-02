@@ -5,6 +5,7 @@ import { time } from '../api/time.js';
 import { childItemTypesForParent } from '../utils/hierarchy.js';
 import { buildDetailScreenFieldConfig } from '../utils/screenFields.js';
 import { authStore } from './auth.svelte.js';
+import { itemDrafts } from './itemDrafts.js';
 import { workspaceDataStore } from './workspaceDataStore.svelte.js';
 
 const FIELD_MAP = {
@@ -470,6 +471,7 @@ class ItemDetailStore {
         previousItem.item_type_id === itemData.item_type_id;
       if (!sameItem) {
         this.editing = structuredClone(DEFAULT_EDITING_STATE);
+        this.editing.description.active = !!itemDrafts.get('description', itemData.id);
         // Screen field state must never outlive the item that produced it: clear
         // it synchronously with the item assignment; #hydrateScreenFields refills
         // it from the summary or the workspace cache.

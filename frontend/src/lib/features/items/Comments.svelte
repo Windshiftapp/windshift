@@ -1,10 +1,11 @@
 <script>
   import FragmentSlot from '../../components/FragmentSlot.svelte';
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import ColorDot from '../../components/ColorDot.svelte';
 	import { attachments as attachmentsApi, createComment, deleteComment as deleteCommentApi, updateComment } from '../../api/misc.js';
 	import { authStore } from '../../stores/auth.svelte.js';
+	import { itemDrafts } from '../../stores/itemDrafts.js';
 	import { subscribeToNewNotifications } from '../../stores/notifications.js';
 	import { useEventListener } from 'runed';
 	import MilkdownEditor from '../../editors/LazyMilkdownEditor.svelte';
@@ -41,12 +42,17 @@
 	let { itemId, workspaceId = null, isPersonalWorkspace = false, isPortalRequest = false, isExternalRequest = false, enableInternalComments = false, onCommentsLoaded, headerLeft = undefined } = $props();
 
 	let comments = $state([]);
-	let newCommentContent = $state('');
+	const savedDraft = untrack(() => itemDrafts.get('comment', itemId));
+	let newCommentContent = $state(savedDraft?.content ?? '');
 	let isSubmitting = $state(false);
 	let loadFailed = $state(false);
 	let editorRef = $state(null);
 	let attachmentPreview = $state(null);
-	let isInternalComment = $state(false);
+	let isInternalComment = $state(savedDraft?.internal ?? false);
+	function saveDraft(content) {
+		itemDrafts.set('comment', itemId, content.trim() ? { content, internal: isInternalComment } : null);
+	}
+	$effect(() => saveDraft(newCommentContent));
 	let hasMore = $state(false);
 	let isLoadingMore = $state(false);
 	let totalCount = $state(0);
@@ -413,6 +419,7 @@
 			if (sortOrder === 'oldest') renderedCommentLimit += 1;
 			if (!alreadyLoaded) totalCount++;
 			newCommentContent = '';
+			itemDrafts.set('comment', itemId, null);
 			editorRef?.clear();
 			isInternalComment = false; // Reset toggle after posting
 			newCount = 0; // User engaged — clear the "new comments" badge.
@@ -648,7 +655,7 @@
 
 	<!-- Comment Form -->
 	{#if canComment}
-	<div class="mt-6">
+	<div class="mt-6" onfocusout={() => saveDraft(editorRef?.getMarkdown() ?? newCommentContent)}>
 		<CommentComposer
 			bind:content={newCommentContent}
 			bind:editor={editorRef}
